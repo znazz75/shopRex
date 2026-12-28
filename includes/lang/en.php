@@ -106,6 +106,7 @@ return [
     'checkout.contact'             => 'Contact',
     'checkout.shipping_address'      => 'Shipping Address',
     'checkout.shipping_method'        => 'Shipping Method',
+    'checkout.shipping_method_required' => 'Please choose a shipping method.',
     'checkout.full_name'               => 'Full name',
     'checkout.country'                   => 'Country',
     'checkout.address1'                    => 'Address line 1',

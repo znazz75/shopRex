@@ -8,6 +8,22 @@ bumps the version by exactly `0.01` (`1.00` → `1.01` → `1.02` → … → `1
 → `1.11` → …), tracked in the [VERSION](VERSION) file and mirrored in the
 `SHOPREX_VERSION` constant in `config/config.php`.
 
+## [3.11] - 2026-12-29
+
+Bug fixes: wrong prices on some PHP builds and orders without shipping costs.
+
+### Fixed
+- **Wrong prices on some PHP builds**: PHP on Linux can define its own global
+  `CURRENCY_SYMBOL` constant (an integer for `nl_langinfo()`, seen with PHP
+  8.5.4 on Ubuntu). Prices then showed as `2621452,96` instead of `€2,96` and
+  every request logged a warning. The constant is now called
+  `SHOPREX_CURRENCY_SYMBOL`. Custom code or themes that use the old name need
+  the same change.
+- **Shipping costs could be skipped**: `Services\CheckoutService::placeOrder()`
+  accepted a missing, unknown or deactivated `shipping_method_id` and charged
+  no shipping. Such an order is now rejected with a message. Shops without any
+  active shipping method can still take orders.
+
 ## [3.10] - 2026-08-16
 
 New features: multilingual footer/menu labels, a site favicon setting,

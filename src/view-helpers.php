@@ -48,7 +48,7 @@ if (!function_exists('formatPrice')) {
     /** Formats a raw float amount as a display price string using the shop's currency symbol and German-style number formatting (comma decimal separator, dot thousands separator - e.g. "1.234,56 €"). */
     function formatPrice(float $amount): string
     {
-        return CURRENCY_SYMBOL . number_format($amount, 2, ',', '.');
+        return SHOPREX_CURRENCY_SYMBOL . number_format($amount, 2, ',', '.');
     }
 }
 

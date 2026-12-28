@@ -245,7 +245,7 @@
     // change - fixedTotal is subtotal+tax (everything that does NOT change
     // when shipping method changes), so the new total is just that plus
     // whichever method's cost is now selected.
-    var currencySymbol = <?= json_encode(CURRENCY_SYMBOL) ?>;
+    var currencySymbol = <?= json_encode(SHOPREX_CURRENCY_SYMBOL) ?>;
     var fixedTotal = <?= json_encode(round($subtotal + $tax, 2)) ?>; // everything except shipping
     var freeLabel = <?= json_encode(__('common.free')) ?>;
     function formatPrice(amount) {

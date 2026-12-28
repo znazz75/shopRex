@@ -107,6 +107,7 @@ return [
     'checkout.contact'             => 'Contact',
     'checkout.shipping_address'      => 'Adresse de livraison',
     'checkout.shipping_method'        => 'Mode de livraison',
+    'checkout.shipping_method_required' => 'Veuillez choisir un mode de livraison.',
     'checkout.full_name'               => 'Nom complet',
     'checkout.country'                   => 'Pays',
     'checkout.address1'                    => 'Adresse (ligne 1)',
