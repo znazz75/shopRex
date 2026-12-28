@@ -103,9 +103,9 @@ final class CheckoutService
         $shippingMethodName = null;
         $shippingCost = 0.0;
         if ($shippingMethodId) {
-            // Only an active shipping method may be used - if the posted ID
-            // doesn't match one, or it's since been deactivated, treat it as
-            // "no shipping method chosen" rather than trusting the ID blindly.
+            // Only an active shipping method may be used - a posted ID that
+            // doesn't match one (or was deactivated meanwhile) counts as
+            // "no shipping method chosen" and is handled below.
             $methodStmt = $this->pdo->prepare('SELECT name FROM shipping_methods WHERE id = ? AND is_active = 1');
             $methodStmt->execute([$shippingMethodId]);
             $shippingMethodName = $methodStmt->fetchColumn() ?: null;
@@ -118,6 +118,12 @@ final class CheckoutService
             }
         } else {
             $shippingMethodId = null;
+        }
+        // Without a valid method the order would ship for free, so a missing
+        // or invalid ID must be rejected. Only a shop that has no active
+        // shipping method at all may take orders without one.
+        if ($shippingMethodId === null && $this->cart->getActiveShippingMethods() !== []) {
+            throw new CheckoutException(__('checkout.shipping_method_required'));
         }
 
         $tax = $cart['tax_total'];

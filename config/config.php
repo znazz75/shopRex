@@ -89,7 +89,7 @@ if (!defined('DB_PASS')) define('DB_PASS', getenv('SHOPREX_DB_PASS') ?: '');
 // "Versioning" section for the project's release/bump convention. Kept as
 // a literal string (not computed from the file) so it's available even in
 // contexts that would rather not touch the filesystem on every request.
-define('SHOPREX_VERSION', '3.10');
+define('SHOPREX_VERSION', '3.11');
 define('SITE_NAME', 'shopRex');
 if (!defined('SITE_URL')) define('SITE_URL', getenv('SHOPREX_SITE_URL') ?: detectSiteUrl());
 if (!defined('ADMIN_EMAIL')) define('ADMIN_EMAIL', getenv('SHOPREX_ADMIN_EMAIL') ?: 'admin@example.com');
@@ -106,7 +106,9 @@ if (str_starts_with(SITE_URL, 'https://') && !isHttpsRequest() && PHP_SAPI !== '
     exit;
 }
 
-define('CURRENCY_SYMBOL', '€');
+// Prefixed on purpose: PHP on Linux can already have a global CURRENCY_SYMBOL
+// constant (an integer meant for nl_langinfo()), which would win over ours.
+define('SHOPREX_CURRENCY_SYMBOL', '€');
 define('UPLOAD_DIR', __DIR__ . '/../uploads/products/');
 define('UPLOAD_URL', SITE_URL . '/uploads/products/');
 // Never web-accessible (see uploads/invoices/.htaccess) - served only
