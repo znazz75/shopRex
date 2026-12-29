@@ -52,7 +52,7 @@ final class OrderEditingService
      *         (OrderAdminController) is expected to catch this and
      *         re-render the form with the message.
      */
-    public function createManualOrder(array $post, ?array $customer, int $adminId): Order
+    public function createManualOrder(array $post, ?array $customer, ?int $adminId): Order
     {
         $email = $customer['email'] ?? filter_var($post['guest_email'] ?? '', FILTER_VALIDATE_EMAIL);
         $paymentMethod = (string)($post['payment_method'] ?? '');
@@ -183,7 +183,7 @@ final class OrderEditingService
      * server-side - never trusting a submitted price. See class docblock
      * for the invoice-regeneration caveat.
      */
-    public function applyLineItemChanges(Order $order, array $post, int $adminId): Order
+    public function applyLineItemChanges(Order $order, array $post, ?int $adminId): Order
     {
         $existingRows = $order->items();
         $existingById = [];
@@ -378,7 +378,7 @@ final class OrderEditingService
      * irreversible action in this whole feature, gated separately from
      * plain create/edit.
      */
-    public function cancelAndRestock(Order $order, int $adminId): Order
+    public function cancelAndRestock(Order $order, ?int $adminId): Order
     {
         // Idempotent no-op if already cancelled - same style as
         // Order::markPaid()'s own guard, avoids double-restocking/

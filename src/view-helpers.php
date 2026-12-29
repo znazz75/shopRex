@@ -60,6 +60,14 @@ if (!function_exists('__')) {
     }
 }
 
+if (!function_exists('codeLabel')) {
+    /** Readable, translated name of an internal code such as an order status or payment method ('bank_transfer' -> "Bank transfer") - see Services\I18n::label(). */
+    function codeLabel(?string $code): string
+    {
+        return I18n::label((string)$code);
+    }
+}
+
 if (!function_exists('getCurrentLanguage')) {
     /** Returns the current request's active language code ('en'/'de'/'fr'). */
     function getCurrentLanguage(): string

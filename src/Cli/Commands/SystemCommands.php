@@ -1,0 +1,175 @@
+<?php
+
+namespace ShopRex\Cli\Commands;
+
+use ShopRex\Cli\CliError;
+use ShopRex\Cli\Command;
+use ShopRex\Cli\Input;
+use ShopRex\Cli\Kernel;
+use ShopRex\Services\GdprService;
+use ShopRex\Services\Installer;
+use ShopRex\Services\PaymentReminderService;
+
+/** Installation, health check, dashboard, audit log, scheduled jobs and direct access to every route. */
+final class SystemCommands
+{
+    /** @return Command[] */
+    public static function all(): array
+    {
+        return [
+            new Command('version', 'Print the version', [], [], fn () => ['shopRex' => SHOPREX_VERSION, 'PHP' => PHP_VERSION], standalone: true),
+            new Command('install', 'Set up a new shop: database, configuration, first administrator', [], [
+                'db-name=' => 'Database, created if it does not exist', 'db-user=' => 'Database user', 'db-pass=' => 'Database password; "-" reads it from standard input',
+                'db-host=' => 'Database server (default: 127.0.0.1)', 'db-port=' => 'Port (default: 3306)',
+                'url=' => 'Address of the shop, e.g. https://shop.example.com', 'demo' => 'Import sample products',
+                'admin-user=' => 'User name of the administrator', 'admin-email=' => 'Their email address', 'admin-pass=' => 'Their password (at least 8 characters)',
+            ], self::install(...), standalone: true, help: "Afterwards the web server must be able to read config/installed.php and to write to uploads/.\nThe environment variables SHOPREX_INSTALL_DB_PASS and SHOPREX_INSTALL_ADMIN_PASS can be used\ninstead of --db-pass and --admin-pass, so no password shows up in the process list."),
+            new Command('doctor', 'Check requirements, folders and database', [], [], self::doctor(...), standalone: true),
+            new Command('dashboard', 'Key figures, low stock and recent orders', [], [], function (Input $in, Kernel $k) {
+                $data = array_diff_key($k->get('/admin'), ['pageTitle' => 1, 'isSuperAdmin' => 1]);
+                $data['recentOrders'] = CatalogCommands::pick($data['recentOrders'], ['id', 'order_number', 'created_at', 'customer_email', 'total', 'payment_status', 'status']);
+                return $data;
+            }),
+            new Command('audit:list', 'Who changed what (back office and command line)', [], ['admin=' => 'Only this user name', 'page=' => 'Page (default: 1)'], function (Input $in, Kernel $k) {
+                $data = $k->get('/admin/audit-log', ['admin' => (string)$in->get('admin', ''), 'page' => $in->get('page', 1)]);
+                return CatalogCommands::pick($data['entries'], ['id', 'created_at', 'username', 'role', 'method', 'path', 'capability', 'status_code']);
+            }),
+            new Command('cron:gdpr', 'Warn and delete inactive customers (daily job)', [], [], fn (Input $in, Kernel $k) => $k->container()->make(GdprService::class)->runInactivityCleanup()),
+            new Command('cron:reminders', 'Send due payment reminders, if enabled (daily job)', [], [], fn (Input $in, Kernel $k) => $k->container()->make(PaymentReminderService::class)->runAutomaticReminders()),
+            new Command('route:list', 'List every page and form of the shop', [], [], self::routes(...)),
+            new Command('route:call', 'Open any page or submit any form directly', ['method', 'path'], ['data=*' => 'Form field or query parameter: "name=value", "ids[]=3"', 'file=*' => 'File for an upload field: "image=photo.jpg"', 'customer=' => 'As this customer (id or email)', 'output=' => 'Save the response (e.g. a PDF) to this file'], self::call(...), help: "For everything that has no command of its own. Prints the data behind the page.\nExample: bin/shoprex route:call GET /search --data q=shirt"),
+        ];
+    }
+
+    /** Writes a document the user asked for; "-" is standard output. */
+    public static function save(string $content, string $file): ?array
+    {
+        if ($file === '-' || $file === '') {
+            fwrite(STDOUT, $content);
+            return null;
+        }
+        if (@file_put_contents($file, $content) === false) {
+            throw new CliError("Cannot write to $file");
+        }
+        return ['messages' => ["Saved: $file"], 'file' => $file, 'bytes' => strlen($content)];
+    }
+
+    private static function install(Input $in): array
+    {
+        if (IS_INSTALLED) {
+            throw new CliError('shopRex is already installed (config/installed.php exists).');
+        }
+        foreach (Installer::requirements() as $requirement) {
+            if (!$requirement['ok'] && !str_starts_with($requirement['label'], 'cURL')) {
+                throw new CliError($requirement['label'] . ': ' . $requirement['detail']);
+            }
+        }
+        $adminPass = (string)$in->get('admin-pass', getenv('SHOPREX_INSTALL_ADMIN_PASS') ?: '');
+        // Checked first, so a typo here doesn't leave a half-finished installation behind
+        if (trim($in->need('admin-user')) === '' || !filter_var($in->need('admin-email'), FILTER_VALIDATE_EMAIL) || strlen($adminPass) < 8) {
+            throw CliError::usage('--admin-user, a valid --admin-email and --admin-pass with at least 8 characters are required.');
+        }
+        [$host, $port] = [(string)$in->get('db-host', '127.0.0.1'), (string)$in->get('db-port', '3306')];
+        [$name, $user, $pass] = [$in->need('db-name'), $in->need('db-user'), (string)$in->get('db-pass', getenv('SHOPREX_INSTALL_DB_PASS') ?: '')];
+        $connect = fn () => new \PDO("mysql:host=$host;port=$port;dbname=$name;charset=utf8mb4", $user, $pass, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+        try {
+            $exists = (bool)$connect()->query("SHOW TABLES LIKE 'admin_users'")->fetchColumn();
+        } catch (\PDOException) {
+            $exists = false; // No such database yet - or a real problem, which setUpDatabase() reports.
+        }
+        if ($exists) {
+            throw new CliError("The database \"$name\" already contains a shopRex installation. Choose another name, or restore its config/installed.php.");
+        }
+        $errors = Installer::setUpDatabase($host, $port, $name, $user, $pass, rtrim($in->need('url'), '/'), (bool)$in->get('demo'))
+            ?: Installer::createFirstAdmin($connect(), trim($in->need('admin-user')), $in->need('admin-email'), $adminPass);
+        if ($errors) {
+            throw new CliError(implode("\n", $errors));
+        }
+        return ['messages' => ['shopRex is installed.'], 'shop' => rtrim($in->need('url'), '/') . '/', 'back_office' => rtrim($in->need('url'), '/') . '/admin'];
+    }
+
+    private static function doctor(Input $in, ?Kernel $k): array
+    {
+        $checks = [];
+        $problems = 0;
+        $add = function (string $check, bool $ok, string $detail) use (&$checks, &$problems): void {
+            $checks[] = ['check' => $check, 'result' => $ok ? 'ok' : 'PROBLEM', 'detail' => $detail];
+            $problems += $ok ? 0 : 1;
+        };
+        foreach (Installer::requirements() as $requirement) {
+            // Only the installer has to write to config/
+            if (!$k || !str_starts_with($requirement['label'], 'config/')) {
+                $add($requirement['label'], (bool)$requirement['ok'], $requirement['detail']);
+            }
+        }
+        $add('Installed', $k !== null, $k ? SITE_URL : 'run bin/shoprex install');
+        if ($k) {
+            foreach (['invoices', 'legal_documents', 'rma'] as $folder) {
+                $path = dirname(SHOPREX_INSTALLED_FILE, 2) . '/uploads/' . $folder;
+                $add("uploads/$folder/ folder is writable", is_writable($path), $path);
+            }
+            $tables = array_merge(...array_map('array_values', $k->rows('SHOW TABLES')));
+            preg_match_all('/^CREATE TABLE (\w+)/m', (string)file_get_contents(dirname(SHOPREX_INSTALLED_FILE, 2) . '/sql/schema.sql'), $expected);
+            $missing = array_diff($expected[1], $tables);
+            $add('Database tables', !$missing, $missing ? 'Missing: ' . implode(', ', $missing) : count($expected[1]) . ' found');
+            $add('An active administrator exists', (bool)$k->rows("SELECT id FROM admin_users WHERE role = 'super_admin' AND status = 'active' LIMIT 1"), 'see bin/shoprex admin:list');
+            $failed = $k->rows("SELECT COUNT(*) AS n FROM email_log WHERE status = 'failed' AND created_at > NOW() - INTERVAL 7 DAY")[0]['n'];
+            $add('Emails of the last 7 days', !$failed, $failed ? "$failed failed - see bin/shoprex email:log --failed" : 'no errors');
+        }
+        if ($problems) {
+            // Shown in full, but with an exit code scripts can check
+            (new \ShopRex\Cli\Output((bool)$in->get('json')))->print($checks);
+            throw new CliError("$problems problem(s) found.");
+        }
+        return $checks;
+    }
+
+    private static function routes(Input $in, Kernel $k): array
+    {
+        $rows = [];
+        foreach (['web', 'admin'] as $file) {
+            $router = new \ShopRex\Core\Router($k->container());
+            (require __DIR__ . "/../../routes/$file.php")($router, $k->container());
+            foreach ($router->routes() as $route) {
+                $rows[] = ['method' => implode('|', $route->methods), 'path' => $route->pattern, 'capability' => (string)$route->capability];
+            }
+        }
+        return $rows;
+    }
+
+    private static function call(Input $in, Kernel $k): mixed
+    {
+        $method = strtoupper((string)$in->arg('method'));
+        if (!in_array($method, ['GET', 'POST'], true)) {
+            throw CliError::usage('<method> must be GET or POST.');
+        }
+        $fields = [];
+        parse_str(implode('&', array_map(function ($pair) {
+            [$name, $value] = array_pad(explode('=', $pair, 2), 2, '');
+            return rawurlencode($name) . '=' . rawurlencode($value);
+        }, $in->get('data', []))), $fields);
+        $files = [];
+        foreach ($in->get('file', []) as $pair) {
+            [$name, $path] = array_pad(explode('=', $pair, 2), 2, '');
+            $files[$name] = Kernel::file($path);
+        }
+        if ($in->has('customer')) {
+            $k->actAsCustomer((int)CustomerCommands::customer($k, $in->get('customer'))['id']);
+        }
+        $result = $k->request($method, (string)$in->arg('path'), $fields, $files)->orFail();
+        $body = $result->response->body();
+        if ($in->has('output')) {
+            return self::save($body, $in->get('output'));
+        }
+        if ($method === 'POST' || $result->response->header('Location') !== null) {
+            return $result->report(array_filter(['location' => $result->response->header('Location')]));
+        }
+        if ($body !== '' && str_contains((string)$result->response->header('Content-Type'), 'json')) {
+            return json_decode($body, true);
+        }
+        if ($body !== '') {
+            throw CliError::usage('This is a file - pass --output=<file>.');
+        }
+        return $result->data;
+    }
+}

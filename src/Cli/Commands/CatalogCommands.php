@@ -1,0 +1,444 @@
+<?php
+
+namespace ShopRex\Cli\Commands;
+
+use ShopRex\Cli\CliError;
+use ShopRex\Cli\Command;
+use ShopRex\Cli\Input;
+use ShopRex\Cli\Kernel;
+
+/** Products, product images, categories, stock. */
+final class CatalogCommands
+{
+    /** Product options that map 1:1 to a field of the product form. */
+    private const PRODUCT_FIELDS = [
+        'sku' => 'sku', 'status' => 'status', 'stock' => 'stock_quantity', 'low-stock' => 'stock_threshold',
+        'max-per-order' => 'max_order_quantity', 'weight' => 'weight_kg',
+        'warranty-months' => 'statutory_warranty_months', 'manufacturer-warranty-months' => 'manufacturer_warranty_months',
+        'manufacturer-warranty-notes' => 'manufacturer_warranty_notes', 'battery' => 'contains_battery', 'hygiene' => 'is_hygiene_product',
+        'price' => 'price_input', 'price-mode' => 'price_entry_mode', 'discount-type' => 'discount_type', 'discount' => 'discount_value',
+    ];
+    private const NUMBERS = ['stock' => true, 'low-stock' => true, 'max-per-order' => true, 'weight' => false, 'warranty-months' => true, 'manufacturer-warranty-months' => true, 'price' => false, 'discount' => false];
+    private const DATES = ['discount-from' => 'discount_starts_at', 'discount-until' => 'discount_ends_at', 'available-from' => 'available_from', 'available-until' => 'available_until'];
+
+    /** @return Command[] */
+    public static function all(): array
+    {
+        $product = [
+            'name=' => 'Product name',
+            'short=' => 'Short description',
+            'description=' => 'Description',
+            'lang=' => 'Language of name, descriptions and option texts (default: the shop\'s)',
+            'sku=' => 'SKU',
+            'category=' => 'Category id or slug ("" = none)',
+            'price=' => 'Price, see --price-mode',
+            'price-mode=net|gross' => 'Whether --price is without (net) or with VAT (gross)',
+            'tax-rate=' => 'Tax rate id or name ("" = none)',
+            'status=active|draft|archived' => 'Only active products are visible in the shop (default: draft)',
+            'stock=' => 'Stock (products without options)',
+            'low-stock=' => 'Report low stock from this number',
+            'max-per-order=' => 'Maximum quantity per order ("" = unlimited)',
+            'weight=' => 'Weight in kg',
+            'discount-type=none|percent|fixed' => 'Kind of discount',
+            'discount=' => 'Discount value',
+            'discount-from=' => 'Start, e.g. "2027-01-31 08:00" ("" = none)',
+            'discount-until=' => 'End ("" = none)',
+            'available-from=' => 'Visible from ("" = none)',
+            'available-until=' => 'Visible until ("" = none)',
+            'option=*' => 'Choice for the customer, e.g. "Size=S,M,L" (up to two)',
+            'variant=*' => 'Stock of one combination, e.g. "S,Red=5"',
+            'clear-options' => 'Remove all options and variants',
+            'warranty-months=' => 'Statutory warranty in months',
+            'manufacturer-warranty-months=' => 'Manufacturer warranty in months ("" = none)',
+            'manufacturer-warranty-notes=' => 'Notes on the manufacturer warranty',
+            'battery' => 'Contains a battery',
+            'hygiene' => 'Hygiene product (no right of withdrawal)',
+        ];
+        return [
+            new Command('product:list', 'List products', [], ['search=' => 'Part of the name or SKU', 'status=active|draft|archived' => 'Only this status', 'low-stock' => 'Only products at or below their low stock limit'], self::listProducts(...)),
+            new Command('product:show', 'Show a product with options, stock, translations and images', ['product'], [], fn (Input $in, Kernel $k) => self::showProduct($k, self::product($k, $in->arg('product'))['id'])),
+            new Command('product:create', 'Create a product', [], $product, fn (Input $in, Kernel $k) => self::saveProduct($in, $k, null), help: self::optionHelp()),
+            new Command('product:update', 'Change a product - only what you pass', ['product'], $product, fn (Input $in, Kernel $k) => self::saveProduct($in, $k, self::product($k, $in->arg('product'))), help: "<product> is an id or SKU.\n\n" . self::optionHelp()),
+            new Command('product:delete', 'Delete a product and its images', ['product'], [], function (Input $in, Kernel $k) {
+                $id = self::product($k, $in->arg('product'))['id'];
+                return $k->submit('/admin/products/delete', ['delete_id' => $id])->report();
+            }, 'Delete this product'),
+
+            new Command('image:list', 'List the images of a product', ['product'], [], fn (Input $in, Kernel $k) => self::pick($k->get('/admin/products/' . self::product($k, $in->arg('product'))['id'] . '/images')['images'], ['id', 'image_path', 'cropped_path', 'description', 'sort_order', 'is_primary'])),
+            new Command('image:add', 'Add an image (jpg, png, webp, gif)', ['product', 'file'], ['description=' => 'Alternative text', 'primary' => 'Use as main image'], function (Input $in, Kernel $k) {
+                $path = '/admin/products/' . self::product($k, $in->arg('product'))['id'] . '/images';
+                $result = $k->submit($path, ['action' => 'upload', 'description' => $in->get('description', '')], ['image' => Kernel::file($in->arg('file'))]);
+                $id = $k->lastId('product_images');
+                if ($in->get('primary')) {
+                    $k->submit($path, ['action' => 'set_primary', 'image_id' => $id]);
+                }
+                return $result->report(['id' => $id]);
+            }),
+            new Command('image:update', 'Change the description or make it the main image', ['image'], ['description=' => 'Alternative text', 'primary' => 'Use as main image'], function (Input $in, Kernel $k) {
+                $image = $k->find('product_images', $in->arg('image'));
+                $path = '/admin/products/' . $image['product_id'] . '/images';
+                $result = null;
+                if ($in->has('description')) {
+                    $result = $k->submit($path, ['action' => 'update_description', 'image_id' => $image['id'], 'description' => $in->get('description')]);
+                }
+                if ($in->get('primary')) {
+                    $result = $k->submit($path, ['action' => 'set_primary', 'image_id' => $image['id']]);
+                }
+                return ($result ?? throw CliError::usage('Pass --description and/or --primary.'))->report();
+            }),
+            new Command('image:crop', 'Cut an image (the original is kept)', ['image'], ['x=' => 'Left edge in pixels', 'y=' => 'Top edge', 'width=' => 'Width of the section', 'height=' => 'Height of the section', 'target-width=' => 'Width of the result', 'target-height=' => 'Height of the result'], function (Input $in, Kernel $k) {
+                $fields = [];
+                foreach (['x' => 'crop_x', 'y' => 'crop_y', 'width' => 'crop_w', 'height' => 'crop_h', 'target-width' => 'target_width', 'target-height' => 'target_height'] as $option => $field) {
+                    if ($in->has($option)) {
+                        $fields[$field] = Input::number($in->get($option), "--$option");
+                    }
+                }
+                return $k->submit('/admin/images/' . $k->find('product_images', $in->arg('image'))['id'] . '/crop', $fields)->report();
+            }),
+            new Command('image:sort', 'Set the order of the images', ['product', 'images...'], [], function (Input $in, Kernel $k) {
+                $id = self::product($k, $in->arg('product'))['id'];
+                $k->submit("/admin/products/$id/images/reorder", ['product_id' => $id, 'ids' => self::completeOrder($in->rest(), array_column($k->rows('SELECT id FROM product_images WHERE product_id = ? ORDER BY sort_order, id', [$id]), 'id'))]);
+                return 'Order saved.';
+            }, help: 'Images you leave out keep their order after the ones you list.'),
+            new Command('image:delete', 'Delete an image', ['image'], [], function (Input $in, Kernel $k) {
+                $image = $k->find('product_images', $in->arg('image'));
+                return $k->submit('/admin/products/' . $image['product_id'] . '/images', ['action' => 'delete', 'image_id' => $image['id']])->report();
+            }, 'Delete this image'),
+
+            new Command('category:list', 'List categories as a tree', [], [], function (Input $in, Kernel $k) {
+                $data = $k->get('/admin/categories');
+                return array_map(fn ($c) => ['id' => $c['id'], 'name' => str_repeat('  ', (int)($c['depth'] ?? 0)) . $c['name'], 'slug' => $c['slug'], 'parent_id' => $c['parent_id'], 'products' => $data['counts'][$c['id']] ?? 0], $data['flatTree']);
+            }),
+            new Command('category:show', 'Show a category with its translations', ['category'], [], function (Input $in, Kernel $k) {
+                $category = $k->find('categories', $in->arg('category'), ['slug']);
+                return $category + ['translations' => $k->rows('SELECT language, name, intro_text FROM category_translations WHERE category_id = ? ORDER BY language', [$category['id']])];
+            }),
+            new Command('category:create', 'Create a category', [], self::categoryOptions(), fn (Input $in, Kernel $k) => self::saveCategory($in, $k, null)),
+            new Command('category:update', 'Change a category - only what you pass', ['category'], self::categoryOptions(), fn (Input $in, Kernel $k) => self::saveCategory($in, $k, $k->find('categories', $in->arg('category'), ['slug'])), help: '<category> is an id or slug.'),
+            new Command('category:delete', 'Delete a category (subcategories move up one level)', ['category'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/categories', ['delete_id' => $k->find('categories', $in->arg('category'), ['slug'])['id']])->report(), 'Delete this category'),
+
+            new Command('stock:list', 'Stock of every product and variant, lowest first', [], ['low' => 'Only at or below the low stock limit'], function (Input $in, Kernel $k) {
+                $data = $k->get('/admin/inventory');
+                $rows = array_map(fn ($p) => ['product_id' => $p['id'], 'variant_id' => '', 'sku' => $p['sku'], 'name' => $p['name'], 'stock' => (int)$p['stock_quantity'], 'low_stock' => (int)$p['stock_threshold']], $data['products']);
+                foreach ($data['variants'] as $v) {
+                    $rows[] = ['product_id' => $v['product_id'], 'variant_id' => $v['id'], 'sku' => $v['sku'], 'name' => $v['product_name'] . ' (' . $v['combo_label'] . ')', 'stock' => (int)$v['stock_quantity'], 'low_stock' => (int)$v['stock_threshold']];
+                }
+                $rows = $in->get('low') ? array_filter($rows, fn ($r) => $r['stock'] <= $r['low_stock']) : $rows;
+                usort($rows, fn ($a, $b) => [$a['stock'], $a['name']] <=> [$b['stock'], $b['name']]);
+                return $rows;
+            }),
+            new Command('stock:adjust', 'Add or remove stock, with a log entry', ['product', 'change'], ['variant=' => 'Variant id or combination, e.g. "S,Red"', 'reason=restock|adjustment|return' => 'Reason (default: adjustment)'], self::adjustStock(...), help: 'Example: bin/shoprex stock:adjust TSHIRT-1 -- -3'),
+            new Command('stock:log', 'Latest stock movements', [], ['product=' => 'Only this product', 'limit=' => 'Number of entries (default: 50)'], function (Input $in, Kernel $k) {
+                $where = $in->has('product') ? 'WHERE il.product_id = ' . (int)self::product($k, $in->get('product'))['id'] : '';
+                return $k->rows("SELECT il.created_at, p.sku, p.name, il.product_variant_id AS variant_id, il.change_qty, il.reason, il.reference, il.is_test FROM inventory_log il JOIN products p ON p.id = il.product_id $where ORDER BY il.created_at DESC, il.id DESC LIMIT " . max(1, (int)$in->get('limit', 50)));
+            }),
+        ];
+    }
+
+    private static function optionHelp(): string
+    {
+        return <<<'TEXT'
+        Options and stock per combination:
+          --option "Size=S,M" --option "Colour=Red,Blue" --variant "S,Red=5" --variant "M,Blue=2"
+        Combinations you don't mention keep their stock (0 if new).
+        Translate them with the same number of values, in the same order:
+          product:update 5 --lang=de --name="T-Shirt" --option "Größe=S,M" --option "Farbe=Rot,Blau"
+        TEXT;
+    }
+
+    public static function product(Kernel $k, string $value): array
+    {
+        return $k->find('products', $value, ['sku', 'slug']);
+    }
+
+    /** Reduces rows to the interesting columns, in this order. */
+    public static function pick(array $rows, array $columns): array
+    {
+        return array_map(fn ($row) => array_merge(array_fill_keys($columns, null), array_intersect_key($row, array_flip($columns))), array_values($rows));
+    }
+
+    /** The ids to put first, followed by the remaining ones. @return int[] */
+    public static function completeOrder(array $first, array $existing): array
+    {
+        $first = array_map('intval', $first);
+        $existing = array_map('intval', $existing);
+        if (!$first || array_diff($first, $existing)) {
+            throw CliError::usage('Pass ids from this list: ' . implode(', ', $existing));
+        }
+        return array_values(array_unique([...$first, ...$existing]));
+    }
+
+    private static function listProducts(Input $in, Kernel $k): array
+    {
+        $products = $k->get('/admin/products', ['q' => (string)$in->get('search', '')])['products'];
+        if ($in->has('status')) {
+            $products = array_filter($products, fn ($p) => $p['status'] === $in->get('status'));
+        }
+        if ($in->get('low-stock')) {
+            $products = array_filter($products, fn ($p) => (int)$p['stock_quantity'] <= (int)$p['stock_threshold']);
+        }
+        return self::pick($products, ['id', 'sku', 'name', 'category_name', 'price', 'tax_rate_percent', 'stock_quantity', 'status']);
+    }
+
+    private static function showProduct(Kernel $k, int|string $id): array
+    {
+        $form = $k->get("/admin/products/$id/edit");
+        $options = [];
+        foreach ($form['options'] as $option) {
+            $options[] = ['name' => $option['name'], 'values' => implode(', ', array_map(fn ($v) => $v['value'] . ' [' . $v['id'] . ']' . ((float)$v['price_modifier'] ? sprintf(' %+.2f', $v['price_modifier']) : ''), $option['values']))];
+        }
+        $variants = [];
+        foreach ($form['variantStockByCombo'] as $combo => $stock) {
+            $variants[] = ['combination' => str_replace('||', ',', (string)$combo), 'stock' => $stock];
+        }
+        return $form['product'] + [
+            'options' => $options,
+            'variants' => $variants,
+            'translations' => array_values($form['productTranslations']),
+            'images' => $k->rows('SELECT id, image_path, description, is_primary FROM product_images WHERE product_id = ? ORDER BY sort_order', [$id]),
+        ];
+    }
+
+    private static function saveProduct(Input $in, Kernel $k, ?array $product): array
+    {
+        $default = $k->defaultLanguage();
+        $lang = $k->checkLanguage((string)$in->get('lang', $default));
+        if (!$product && $lang !== $default) {
+            throw CliError::usage("Create the product in the shop's default language ($default) first, then add translations with product:update --lang=$lang.");
+        }
+        foreach (self::NUMBERS as $option => $integer) {
+            if ($in->has($option)) {
+                Input::number((string)$in->get($option), "--$option", $integer);
+            }
+        }
+
+        // The form replaces everything, so start from what is there now.
+        $fields = $product ? self::productForm($k, (int)$product['id']) : [
+            'status' => 'draft', 'stock_quantity' => '0', 'stock_threshold' => '5', 'statutory_warranty_months' => '24',
+            'price_entry_mode' => 'net', 'discount_type' => 'none',
+        ];
+        $fields = $in->apply($fields, self::PRODUCT_FIELDS);
+        $translated = ['name' => 'name', 'short' => 'short_description', 'description' => 'description'];
+        if ($lang === $default) {
+            $fields = $in->apply($fields, $translated);
+        } else {
+            foreach ($translated as $option => $field) {
+                if ($in->has($option)) {
+                    $fields[$field . '_translations'][$lang] = $in->get($option);
+                }
+            }
+        }
+        if ($in->has('category')) {
+            $fields['category_id'] = $in->get('category') === '' ? '' : $k->find('categories', $in->get('category'), ['slug'])['id'];
+        }
+        if ($in->has('tax-rate')) {
+            $fields['tax_rate_id'] = $in->get('tax-rate') === '' ? '' : $k->find('tax_rates', $in->get('tax-rate'), ['name'])['id'];
+        } elseif (!$product) {
+            $fields['tax_rate_id'] = $k->rows('SELECT id FROM tax_rates WHERE is_default = 1 LIMIT 1')[0]['id'] ?? '';
+        }
+        if (!$in->has('discount-type') && $in->has('discount') && ($fields['discount_type'] ?? 'none') === 'none') {
+            throw CliError::usage('--discount needs --discount-type=percent or fixed.');
+        }
+        foreach (self::DATES as $option => $field) {
+            if ($in->has($option)) {
+                $fields[$field] = self::date((string)$in->get($option), "--$option");
+            }
+        }
+        $fields = self::applyOptions($in, $fields, $lang, $default);
+
+        $result = $k->submit($product ? "/admin/products/{$product['id']}/edit" : '/admin/products/create', $fields);
+        return $result->report(['id' => (int)($product['id'] ?? $k->lastId('products'))]);
+    }
+
+    /** Current state of a product as the fields its edit form would send. */
+    private static function productForm(Kernel $k, int $id): array
+    {
+        $form = $k->get("/admin/products/$id/edit");
+        $product = $form['product'];
+        $fields = array_map(fn ($v) => (string)$v, array_intersect_key($product, array_flip([
+            'name', 'sku', 'category_id', 'short_description', 'description', 'stock_quantity', 'stock_threshold', 'max_order_quantity',
+            'weight_kg', 'status', 'statutory_warranty_months', 'manufacturer_warranty_months', 'manufacturer_warranty_notes',
+            'price_entry_mode', 'tax_rate_id', 'discount_type', 'discount_value',
+        ])));
+        $fields['contains_battery'] = $product['contains_battery'] ? '1' : '';
+        $fields['is_hygiene_product'] = $product['is_hygiene_product'] ? '1' : '';
+        foreach (self::DATES as $field) {
+            $fields[$field] = $product[$field] ? str_replace(' ', 'T', substr($product[$field], 0, 16)) : '';
+        }
+        // The database holds the net price; the form takes what was typed in.
+        $rate = 0.0;
+        foreach ($form['taxRates'] as $taxRate) {
+            if ((int)$taxRate['id'] === (int)$product['tax_rate_id']) {
+                $rate = (float)$taxRate['rate'];
+            }
+        }
+        $fields['price_input'] = $product['price_entry_mode'] === 'gross' ? (string)round((float)$product['price'] * (1 + $rate / 100), 2) : $product['price'];
+
+        foreach ($form['productTranslations'] as $lang => $row) {
+            foreach (['name', 'short_description', 'description'] as $field) {
+                $fields[$field . '_translations'][$lang] = (string)$row[$field];
+            }
+        }
+        foreach (array_values($form['options']) as $i => $option) {
+            $fields['option_name'][$i] = $option['name'];
+            $fields['option_values'][$i] = implode(',', array_column($option['values'], 'value'));
+            foreach ($form['optionTranslationsForForm']['names'][$i] ?? [] as $lang => $name) {
+                $fields['option_name_translations'][$lang][$i] = $name;
+            }
+            $byId = [];
+            foreach ($k->rows('SELECT t.* FROM product_option_value_translations t JOIN product_option_values v ON v.id = t.product_option_value_id WHERE v.product_option_id = ?', [$option['id']]) as $row) {
+                $byId[$row['language']][$row['product_option_value_id']] = $row['value'];
+            }
+            foreach ($byId as $lang => $values) {
+                $fields['option_values_translations'][$lang][$i] = implode(',', array_map(fn ($v) => $values[$v['id']] ?? '', $option['values']));
+            }
+        }
+        foreach ($form['variantStockByCombo'] as $combo => $stock) {
+            $fields['variant_combo'][] = (string)$combo;
+            $fields['variant_stock'][] = $stock;
+        }
+        return $fields;
+    }
+
+    private static function applyOptions(Input $in, array $fields, string $lang, string $default): array
+    {
+        if ($in->get('clear-options')) {
+            unset($fields['option_name'], $fields['option_values'], $fields['option_name_translations'], $fields['option_values_translations'], $fields['variant_combo'], $fields['variant_stock']);
+        }
+        if ($in->has('option')) {
+            $options = [];
+            foreach ($in->get('option') as $option) {
+                [$name, $values] = array_pad(explode('=', $option, 2), 2, '');
+                $values = array_values(array_filter(array_map('trim', explode(',', $values)), fn ($v) => $v !== ''));
+                if (trim($name) === '' || !$values) {
+                    throw CliError::usage('--option must look like "Size=S,M,L".');
+                }
+                $options[] = [trim($name), $values];
+            }
+            if ($lang !== $default) {
+                foreach ($fields['option_name'] ?? [] as $i => $name) {
+                    if (count($options[$i][1] ?? []) !== count(explode(',', $fields['option_values'][$i])) || count($options) !== count($fields['option_name'])) {
+                        throw CliError::usage('Translate all options, with the same number of values: ' . implode(' / ', array_map(fn ($n, $v) => "$n=$v", $fields['option_name'], $fields['option_values'])));
+                    }
+                    $fields['option_name_translations'][$lang][$i] = $options[$i][0];
+                    $fields['option_values_translations'][$lang][$i] = implode(',', $options[$i][1]);
+                }
+                if (empty($fields['option_name'])) {
+                    throw CliError::usage("This product has no options yet - add them in $default first.");
+                }
+            } else {
+                if (count($options) > 2) {
+                    throw CliError::usage('A product can have at most two options.');
+                }
+                // Translations are matched by position, so they only survive if the list is unchanged.
+                foreach ($options as $i => [$name, $values]) {
+                    if (($fields['option_name'][$i] ?? null) !== $name || ($fields['option_values'][$i] ?? null) !== implode(',', $values)) {
+                        foreach (['option_name_translations', 'option_values_translations'] as $key) {
+                            foreach (array_keys($fields[$key] ?? []) as $code) {
+                                unset($fields[$key][$code][$i]);
+                            }
+                        }
+                    }
+                }
+                $fields['option_name'] = array_column($options, 0);
+                $fields['option_values'] = array_map(fn ($o) => implode(',', $o[1]), $options);
+            }
+        }
+        if (empty($fields['option_name'])) {
+            if ($in->has('variant')) {
+                throw CliError::usage('--variant needs a product with --option.');
+            }
+            return $fields;
+        }
+
+        $stock = array_combine($fields['variant_combo'] ?? [], $fields['variant_stock'] ?? []);
+        $combos = [[]];
+        foreach ($fields['option_values'] as $values) {
+            $next = [];
+            foreach ($combos as $combo) {
+                foreach (explode(',', $values) as $value) {
+                    $next[] = [...$combo, $value];
+                }
+            }
+            $combos = $next;
+        }
+        $combos = array_map(fn ($c) => implode('||', $c), $combos);
+        foreach ($in->get('variant', []) as $variant) {
+            $at = strrpos($variant, '=');
+            $combo = implode('||', array_map('trim', explode(',', substr($variant, 0, (int)$at))));
+            $quantity = $at === false ? '' : Input::number(substr($variant, $at + 1), "Stock of \"$variant\"", true);
+            if ($quantity === '' || !in_array($combo, $combos, true)) {
+                throw CliError::usage("--variant \"$variant\" must look like \"" . str_replace('||', ',', $combos[0]) . '=5". Combinations: ' . str_replace('||', ',', implode(' | ', $combos)));
+            }
+            $stock[$combo] = $quantity;
+        }
+        $fields['variant_combo'] = $combos;
+        $fields['variant_stock'] = array_map(fn ($c) => $stock[$c] ?? 0, $combos);
+        return $fields;
+    }
+
+    /** Any date PHP understands -> what a datetime-local form field sends. */
+    private static function date(string $value, string $what): string
+    {
+        if (trim($value) === '') {
+            return '';
+        }
+        $time = strtotime($value);
+        return $time ? date('Y-m-d\TH:i', $time) : throw CliError::usage("$what: \"$value\" is not a date like \"2027-01-31 08:00\".");
+    }
+
+    private static function adjustStock(Input $in, Kernel $k): array
+    {
+        $product = self::product($k, $in->arg('product'));
+        $change = (int)Input::number((string)$in->arg('change'), 'The change', true);
+        if ($change === 0) {
+            throw CliError::usage('The change must not be 0.');
+        }
+        $variants = $k->rows('SELECT pv.id, (SELECT GROUP_CONCAT(ov.value ORDER BY po.sort_order, po.id SEPARATOR ",") FROM product_variant_values vv JOIN product_option_values ov ON ov.id = vv.product_option_value_id JOIN product_options po ON po.id = ov.product_option_id WHERE vv.product_variant_id = pv.id) AS combination FROM product_variants pv WHERE pv.product_id = ? ORDER BY pv.sort_order', [$product['id']]);
+        $variantId = 0;
+        if ($variants) {
+            $wanted = preg_replace('/\s*,\s*/', ',', (string)$in->get('variant', ''));
+            foreach ($variants as $variant) {
+                if ($variant['combination'] === $wanted || (string)$variant['id'] === $wanted) {
+                    $variantId = (int)$variant['id'];
+                }
+            }
+            if (!$variantId) {
+                throw CliError::usage('This product has variants, pass --variant: ' . implode(' | ', array_map(fn ($v) => $v['combination'] . ' [' . $v['id'] . ']', $variants)));
+            }
+        } elseif ($in->has('variant')) {
+            throw CliError::usage('This product has no variants.');
+        }
+        $result = $k->submit('/admin/inventory/adjust', ['product_id' => $product['id'], 'variant_id' => $variantId, 'change_qty' => $change, 'reason' => $in->get('reason', 'adjustment')]);
+        $stock = $variantId ? $k->find('product_variants', (string)$variantId) : $k->find('products', (string)$product['id']);
+        return $result->report(['stock' => (int)$stock['stock_quantity']]);
+    }
+
+    private static function categoryOptions(): array
+    {
+        return [
+            'name=' => 'Name', 'description=' => 'Description', 'intro=' => 'Text above the products',
+            'parent=' => 'Parent category, id or slug ("" = top level)', 'lang=' => 'Language of name and intro (default: the shop\'s)',
+        ];
+    }
+
+    private static function saveCategory(Input $in, Kernel $k, ?array $category): array
+    {
+        $default = $k->defaultLanguage();
+        $lang = $k->checkLanguage((string)$in->get('lang', $default));
+        if (!$category && $lang !== $default) {
+            throw CliError::usage("Create the category in the shop's default language ($default) first.");
+        }
+        $fields = ['language' => $lang];
+        if ($category) {
+            $form = $k->get('/admin/categories', ['edit' => $category['id'], 'lang' => $lang]);
+            $fields += ['id' => $category['id'], 'name' => $form['nameForLang'], 'description' => (string)$category['description'], 'parent_id' => (string)$category['parent_id'], 'intro_text' => $form['introText']];
+        }
+        $fields = $in->apply($fields, ['name' => 'name', 'description' => 'description', 'intro' => 'intro_text']);
+        if ($in->has('parent')) {
+            $fields['parent_id'] = $in->get('parent') === '' ? '' : $k->find('categories', $in->get('parent'), ['slug'])['id'];
+        }
+        $result = $k->submit('/admin/categories', $fields);
+        return $result->report(['id' => (int)($category['id'] ?? $k->lastId('categories'))]);
+    }
+}

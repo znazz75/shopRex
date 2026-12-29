@@ -1,0 +1,504 @@
+<?php
+/**
+ * End-to-end test of the command line - and through it of the controllers
+ * and services behind the web pages.
+ *
+ *   SHOPREX_TEST_DB_USER=... SHOPREX_TEST_DB_PASS=... php tests/cli.php
+ *
+ * Copies the project to a temporary folder, installs it into a new
+ * database named shoprex_test_<random>, and removes both at the end. The
+ * shop you run this from is never touched, and emails are written to files
+ * instead of being sent. The database user must be allowed to create and
+ * drop databases with that prefix.
+ * Optional: SHOPREX_TEST_DB_HOST (127.0.0.1), SHOPREX_TEST_DB_PORT (3306).
+ */
+if (PHP_SAPI !== 'cli') {
+    exit;
+}
+
+$db = [
+    'host' => getenv('SHOPREX_TEST_DB_HOST') ?: '127.0.0.1', 'port' => getenv('SHOPREX_TEST_DB_PORT') ?: '3306',
+    'user' => getenv('SHOPREX_TEST_DB_USER') ?: '', 'pass' => getenv('SHOPREX_TEST_DB_PASS') ?: '', 'name' => 'shoprex_test_' . bin2hex(random_bytes(4)),
+];
+if ($db['user'] === '') {
+    fwrite(STDERR, "Set SHOPREX_TEST_DB_USER (and SHOPREX_TEST_DB_PASS).\n");
+    exit(2);
+}
+
+$source = dirname(__DIR__);
+$tmp = sys_get_temp_dir() . '/' . $db['name'];
+$shop = $tmp . '/shop';
+mkdir($shop, 0700, true);
+mkdir($tmp . '/mail');
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($source, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST) as $file) {
+    $path = substr($file->getPathname(), strlen($source) + 1);
+    // No configuration and no uploads of the shop we're started from
+    if (str_starts_with($path, '.git/') || $path === '.git' || $path === 'config/installed.php' || (str_starts_with($path, 'uploads/') && $file->isFile() && !str_starts_with($file->getFilename(), '.'))) {
+        continue;
+    }
+    $file->isDir() ? mkdir("$shop/$path") : copy($file->getPathname(), "$shop/$path");
+}
+file_put_contents("$tmp/sendmail", "#!/bin/sh\ncat > \"$tmp/mail/$(date +%s%N)-\$\$\"\n");
+chmod("$tmp/sendmail", 0755);
+
+$pdo = null;
+register_shutdown_function(function () use (&$pdo, $db, $tmp) {
+    $pdo?->exec("DROP DATABASE IF EXISTS `{$db['name']}`");
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tmp, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $file) {
+        $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
+    }
+    rmdir($tmp);
+});
+
+$passed = 0;
+$failed = [];
+$covered = [];
+
+/** Runs a command; returns [exit code, decoded JSON or text, error output]. */
+function run(array $args, string $stdin = '', bool $json = true, array $env = []): array
+{
+    global $shop, $tmp, $covered;
+    $covered[$args[0]] = true;
+    if ($json) {
+        // Right after the command: a later "--" ends the options
+        array_splice($args, 1, 0, ['--json']);
+    }
+    $process = proc_open([PHP_BINARY, '-d', "sendmail_path=$tmp/sendmail", '-d', 'error_log=' . $tmp . '/php.log', "$shop/bin/shoprex", ...$args], [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes, $tmp, $env + getenv());
+    fwrite($pipes[0], $stdin);
+    fclose($pipes[0]);
+    $out = (string)stream_get_contents($pipes[1]);
+    $err = (string)stream_get_contents($pipes[2]);
+    return [proc_close($process), $json ? json_decode($out, true) : $out, $err];
+}
+
+function check(string $what, bool $ok, mixed $detail = null): void
+{
+    global $passed, $failed;
+    if ($ok) {
+        $passed++;
+        return;
+    }
+    $failed[] = $what;
+    echo "FAILED: $what" . ($detail !== null ? "\n        " . json_encode($detail, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '') . "\n";
+}
+
+/** The command must succeed; returns its data. */
+function ok(string ...$args): mixed
+{
+    [$code, $data, $err] = run($args);
+    check(implode(' ', $args), $code === 0 && $err === '', [$code, $data, $err]);
+    return $data;
+}
+
+/** The command must fail with this in its message. */
+function fails(string $expected, string ...$args): void
+{
+    [$code, $data, $err] = run($args);
+    check(implode(' ', $args) . " -> \"$expected\"", $code !== 0 && str_contains((string)(json_decode($err, true)['error'] ?? ''), $expected), [$code, $err]);
+}
+
+function same(string $what, mixed $expected, mixed $actual): void
+{
+    check($what, $expected == $actual, ['expected' => $expected, 'actual' => $actual]);
+}
+
+/** Emails since the last call, decoded enough to search in. @return string[] */
+function mails(): array
+{
+    global $tmp;
+    $mails = [];
+    foreach (glob("$tmp/mail/*") as $file) {
+        [$head, $body] = explode("\n\n", str_replace("\r\n", "\n", (string)file_get_contents($file)), 2);
+        $mails[] = preg_replace_callback('/^Subject: (.+(?:\n[ \t].+)*)/m', fn ($m) => 'Subject: ' . mb_decode_mimeheader($m[1]), $head) . "\n\n" . $body;
+        unlink($file);
+    }
+    return $mails;
+}
+
+function row(string $sql): array
+{
+    global $pdo;
+    return $pdo->query($sql)->fetch(PDO::FETCH_ASSOC) ?: [];
+}
+
+// ------------------------------------------------------------------ setup
+fails('not installed yet', 'product:list');
+same('doctor reports a missing installation', 1, run(['doctor'])[0]);
+same('version works before installation', trim((string)file_get_contents("$source/VERSION")), ok('version')['shopRex'] ?? null);
+$install = ['install', '--db-host=' . $db['host'], '--db-port=' . $db['port'], '--db-name=' . $db['name'], '--db-user=' . $db['user'], '--url=http://localhost/shop', '--admin-user=boss', '--admin-email=boss@example.com', '--demo'];
+$secrets = ['SHOPREX_INSTALL_DB_PASS' => $db['pass'], 'SHOPREX_INSTALL_ADMIN_PASS' => 'first-password'];
+fails('--admin-pass', ...$install);
+$result = run($install, env: $secrets);
+check('install', $result[0] === 0, $result);
+if ($result[0] !== 0) {
+    exit(1);
+}
+$pdo = new PDO("mysql:host={$db['host']};port={$db['port']};dbname={$db['name']};charset=utf8mb4", $db['user'], $db['pass']);
+fails('already installed', ...$install);
+rename("$shop/config/installed.php", "$tmp/installed.php");
+[$code, , $err] = run($install, env: $secrets);
+check('install refuses a database that is already in use', $code === 1 && str_contains($err, 'already contains'), $err);
+rename("$tmp/installed.php", "$shop/config/installed.php");
+ok('doctor');
+check('help lists the commands', str_contains(run(['help'], json: false)[1], 'product:create'));
+fails('Did you mean: product:list', 'product:lst');
+fails('Unknown option --foo', 'product:list', '--foo');
+fails('Too many arguments', 'version', 'x');
+
+// --------------------------------------------------------------- settings
+ok('setting:set', 'default_language', 'de');
+same('messages follow the shop language', true, str_contains(json_encode(ok('setting:set', 'shop_name', "Müller's Laden"), JSON_UNESCAPED_UNICODE), 'gespeichert'));
+same('one setting leaves the others alone', 'Musterbank', ok('setting:get', 'bank_name'));
+same('switches stay on', '1', ok('setting:get', 'payment_method_paypal_enabled'));
+ok('setting:set', 'payment_method_paypal_enabled', '0');
+same('switch off', '0', ok('setting:get', 'payment_method_paypal_enabled'));
+ok('setting:set', 'stripe_secret_key', 'sk_test_example');
+ok('setting:set', 'withdrawal_period_days', '30');
+ok('setting:set', 'site_theme', 'ocean');
+same('secret survives other changes', 'sk_test_example', ok('setting:get', 'stripe_secret_key'));
+$list = array_column(ok('setting:list'), 'value', 'key');
+same('secrets are masked', '********', $list['stripe_secret_key']);
+same('secrets on request', 'sk_test_example', array_column(ok('setting:list', '--show-secrets'), 'value', 'key')['stripe_secret_key']);
+ok('setting:set', 'stripe_secret_key', '');
+same('secret removed', '', ok('setting:get', 'stripe_secret_key'));
+fails('must be one of', 'setting:set', 'site_theme', 'pink');
+fails('at least 4', 'setting:set', 'gdpr_inactivity_months', '1');
+fails('Unknown setting', 'setting:set', 'nonsense', '1');
+fails('must stay enabled', 'setting:set', 'enabled_languages', 'en');
+ok('setting:set', 'site_url', 'http://localhost/shop2');
+same('site_url saved', 'http://localhost/shop2', ok('setting:get', 'site_url'));
+ok('setting:set', 'site_url', 'http://localhost/shop');
+fails('http', 'setting:set', 'site_url', 'nonsense');
+
+$image = imagecreatetruecolor(300, 200);
+imagefill($image, 0, 0, imagecolorallocate($image, 200, 30, 30));
+imagepng($image, "$tmp/red.png");
+file_put_contents("$tmp/fake.png", 'no image');
+ok('setting:favicon', "$tmp/red.png");
+check('the original file is kept', is_file("$tmp/red.png"));
+check('favicon stored', is_file("$shop/uploads/branding/" . row("SELECT setting_value v FROM settings WHERE setting_key = 'favicon_path'")['v']));
+
+// --------------------------------------------- tax, shipping, numbering
+$tax = ok('tax:create', '--name=Test 20', '--rate=20')['id'];
+ok('tax:update', 'Test 20', '--rate=25');
+same('tax keeps its name', ['Test 20', '25.00'], array_values(row("SELECT name, rate FROM tax_rates WHERE id = $tax")));
+fails('must be the default', 'tax:update', (string)row('SELECT id FROM tax_rates WHERE is_default = 1')['id'], '--no-default');
+fails('number like', 'tax:create', '--name=X', '--rate=abc');
+same('one default rate', 1, count(array_filter(ok('tax:list'), fn ($r) => $r['is_default'])));
+$ship = ok('shipping:create', '--name=Express', '--tier=2=9.90', '--tier=10=14.90', '--free-from=500')['id'];
+ok('shipping:update', 'Express', '--extra-kg=5', '--extra-price=3', '--sort=7');
+$method = ok('shipping:show', (string)$ship);
+same('shipping tiers kept', ['2.00', '10.00'], array_map(fn ($t) => number_format((float)$t['up_to_weight_kg'], 2), $method['tiers']));
+same('shipping values', [500.0, 7, 1], [(float)$method['free_shipping_min_order_value'], (int)$method['sort_order'], (int)$method['is_active']]);
+check('shipping:list', count(ok('shipping:list')) >= 2);
+$old = ok('shipping:create', '--name=Old', '--tier=1=1', '--no-active')['id'];
+same('inactive method', '0', (string)row("SELECT is_active FROM shipping_methods WHERE id = $old")['is_active']);
+fails('--yes', 'shipping:delete', 'Old');
+ok('shipping:delete', 'Old', '--yes');
+fails('Nothing found', 'shipping:show', 'Old');
+ok('numbering:update', 'invoice', '--prefix=RE-', '--date-format=Y', '--padding=4', '--next=7', '--reset');
+$numbers = array_column(ok('numbering:list'), null, 'type');
+same('numbering changed', ['RE-', 7, 1], [$numbers['invoice']['prefix'], (int)$numbers['invoice']['next_value'], (int)$numbers['invoice']['reset_on_date_change']]);
+check('other number ranges unchanged', $numbers['customer']['prefix'] !== 'RE-');
+fails('must be one of', 'numbering:update', 'order', '--next=1');
+
+// ---------------------------------------------------- categories, products
+$category = ok('category:create', '--name=Gartenmöbel', '--intro=Schön draußen')['id'];
+ok('category:update', (string)$category, '--lang=en', '--name=Garden furniture');
+ok('category:update', (string)$category, '--description=Alles für den Garten');
+$shown = ok('category:show', (string)$category);
+same('category keeps name and intro', ['Gartenmöbel', 'Alles für den Garten'], [$shown['name'], $shown['description']]);
+same('category translation', 'Garden furniture', array_column($shown['translations'], 'name', 'language')['en']);
+same('intro kept', 'Schön draußen', array_column($shown['translations'], 'intro_text', 'language')['de']);
+$sub = ok('category:create', '--name=Stühle', "--parent=$category")['id'];
+fails('', 'category:update', (string)$category, "--parent=$sub");
+fails('is not enabled', 'category:update', (string)$category, '--lang=xx', '--name=X');
+check('category:list shows the tree', in_array('  Stühle', array_column(ok('category:list'), 'name'), true));
+
+$chair = ok('product:create', '--name=Klappstuhl', '--sku=STUHL-1', "--category=$sub", '--price=119', '--price-mode=gross', '--stock=10', '--weight=4.5', '--status=active', '--max-per-order=6', '--short=Kurz')['id'];
+$net = row("SELECT price FROM products WHERE id = $chair")['price'];
+same('gross price is stored without VAT', 100.0, (float)$net);
+ok('product:update', 'STUHL-1', '--lang=en', '--name=Folding chair');
+ok('product:update', 'STUHL-1', '--discount-type=percent', '--discount=10', '--discount-until=2099-12-31 23:59', '--battery');
+$shown = ok('product:show', 'STUHL-1');
+same('product keeps everything else', ['Klappstuhl', $net, 'gross', 10, 6, 'Kurz', 'active', $sub], [$shown['name'], $shown['price'], $shown['price_entry_mode'], (int)$shown['stock_quantity'], (int)$shown['max_order_quantity'], $shown['short_description'], $shown['status'], (int)$shown['category_id']]);
+same('new values', ['percent', '2099-12-31 23:59:00', 1], [$shown['discount_type'], $shown['discount_ends_at'], (int)$shown['contains_battery']]);
+same('product translation', 'Folding chair', $shown['translations'][0]['name'] ?? null);
+ok('product:update', 'STUHL-1', '--discount-type=none', '--max-per-order=');
+same('fields can be cleared', [null, null], array_values(row("SELECT max_order_quantity, discount_value FROM products WHERE id = $chair")));
+fails('number like', 'product:update', 'STUHL-1', '--price=billig');
+fails('must be one of', 'product:update', 'STUHL-1', '--status=aktiv');
+fails('is not a date', 'product:update', 'STUHL-1', '--available-from=irgendwann');
+fails('Nothing found', 'product:update', 'GIBTSNICHT', '--price=1');
+fails('SKU', 'product:create', '--name=Ohne Nummer', '--price=1');
+fails('--discount-type', 'product:update', 'STUHL-1', '--discount=5');
+
+$shirt = ok('product:create', '--name=Hemd', '--sku=HEMD', '--price=20', '--status=active', '--option=Größe=S,M', '--option=Farbe=Rot,Blau', '--variant=S,Rot=5', '--variant=M,Blau=2', '--weight=0.2')['id'];
+$stock = fn () => array_column(ok('product:show', 'HEMD')['variants'], 'stock', 'combination');
+same('variants', ['S,Rot' => 5, 'S,Blau' => 0, 'M,Rot' => 0, 'M,Blau' => 2], $stock());
+$pdo->exec("UPDATE product_option_values ov JOIN product_options po ON po.id = ov.product_option_id SET ov.price_modifier = 3.5 WHERE po.product_id = $shirt AND ov.value = 'M'");
+ok('product:update', 'HEMD', '--lang=en', '--name=Shirt', '--option=Size=S,M', '--option=Colour=Red,Blue');
+ok('product:update', 'HEMD', '--variant=S,Blau=4', '--price=25');
+same('one variant changed, the others kept', ['S,Rot' => 5, 'S,Blau' => 4, 'M,Rot' => 0, 'M,Blau' => 2], $stock());
+same('option translations survive', 'Red', row("SELECT t.value FROM product_option_value_translations t JOIN product_option_values v ON v.id = t.product_option_value_id JOIN product_options o ON o.id = v.product_option_id WHERE o.product_id = $shirt AND v.value = 'Rot'")['value'] ?? null);
+same('surcharge survives', '3.50', row("SELECT ov.price_modifier p FROM product_option_values ov JOIN product_options po ON po.id = ov.product_option_id WHERE po.product_id = $shirt AND ov.value = 'M'")['p']);
+ok('product:update', 'HEMD', '--option=Größe=S,M,L', '--option=Farbe=Rot,Blau', '--variant=L,Rot=1');
+same('a new value keeps the old stock', [5, 1, 0], [$stock()['S,Rot'], $stock()['L,Rot'], $stock()['L,Blau']]);
+fails('Combinations', 'product:update', 'HEMD', '--variant=XL,Rot=1');
+fails('same number of values', 'product:update', 'HEMD', '--lang=en', '--option=Size=S');
+same('low stock filter', true, in_array('HEMD', array_column(ok('stock:list', '--low'), 'sku'), true));
+
+ok('stock:adjust', 'STUHL-1', '5', '--reason=restock');
+same('stock added', 13, ok('stock:adjust', 'STUHL-1', '--', '-2')['stock']);
+same('variant stock', 7, ok('stock:adjust', 'HEMD', '2', '--variant=S,Rot')['stock']);
+fails('pass --variant', 'stock:adjust', 'HEMD', '2');
+fails('whole number', 'stock:adjust', 'STUHL-1', 'viel');
+same('stock log', [-2, 5], array_map('intval', array_column(ok('stock:log', '--product=STUHL-1'), 'change_qty')));
+
+$first = ok('image:add', 'STUHL-1', "$tmp/red.png", '--description=Vorne')['id'];
+$second = ok('image:add', 'STUHL-1', "$tmp/red.png", '--primary')['id'];
+$images = array_column(ok('image:list', 'STUHL-1'), null, 'id');
+same('main image', [0, 1], [(int)$images[$first]['is_primary'], (int)$images[$second]['is_primary']]);
+fails('', 'image:add', 'STUHL-1', "$tmp/fake.png");
+fails('Cannot read', 'image:add', 'STUHL-1', "$tmp/none.png");
+ok('image:crop', (string)$first, '--x=10', '--y=10', '--width=100', '--height=80', '--target-width=50', '--target-height=40');
+$crop = row("SELECT cropped_path p FROM product_images WHERE id = $first")['p'];
+same('crop size', [50, 40], array_slice((array)getimagesize("$shop/uploads/products/$crop"), 0, 2));
+ok('image:sort', 'STUHL-1', (string)$second);
+same('image order', [$second, $first], array_map('intval', array_column(ok('image:list', 'STUHL-1'), 'id')));
+fails('from this list', 'image:sort', 'STUHL-1', '99999');
+ok('image:update', (string)$first, '--description=Hinten');
+ok('image:delete', (string)$second, '--yes');
+check('image file deleted', !is_file("$shop/uploads/products/{$images[$second]['image_path']}"));
+
+// ------------------------------------------------------ content
+$page = ok('page:create', '--title=Über den Laden', '--content=-')['id'];
+[$code] = run(['page:update', (string)$page, '--content=-'], '<p>Text "mit" Sonderzeichen</p>');
+same('text from standard input', '<p>Text "mit" Sonderzeichen</p>', row("SELECT content FROM pages WHERE id = $page")['content']);
+file_put_contents("$tmp/page.html", '<p>Aus Datei</p>');
+ok('page:update', (string)$page, "--content=@$tmp/page.html");
+$slug = ok('page:show', (string)$page)['slug'];
+ok('page:create', '--lang=en', '--title=About', "--slug=$slug", '--content=x');
+same('page by slug and language', ['About', 'Über den Laden'], [ok('page:show', $slug, '--lang=en')['title'], ok('page:show', $slug)['title']]);
+fails('', 'page:delete', 'legal-notice', '--yes');
+check('page:list', count(ok('page:list', '--lang=de')) > 3);
+$item = ok('menu:create', '--label=Laden', "--link=page:$slug")['id'];
+ok('menu:update', (string)$item, '--lang=en', '--label=Shop');
+ok('menu:update', (string)$item, '--no-active');
+same('menu item', ['Laden', 'page', $slug, 0], [...array_values(row("SELECT label, link_type, link_value FROM menu_items WHERE id = $item")), (int)row("SELECT is_active FROM menu_items WHERE id = $item")['is_active']]);
+same('menu translation', 'Shop', row("SELECT label FROM menu_item_translations WHERE menu_item_id = $item AND language = 'en'")['label']);
+ok('menu:sort', (string)$item);
+same('menu order', $item, (int)ok('menu:list', '--location=main')[0]['id']);
+fails('no page', 'menu:create', '--label=X', '--link=page:nix');
+ok('menu:delete', (string)$item, '--yes');
+file_put_contents("$tmp/terms.txt", "Erste Zeile\nZweite Zeile äöü");
+$legal = ok('legal:save', 'agb', '--title=AGB', "--text=@$tmp/terms.txt")['id'];
+ok('legal:save', 'agb', '--title=Unsere AGB');
+$document = ok('legal:show', (string)$legal);
+same('legal document keeps its text', ['Unsere AGB', "Erste Zeile\nZweite Zeile äöü"], [$document['title'], $document['generated_text']]);
+$pdf = "$shop/uploads/legal_documents/" . $document['generated_pdf_path'];
+check('legal PDF', str_starts_with((string)file_get_contents($pdf), '%PDF-'));
+copy($pdf, "$tmp/own.pdf");
+ok('legal:save', 'agb', "--file=$tmp/own.pdf");
+same('uploaded document', 'uploaded', ok('legal:list')[0]['source_mode']);
+ok('legal:delete', (string)$legal, '--yes');
+
+$templates = ok('email:templates');
+same('every seeded template can be edited', [], array_diff($pdo->query('SELECT DISTINCT template_key FROM email_templates')->fetchAll(PDO::FETCH_COLUMN), array_column($templates, 'key')));
+$before = ok('email:template', 'order_status_update');
+ok('email:template-save', 'order_status_update', '--subject=Neues zu {{order_number}}');
+$after = ok('email:template', 'order_status_update');
+same('template keeps its text', ['Neues zu {{order_number}}', $before['body_html']], [$after['subject'], $after['body_html']]);
+fails('', 'email:template', 'nonsense');
+mails();
+ok('email:test', 'someone@example.com');
+same('test email', 1, count(mails()));
+fails('valid email', 'email:test', 'nobody');
+
+// ------------------------------------------------------ customers
+$customer = ok('customer:create', '--first-name=<b>Eva</b>', "--last-name=O'Neil", '--email=eva@example.com', '--password=customer-password')['id'];
+$mail = implode(mails());
+check('welcome email, name escaped', str_contains($mail, '&lt;b&gt;Eva') && !str_contains(explode("\n\n", $mail, 2)[1] ?? '', '<b>Eva</b>'), $mail);
+check('no HTML entities in the subject', (bool)preg_match("/^Subject: .*Müller's Laden.*<b>Eva<\/b>/m", $mail), $mail);
+fails('', 'customer:create', '--first-name=A', '--last-name=B', '--email=eva@example.com');
+$tester = ok('customer:create', '--test', '--first-name=Tim', '--last-name=Test', '--email=tim@example.com')['id'];
+ok('customer:update', 'eva@example.com', '--invoice');
+same('purchase on invoice', 1, (int)ok('customer:show', 'eva@example.com')['can_pay_on_invoice']);
+check('no password hash in the output', !array_key_exists('password_hash', ok('customer:show', (string)$customer)));
+ok('customer:reset-password', 'eva@example.com');
+check('reset link', str_contains(implode(mails()), 'http://localhost/shop/reset-password?token='));
+ok('customer:update', 'eva@example.com', '--status=blocked', '--no-invoice');
+fails('Not sent', 'customer:reset-password', 'eva@example.com');
+ok('customer:update', 'eva@example.com', '--status=active', '--invoice', '--password=another-password');
+check('password changed', password_verify('another-password', row("SELECT password_hash h FROM customers WHERE id = $customer")['h']));
+same('customer:list', 1, count(ok('customer:list', '--search=eva@')));
+
+// ------------------------------------------------------ orders
+$address = ["--ship-name=<a href='http://evil.example'>Eva</a>", '--address=Weg 1', '--postal-code=12345', '--city=Ort', '--country=Deutschland'];
+mails();
+$stockBefore = (int)row("SELECT stock_quantity s FROM products WHERE id = $chair")['s'];
+$order = ok('order:checkout', '--customer=eva@example.com', '--item=STUHL-1:2', '--item=HEMD:1:M,Blau', '--payment=bank_transfer', '--shipping-method=Express', ...$address);
+$mail = mails();
+same('order confirmation', 1, count($mail));
+check('no injected link', !str_contains($mail[0], "<a href='http://evil.example'>"));
+check('invoice attached', str_contains($mail[0], 'application/pdf'));
+same('total: 2 x 100 + 28.50, VAT, shipping', round(200 + 28.5 + 38 + round(28.5 * (float)row("SELECT COALESCE((SELECT rate FROM tax_rates WHERE id = p.tax_rate_id), 0) r FROM products p WHERE id = $shirt")['r'] / 100, 2) + 14.9, 2), (float)$order['total']);
+same('stock reduced', $stockBefore - 2, (int)row("SELECT stock_quantity s FROM products WHERE id = $chair")['s']);
+same('variant stock reduced', 1, $stock()['M,Blau']);
+$number = $order['order_number'];
+$shown = ok('order:show', $number);
+same('order items', 2, count($shown['items']));
+same('order language', 'de', $shown['language']);
+check('invoice number from the number range', str_starts_with($shown['invoice'], 'RE-' . date('Y')), $shown['invoice']);
+fails('Choose the options', 'order:checkout', '--email=x@example.com', '--item=HEMD:1', '--payment=bank_transfer', ...$address);
+fails('Lager', 'order:checkout', '--email=x@example.com', '--item=HEMD:3:M,Blau', '--payment=bank_transfer', '--shipping-method=Express', ...$address);
+fails('auf Lager', 'order:checkout', '--email=x@example.com', '--item=STUHL-1:500', '--payment=bank_transfer', '--shipping-method=Express', ...$address);
+fails('Pflichtfelder', 'order:checkout', '--email=x@example.com', '--item=STUHL-1', '--payment=paypal', '--shipping-method=Express', ...$address);
+fails('Lieferadresse', 'order:checkout', '--email=x@example.com', '--item=STUHL-1', '--payment=bank_transfer', '--shipping-method=Express');
+fails('Versandart', 'order:checkout', '--email=x@example.com', '--item=STUHL-1', '--payment=bank_transfer', ...$address);
+$guest = ok('order:checkout', '--email=guest@example.com', '--item=STUHL-1', '--payment=bank_transfer', '--shipping-method=Express', '--locale=en', ...$address);
+same('guest order in English', 'en', ok('order:show', $guest['order_number'])['language']);
+$test = ok('order:checkout', '--customer=tim@example.com', '--item=STUHL-1', '--payment=bank_transfer', '--shipping-method=Express', ...$address);
+same('test order costs no stock', $stockBefore - 3, (int)row("SELECT stock_quantity s FROM products WHERE id = $chair")['s']);
+same('test order', [$test['id']], array_map('intval', array_column(ok('order:list', '--type=test'), 'id')));
+
+$manual = ok('order:create', '--email=phone@example.com', '--item=STUHL-1:1', '--payment=invoice', '--paid', '--notes=Telefon', ...$address);
+same('manual order', ['paid', 'Telefon', 'phone@example.com'], [ok('order:show', (string)$manual['id'])['payment_status'], ok('order:show', (string)$manual['id'])['admin_notes'], ok('order:show', (string)$manual['id'])['customer_email']]);
+$itemId = (string)ok('order:show', (string)$manual['id'])['items'][0]['id'];
+ok('order:items', (string)$manual['id'], "--quantity=$itemId=3", '--add=HEMD:1:S,Rot');
+same('items edited', [3, 1], array_map('intval', array_column(ok('order:show', (string)$manual['id'])['items'], 'quantity')));
+ok('order:items', (string)$manual['id'], '--remove=' . ok('order:show', (string)$manual['id'])['items'][1]['id']);
+fails('has no item', 'order:items', (string)$manual['id'], '--remove=99999');
+$history = ok('order:show', (string)$manual['id'])['history'];
+same('history', 3, count($history));
+fails('--yes', 'order:cancel', (string)$manual['id']);
+ok('order:cancel', (string)$manual['id'], '--yes');
+same('cancelled, stock returned', ['cancelled', $stockBefore - 3], [ok('order:show', (string)$manual['id'])['status'], (int)row("SELECT stock_quantity s FROM products WHERE id = $chair")['s']]);
+
+mails();
+ok('order:remind', $number);
+$mail = implode(mails());
+check('reminder with a German date', str_contains($mail, date('d.m.Y')) && !str_contains($mail, date('Y-m-d')), $mail);
+ok('order:update', $number, '--status=shipped', '--payment-status=paid', '--notes=Paket 1', '--notify');
+$mail = implode(mails());
+check('status in German', str_contains($mail, 'Versendet') && !str_contains($mail, '>shipped<'), $mail);
+check('own subject used', str_contains($mail, "Subject: Neues zu $number"), $mail);
+ok('order:update', $number, '--notes=Paket 2');
+same('order keeps its status', ['shipped', 'paid', 'Paket 2'], array_values(row("SELECT status, payment_status, admin_notes FROM orders WHERE order_number = '$number'")));
+fails('', 'order:remind', $number);
+fails('Nothing to change', 'order:update', $number);
+same('order:list by status', [$number], array_column(ok('order:list', '--status=shipped'), 'order_number'));
+same('order:list by customer', [$number], array_column(ok('order:list', '--customer=eva@example.com'), 'order_number'));
+ok('invoice:save', $number, "--output=$tmp/invoice.pdf");
+check('invoice file', str_starts_with((string)file_get_contents("$tmp/invoice.pdf"), '%PDF-'));
+ok('invoice:send', $number);
+check('invoice sent again', str_contains(implode(mails()), 'application/pdf'));
+check('invoice:list', count(ok('invoice:list')) >= 2);
+$finance = ok('finance:show');
+same('revenue without test orders', (float)$order['total'], round((float)$finance['totalRevenue'] - array_sum(array_map(fn ($o) => $o['status'] === 'cancelled' && $o['payment_status'] === 'paid' ? (float)$o['total'] : 0, ok('order:list', '--type=real'))), 2));
+ok('finance:report', "--output=$tmp/report.pdf");
+check('annual report', str_starts_with((string)file_get_contents("$tmp/report.pdf"), '%PDF-'));
+
+// ------------------------------------- contact, withdrawal, warranty
+mails();
+$message = ok('contact:create', '--name=Gast', '--email=gast@example.com', '--message=Hallo')['id'];
+$mail = mails();
+same('two contact emails', 2, count($mail));
+same('the shop can reply to the customer', 1, count(array_filter($mail, fn ($m) => str_contains($m, 'Reply-To: gast@example.com'))));
+check('no English placeholder', !str_contains(implode($mail), 'no subject'));
+fails('', 'contact:create', '--name=Gast', '--email=kaputt', '--message=Hallo');
+ok('contact:update', (string)$message, '--status=replied', '--notes=Erledigt');
+same('contact message', ['replied', 'Erledigt'], [ok('contact:show', (string)$message)['status'], ok('contact:show', (string)$message)['admin_notes']]);
+same('contact:list', 1, count(ok('contact:list', '--status=replied')));
+$withdrawal = ok('withdrawal:create', $number)['id'];
+$mail = mails();
+same('withdrawal: shop can reply', 1, count(array_filter($mail, fn ($m) => str_contains($m, 'Reply-To: eva@example.com'))));
+fails('', 'withdrawal:create', $number);
+fails('guest order', 'withdrawal:create', $guest['order_number']);
+ok('withdrawal:update', (string)$withdrawal, '--status=approved', '--notes=In Ordnung', '--notify');
+check('withdrawal approved by email', str_contains(implode(mails()), 'genehmigt'));
+same('withdrawal', ['approved', 'In Ordnung', 2], [ok('withdrawal:show', (string)$withdrawal)['status'], ok('withdrawal:show', (string)$withdrawal)['admin_notes'], count(ok('withdrawal:show', (string)$withdrawal)['items'])]);
+same('withdrawal:list', 1, count(ok('withdrawal:list', '--status=approved')));
+$itemId = (string)ok('order:show', $number)['items'][0]['id'];
+$ticket = ok('rma:create', $number, $itemId, '--description=Bein ab', "--photo=$tmp/red.png", "--photo=$tmp/fake.png");
+same('only the real photo is stored', 1, $ticket['photos']);
+check('claim type in German', str_contains(implode(mails()), 'Gesetzliche Gewährleistung'));
+fails('', 'rma:create', $number, '99999', '--description=X');
+ok('rma:update', (string)$ticket['id'], '--status=awaiting_return', '--resolution=Bitte einsenden', '--notify');
+check('ticket status in German', str_contains(implode(mails()), 'Rücksendung erwartet'));
+same('ticket', ['awaiting_return', 'Bitte einsenden'], [ok('rma:show', (string)$ticket['id'])['status'], ok('rma:show', (string)$ticket['id'])['resolution_notes']]);
+same('rma:list', 1, count(ok('rma:list')));
+fails('', 'order:items', $number, "--remove=$itemId", '--add=STUHL-1');
+
+// --------------------------------------------- accounts, jobs, routes
+$manager = ok('admin:create', '--username=helfer', '--email=helfer@example.com', '--password=helper-password')['id'];
+ok('admin:update', 'helfer', '--status=disabled');
+same('admin', ['helfer', 'manager', 'disabled'], array_values(row("SELECT username, role, status FROM admin_users WHERE id = $manager")));
+run(['admin:update', 'boss', '--password=-'], "second-password\n");
+check('forgotten password', password_verify('second-password', row("SELECT password_hash h FROM admin_users WHERE username = 'boss'")['h']));
+fails('', 'admin:delete', 'boss', '--yes');
+ok('admin:delete', 'helfer', '--yes');
+same('admin:list', ['boss'], array_column(ok('admin:list'), 'username'));
+check('audit log names the command line', str_starts_with((string)(ok('audit:list')[0]['username'] ?? ''), 'cli'));
+$figures = ok('dashboard');
+same('dashboard', 1, $figures['testOrderCount']);
+same('reminders are off', false, ok('cron:reminders')['enabled']);
+ok('setting:set', 'payment_reminder_auto_send', '1');
+$pdo->exec("UPDATE orders SET created_at = NOW() - INTERVAL 20 DAY WHERE order_number = '{$guest['order_number']}'");
+mails();
+same('one reminder', 1, ok('cron:reminders')['sent']);
+check('reminder in English', str_contains(implode(mails()), 'Payment reminder'));
+$pdo->exec("UPDATE customers SET created_at = NOW() - INTERVAL 5 YEAR, last_login_at = NULL WHERE email = 'eva@example.com'");
+$pdo->exec("UPDATE orders SET created_at = NOW() - INTERVAL 4 YEAR WHERE customer_id = $customer");
+same('inactive customer warned', 1, ok('cron:gdpr')['warned']);
+check('customer:export', ok('customer:export', 'eva@example.com')['orders'][0]['order_number'] === $number);
+ok('customer:delete', 'tim@example.com', '--yes');
+ok('customer:delete', 'eva@example.com', '--yes');
+same('order kept without personal data', 'Deleted Customer', row("SELECT shipping_name n FROM orders WHERE order_number = '$number'")['n']);
+check('email log', count(ok('email:log')) > 5);
+same('no failed emails', [], ok('email:log', '--failed'));
+same('search through a route', ['HEMD'], array_column(ok('route:call', 'GET', '/search', '--data=q=Hemd')['products'] ?? [], 'sku'));
+fails('404', 'route:call', 'GET', '/nowhere');
+ok('route:call', 'POST', '/admin/categories', '--data=name=Direkt');
+check('category through a route', (bool)row("SELECT id FROM categories WHERE name = 'Direkt'"));
+ok('category:delete', 'direkt', '--yes');
+ok('category:delete', (string)$category, '--yes');
+ok('product:delete', 'STUHL-1', '--yes');
+fails('Nothing found', 'product:show', 'STUHL-1');
+ok('page:delete', $slug, '--yes');
+ok('tax:delete', 'Test 20', '--yes');
+
+// Every page must also still render as HTML, which the CLI itself skips
+$render = <<<'PHP'
+$_SERVER['REQUEST_URI'] = '/shop/'; $make = require $argv[1] . '/src/bootstrap.php';
+ShopRex\Core\Auth\AdminAuth::actAsCli();
+set_error_handler(function ($n, $m, $f, $l) { echo "$m in $f:$l\n"; });
+foreach (json_decode($argv[2], true) as $path) {
+    $admin = str_starts_with($path, '/admin');
+    $c = $make($admin); $r = new ShopRex\Core\Router($c);
+    (require $argv[1] . '/src/routes/' . ($admin ? 'admin' : 'web') . '.php')($r, $c);
+    $_SERVER['REQUEST_URI'] = '/shop' . $path; $_GET = []; parse_str((string)parse_url($path, PHP_URL_QUERY), $_GET);
+    $response = $r->dispatch(new ShopRex\Core\Request($c->make(ShopRex\Core\Session::class)));
+    if ($response->status() !== 200 || $response->body() === '' || preg_match('/<b>(Warning|Notice|Deprecated|Fatal error)<\/b>/', $response->body())) { echo $path . ' -> ' . $response->status() . "\n"; }
+}
+PHP;
+$pages = ['/', '/product/hemd', '/search?q=hemd', '/cart', '/login', '/register', '/contact', '/page/legal-notice', "/order/$number"];
+foreach (ok('route:list') as $route) {
+    if ($route['method'] === 'GET' && str_starts_with($route['path'], '/admin') && !str_contains($route['path'], '{') && !str_contains($route['path'], 'log')) {
+        $pages[] = $route['path'];
+    }
+}
+array_push($pages, '/admin/audit-log', "/admin/orders/{$order['id']}", "/admin/products/$shirt/edit", "/admin/products/$shirt/images", '/admin/email-templates?key=_header', '/admin/email-templates?key=payment_reminder', "/admin/withdrawals/$withdrawal", "/admin/rma-tickets/{$ticket['id']}", "/admin/contact-messages/$message");
+$html = shell_exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=1 -r ' . escapeshellarg($render) . ' -- ' . escapeshellarg($shop) . ' ' . escapeshellarg((string)json_encode($pages)) . ' 2>&1');
+check(count($pages) . ' pages render', trim((string)$html) === '', $html);
+
+preg_match_all('/^  ([a-z]+(?::[a-z-]+)?)  /m', run(['help'], json: false)[1], $commands);
+same('every command was used', [], array_values(array_diff($commands[1], array_keys($covered))));
+$keys = array_map(fn ($l) => array_keys(require "$source/includes/lang/$l.php"), ['en', 'de', 'fr']);
+same('languages have the same texts', [[], []], [array_merge(array_diff($keys[0], $keys[1]), array_diff($keys[1], $keys[0])), array_merge(array_diff($keys[0], $keys[2]), array_diff($keys[2], $keys[0]))]);
+same('VERSION matches config.php', 1, preg_match("/'SHOPREX_VERSION', '" . preg_quote(trim((string)file_get_contents("$source/VERSION")), '/') . "'/", (string)file_get_contents("$source/config/config.php")));
+$log = is_file("$tmp/php.log") ? (string)file_get_contents("$tmp/php.log") : '';
+same('no PHP errors logged', '', $log);
+
+echo "\n$passed checks passed, " . count($failed) . " failed.\n";
+exit($failed ? 1 : 0);

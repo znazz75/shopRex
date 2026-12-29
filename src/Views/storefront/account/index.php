@@ -36,7 +36,7 @@
         <tr>
           <td><?= e($order['order_number']) ?></td>
           <td><?= e(formatLocalDate($order['created_at'])) ?></td>
-          <td><span class="badge text-bg-secondary"><?= e(ucwords(str_replace('_', ' ', $order['status']))) ?></span></td>
+          <td><span class="badge text-bg-secondary"><?= e(codeLabel($order['status'])) ?></span></td>
           <td class="text-end"><?= formatPrice((float)$order['total']) ?></td>
           <td>
             <?php // Invoice download icon only shows up once an invoice PDF

@@ -15,7 +15,7 @@ management).
 
 ## Commands
 
-There is no build step, package manager, or automated test suite.
+There is no build step or package manager.
 
 - **Run locally**: `php -S localhost:8000` from the project root, or serve
   it under Apache (XAMPP/MAMP/etc. — required for `.htaccess` security
@@ -23,15 +23,22 @@ There is no build step, package manager, or automated test suite.
   needs those rules ported into the server block manually, they don't
   apply automatically).
 - **Lint a file after editing it**: `php -l path/to/file.php` — do this on
-  every PHP file you touch; it's the only automated check in this repo.
+  every PHP file you touch.
+- **Test**: `SHOPREX_TEST_DB_USER=... SHOPREX_TEST_DB_PASS=... php tests/cli.php`
+  (about 20 seconds). Installs a temporary copy with its own database, runs
+  every CLI command against the real controllers and renders the pages. It
+  fails if a command isn't covered or the language files differ, so extend it
+  with every change.
+- **Drive the shop without a browser**: `bin/shoprex` (`help` lists all
+  commands, `--json` for parsing, `route:call` for any page or form).
 - **Database**: either let `install.php` create/import it on first run
   (the normal path), or manually: `mysql -u root -p your_db < sql/schema.sql`
   (+ optionally `sql/seed_demo.sql` for sample categories/products), then
   set the `SHOPREX_DB_*`/`SHOPREX_SITE_URL` env vars or write
   `config/installed.php` by hand, and insert your own `admin_users` row.
 - **Verifying a change actually works** means clicking through it in a
-  browser end-to-end (storefront and/or `/admin`) — there's no test suite
-  to lean on instead.
+  browser end-to-end (storefront and/or `/admin`) — the test above does not
+  cover layout, JavaScript or the real PayPal/Stripe calls.
 
 ## Versioning (do this on every change)
 
@@ -60,6 +67,26 @@ is dispatched by `Core\Router` to a `Controllers\Storefront\*`/
 `/category/{slug}`, `/admin/orders/{id}`, ...) — no `.php`-suffixed paths
 or `?slug=`/`?category=<id>`-style query strings anywhere, including
 internally-generated links (nav, breadcrumbs, emails, PDFs, redirects).
+
+**The command line is a third entry point, not a second implementation.**
+`bin/shoprex` → `src/Cli/run.php` → `Cli\Application`, which holds the
+commands in `src/Cli/Commands/*`. A command calls `Cli\Kernel::get()`/
+`submit()`, which sends a request through the real Router and controllers.
+`Cli\DataRenderer` replaces the Renderer there and keeps a view's data
+instead of producing HTML; flash messages and `$errors` become the
+command's output or error. Rules when adding or changing things:
+- Put business rules in controllers/services, never in a command. A new
+  admin function needs a command as well, plus a test.
+- Forms replace the whole record. An update command therefore starts with all
+  current values and changes only the options that were given
+  (`Input::apply()`). **A new form field must be added there too, or the CLI
+  will clear it.**
+- Several controllers silently ignore unknown ids or values. Commands look
+  records up with `Kernel::find()` and use choice lists (`'status=a|b'`).
+- There are no permission checks: `AdminAuth::actAsCli()` signs in a virtual
+  Super Admin with `id => null`, so admin ids passed to services are `?int`.
+- Uploaded files are stored with `Support\Upload::move()`, never
+  `move_uploaded_file()` directly, which only works for real HTTP uploads.
 
 **`src/` layout**: `Core/` (Router, Route, Request, Response, Renderer,
 ThemeManager, Container, Model, Controller/AdminController, Csrf,
@@ -149,11 +176,11 @@ exception to "everything goes through `src/`": it still can't use the
 `src/` autoloader/Container, because its whole job (creating
 `config/installed.php` and the database those depend on) has to work
 *before* any of that machinery has anything to connect to — so it keeps
-its own small, self-contained copies of `e()`/the CSRF helpers/
-`redirect()`/`writeInstalledConfigFile()` rather than sharing code (see
-`writeInstalledConfigFile()`'s docblock in both `install.php` and
-`Controllers\Admin\SettingsAdminController` for why that one specifically
-has two independent copies). `includes/lang/*.php` is the only thing
+its own small copies of `e()`/the CSRF helpers/`redirect()`. The setup
+itself (requirements, schema import, `config/installed.php`, first admin)
+is `Services\Installer`, which depends on nothing but `config/config.php`;
+`install.php` requires that one file directly, `bin/shoprex install` and
+`SettingsAdminController` use it through the autoloader. `includes/lang/*.php` is the only thing
 still under `includes/` — plain language-string data files, not code, see
 the i18n paragraph below.
 
@@ -350,7 +377,7 @@ it runs before the `src/` autoloader can be used — both read/write the
 same `$_SESSION['csrf_token']` key), prepared statements throughout, bcrypt
 password hashing, session-fixation defenses on login (`Session::regenerate()`
 + `Csrf::rotate()`), and `.htaccess` hardening (CSP + security headers,
-blocked direct access to `config/`/`includes/`/`sql/`/`src/`, blocked PHP
+blocked direct access to `config/`/`includes/`/`sql/`/`src/`/`bin/`/`tests/`, blocked PHP
 execution under `uploads/`, front-controller rewrite) are already in
 place — see README.md's "Security" section for specifics.
 `docs/SECURITY_AUDIT.md` has the full audit and what it fixed; treat that

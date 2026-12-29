@@ -29,7 +29,7 @@ namespace ShopRex\Core;
  * every controller's render() call work without controllers needing to know
  * anything about themes, layout files, or PHP's output-buffering functions.
  */
-final class Renderer
+class Renderer
 {
     public function __construct(
         // Base folder that plain (non-themeable) view files and partials

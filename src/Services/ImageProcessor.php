@@ -142,12 +142,6 @@ final class ImageProcessor
             default => imagejpeg($dest, $destPath, 90),
         };
 
-        // GD image resources are not garbage-collected automatically the
-        // way plain PHP variables are - free the memory explicitly now that
-        // both images have served their purpose.
-        imagedestroy($source);
-        imagedestroy($dest);
-
         if (!$saved) {
             throw new \RuntimeException('Could not write cropped image to disk.');
         }

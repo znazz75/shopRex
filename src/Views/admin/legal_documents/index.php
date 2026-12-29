@@ -34,7 +34,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/legal-documents';
           <td><?= e($d['type']) ?></td>
           <td><?= e(strtoupper($d['language'])) ?></td>
           <td><?= e($d['title']) ?></td>
-          <td><span class="badge badge-<?= $d['source_mode'] === 'uploaded' ? 'processing' : 'completed' ?>"><?= e(ucfirst($d['source_mode'])) ?></span></td>
+          <td><span class="badge badge-<?= $d['source_mode'] === 'uploaded' ? 'processing' : 'completed' ?>"><?= e(codeLabel($d['source_mode'])) ?></span></td>
           <td><?= e(formatLocalDate($d['updated_at'])) ?></td>
           <td>
             <a class="btn btn-sm btn-secondary" href="<?= e($base) ?>?type=<?= urlencode($d['type']) ?>&amp;lang=<?= e($d['language']) ?>"><?= e(__('common.edit')) ?></a>

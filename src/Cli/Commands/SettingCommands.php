@@ -1,0 +1,197 @@
+<?php
+
+namespace ShopRex\Cli\Commands;
+
+use ShopRex\Cli\CliError;
+use ShopRex\Cli\Command;
+use ShopRex\Cli\Input;
+use ShopRex\Cli\Kernel;
+use ShopRex\Services\I18n;
+use ShopRex\Services\PerPageResolver;
+use ShopRex\Services\SettingsRepository;
+
+/** Shop settings, tax rates, shipping methods and number ranges. */
+final class SettingCommands
+{
+    private const SECRET = ['paypal_client_secret', 'stripe_secret_key'];
+    private const SWITCHES = ['vat_enabled', 'payment_method_paypal_enabled', 'payment_method_credit_card_enabled', 'payment_method_bank_transfer_enabled', 'payment_reminder_auto_send'];
+    /** Smallest value the shop works with - see SettingsAdminController::save() for the first two. */
+    private const NUMBERS = ['gdpr_inactivity_months' => 4, 'payment_reminder_days' => 1, 'withdrawal_period_days' => 0, 'assumed_delivery_days_after_shipment' => 0];
+
+    /** @return Command[] */
+    public static function all(): array
+    {
+        $shipping = [
+            'name=' => 'Name', 'tier=*' => 'Price up to a weight in kg: "5=4.90" (replaces all tiers)', 'active' => 'Offered at checkout (--no-active hides it)', 'sort=' => 'Position',
+            'free-from=' => 'Free from this order value ("" = never)', 'free-quantity=' => 'Free from this number of items ("" = never)',
+            'extra-kg=' => 'Above the last tier: per this many kg ...', 'extra-price=' => '... add this price',
+        ];
+        $tax = ['name=' => 'Name', 'rate=' => 'Per cent', 'default' => 'Use for new products'];
+        return [
+            new Command('setting:list', 'List all settings', [], ['show-secrets' => 'Also print the PayPal/Stripe secrets'], function (Input $in, Kernel $k) {
+                $rows = [['key' => 'site_url', 'value' => SITE_URL]];
+                foreach (self::current($k) as $key => $value) {
+                    $rows[] = ['key' => $key, 'value' => in_array($key, self::SECRET, true) && $value !== '' && !$in->get('show-secrets') ? '********' : $value];
+                }
+                return $rows;
+            }),
+            new Command('setting:get', 'Print one setting', ['key'], [], fn (Input $in, Kernel $k) => $in->arg('key') === 'site_url' ? SITE_URL : (self::current($k)[$in->arg('key')] ?? throw new CliError('Unknown setting. See: bin/shoprex setting:list'))),
+            new Command('setting:set', 'Change one setting', ['key', 'value'], [], self::set(...), help: "Keys: bin/shoprex setting:list. Use - as the value to read it from standard input.\nLanguages: setting:set enabled_languages de,en"),
+            new Command('setting:favicon', 'Set the icon of the shop (.ico or .png)', ['file'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/settings/favicon', [], ['favicon' => Kernel::file($in->arg('file'))])->report()),
+
+            new Command('tax:list', 'List tax rates', [], [], fn (Input $in, Kernel $k) => $k->get('/admin/tax-rates')['rates']),
+            new Command('tax:create', 'Create a tax rate', [], $tax, fn (Input $in, Kernel $k) => self::saveTax($in, $k, null)),
+            new Command('tax:update', 'Change a tax rate - only what you pass', ['rate'], $tax, fn (Input $in, Kernel $k) => self::saveTax($in, $k, $k->find('tax_rates', $in->arg('rate'), ['name'])), help: '<rate> is an id or name.'),
+            new Command('tax:delete', 'Delete a tax rate', ['rate'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/tax-rates', ['delete_id' => $k->find('tax_rates', $in->arg('rate'), ['name'])['id']])->report(), 'Delete this tax rate'),
+
+            new Command('shipping:list', 'List shipping methods', [], [], fn (Input $in, Kernel $k) => $k->get('/admin/shipping')['methods']),
+            new Command('shipping:show', 'Show a shipping method with its weight tiers', ['method'], [], function (Input $in, Kernel $k) {
+                $method = $k->find('shipping_methods', $in->arg('method'), ['name']);
+                return $method + ['tiers' => self::tiers($k, $method['id'])];
+            }),
+            new Command('shipping:create', 'Create a shipping method', [], $shipping, fn (Input $in, Kernel $k) => self::saveShipping($in, $k, null)),
+            new Command('shipping:update', 'Change a shipping method - only what you pass', ['method'], $shipping, fn (Input $in, Kernel $k) => self::saveShipping($in, $k, $k->find('shipping_methods', $in->arg('method'), ['name'])), help: '<method> is an id or name.'),
+            new Command('shipping:delete', 'Delete a shipping method', ['method'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/shipping', ['delete_id' => $k->find('shipping_methods', $in->arg('method'), ['name'])['id']])->report(), 'Delete this shipping method'),
+
+            new Command('numbering:list', 'List number ranges (customers, invoices, ...)', [], [], fn (Input $in, Kernel $k) => array_values($k->get('/admin/numbering')['sequences'])),
+            new Command('numbering:update', 'Change a number range - only what you pass', ['type'], ['prefix=' => 'Text before the number', 'suffix=' => 'Text after it', 'date-format=' => 'Date part, PHP format, e.g. Y or Ym ("" = none)', 'padding=' => 'Minimum number of digits', 'start=' => 'First number', 'increment=' => 'Step', 'next=' => 'Next number', 'reset' => 'Start again when the date part changes'], self::saveNumbering(...), help: '<type> as shown by numbering:list.'),
+        ];
+    }
+
+    /** @return array<string, string> */
+    private static function current(Kernel $k): array
+    {
+        return array_map(fn ($v) => (string)$v, array_column($k->rows('SELECT setting_key, setting_value FROM settings ORDER BY setting_key'), 'setting_value', 'setting_key'))
+            // Settings that only get a row once they are saved for the first time
+            + ['enabled_languages' => implode(',', array_keys(I18n::enabledLanguages())), 'site_theme_package' => 'default', 'paypal_mode' => 'sandbox']
+            + array_fill_keys(['paypal_client_id', 'stripe_publishable_key', ...self::SECRET], '');
+    }
+
+    private static function set(Input $in, Kernel $k): array
+    {
+        $key = (string)$in->arg('key');
+        $value = (string)$in->arg('value');
+        $value = $value === '-' ? rtrim((string)stream_get_contents(STDIN), "\r\n") : trim($value);
+        if ($key === 'site_url') {
+            return $k->submit('/admin/settings/site-url', ['site_url' => $value])->report();
+        }
+        $current = self::current($k);
+        if (!isset($current[$key])) {
+            throw new CliError("Unknown setting \"$key\". See: bin/shoprex setting:list");
+        }
+        if ($key === 'favicon_path') {
+            throw CliError::usage('Use setting:favicon <file>.');
+        }
+
+        // The settings form quietly replaces a value it doesn't know by a default. Say so instead.
+        $form = $k->get('/admin/settings');
+        $languages = array_keys($form['allAvailableLangsForForm']);
+        $choices = [
+            'site_theme' => array_keys($form['colorThemes']), 'site_theme_package' => array_keys($form['availableThemePackages']),
+            'items_per_page_default' => PerPageResolver::OPTIONS, 'paypal_mode' => ['sandbox', 'live'],
+            'default_language' => explode(',', $current['enabled_languages']), ...array_fill_keys(self::SWITCHES, ['0', '1']),
+        ][$key] ?? null;
+        if ($key === 'enabled_languages') {
+            $codes = array_values(array_unique(array_filter(array_map('trim', explode(',', $value)))));
+            if (!$codes || array_diff($codes, $languages)) {
+                throw CliError::usage('Languages, separated by commas: ' . implode(', ', $languages));
+            }
+            if (!in_array($current['default_language'], $codes, true)) {
+                throw CliError::usage("The default language ({$current['default_language']}) must stay enabled - change default_language first.");
+            }
+            $value = implode(',', $codes);
+        } elseif ($choices !== null && !in_array($value, $choices, true)) {
+            throw CliError::usage("$key must be one of: " . implode(', ', $choices));
+        } elseif (isset(self::NUMBERS[$key]) && (!ctype_digit($value) || (int)$value < self::NUMBERS[$key])) {
+            throw CliError::usage("$key must be a whole number, at least " . self::NUMBERS[$key] . '.');
+        } elseif ($key === 'shop_email' && !filter_var($value, FILTER_VALIDATE_EMAIL)) {
+            throw CliError::usage('shop_email must be an email address.');
+        }
+
+        // Not on the settings page at all, or an empty secret (which the form takes as "keep the old one").
+        if (in_array($key, ['withdrawal_period_days', 'assumed_delivery_days_after_shipment', 'flat_shipping_cost', 'free_shipping_threshold'], true) || (in_array($key, self::SECRET, true) && $value === '')) {
+            $k->container()->make(SettingsRepository::class)->upsert($key, $value);
+            return ['messages' => ['Saved.']];
+        }
+        $fields = [$key => $value] + array_diff_key($current, array_flip(self::SECRET));
+        $fields['enabled_languages'] = explode(',', $fields['enabled_languages']);
+        foreach (self::SWITCHES as $switch) {
+            $fields[$switch] = $fields[$switch] === '1' ? '1' : '';
+        }
+        return $k->submit('/admin/settings', $fields)->report();
+    }
+
+    private static function saveTax(Input $in, Kernel $k, ?array $rate): array
+    {
+        if ($in->has('rate')) {
+            Input::number((string)$in->get('rate'), '--rate');
+        }
+        if ($rate && $rate['is_default'] && $in->get('default') === false) {
+            throw CliError::usage('One rate must be the default - make another one the default instead.');
+        }
+        $fields = $rate ? ['id' => $rate['id'], 'name' => $rate['name'], 'rate' => $rate['rate'], 'is_default' => $rate['is_default'] ? '1' : ''] : [];
+        $result = $k->submit('/admin/tax-rates', $in->apply($fields, ['name' => 'name', 'rate' => 'rate', 'default' => 'is_default']));
+        return $result->report(['id' => (int)($rate['id'] ?? $k->lastId('tax_rates'))]);
+    }
+
+    private static function tiers(Kernel $k, int|string $id): array
+    {
+        return $k->rows('SELECT up_to_weight_kg, price FROM shipping_weight_tiers WHERE shipping_method_id = ? ORDER BY up_to_weight_kg', [$id]);
+    }
+
+    private static function saveShipping(Input $in, Kernel $k, ?array $method): array
+    {
+        foreach (['sort', 'free-from', 'free-quantity', 'extra-kg', 'extra-price'] as $option) {
+            if ($in->has($option)) {
+                Input::number((string)$in->get($option), "--$option", in_array($option, ['sort', 'free-quantity'], true));
+            }
+        }
+        $map = ['free-from' => 'free_shipping_min_order_value', 'free-quantity' => 'free_shipping_min_quantity', 'extra-kg' => 'extra_weight_step_kg', 'extra-price' => 'extra_weight_step_price'];
+        $fields = ['is_active' => '1'];
+        if ($method) {
+            $fields = ['id' => $method['id'], 'name' => $method['name'], 'is_active' => $method['is_active'] ? '1' : '', 'sort_order' => $method['sort_order']];
+            foreach ($map as $field) {
+                $fields[$field] = (string)$method[$field];
+            }
+            $tiers = self::tiers($k, $method['id']);
+            $fields += ['tier_up_to' => array_column($tiers, 'up_to_weight_kg'), 'tier_price' => array_column($tiers, 'price')];
+        }
+        $fields = $in->apply($fields, $map + ['name' => 'name', 'active' => 'is_active', 'sort' => 'sort_order']);
+        if ($in->has('tier')) {
+            $fields['tier_up_to'] = $fields['tier_price'] = [];
+            foreach ($in->get('tier') as $tier) {
+                [$weight, $price] = array_pad(explode('=', $tier, 2), 2, '');
+                if (trim($weight) === '' || trim($price) === '') {
+                    throw CliError::usage('--tier must look like "5=4.90" (up to 5 kg for 4.90).');
+                }
+                $fields['tier_up_to'][] = Input::number($weight, 'Weight in --tier');
+                $fields['tier_price'][] = Input::number($price, 'Price in --tier');
+            }
+        }
+        $result = $k->submit('/admin/shipping', $fields);
+        return $result->report(['id' => (int)($method['id'] ?? $k->lastId('shipping_methods'))]);
+    }
+
+    private static function saveNumbering(Input $in, Kernel $k): array
+    {
+        $sequences = $k->get('/admin/numbering')['sequences'];
+        $type = (string)$in->arg('type');
+        if (!isset($sequences[$type])) {
+            throw CliError::usage('<type> must be one of: ' . implode(', ', array_keys($sequences)));
+        }
+        $map = ['prefix' => 'prefix', 'suffix' => 'suffix', 'date-format' => 'date_format', 'padding' => 'padding', 'start' => 'start_value', 'increment' => 'increment', 'next' => 'next_value', 'reset' => 'reset_on_date_change'];
+        foreach (['padding', 'start', 'increment', 'next'] as $option) {
+            if ($in->has($option) && Input::number((string)$in->get($option), "--$option", true) === '') {
+                throw CliError::usage("--$option needs a number.");
+            }
+        }
+        $sequences[$type] = $in->apply($sequences[$type], $map);
+        $fields = [];
+        foreach ($sequences as $name => $row) {
+            foreach ($map as $field) {
+                $fields[$field][$name] = $row[$field];
+            }
+        }
+        return $k->submit('/admin/numbering', $fields)->report();
+    }
+}

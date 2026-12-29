@@ -57,7 +57,7 @@
         <?php if ($c['test_order_count']): ?><br><small style="color:var(--color-muted);"><?= (int)$c['test_order_count'] ?> <?= e(__('admin.customers.test_lowercase')) ?></small><?php endif; ?>
       </td>
       <td><?= formatPrice((float)$c['lifetime_value']) ?></td>
-      <td><span class="badge badge-<?= $c['status'] === 'active' ? 'completed' : 'cancelled' ?>"><?= e($c['status']) ?></span></td>
+      <td><span class="badge badge-<?= $c['status'] === 'active' ? 'completed' : 'cancelled' ?>"><?= e(codeLabel($c['status'])) ?></span></td>
       <td><?= e(formatLocalDate($c['created_at'])) ?></td>
       <td><a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/customers/<?= (int)$c['id'] ?>"><?= e(__('admin.customers.view')) ?></a></td>
     </tr>

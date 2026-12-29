@@ -89,7 +89,7 @@ if (!defined('DB_PASS')) define('DB_PASS', getenv('SHOPREX_DB_PASS') ?: '');
 // "Versioning" section for the project's release/bump convention. Kept as
 // a literal string (not computed from the file) so it's available even in
 // contexts that would rather not touch the filesystem on every request.
-define('SHOPREX_VERSION', '3.11');
+define('SHOPREX_VERSION', '3.12');
 define('SITE_NAME', 'shopRex');
 if (!defined('SITE_URL')) define('SITE_URL', getenv('SHOPREX_SITE_URL') ?: detectSiteUrl());
 if (!defined('ADMIN_EMAIL')) define('ADMIN_EMAIL', getenv('SHOPREX_ADMIN_EMAIL') ?: 'admin@example.com');
@@ -179,7 +179,11 @@ date_default_timezone_set('Europe/Berlin');
 //     the PayPal/Stripe redirect-back flow (/checkout/capture) needs
 //   Secure - only sent over HTTPS, auto-detected so local HTTP dev still works
 // ---------------------------------------------------------------
-if (session_status() === PHP_SESSION_NONE) {
+// The command line (bin/shoprex, admin/cron/*) has no visitor and no cookie:
+// $_SESSION is just an array there, without leaving session files behind.
+if (PHP_SAPI === 'cli') {
+    $_SESSION = [];
+} elseif (session_status() === PHP_SESSION_NONE) {
     session_set_cookie_params([
         'lifetime' => 0,
         'path'     => '/',

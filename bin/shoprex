@@ -1,0 +1,17 @@
+#!/usr/bin/env php
+<?php
+/**
+ * shopRex command line - every storefront/back-office function without a
+ * browser: `php bin/shoprex help`. See README.md's "Command line" section.
+ *
+ * There is deliberately no login: whoever can run this file can already
+ * read config/installed.php and change the database and the code. The
+ * other side of that is that it must never be reachable over the web -
+ * hence the SAPI check here and bin/.htaccess.
+ */
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit('This script can only be run from the command line.');
+}
+
+require __DIR__ . '/../src/Cli/run.php';

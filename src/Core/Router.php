@@ -64,6 +64,12 @@ final class Router
         return $route;
     }
 
+    /** Every registered route - for listings such as `bin/shoprex route:list`. @return Route[] */
+    public function routes(): array
+    {
+        return $this->routes;
+    }
+
     /**
      * Finds the route matching the current request and runs it, returning
      * the Response it produces. This is called exactly once per request,

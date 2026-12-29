@@ -88,8 +88,8 @@ $base = rtrim(SITE_URL, '/') . '/admin/customers/' . $id;
           <a href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>"><?= e($order['order_number']) ?></a>
           <?php if ($order['is_test_order']): ?> <span class="badge badge-pending"><?= e(__('admin.dashboard.test_badge')) ?></span><?php endif; ?>
         </td>
-        <td><span class="badge badge-<?= e($order['status']) ?>"><?= e($order['status']) ?></span></td>
-        <td><span class="badge badge-<?= e($order['payment_status']) ?>"><?= e($order['payment_status']) ?></span></td>
+        <td><span class="badge badge-<?= e($order['status']) ?>"><?= e(codeLabel($order['status'])) ?></span></td>
+        <td><span class="badge badge-<?= e($order['payment_status']) ?>"><?= e(codeLabel($order['payment_status'])) ?></span></td>
         <td><?= formatPrice((float)$order['total']) ?></td>
         <td><?= e(formatLocalDate($order['created_at'], true)) ?></td>
       </tr>

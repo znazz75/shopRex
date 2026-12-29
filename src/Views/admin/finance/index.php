@@ -49,7 +49,7 @@
       <tr>
         <td><a href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$o['id'] ?>"><?= e($o['order_number']) ?></a></td>
         <td><?= e(formatLocalDate($o['created_at'])) ?></td>
-        <td><?= e(ucwords(str_replace('_', ' ', $o['payment_method']))) ?></td>
+        <td><?= e(codeLabel($o['payment_method'])) ?></td>
         <td><?= formatPrice((float)$o['total']) ?></td>
         <td><?= !empty($o['payment_reminder_sent_at']) ? e(formatLocalDate($o['payment_reminder_sent_at'])) : '-' ?></td>
       </tr>
@@ -100,7 +100,7 @@
     <tbody>
     <?php /* payment_method is a raw internal code like "bank_transfer" or "credit_card" - ucwords(str_replace(...)) turns it into a human-friendly "Bank Transfer" for display only, the underlying value is untouched. */ ?>
     <?php foreach ($paymentMethodBreakdown as $m): ?>
-      <tr><td><?= e(ucwords(str_replace('_', ' ', $m['payment_method']))) ?></td><td><?= (int)$m['cnt'] ?></td><td><?= formatPrice((float)$m['revenue']) ?></td></tr>
+      <tr><td><?= e(codeLabel($m['payment_method'])) ?></td><td><?= (int)$m['cnt'] ?></td><td><?= formatPrice((float)$m['revenue']) ?></td></tr>
     <?php endforeach; ?>
     <?php if (empty($paymentMethodBreakdown)): ?><tr><td colspan="3"><?= e(__('admin.finance.no_paid_orders')) ?></td></tr><?php endif; ?>
     </tbody>
@@ -117,7 +117,7 @@
         <td><?= e(formatLocalDate($t['created_at'], true)) ?></td>
         <?php /* Only render a link when the transaction is actually tied to an order (order_number present) - some ledger entries may not be, hence the fallback dash. */ ?>
         <td><?= $t['order_number'] ? '<a href="' . rtrim(SITE_URL, '/') . '/admin/orders/' . (int)$t['order_id'] . '">' . e($t['order_number']) . '</a>' : '-' ?></td>
-        <td><?= e(ucfirst($t['type'])) ?></td>
+        <td><?= e(codeLabel($t['type'])) ?></td>
         <?php /* Color-codes the amount: negative (refunds/deductions) in the error color, positive (payments) in the success color - a quick visual cue on top of the sign itself. */ ?>
         <td style="color: <?= $t['amount'] < 0 ? 'var(--color-error)' : 'var(--color-success)' ?>;"><?= formatPrice((float)$t['amount']) ?></td>
         <td><?= e($t['note']) ?></td>

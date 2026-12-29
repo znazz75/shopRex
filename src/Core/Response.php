@@ -71,6 +71,17 @@ final class Response
         return $this;
     }
 
+    /** The response body - read by the command line (src/Cli), e.g. to save a PDF. */
+    public function body(): string
+    {
+        return $this->body;
+    }
+
+    public function header(string $name): ?string
+    {
+        return $this->headers[$name] ?? null;
+    }
+
     public function status(): int
     {
         return $this->status;

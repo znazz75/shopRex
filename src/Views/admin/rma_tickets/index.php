@@ -27,7 +27,7 @@ $badgeClass = static fn (string $status): string => match ($status) {
   <select name="status" onchange="this.form.submit()">
     <option value=""><?= e(__('admin.contact_messages.all_statuses')) ?></option>
     <?php foreach ($statuses as $s): ?>
-      <option value="<?= e($s) ?>" <?= $statusFilter === $s ? 'selected' : '' ?>><?= e(ucwords(str_replace('_', ' ', $s))) ?></option>
+      <option value="<?= e($s) ?>" <?= $statusFilter === $s ? 'selected' : '' ?>><?= e(codeLabel($s)) ?></option>
     <?php endforeach; ?>
   </select>
 </form>
@@ -41,8 +41,8 @@ $badgeClass = static fn (string $status): string => match ($status) {
         <td><?= e($t['rma_number'] ?? '-') ?></td>
         <td><?= e($t['order_number']) ?></td>
         <td><?= e($t['product_name']) ?></td>
-        <td><?= e(ucfirst($t['warranty_claim_type'])) ?></td>
-        <td><span class="badge badge-<?= $badgeClass($t['status']) ?>"><?= e(ucwords(str_replace('_', ' ', $t['status']))) ?></span></td>
+        <td><?= e(codeLabel($t['warranty_claim_type'])) ?></td>
+        <td><span class="badge badge-<?= $badgeClass($t['status']) ?>"><?= e(codeLabel($t['status'])) ?></span></td>
         <td><?= e(formatLocalDate($t['requested_at'], true)) ?></td>
         <td><a class="btn btn-sm btn-secondary" href="<?= e($base) ?>/<?= (int)$t['id'] ?>"><?= e(__('admin.customers.view')) ?></a></td>
       </tr>

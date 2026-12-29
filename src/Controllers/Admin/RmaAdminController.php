@@ -144,7 +144,7 @@ final class RmaAdminController extends AdminCrudController
         $lang = $order['language'] ?: I18n::current();
         $rendered = Mailer::render('rma_ticket_status_update', $lang, [
             'order_number'      => e($order['order_number']),
-            'status'            => e($status),
+            'status'            => e(I18n::label($status, $lang)),
             // e() escapes the notes for HTML, nl2br() then turns the admin's
             // typed line breaks into <br> tags so the email keeps their
             // paragraph structure.

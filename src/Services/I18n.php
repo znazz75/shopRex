@@ -137,6 +137,20 @@ final class I18n
         return $value;
     }
 
+    /**
+     * Readable name of an internal code (order status, claim type, payment
+     * method, ...) in $lang, or the current language if omitted. Emails must
+     * pass the order's language, since current() may be the admin's own.
+     * Unknown codes are shown as "Some code" rather than failing.
+     */
+    public static function label(string $code, ?string $lang = null): string
+    {
+        $key = 'code.' . $code;
+        return self::loadStrings($lang ?? self::current())[$key]
+            ?? self::loadStrings('en')[$key]
+            ?? ucfirst(str_replace('_', ' ', $code));
+    }
+
     /** Builds a link that switches the language while keeping every other current query parameter (e.g. staying on the same search/filter page, just in a different language). */
     public static function switchUrl(string $code): string
     {

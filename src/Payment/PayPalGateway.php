@@ -48,7 +48,6 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway
         ]);
         $response = curl_exec($ch);
         $error = curl_error($ch);
-        curl_close($ch);
 
         // curl_exec() returns false (not an exception) on a transport-level
         // failure (timeout, DNS, connection refused) - log it for
@@ -117,7 +116,6 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway
             CURLOPT_TIMEOUT    => 15,
         ]);
         $response = curl_exec($ch);
-        curl_close($ch);
 
         $data = json_decode((string)$response, true);
         // PayPal's response includes a set of HATEOAS-style links for
@@ -209,7 +207,6 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway
             CURLOPT_TIMEOUT        => 15,
         ]);
         $tokenResponse = json_decode((string)curl_exec($ch), true);
-        curl_close($ch);
         $token = $tokenResponse['access_token'] ?? null;
         if (!$token) {
             return [];
@@ -227,7 +224,6 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway
             CURLOPT_TIMEOUT        => 15,
         ]);
         $response = json_decode((string)curl_exec($ch), true);
-        curl_close($ch);
         // ?: [] turns a failed/empty decode into an empty array so callers
         // can safely use ?? on its keys instead of checking for null first.
         return $response ?: [];

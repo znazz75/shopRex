@@ -33,7 +33,21 @@ docs corrections, and translations don't need this step.
 - **Update the README** alongside any behavior change it documents. This
   project treats the README as the spec.
 - Lint your PHP before submitting: `php -l path/to/file.php` on every file
-  you touched (there's no test suite yet - see below).
+  you touched, and run the [tests](#tests).
+- **Keep the command line complete**: a new function in the back office needs
+  a command in `src/Cli/Commands/` too.
+
+## Tests
+
+```bash
+SHOPREX_TEST_DB_USER=root SHOPREX_TEST_DB_PASS=secret php tests/cli.php
+```
+
+This copies the project to a temporary folder, installs it into a new
+database (`shoprex_test_<random>`), runs every command and removes both
+again. Your own shop is not touched and no email is sent. The database user
+must be allowed to create databases. The test also fails when a command is
+not covered or the language files have different keys.
 
 ## Adding a language
 
@@ -106,4 +120,5 @@ genuinely appreciated.
 - Describe what changed and why in the PR description; link the issue if
   there is one.
 - Make sure `php -l` passes on every changed file and the relevant flow
-  still works end-to-end in a browser (there's no CI yet).
+  still works end-to-end in a browser, and that `tests/cli.php` passes
+  (there's no CI yet).

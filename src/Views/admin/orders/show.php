@@ -47,7 +47,7 @@
 <div class="card">
   <p><strong><?= e(__('admin.dashboard.customer')) ?>:</strong> <?= e($order['customer_email']) ?></p>
   <p><strong><?= e(__('admin.order_view.placed')) ?>:</strong> <?= e(formatLocalDate($order['created_at'], true)) ?></p>
-  <p><strong><?= e(__('admin.orders.payment_method')) ?>:</strong> <?= e(ucwords(str_replace('_', ' ', $order['payment_method']))) ?></p>
+  <p><strong><?= e(__('admin.orders.payment_method')) ?>:</strong> <?= e(codeLabel($order['payment_method'])) ?></p>
   <p><strong><?= e(__('checkout.shipping_address')) ?>:</strong><br>
     <?= e($order['shipping_name']) ?><br>
     <?= e($order['shipping_address1']) ?><?php if ($order['shipping_address2']): ?><br><?= e($order['shipping_address2']) ?><?php endif; ?><br>
@@ -115,10 +115,10 @@
     <?php /* One row per payment attempt (a retried/reattempted payment shows as multiple rows here). The badge maps the internal 'completed' status to the more customer-facing 'paid' CSS class name; every other status uses its own name directly as the badge class. */ ?>
     <?php foreach ($payments as $p): ?>
       <tr>
-        <td><?= e(ucwords(str_replace('_', ' ', $p['payment_method']))) ?></td>
+        <td><?= e(codeLabel($p['payment_method'])) ?></td>
         <td><?= e($p['transaction_id'] ?? '-') ?></td>
         <td><?= formatPrice((float)$p['amount']) ?></td>
-        <td><span class="badge badge-<?= e($p['status'] === 'completed' ? 'paid' : $p['status']) ?>"><?= e($p['status']) ?></span></td>
+        <td><span class="badge badge-<?= e($p['status'] === 'completed' ? 'paid' : $p['status']) ?>"><?= e(codeLabel($p['status'])) ?></span></td>
         <td><?= e(formatLocalDate($p['created_at'], true)) ?></td>
       </tr>
     <?php endforeach; ?>

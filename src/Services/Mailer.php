@@ -27,9 +27,9 @@ final class Mailer
      * render a template first; this is also used directly by anything
      * that already has a fully-built subject/HTML body.
      */
-    public static function send(string $to, string $subject, string $htmlBody, string $template, ?int $orderId = null, ?string $attachmentPath = null, ?string $attachmentName = null): bool
+    public static function send(string $to, string $subject, string $htmlBody, string $template, ?int $orderId = null, ?string $attachmentPath = null, ?string $attachmentName = null, ?string $replyTo = null): bool
     {
-        [$success, $error] = self::deliver($to, $subject, $htmlBody, $attachmentPath, $attachmentName);
+        [$success, $error] = self::deliver($to, $subject, $htmlBody, $attachmentPath, $attachmentName, $replyTo);
 
         // Every attempt is logged, success or failure - $template/$orderId
         // are just metadata for the admin's email log screen, not part of
@@ -49,9 +49,17 @@ final class Mailer
      * send() only has to worry about logging, not the mechanics of
      * building a plain vs. multipart message.
      */
-    private static function deliver(string $to, string $subject, string $htmlBody, ?string $attachmentPath, ?string $attachmentName): array
+    private static function deliver(string $to, string $subject, string $htmlBody, ?string $attachmentPath, ?string $attachmentName, ?string $replyTo = null): array
     {
-        $from = 'From: ' . MAIL_FROM_NAME . ' <' . MAIL_FROM . '>';
+        // Mail headers are ASCII only - umlauts etc. need encoding.
+        $subject = mb_encode_mimeheader($subject, 'UTF-8', 'B', "\r\n", 9);
+        $from = 'From: ' . mb_encode_mimeheader(MAIL_FROM_NAME, 'UTF-8', 'B', "\r\n", 6) . ' <' . MAIL_FROM . '>';
+        // Notifications to the shop carry the customer's address here, so
+        // "reply" reaches the customer. Re-validated because it ends up in a
+        // raw mail header.
+        if ($replyTo !== null && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) {
+            $from .= "\r\nReply-To: " . $replyTo;
+        }
 
         try {
             if ($attachmentPath && is_file($attachmentPath)) {
@@ -160,7 +168,11 @@ final class Mailer
         $header = self::getTemplate('_header', $language)['body_html'] ?? '';
         $footer = self::getTemplate('_footer', $language)['body_html'] ?? '';
 
-        $subject = self::applyTokens($template['subject'] ?? '', $vars);
+        // Token values are HTML-escaped for the body; a subject line is plain
+        // text, so entities are turned back into characters - and line
+        // breaks removed, which would otherwise start a new mail header.
+        $subject = html_entity_decode(self::applyTokens($template['subject'] ?? '', $vars), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $subject = trim((string)preg_replace('/[\r\n]+/', ' ', $subject));
         // Final email body is always header + this template's body + footer,
         // each with {{token}} substitution applied independently.
         $body = self::applyTokens($header, $vars)
@@ -257,7 +269,7 @@ final class Mailer
         }
 
         $rendered = self::render('order_confirmation', $lang, [
-            'customer_name'         => trim($order['shipping_name'] ?? ''),
+            'customer_name'         => e(trim($order['shipping_name'] ?? '')),
             'order_number'          => $order['order_number'],
             'order_items_table'     => self::renderOrderItemsTable($order, $items),
             'bank_transfer_details' => $bankDetails,
@@ -304,7 +316,7 @@ final class Mailer
     {
         $lang = $order['language'] ?? 'en';
         $rendered = self::render('invoice_resend', $lang, [
-            'customer_name'  => trim($order['shipping_name'] ?? ''),
+            'customer_name'  => e(trim($order['shipping_name'] ?? '')),
             'order_number'   => $order['order_number'],
             'invoice_number' => $invoice['invoice_number'],
         ]);
@@ -335,9 +347,9 @@ final class Mailer
     {
         $lang = $order['language'] ?? 'en';
         $rendered = self::render('payment_reminder', $lang, [
-            'customer_name'    => trim($order['shipping_name'] ?? ''),
+            'customer_name'    => e(trim($order['shipping_name'] ?? '')),
             'order_number'     => $order['order_number'],
-            'order_date'       => substr((string)$order['created_at'], 0, 10),
+            'order_date'       => I18n::formatLocalDate((string)$order['created_at'], false, $lang),
             'order_total'      => formatPrice((float)$order['total']),
             'days_since_order' => $daysSinceOrder,
         ]);
@@ -354,7 +366,7 @@ final class Mailer
         $notes = !empty($order['admin_notes']) ? '<p>' . nl2br(e($order['admin_notes'])) . '</p>' : '';
         $rendered = self::render('order_status_update', $lang, [
             'order_number' => $order['order_number'],
-            'status'       => e($order['status']),
+            'status'       => e(I18n::label($order['status'], $lang)),
             'admin_notes'  => $notes,
         ]);
         return self::send($order['customer_email'], $rendered['subject'], $rendered['html'], 'order_status_update', (int)$order['id']);
@@ -371,7 +383,7 @@ final class Mailer
         }
 
         $rendered = self::render('registration_welcome', $customer['language'] ?? 'en', [
-            'customer_name' => $customer['first_name'],
+            'customer_name' => e($customer['first_name']),
             'account_url'   => rtrim(SITE_URL, '/') . '/account',
         ]);
         return self::send($customer['email'], $rendered['subject'], $rendered['html'], 'registration_welcome');
@@ -384,7 +396,7 @@ final class Mailer
         // break the query string it's embedded in.
         $resetLink = rtrim(SITE_URL, '/') . '/reset-password?token=' . urlencode($token);
         $rendered = self::render('password_reset', $customer['language'] ?? 'en', [
-            'customer_name' => $customer['first_name'],
+            'customer_name' => e($customer['first_name']),
             'reset_link'    => $resetLink,
         ]);
         return self::send($customer['email'], $rendered['subject'], $rendered['html'], 'password_reset');
@@ -394,7 +406,7 @@ final class Mailer
     public static function sendAccountDeletionWarning(array $customer, string $deletionDate): bool
     {
         $rendered = self::render('account_deletion_warning', $customer['language'] ?? 'en', [
-            'customer_name' => $customer['first_name'],
+            'customer_name' => e($customer['first_name']),
             'deletion_date' => $deletionDate,
             'login_url'     => rtrim(SITE_URL, '/') . '/login',
         ]);

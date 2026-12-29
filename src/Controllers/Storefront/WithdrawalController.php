@@ -136,9 +136,9 @@ final class WithdrawalController extends Controller
 
             $shopEmail = $this->settings->get('shop_email', ADMIN_EMAIL);
             $notifyShop = Mailer::render('withdrawal_request_notify_shop', $lang, [
-                'order_number' => e($order->orderNumber), 'reason' => e($reason ?: '(none given)'),
+                'order_number' => e($order->orderNumber), 'reason' => e($reason ?: '–'),
             ]);
-            Mailer::send((string)$shopEmail, $notifyShop['subject'], $notifyShop['html'], 'withdrawal_request_notify_shop', $order->id);
+            Mailer::send((string)$shopEmail, $notifyShop['subject'], $notifyShop['html'], 'withdrawal_request_notify_shop', $order->id, replyTo: $customer['email'] ?? null);
         } catch (\Throwable $e) {
             error_log('Withdrawal request #' . $withdrawal->id . ' created, but notification step failed: ' . $e->getMessage());
         }

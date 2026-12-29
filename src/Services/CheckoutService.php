@@ -55,7 +55,7 @@ final class CheckoutService
         $cart = $this->cart->getItems();
         $items = $cart['items'];
         if (empty($items)) {
-            throw new CheckoutException('Your cart is empty.', '/cart');
+            throw new CheckoutException(__('cart.empty'), '/cart');
         }
 
         // filter_var(..., FILTER_VALIDATE_EMAIL) returns false for anything
@@ -74,7 +74,7 @@ final class CheckoutService
             default => false,
         };
         if (!$email || !$paymentMethodAllowed) {
-            throw new CheckoutException('Please fill in all required fields.');
+            throw new CheckoutException(__('checkout.missing_fields'));
         }
 
         $shippingName = trim($post['shipping_name'] ?? '');
@@ -88,7 +88,7 @@ final class CheckoutService
         // shipping_address2 is optional (apartment/suite line); everything
         // else in the shipping address is required to fulfill an order.
         if ($shippingName === '' || $shippingAddress1 === '' || $shippingCity === '' || $shippingPostal === '' || $shippingCountry === '') {
-            throw new CheckoutException('Please complete the shipping address.');
+            throw new CheckoutException(__('checkout.missing_address'));
         }
 
         // Subtotal/tax come straight from Cart::getItems()'s own
@@ -154,7 +154,9 @@ final class CheckoutService
             // and re-checked via rowCount().
             foreach ($items as $item) {
                 if ($item['quantity'] > $item['available_stock']) {
-                    throw new \RuntimeException('"' . $item['name'] . '" only has ' . $item['available_stock'] . ' left in stock.');
+                    throw new \RuntimeException($item['available_stock'] > 0
+                        ? __('checkout.only_left', ['name' => $item['name'], 'n' => $item['available_stock']])
+                        : __('checkout.sold_out', ['name' => $item['name']]));
                 }
             }
 
@@ -221,7 +223,14 @@ final class CheckoutService
             // left behind - and is re-surfaced as a CheckoutException so the
             // controller can flash it and send the customer back to their cart.
             $this->pdo->rollBack();
-            throw new CheckoutException('Could not place order: ' . $e->getMessage(), '/cart');
+            // Only our own stock messages (plain RuntimeExceptions) are meant
+            // for the customer. Anything else, like an SQL error, is logged.
+            $reason = $e->getMessage();
+            if (get_class($e) !== \RuntimeException::class) {
+                error_log('shopRex checkout failed: ' . $e);
+                $reason = __('checkout.try_again_later');
+            }
+            throw new CheckoutException(__('checkout.order_failed', ['reason' => $reason]), '/cart');
         }
 
         $order = Order::findByNumber($orderNumber);

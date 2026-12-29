@@ -42,9 +42,9 @@
       </td>
       <td><?= e($order['customer_email']) ?></td>
       <?php /* Same raw-code-to-friendly-label formatting as Finance's payment-method table: "bank_transfer" -> "Bank Transfer". */ ?>
-      <td><?= e(ucwords(str_replace('_', ' ', $order['payment_method']))) ?></td>
-      <td><span class="badge badge-<?= e($order['status']) ?>"><?= e($order['status']) ?></span></td>
-      <td><span class="badge badge-<?= e($order['payment_status']) ?>"><?= e($order['payment_status']) ?></span></td>
+      <td><?= e(codeLabel($order['payment_method'])) ?></td>
+      <td><span class="badge badge-<?= e($order['status']) ?>"><?= e(codeLabel($order['status'])) ?></span></td>
+      <td><span class="badge badge-<?= e($order['payment_status']) ?>"><?= e(codeLabel($order['payment_status'])) ?></span></td>
       <td><?= formatPrice((float)$order['total']) ?></td>
       <td><?= e(formatLocalDate($order['created_at'], true)) ?></td>
     </tr>

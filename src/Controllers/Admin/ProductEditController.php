@@ -322,6 +322,7 @@ final class ProductEditController extends AdminCrudController
             // catch block below rolls back ALL of it, so a save can never leave
             // the product half-updated (e.g. new options saved but stale
             // variants left pointing at deleted option values).
+            $priceModifiers = [];
             $this->pdo->beginTransaction();
             try {
                 if ($id) {
@@ -350,6 +351,13 @@ final class ProductEditController extends AdminCrudController
                     // child product_option_values rows too (a foreign key with
                     // ON DELETE CASCADE in sql/schema.sql) - this statement only
                     // needs to target the parent table.
+                    // price_modifier has no field in the form, so remember it
+                    // by option name + value before the rows are recreated.
+                    $modStmt = $this->pdo->prepare('SELECT po.name, ov.value, ov.price_modifier FROM product_option_values ov JOIN product_options po ON po.id = ov.product_option_id WHERE po.product_id = ?');
+                    $modStmt->execute([$productId]);
+                    foreach ($modStmt->fetchAll() as $row) {
+                        $priceModifiers[$row['name']][$row['value']] = $row['price_modifier'];
+                    }
                     $this->pdo->prepare('DELETE FROM product_options WHERE product_id = ?')->execute([$productId]);
                     // product_variants isn't cascade-deleted by the above
                     // (it's tied to products, not product_options) - clear
@@ -433,14 +441,14 @@ final class ProductEditController extends AdminCrudController
                     // product_option_values) - the real per-combination stock
                     // lives on product_variants below; this is just filled with
                     // the product-level $stockQuantity as a harmless placeholder.
-                    $valStmt = $this->pdo->prepare('INSERT INTO product_option_values (product_option_id, value, stock_quantity, sort_order) VALUES (?, ?, ?, ?)');
+                    $valStmt = $this->pdo->prepare('INSERT INTO product_option_values (product_option_id, value, price_modifier, stock_quantity, sort_order) VALUES (?, ?, ?, ?, ?)');
                     $position = 0;
                     foreach (explode(',', $valuesRaw) as $j => $val) {
                         $val = trim($val);
                         if ($val === '') {
                             continue;
                         }
-                        $valStmt->execute([$optionId, $val, $stockQuantity, $j]);
+                        $valStmt->execute([$optionId, $val, $priceModifiers[$optName][$val] ?? 0, $stockQuantity, $j]);
                         $valueId = (int)$this->pdo->lastInsertId();
                         // Records this brand-new value's id both by its text (for
                         // the variant-combo matching below, which works off what

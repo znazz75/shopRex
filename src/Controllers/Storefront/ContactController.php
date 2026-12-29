@@ -126,9 +126,9 @@ final class ContactController extends Controller
         // escape the user-supplied text before it's embedded in HTML email,
         // preventing it from injecting markup into the email template.
         $notifyShop = Mailer::render('contact_form_notify_shop', $lang, [
-            'name' => e($name), 'email' => e($email), 'subject' => e($subject ?: '(no subject)'), 'message' => nl2br(e($message)),
+            'name' => e($name), 'email' => e($email), 'subject' => e($subject ?: '–'), 'message' => nl2br(e($message)),
         ]);
-        Mailer::send((string)$shopEmail, $notifyShop['subject'], $notifyShop['html'], 'contact_form_notify_shop');
+        Mailer::send((string)$shopEmail, $notifyShop['subject'], $notifyShop['html'], 'contact_form_notify_shop', replyTo: $email);
 
         $confirmation = Mailer::render('contact_form_confirmation', $lang, ['name' => e($name)]);
         Mailer::send($email, $confirmation['subject'], $confirmation['html'], 'contact_form_confirmation');

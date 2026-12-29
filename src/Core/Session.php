@@ -66,6 +66,9 @@ final class Session
     {
         // true = also delete the old session file on the server, not just
         // issue a new ID, so the old session cannot be reused at all.
-        session_regenerate_id(true);
+        // (no session on the command line, so nothing to swap there)
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+        }
     }
 }

@@ -6,6 +6,7 @@ use ShopRex\Core\Auth\AdminAuth;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
+use ShopRex\Support\Upload;
 
 /**
  * Manages a single product's photo gallery: uploading new images, editing
@@ -95,7 +96,7 @@ final class ProductImageController extends AdminCrudController
                     // different uploads for the same product, and avoids using
                     // the attacker/user-supplied original filename directly on disk.
                     $filename = 'product-' . $productId . '-' . uniqid() . '.' . $ext;
-                    if (move_uploaded_file($file['tmp_name'], UPLOAD_DIR . $filename)) {
+                    if (Upload::move($file['tmp_name'], UPLOAD_DIR . $filename)) {
                         // The very first image uploaded for a product automatically
                         // becomes its primary/thumbnail image, since otherwise a
                         // freshly-created product would show no image at all.

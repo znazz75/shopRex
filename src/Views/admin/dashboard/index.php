@@ -61,8 +61,8 @@
           <?php if ($order['is_test_order']): ?> <span class="badge badge-pending"><?= e(__('admin.dashboard.test_badge')) ?></span><?php endif; ?>
         </td>
         <td><?= e($order['customer_email']) ?></td>
-        <td><span class="badge badge-<?= e($order['status']) ?>"><?= e($order['status']) ?></span></td>
-        <td><span class="badge badge-<?= e($order['payment_status']) ?>"><?= e($order['payment_status']) ?></span></td>
+        <td><span class="badge badge-<?= e($order['status']) ?>"><?= e(codeLabel($order['status'])) ?></span></td>
+        <td><span class="badge badge-<?= e($order['payment_status']) ?>"><?= e(codeLabel($order['payment_status'])) ?></span></td>
         <td><?= formatPrice((float)$order['total']) ?></td>
         <td><?= e(formatLocalDate($order['created_at'], true)) ?></td>
       </tr>

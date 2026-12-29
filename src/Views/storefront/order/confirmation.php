@@ -42,8 +42,8 @@
 <div class="alert alert-success"><i class="bi bi-check-circle me-1"></i> <?= e(__('order.thank_you')) ?></div>
 
 <p><?= e(__('order.number')) ?>: <strong><?= e($order->orderNumber) ?></strong></p>
-<p><?= e(__('order.status')) ?>: <span class="badge text-bg-secondary"><?= e(ucwords(str_replace('_', ' ', $order->status))) ?></span>
-   &middot; <?= e(__('order.payment')) ?>: <span class="badge text-bg-secondary"><?= e(ucwords(str_replace('_', ' ', $order->paymentStatus))) ?></span></p>
+<p><?= e(__('order.status')) ?>: <span class="badge text-bg-secondary"><?= e(codeLabel($order->status)) ?></span>
+   &middot; <?= e(__('order.payment')) ?>: <span class="badge text-bg-secondary"><?= e(codeLabel($order->paymentStatus)) ?></span></p>
 
 <?php // Bank-transfer orders aren't paid at checkout time - show the
       // account details to wire the money to (falling back to the

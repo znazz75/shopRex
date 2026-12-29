@@ -8,6 +8,7 @@ use ShopRex\Core\Response;
 use ShopRex\Models\LegalDocument;
 use ShopRex\Services\I18n;
 use ShopRex\Services\PdfDocumentGenerator;
+use ShopRex\Support\Upload;
 
 /**
  * New in v2.00 - manage the documents Controllers\Storefront\LegalDocumentController
@@ -159,7 +160,7 @@ final class LegalDocumentAdminController extends AdminCrudController
                         @mkdir($this->uploadDir, 0755, true);
                     }
                     $filename = 'legal-' . preg_replace('/[^a-z0-9-]+/i', '-', $type) . '-' . $lang . '-' . time() . '.' . $ext;
-                    if (move_uploaded_file($file['tmp_name'], $this->uploadDir . $filename)) {
+                    if (Upload::move($file['tmp_name'], $this->uploadDir . $filename)) {
                         $doc->sourceMode = 'uploaded';
                         $doc->filePath = $filename;
                         $doc->generatedText = null;

@@ -62,7 +62,7 @@ final class OrderStockService
                 if (!$isTestOrder) {
                     $stockStmt->execute([$item['quantity'], $item['product_id'], $item['quantity']]);
                     if ($stockStmt->rowCount() === 0) {
-                        throw new \RuntimeException('"' . $item['name'] . '" just sold out - please try again.');
+                        throw new \RuntimeException(__('checkout.sold_out', ['name' => $item['name']]));
                     }
                 }
                 $logStmt->execute([$item['product_id'], null, null, -$item['quantity'], $reason, $orderNumber, $isTestOrder ? 1 : 0]);
@@ -70,7 +70,7 @@ final class OrderStockService
                 if (!$isTestOrder) {
                     $variantStockStmt->execute([$item['quantity'], $item['variant_id'], $item['quantity']]);
                     if ($variantStockStmt->rowCount() === 0) {
-                        throw new \RuntimeException('"' . $item['name'] . '" just sold out - please try again.');
+                        throw new \RuntimeException(__('checkout.sold_out', ['name' => $item['name']]));
                     }
                 }
                 $logStmt->execute([$item['product_id'], null, $item['variant_id'], -$item['quantity'], $reason, $orderNumber, $isTestOrder ? 1 : 0]);
@@ -79,7 +79,7 @@ final class OrderStockService
                     if (!$isTestOrder) {
                         $optStockStmt->execute([$item['quantity'], $optionValueId, $item['quantity']]);
                         if ($optStockStmt->rowCount() === 0) {
-                            throw new \RuntimeException('"' . $item['name'] . '" just sold out - please try again.');
+                            throw new \RuntimeException(__('checkout.sold_out', ['name' => $item['name']]));
                         }
                     }
                     $logStmt->execute([$item['product_id'], $optionValueId, null, -$item['quantity'], $reason, $orderNumber, $isTestOrder ? 1 : 0]);

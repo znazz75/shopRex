@@ -33,7 +33,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/contact-messages/' . (int)$message['id'];
         <label for="status"><?= e(__('common.status')) ?></label>
         <select id="status" name="status">
           <?php foreach ($statuses as $s): ?>
-            <option value="<?= e($s) ?>" <?= $message['status'] === $s ? 'selected' : '' ?>><?= e(ucfirst($s)) ?></option>
+            <option value="<?= e($s) ?>" <?= $message['status'] === $s ? 'selected' : '' ?>><?= e(codeLabel($s)) ?></option>
           <?php endforeach; ?>
         </select>
       </div>

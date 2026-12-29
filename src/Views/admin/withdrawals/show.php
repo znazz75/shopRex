@@ -64,7 +64,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/withdrawals/' . (int)$withdrawal->id;
         <label for="status"><?= e(__('common.status')) ?></label>
         <select id="status" name="status">
           <?php foreach ($statuses as $s): ?>
-            <option value="<?= e($s) ?>" <?= $withdrawal->status === $s ? 'selected' : '' ?>><?= e(ucwords(str_replace('_', ' ', $s))) ?></option>
+            <option value="<?= e($s) ?>" <?= $withdrawal->status === $s ? 'selected' : '' ?>><?= e(codeLabel($s)) ?></option>
           <?php endforeach; ?>
         </select>
       </div>

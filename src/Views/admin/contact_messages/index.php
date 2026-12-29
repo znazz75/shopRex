@@ -17,7 +17,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/contact-messages';
   <select name="status" onchange="this.form.submit()">
     <option value=""><?= e(__('admin.contact_messages.all_statuses')) ?></option>
     <?php foreach ($statuses as $s): ?>
-      <option value="<?= e($s) ?>" <?= $statusFilter === $s ? 'selected' : '' ?>><?= e(ucfirst($s)) ?></option>
+      <option value="<?= e($s) ?>" <?= $statusFilter === $s ? 'selected' : '' ?>><?= e(codeLabel($s)) ?></option>
     <?php endforeach; ?>
   </select>
 </form>
@@ -30,7 +30,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/contact-messages';
       <tr>
         <td><a href="<?= e($base) ?>/<?= (int)$m['id'] ?>"><?= e($m['name']) ?></a><br><span style="color:var(--color-muted);font-size:12px;"><?= e($m['email']) ?></span></td>
         <td><?= e($m['subject'] ?: __('admin.contact_messages.no_subject')) ?></td>
-        <td><span class="badge badge-<?= $m['status'] === 'new' ? 'pending' : ($m['status'] === 'closed' ? 'cancelled' : 'completed') ?>"><?= e(ucfirst($m['status'])) ?></span></td>
+        <td><span class="badge badge-<?= $m['status'] === 'new' ? 'pending' : ($m['status'] === 'closed' ? 'cancelled' : 'completed') ?>"><?= e(codeLabel($m['status'])) ?></span></td>
         <td><?= e(formatLocalDate($m['created_at'], true)) ?></td>
         <td><a class="btn btn-sm btn-secondary" href="<?= e($base) ?>/<?= (int)$m['id'] ?>"><?= e(__('admin.customers.view')) ?></a></td>
       </tr>

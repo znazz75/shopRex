@@ -4,7 +4,7 @@
 
 [![Version](https://img.shields.io/badge/version-2.00-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-![PHP](https://img.shields.io/badge/PHP-8.0%2B-777bb4)
+![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
 ![No build step](https://img.shields.io/badge/dependencies-zero%20required-brightgreen)
 
@@ -44,6 +44,9 @@ list below.
 - **RMA / defect tickets** — report a problem with a specific order item under statutory or manufacturer warranty, with photo attachments; eligibility is computed from the product's configured warranty length and enforced server-side
 - **Legal documents** downloadable per type/language (`/legal/{type}`) — cancellation policy, warranty terms, etc. — each either uploaded as a PDF or generated on the fly from typed text in the back office
 
+**Command line** (`bin/shoprex`)
+- **Every function of the shop in a terminal**, with JSON output for scripts — see [Command line](#command-line)
+
 **Back office** (`/admin`)
 - **Installer-driven setup** — no manual SQL import required, see below
 - **Multiple admin accounts with roles** — Super Admin (full access) and Manager (product/category/inventory/content only); see [Admin roles](#admin-roles)
@@ -66,7 +69,7 @@ list below.
 
 ## Requirements
 
-- PHP 8.0+ with the `pdo_mysql`, `curl`, `gd` (image cropping), `iconv` and `mbstring` (PDF invoice text encoding) extensions - all bundled/enabled by default on most PHP installs
+- PHP 8.1+ with the `pdo_mysql`, `curl`, `gd` (image cropping), `iconv` and `mbstring` (PDF invoice text encoding) extensions - all bundled/enabled by default on most PHP installs
 - MySQL 5.7+ / MariaDB 10.3+
 - A local mail transport for `mail()` to actually deliver email (or swap in SMTP — see below)
 - Internet access from the visitor's browser to load Bootstrap/jQuery/Quill/Cropper.js from their CDNs (see [External libraries](#external-libraries) for self-hosting them instead)
@@ -81,7 +84,7 @@ list below.
    For real hosting, point your web server's document root at this folder
    **or at a subdirectory of it** (e.g. `https://example.com/shopRex/`) - both
    work with no code changes, see [Running in a subdirectory](#running-in-a-subdirectory).
-   Make sure `config/`, `includes/`, and `sql/` are **not** web-accessible
+   Make sure `config/`, `includes/`, `sql/`, `src/`, `bin/`, and `tests/` are **not** web-accessible
    (or add a `.htaccess`/nginx rule blocking them) — everything the browser
    needs lives in the project root, `assets/`, `admin/`, and `uploads/`.
 
@@ -100,7 +103,9 @@ list below.
    Storefront: http://localhost:8000/index.php
    Admin: http://localhost:8000/admin/login
 
-   *(Advanced/unattended setups: you can skip the installer entirely by
+   Without a browser: `bin/shoprex install`, see [Command line](#command-line).
+
+   *(Fully by hand: you can also skip the installer entirely by
    running `mysql -u root -p your_db < sql/schema.sql` yourself and setting
    the `SHOPREX_DB_*`/`SHOPREX_SITE_URL` environment variables — see
    `config/config.php`. You'll still need to insert your own `admin_users`
@@ -123,6 +128,58 @@ installer or in **Admin → Settings** - nothing else needs to change.
 Using `https://` as the Site URL's scheme also makes every plain-HTTP
 request auto-redirect to HTTPS (see [Security](#security)).
 
+## Command line
+
+Everything the shop can do is also available in a terminal:
+
+```bash
+bin/shoprex                       # all commands
+bin/shoprex help product:create   # one command in detail
+
+bin/shoprex product:create --name="T-Shirt" --sku=TS-1 --price=19.90 --price-mode=gross \
+    --status=active --option "Size=S,M" --option "Colour=Red,Blue" --variant "S,Red=5"
+bin/shoprex product:update TS-1 --price=17.90
+bin/shoprex stock:adjust TS-1 10 --variant="M,Blue" --reason=restock
+bin/shoprex order:list --status=pending --json
+bin/shoprex order:update 42 --status=shipped --notify
+bin/shoprex setting:set default_language de
+```
+
+| Group | For |
+|---|---|
+| `product:` `image:` `category:` `stock:` | Catalog, translations, options, images, stock |
+| `order:` `invoice:` `withdrawal:` `rma:` `finance:` | Orders (by hand or through the checkout), invoices, withdrawals, defects, annual report |
+| `customer:` `contact:` `admin:` | Customers including GDPR export/deletion, messages, back-office accounts |
+| `page:` `menu:` `legal:` `email:` | Pages, menus, legal documents, email templates, test email and email log |
+| `setting:` `tax:` `shipping:` `numbering:` | Settings, VAT, shipping methods, number ranges |
+| `install` `doctor` `dashboard` `audit:` `cron:` `route:` | Setup, health check, key figures, audit log, daily jobs, direct access to any page or form |
+
+- **No login.** Whoever can run files in the project folder can read
+  `config/installed.php` and thus the database anyway, so the command line
+  always has full rights. Changes appear in Admin → Audit Log as
+  `cli:<system user>`. The web server never serves `bin/`.
+- **Same rules as the website.** Commands run through the same controllers as
+  the pages, with the same checks, stock changes and emails.
+- **Updates change only what you pass.** Everything else keeps its value.
+- **For scripts:** `--json` prints data, errors go to standard error, and the
+  exit code is 0 (done), 1 (failed) or 2 (wrong usage). Deleting and
+  cancelling ask first; `--yes` skips the question and is required when
+  nobody can answer. `--content=@page.html` reads a value from a file, `-`
+  from standard input - use the latter for passwords, which would otherwise
+  show up in the process list. A value that really starts with `@` is
+  written with `@@`.
+- **Run it as the web server's user** where files are written (images,
+  invoices), otherwise the website may not be able to replace them later:
+  `sudo -u www-data bin/shoprex ...`
+
+Setup without a browser:
+
+```bash
+SHOPREX_INSTALL_DB_PASS=... SHOPREX_INSTALL_ADMIN_PASS=... bin/shoprex install \
+    --db-name=shoprex --db-user=shoprex --url=https://shop.example.com \
+    --admin-user=admin --admin-email=admin@example.com
+```
+
 ## Security
 
 - **CSRF**: every state-changing form/AJAX call is protected by a
@@ -140,7 +197,7 @@ request auto-redirect to HTTPS (see [Security](#security)).
 - **`.htaccess` hardening** (Apache only, see [Requirements](#requirements)):
   the project root sets `X-Frame-Options`, `X-Content-Type-Options`,
   `Referrer-Policy`, and a `Permissions-Policy` header, and blocks dotfiles;
-  `config/`, `includes/`, `sql/`, `src/`, and `admin/cron/` are fully
+  `config/`, `includes/`, `sql/`, `src/`, `bin/`, `tests/`, and `admin/cron/` are fully
   denied from direct web access; `uploads/` blocks PHP execution (defense
   in depth against a malicious file upload); `uploads/invoices/` is fully
   denied (invoices are only ever served through the auth-checked
@@ -439,6 +496,13 @@ reference shown while editing each one:
 | `order_status_update` | Admin → Orders → an admin ticks "Email the customer" while changing status |
 | `registration_welcome` | A customer registers |
 | `password_reset` | Forgot-password request (`/forgot-password` / `/reset-password`) |
+| `invoice_resend` | Admin → Orders → resend the invoice |
+| `payment_reminder` | A payment reminder, by hand or by the daily job |
+| `contact_form_notify_shop` / `contact_form_confirmation` | The contact form is submitted - to the shop / to the sender |
+| `withdrawal_request_received` / `withdrawal_request_notify_shop` | A withdrawal is submitted - to the customer / to the shop |
+| `withdrawal_request_approved` / `withdrawal_request_rejected` | Admin → Withdrawals → decision with "Email the customer" ticked |
+| `rma_ticket_received` / `rma_ticket_notify_shop` | A defect is reported - to the customer / to the shop |
+| `rma_ticket_status_update` | Admin → RMA Tickets → status change with "Email the customer" ticked |
 | `account_deletion_warning` | The GDPR inactivity cleanup, 3 months before a dormant account is erased - see [Data protection (GDPR)](#data-protection-gdpr) |
 
 A language with no override for a given key falls back to the English
@@ -551,10 +615,11 @@ through `src/`).
 
 ```
 install.php           First-run setup wizard (see Setup above) - runs standalone, outside src/,
-                       with its own small self-contained copies of e()/CSRF/writeInstalledConfigFile()
+                       with its own small copies of e()/CSRF; shares src/Services/Installer.php with bin/shoprex
 config/                DB + site configuration; installed.php is generated, not committed
 includes/lang/en.php, de.php, fr.php   Translation strings (add a language: drop a new xx.php here) -
                        the only thing left under includes/ (v3.00 removed every PHP class that used to live there)
+bin/shoprex            The command line (see Command line) - blocked from web access
 src/                   The OOP application - blocked from direct web access (src/.htaccess);
                        reached only through index.php / admin/index.php
 src/bootstrap.php       Autoloader + config/database requires + Container wiring
@@ -575,6 +640,8 @@ src/Payment/            PaymentGateway/CapturableGateway interfaces + PayPal/Cre
 src/Controllers/Storefront/, src/Controllers/Admin/   One controller class per page/section
 src/Views/storefront/, src/Views/admin/               One view file per page
 src/Views/storefront/theme/<key>/   Theme package templates (see Frontend theme below)
+src/Cli/                The command line: Application, Input/Output, Kernel (runs requests
+                       through the normal controllers), Commands/ (one class per topic)
 src/Support/            Presentation-only static renderers (Pagination, menu tree renderers, ...)
 assets/                Storefront CSS/JS/images
 admin/assets/           Admin CSS/JS
@@ -583,6 +650,7 @@ admin/cron/payment_reminders.php  CLI-only entry point for automatic payment rem
 themes/                 Installable layout packages (see Frontend theme below) - themes/default/,
                        themes/sidebar/, and any you add; each is a theme.json + style.css (the
                        PHP templates themselves live under src/Views/storefront/theme/<key>/)
+tests/cli.php          End-to-end test in a temporary copy with its own database
 uploads/products/      Uploaded product images (originals + generated cropped derivatives)
 uploads/invoices/      Generated invoice PDFs (never web-accessible, see Security)
 uploads/legal_documents/   Uploaded/generated legal document PDFs
@@ -638,7 +706,10 @@ sql/seed_demo.sql      Optional demo categories/products/menu links (installer c
   deleting them outright, and does not retroactively edit already-generated
   invoice PDFs - see [Data protection (GDPR)](#data-protection-gdpr) for
   the reasoning and where to adjust it if your retention obligations differ.
-- No automated test suite is included.
+- `tests/cli.php` tests the shop end to end through the command line, in a
+  temporary copy with its own database - see
+  [CONTRIBUTING.md](CONTRIBUTING.md#tests). JavaScript and the real
+  PayPal/Stripe calls are not covered.
 
 ## Contributing
 

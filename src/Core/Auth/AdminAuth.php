@@ -83,6 +83,9 @@ final class AdminAuth
     /** Whether current() has already queried the database this request - prevents re-querying admin_users on every single can()/current() call within the same request. */
     private static bool $lookedUp = false;
 
+    /** Stand-in account of the command line, see actAsCli(). Always null in a web request. */
+    private static ?array $cliAdmin = null;
+
     /**
      * Returns the logged-in admin's full DB row (as an array), or null if
      * nobody is logged in / the session's admin id no longer maps to an
@@ -92,6 +95,9 @@ final class AdminAuth
      */
     public static function current(): ?array
     {
+        if (self::$cliAdmin !== null) {
+            return self::$cliAdmin;
+        }
         if (empty($_SESSION['admin_id'])) {
             return null;
         }
@@ -105,6 +111,22 @@ final class AdminAuth
             self::$lookedUp = true;
         }
         return self::$cachedAdmin;
+    }
+
+    /**
+     * Used by bin/shoprex: act as a super admin without an account. File
+     * system access already means full control, so there is nothing to log
+     * in to. The id is null (every "who did it" column allows that), the
+     * name shows up in the audit log as e.g. "cli:alice". Refuses to work
+     * in a web request.
+     */
+    public static function actAsCli(): void
+    {
+        if (PHP_SAPI !== 'cli') {
+            throw new \LogicException('Command line only.');
+        }
+        $user = function_exists('posix_geteuid') ? (posix_getpwuid(posix_geteuid())['name'] ?? '') : get_current_user();
+        self::$cliAdmin = ['id' => null, 'username' => 'cli' . ($user !== '' ? ':' . $user : ''), 'email' => '', 'role' => 'super_admin', 'status' => 'active'];
     }
 
     /** Returns the display label for a role, preferring a translated string (admin.role.<role>) if one exists for the current language, falling back to the plain English label in ROLES. */

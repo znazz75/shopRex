@@ -14,6 +14,7 @@ use ShopRex\Services\I18n;
 use ShopRex\Services\Mailer;
 use ShopRex\Services\NumberSequenceService;
 use ShopRex\Services\SettingsRepository;
+use ShopRex\Support\Upload;
 
 /**
  * New in v2.00 - RMA / defect tickets. Item-level (a defect claim is
@@ -163,7 +164,7 @@ final class RmaController extends Controller
                 // predictable or guessable, and so two different uploads never
                 // collide.
                 $storedName = 'rma-' . $ticket->id . '-' . bin2hex(random_bytes(8)) . '.' . $ext;
-                if (move_uploaded_file($tmpPath, $dir . $storedName)) {
+                if (Upload::move($tmpPath, $dir . $storedName)) {
                     $ticket->addAttachment('rma/' . $storedName, $this->pdo);
                     $uploadedCount++;
                 }
@@ -179,9 +180,9 @@ final class RmaController extends Controller
             $shopEmail = $this->settings->get('shop_email', ADMIN_EMAIL);
             $notifyShop = Mailer::render('rma_ticket_notify_shop', $lang, [
                 'order_number' => e($order->orderNumber), 'product_name' => e($item['product_name']),
-                'warranty_claim_type' => e($claimType), 'defect_description' => nl2br(e($description)),
+                'warranty_claim_type' => e(I18n::label($claimType, $lang)), 'defect_description' => nl2br(e($description)),
             ]);
-            Mailer::send((string)$shopEmail, $notifyShop['subject'], $notifyShop['html'], 'rma_ticket_notify_shop', $order->id);
+            Mailer::send((string)$shopEmail, $notifyShop['subject'], $notifyShop['html'], 'rma_ticket_notify_shop', $order->id, replyTo: $customer['email'] ?? null);
         } catch (\Throwable $e) {
             error_log('RMA ticket #' . $ticket->id . ' created, but attachment/notification step failed: ' . $e->getMessage());
         }

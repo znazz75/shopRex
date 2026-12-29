@@ -8,6 +8,46 @@ bumps the version by exactly `0.01` (`1.00` → `1.01` → `1.02` → … → `1
 → `1.11` → …), tracked in the [VERSION](VERSION) file and mirrored in the
 `SHOPREX_VERSION` constant in `config/config.php`.
 
+## [3.12] - 2026-12-29
+
+New feature: a command line for every function of the shop. Plus bug fixes
+found while building it. No database changes; to update from 3.11, replace
+the program files and keep `config/installed.php` and `uploads/`.
+
+### Added
+- **Command line** `bin/shoprex`: products, stock, orders, invoices,
+  customers, content, settings, installation, health check and more, with
+  `--json` for scripts. It needs no login, because access to the files already
+  means full access. Changes are recorded in the audit log as
+  `cli:<system user>`. See [Command line](README.md#command-line).
+- **Setup without a browser**: `bin/shoprex install`.
+- **Automated test** `tests/cli.php`, see
+  [CONTRIBUTING.md](CONTRIBUTING.md#tests).
+- Ten more emails can be edited in Admin → Email Templates (payment reminder,
+  contact form, withdrawals, defect reports).
+
+### Changed
+- `install.php`, Admin → Settings and the command line share
+  `Services\Installer`.
+- PHP 8.1 is now stated and checked as the minimum. The code already
+  required it; the README and the installer said 8.0.
+
+### Fixed
+- **Customer names were not escaped in emails**, so a name could contain HTML
+  such as links.
+- **Saving a product removed the surcharges of its option values.**
+- **Hidden menu items disappeared from Admin → Menus** too, so they could not
+  be made visible again.
+- Products with options could be put into the cart without choosing one.
+- The email template editor could change the HTML of a template just by
+  opening and saving it.
+- Emails: no more HTML codes such as `&#039;` in subjects, umlauts in subjects
+  and sender names are encoded correctly, dates and statuses appear in the
+  customer's language, and replying to a notification reaches the customer.
+- Statuses, payment methods and several checkout messages were always shown in
+  English. Database errors at checkout are logged instead of shown.
+- Deprecation warnings on PHP 8.5.
+
 ## [3.11] - 2026-12-29
 
 Bug fixes: wrong prices on some PHP builds and orders without shipping costs.

@@ -140,6 +140,16 @@ final class CartController extends Controller
             }
         }
 
+        // Every option group needs a choice. Without this a product with
+        // options could be "added" without any and would then silently
+        // disappear from the cart again.
+        $groupStmt = $this->pdo->prepare('SELECT COUNT(*) FROM product_options WHERE product_id = ?');
+        $groupStmt->execute([$productId]);
+        if ((int)$groupStmt->fetchColumn() !== count($optionValueIds)) {
+            $this->flash('error', __('cart.select_all_options'));
+            return $this->redirectBackOrHome($request);
+        }
+
         // status = 'active' means a disabled/hidden product can't be added
         // even if its id is guessed directly.
         $stmt = $this->pdo->prepare("SELECT id, name, stock_quantity, max_order_quantity FROM products WHERE id = ? AND status = 'active'");

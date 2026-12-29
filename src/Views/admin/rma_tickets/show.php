@@ -25,7 +25,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/rma-tickets/' . (int)$ticket->id;
   <p><strong><?= e(__('admin.numbering.type_rma_ticket')) ?>:</strong> <?= e($ticket->rmaNumber ?? '-') ?></p>
   <p><strong><?= e(__('common.email')) ?>:</strong> <?= e($order['customer_email'] ?? '') ?></p>
   <p><strong><?= e(__('admin.products.name')) ?>:</strong> <?= e($item['product_name'] ?? '') ?></p>
-  <p><strong><?= e(__('admin.rma_tickets.claim_type')) ?>:</strong> <?= e(ucfirst($ticket->warrantyClaimType)) ?></p>
+  <p><strong><?= e(__('admin.rma_tickets.claim_type')) ?>:</strong> <?= e(codeLabel($ticket->warrantyClaimType)) ?></p>
   <p><strong><?= e(__('admin.rma_view.defect_description')) ?>:</strong></p>
   <p style="white-space:pre-wrap;"><?= nl2br(e($ticket->defectDescription)) ?></p>
   <?php if ($order): ?>
@@ -56,7 +56,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/rma-tickets/' . (int)$ticket->id;
         <label for="status"><?= e(__('common.status')) ?></label>
         <select id="status" name="status">
           <?php foreach ($statuses as $s): ?>
-            <option value="<?= e($s) ?>" <?= $ticket->status === $s ? 'selected' : '' ?>><?= e(ucwords(str_replace('_', ' ', $s))) ?></option>
+            <option value="<?= e($s) ?>" <?= $ticket->status === $s ? 'selected' : '' ?>><?= e(codeLabel($s)) ?></option>
           <?php endforeach; ?>
         </select>
       </div>

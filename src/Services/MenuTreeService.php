@@ -38,23 +38,27 @@ final class MenuTreeService
     }
 
     /**
-     * Nested menu tree for a location ('main' or 'footer'), active items
-     * only. Labels here are always the DEFAULT language (the raw
+     * Nested menu tree for a location ('main' or 'footer') - active items
+     * only, unless $includeInactive. Labels here are always the DEFAULT language (the raw
      * menu_items.label column) - this is the method the ADMIN menu editor
      * uses (Controllers\Admin\MenuAdminController), where a translated
      * label would be actively wrong (an admin managing menus shouldn't see
      * labels shift depending on their own UI language). Storefront callers
      * that need a translated label should use translatedTree() below
      * instead.
+     *
+     * The editor passes $includeInactive - a hidden item that disappeared
+     * from there too could never be made visible again.
      */
-    public function tree(string $location): array
+    public function tree(string $location, bool $includeInactive = false): array
     {
-        if (!isset($this->treeCache[$location])) {
-            $stmt = $this->pdo->prepare('SELECT * FROM menu_items WHERE location = ? AND is_active = 1 ORDER BY sort_order, id');
+        $key = $location . ($includeInactive ? ':all' : '');
+        if (!isset($this->treeCache[$key])) {
+            $stmt = $this->pdo->prepare('SELECT * FROM menu_items WHERE location = ?' . ($includeInactive ? '' : ' AND is_active = 1') . ' ORDER BY sort_order, id');
             $stmt->execute([$location]);
-            $this->treeCache[$location] = $this->buildTree($stmt->fetchAll());
+            $this->treeCache[$key] = $this->buildTree($stmt->fetchAll());
         }
-        return $this->treeCache[$location];
+        return $this->treeCache[$key];
     }
 
     /**

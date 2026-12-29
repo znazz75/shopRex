@@ -1,0 +1,287 @@
+<?php
+
+namespace ShopRex\Cli\Commands;
+
+use ShopRex\Cli\CliError;
+use ShopRex\Cli\Command;
+use ShopRex\Cli\Input;
+use ShopRex\Cli\Kernel;
+
+/** Orders, invoices, payment reminders, finance, withdrawals and warranty tickets. */
+final class OrderCommands
+{
+    private const ADDRESS = ['ship-name' => 'shipping_name', 'address' => 'shipping_address1', 'address2' => 'shipping_address2', 'city' => 'shipping_city', 'postal-code' => 'shipping_postal_code', 'country' => 'shipping_country'];
+
+    /** @return Command[] */
+    public static function all(): array
+    {
+        $new = [
+            'customer=' => 'Customer id or email',
+            'email=' => 'Email address of a guest without an account',
+            'item=*' => 'What is ordered: "SKU:2" or "SKU:2:S,Red"',
+            'payment=paypal|credit_card|bank_transfer|invoice' => 'Payment method',
+            'shipping-method=' => 'Shipping method, id or name',
+            'ship-name=' => 'Recipient',
+            'address=' => 'Street and number',
+            'address2=' => 'Second address line',
+            'postal-code=' => 'Postal code',
+            'city=' => 'City',
+            'country=' => 'Country',
+            'customer-notes=' => 'Message from the customer',
+        ];
+        $status = '=pending|processing|paid|shipped|completed|cancelled|refunded';
+        $request = ['notes=' => 'Internal notes', 'notify' => 'Email the customer'];
+        return [
+            new Command('order:list', 'List orders, newest first', [], ['status' . $status => 'Only this status', 'type=real|test' => 'Only real or only test orders', 'customer=' => 'Only this customer (id or email)', 'limit=' => 'Number of orders (default: all)'], function (Input $in, Kernel $k) {
+                $orders = $k->get('/admin/orders', ['status' => (string)$in->get('status', ''), 'type' => $in->get('type', 'all')])['orders'];
+                if ($in->has('customer')) {
+                    $id = (int)CustomerCommands::customer($k, $in->get('customer'))['id'];
+                    $orders = array_filter($orders, fn ($o) => (int)$o['customer_id'] === $id);
+                }
+                $orders = $in->has('limit') ? array_slice($orders, 0, max(1, (int)$in->get('limit'))) : $orders;
+                return CatalogCommands::pick($orders, ['id', 'order_number', 'created_at', 'customer_email', 'total', 'payment_method', 'payment_status', 'status', 'is_test_order']);
+            }),
+            new Command('order:show', 'Show an order with items, payments, invoice and history', ['order'], [], fn (Input $in, Kernel $k) => self::showOrder($k, self::order($k, $in->arg('order'))['id']), help: '<order> is an id or order number, here and in all other commands.'),
+            new Command('order:create', 'Create an order by hand (like Admin -> Orders)', [], $new + ['paid' => 'Already paid', 'notes=' => 'Internal notes'], self::createOrder(...), help: "Needs --customer or --email, at least one --item, --payment and the address.\nSends no email. order:checkout does the same as a customer in the shop, including emails and invoice."),
+            new Command('order:checkout', 'Place an order the way a customer does (invoice, emails, online payment)', [], $new, self::checkout(...), help: "Uses the shop's cart and checkout, so stock limits and enabled payment methods apply.\nFor PayPal/credit card the payment link is printed."),
+            new Command('order:update', 'Change status, payment status or notes', ['order'], ['status' . $status => 'Order status', 'payment-status=pending|paid|failed|refunded' => 'Payment status'] + $request, function (Input $in, Kernel $k) {
+                if (!$in->anyOf('status', 'payment-status', 'notes', 'notify')) {
+                    throw CliError::usage('Nothing to change.');
+                }
+                $order = self::order($k, $in->arg('order'));
+                $fields = $in->apply(['status' => $order['status'], 'payment_status' => $order['payment_status'], 'admin_notes' => (string)$order['admin_notes']], ['status' => 'status', 'payment-status' => 'payment_status', 'notes' => 'admin_notes', 'notify' => 'notify_customer']);
+                return $k->submit("/admin/orders/{$order['id']}", $fields)->report();
+            }, help: 'Setting "cancelled" here only changes the status. order:cancel also returns the stock and records the refund.'),
+            new Command('order:items', 'Add, change or remove items', ['order'], ['add=*' => 'New item: "SKU:2" or "SKU:2:S,Red"', 'quantity=*' => 'New quantity: "ITEM=3" (ids: order:show)', 'remove=*' => 'Remove an item id', 'shipping-method=' => 'Shipping method, id or name ("" = none)'], self::editItems(...), help: "Prices of all items are recalculated from the current product prices, like in the back office.\nAn existing invoice is regenerated under the same number."),
+            new Command('order:cancel', 'Cancel an order and return its stock', ['order'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/orders/' . self::order($k, $in->arg('order'))['id'] . '/cancel')->report(), 'Cancel this order'),
+            new Command('order:remind', 'Email a payment reminder', ['order'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/orders/' . self::order($k, $in->arg('order'))['id'] . '/send-payment-reminder')->report()),
+            new Command('invoice:save', 'Save an invoice as a PDF file', ['order'], ['output=' => 'File name (default: the invoice number)'], function (Input $in, Kernel $k) {
+                $order = self::order($k, $in->arg('order'));
+                $invoice = $k->rows('SELECT invoice_number FROM invoices WHERE order_id = ?', [$order['id']])[0]['invoice_number'] ?? 'invoice';
+                $result = $k->request('GET', '/order/' . rawurlencode($order['order_number']) . '/invoice')->orFail();
+                return SystemCommands::save($result->response->body(), (string)$in->get('output', basename($invoice) . '.pdf'));
+            }),
+            new Command('invoice:send', 'Email the invoice to the customer again', ['order'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/orders/' . self::order($k, $in->arg('order'))['id'] . '/resend-invoice')->report()),
+            new Command('invoice:list', 'List invoices', [], [], fn (Input $in, Kernel $k) => $k->rows('SELECT i.id, i.invoice_number, o.order_number, o.total, i.created_at, i.pdf_path FROM invoices i JOIN orders o ON o.id = i.order_id ORDER BY i.id DESC')),
+
+            new Command('finance:show', 'Revenue, open payments and transactions', [], [], fn (Input $in, Kernel $k) => array_diff_key($k->get('/admin/finance'), ['pageTitle' => 1])),
+            new Command('finance:report', 'Save the annual report as a PDF file', [], ['year=' => 'Year (default: this one)', 'output=' => 'File name'], function (Input $in, Kernel $k) {
+                $year = (int)$in->get('year', date('Y'));
+                if ($year < 2000 || $year > (int)date('Y') + 1) {
+                    throw CliError::usage('--year must be between 2000 and next year.');
+                }
+                return SystemCommands::save($k->request('GET', '/admin/finance/annual-report', ['year' => $year])->orFail()->response->body(), (string)$in->get('output', "annual-report-$year.pdf"));
+            }),
+
+            new Command('withdrawal:list', 'List withdrawal requests', [], ['status=submitted|under_review|approved|rejected|refunded|cancelled' => 'Only this status'], fn (Input $in, Kernel $k) => CatalogCommands::pick($k->get('/admin/withdrawals', ['status' => (string)$in->get('status', '')])['requests'], ['id', 'withdrawal_number', 'order_number', 'customer_email', 'reason', 'status', 'deadline_at', 'requested_at'])),
+            new Command('withdrawal:show', 'Show a withdrawal request', ['withdrawal'], [], function (Input $in, Kernel $k) {
+                $data = $k->get('/admin/withdrawals/' . $k->find('withdrawal_requests', $in->arg('withdrawal'), ['withdrawal_number'])['id']);
+                return $data['withdrawal']->toRow() + ['order_number' => $data['order']['order_number'], 'items' => self::items($data['items'])];
+            }),
+            new Command('withdrawal:create', 'Submit a withdrawal for a customer\'s order', ['order'], ['item=*' => 'Item id (default: all that can be returned)', 'reason=' => 'Reason'], function (Input $in, Kernel $k) {
+                $order = self::customerOrder($k, $in->arg('order'));
+                $items = $in->get('item') ?? array_column($k->rows('SELECT oi.id FROM order_items oi LEFT JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ? AND COALESCE(p.is_hygiene_product, 0) = 0', [$order['id']]), 'id');
+                $result = $k->submit('/account/orders/' . rawurlencode($order['order_number']) . '/withdrawal', ['items' => $items, 'reason' => $in->get('reason', '')]);
+                return $result->report(['id' => $k->lastId('withdrawal_requests')]);
+            }, help: 'Follows the shop\'s rules (deadline, hygiene products) and sends its emails.'),
+            new Command('withdrawal:update', 'Decide on a withdrawal request', ['withdrawal'], ['status=submitted|under_review|approved|rejected|refunded|cancelled' => 'New status'] + ['notes=' => 'Notes (part of the email)', 'notify' => 'Email the customer (approved/rejected only)'], function (Input $in, Kernel $k) {
+                $request = $k->find('withdrawal_requests', $in->arg('withdrawal'), ['withdrawal_number']);
+                return $k->submit('/admin/withdrawals/' . $request['id'], $in->apply(['status' => $request['status'], 'admin_notes' => (string)$request['admin_notes']], ['status' => 'status', 'notes' => 'admin_notes', 'notify' => 'notify_customer']))->report();
+            }),
+
+            new Command('rma:list', 'List warranty tickets', [], ['status=submitted|under_review|awaiting_return|approved|rejected|repaired|replaced|refunded|closed' => 'Only this status'], fn (Input $in, Kernel $k) => CatalogCommands::pick($k->get('/admin/rma-tickets', ['status' => (string)$in->get('status', '')])['tickets'], ['id', 'rma_number', 'order_number', 'product_name', 'customer_email', 'warranty_claim_type', 'status', 'requested_at'])),
+            new Command('rma:show', 'Show a warranty ticket', ['ticket'], [], function (Input $in, Kernel $k) {
+                $data = $k->get('/admin/rma-tickets/' . self::ticket($k, $in->arg('ticket'))['id']);
+                return $data['ticket']->toRow() + ['order_number' => $data['order']['order_number'], 'product_name' => $data['item']['product_name'] ?? '', 'attachments' => $data['attachments']];
+            }),
+            new Command('rma:create', 'Report a defect for a customer\'s order', ['order', 'item'], ['description=' => 'What is wrong', 'type=statutory|manufacturer' => 'Kind of warranty (default: statutory)', 'photo=*' => 'Image file (up to five)'], function (Input $in, Kernel $k) {
+                $order = self::customerOrder($k, $in->arg('order'));
+                $photos = [];
+                foreach ($in->get('photo', []) as $photo) {
+                    foreach (Kernel::file($photo) as $key => $value) {
+                        $photos[$key][] = $value;
+                    }
+                }
+                $before = $k->lastId('rma_tickets');
+                $result = $k->submit('/account/orders/' . rawurlencode($order['order_number']) . '/rma', ['order_item_id' => $in->arg('item'), 'warranty_claim_type' => $in->get('type', 'statutory'), 'defect_description' => $in->need('description')], $photos ? ['photos' => $photos] : []);
+                $id = $k->lastId('rma_tickets');
+                $saved = count($k->rows('SELECT id FROM rma_ticket_attachments WHERE rma_ticket_id = ?', [$id]));
+                return $result->report(($id > $before ? ['id' => $id] : []) + ['photos' => $saved]);
+            }),
+            new Command('rma:update', 'Work on a warranty ticket', ['ticket'], ['status=submitted|under_review|awaiting_return|approved|rejected|repaired|replaced|refunded|closed' => 'New status', 'resolution=' => 'Solution (part of the email)'] + $request, function (Input $in, Kernel $k) {
+                $ticket = self::ticket($k, $in->arg('ticket'));
+                return $k->submit('/admin/rma-tickets/' . $ticket['id'], $in->apply(['status' => $ticket['status'], 'admin_notes' => (string)$ticket['admin_notes'], 'resolution_notes' => (string)$ticket['resolution_notes']], ['status' => 'status', 'notes' => 'admin_notes', 'resolution' => 'resolution_notes', 'notify' => 'notify_customer']))->report();
+            }),
+        ];
+    }
+
+    public static function order(Kernel $k, string $value): array
+    {
+        return $k->find('orders', $value, ['order_number']);
+    }
+
+    private static function ticket(Kernel $k, string $value): array
+    {
+        return $k->find('rma_tickets', $value, ['rma_number']);
+    }
+
+    /** Selects the order's customer for the storefront; guests can't use these forms. */
+    private static function customerOrder(Kernel $k, string $value): array
+    {
+        $order = self::order($k, $value);
+        if (!$order['customer_id']) {
+            throw new CliError('This is a guest order - the shop only offers this to customers with an account.');
+        }
+        $k->actAsCustomer((int)$order['customer_id']);
+        return $order;
+    }
+
+    private static function items(array $items): array
+    {
+        return CatalogCommands::pick($items, ['id', 'product_id', 'product_name', 'option_summary', 'quantity', 'unit_price', 'total_price', 'tax_rate_percent']);
+    }
+
+    private static function showOrder(Kernel $k, int|string $id): array
+    {
+        $data = $k->get("/admin/orders/$id");
+        return $data['order'] + [
+            'items' => self::items($data['items']),
+            'payments' => CatalogCommands::pick($data['payments'], ['id', 'payment_method', 'amount', 'currency', 'status', 'transaction_id']),
+            'invoice' => $data['invoice'] ? $data['invoice']['invoice_number'] : '',
+            'history' => CatalogCommands::pick($data['editLog'], ['created_at', 'username', 'action', 'summary']),
+        ];
+    }
+
+    /** "SKU:2:S,Red" -> product id, quantity and the chosen option values. */
+    private static function item(Kernel $k, string $text): array
+    {
+        [$sku, $quantity, $choice] = array_pad(explode(':', $text, 3), 3, '');
+        $product = CatalogCommands::product($k, $sku);
+        $quantity = $quantity === '' ? '1' : Input::number($quantity, "Quantity in \"$text\"", true);
+        if ((int)$quantity < 1) {
+            throw CliError::usage("Quantity in \"$text\" must be at least 1.");
+        }
+        $wanted = $choice === '' ? [] : array_map('trim', explode(',', $choice));
+        $options = $k->rows('SELECT id, name FROM product_options WHERE product_id = ? ORDER BY sort_order, id', [$product['id']]);
+        $chosen = [];
+        $choices = [];
+        foreach ($options as $i => $option) {
+            $values = array_column($k->rows('SELECT id, value FROM product_option_values WHERE product_option_id = ? ORDER BY sort_order, id', [$option['id']]), 'id', 'value');
+            $choices[] = $option['name'] . ': ' . implode('/', array_keys($values));
+            if (isset($wanted[$i], $values[$wanted[$i]])) {
+                $chosen[(int)$option['id']] = (int)$values[$wanted[$i]];
+            }
+        }
+        if (count($chosen) !== count($options) || count($wanted) !== count($options)) {
+            throw CliError::usage($options
+                ? "Choose the options of $sku, e.g. \"$sku:$quantity:" . implode(',', array_map(fn ($c) => explode('/', explode(': ', $c, 2)[1])[0], $choices)) . '". Available: ' . implode('; ', $choices)
+                : "$sku has no options.");
+        }
+        return ['product_id' => (int)$product['id'], 'quantity' => (int)$quantity, 'options' => $chosen];
+    }
+
+    private static function orderFields(Input $in, Kernel $k): array
+    {
+        if ($in->has('customer') === $in->has('email')) {
+            throw CliError::usage('Pass either --customer or --email.');
+        }
+        $in->need('payment');
+        $in->has('item') || throw CliError::usage('Pass at least one --item.');
+        $fields = $in->apply(['payment_method' => $in->get('payment')], self::ADDRESS + ['customer-notes' => 'customer_notes', 'notes' => 'admin_notes']);
+        if ($in->has('shipping-method')) {
+            $fields['shipping_method_id'] = $in->get('shipping-method') === '' ? '' : $k->find('shipping_methods', $in->get('shipping-method'), ['name'])['id'];
+        }
+        return $fields;
+    }
+
+    private static function createOrder(Input $in, Kernel $k): array
+    {
+        $fields = self::orderFields($in, $k);
+        if ($in->has('customer')) {
+            $fields['customer_id'] = CustomerCommands::customer($k, $in->get('customer'))['id'];
+        } else {
+            $fields['guest_email'] = $in->get('email');
+        }
+        $fields['payment_status'] = $in->get('paid') ? 'paid' : 'pending';
+        foreach ($in->get('item') as $text) {
+            $item = self::item($k, $text);
+            $fields['product_id'][] = $item['product_id'];
+            $fields['quantity'][] = $item['quantity'];
+            $fields['option_value_ids'][] = implode(',', $item['options']);
+        }
+        $result = $k->submit('/admin/orders/create', $fields);
+        return $result->report(self::created($k));
+    }
+
+    private static function created(Kernel $k): array
+    {
+        $order = $k->find('orders', (string)$k->lastId('orders'));
+        return ['id' => (int)$order['id'], 'order_number' => $order['order_number'], 'total' => $order['total']];
+    }
+
+    private static function checkout(Input $in, Kernel $k): array
+    {
+        $fields = self::orderFields($in, $k);
+        $customer = $in->has('customer') ? CustomerCommands::customer($k, $in->get('customer')) : null;
+        $fields['email'] = $customer['email'] ?? $in->get('email');
+        $k->actAsCustomer($customer ? (int)$customer['id'] : null);
+        foreach ($in->get('item') as $text) {
+            $item = self::item($k, $text);
+            $added = $k->submit('/cart/add', ['action' => 'add', 'product_id' => $item['product_id'], 'quantity' => $item['quantity'], 'options' => $item['options']]);
+            // The cart quietly reduces a quantity it can't deliver; an order placed by script should not.
+            if ($added->messages('error')) {
+                throw new CliError($text . ': ' . implode(' ', $added->messages('error')));
+            }
+        }
+        $before = $k->lastId('orders');
+        $result = $k->submit('/checkout', $fields);
+        if ($k->lastId('orders') === $before) {
+            throw new CliError(implode("\n", $result->messages()) ?: 'The order was not placed.');
+        }
+        $location = (string)$result->response->header('Location');
+        return $result->report(self::created($k) + (str_starts_with($location, rtrim(SITE_URL, '/') . '/order/') ? [] : ['payment_url' => $location]));
+    }
+
+    private static function editItems(Input $in, Kernel $k): array
+    {
+        if (!$in->anyOf('add', 'quantity', 'remove', 'shipping-method')) {
+            throw CliError::usage('Nothing to change.');
+        }
+        $order = self::order($k, $in->arg('order'));
+        $rows = array_column($k->rows('SELECT * FROM order_items WHERE order_id = ? ORDER BY id', [$order['id']]), null, 'id');
+        $check = fn ($id) => isset($rows[$id]) ? $id : throw CliError::usage("This order has no item \"$id\". Items: " . implode(', ', array_keys($rows)));
+        foreach ($in->get('remove', []) as $id) {
+            unset($rows[$check($id)]);
+        }
+        foreach ($in->get('quantity', []) as $change) {
+            [$id, $quantity] = array_pad(explode('=', $change, 2), 2, '');
+            $check($id);
+            if ((int)Input::number($quantity, '--quantity', true) < 1) {
+                throw CliError::usage('--quantity must look like "ITEM=3"; use --remove to delete an item.');
+            }
+            $rows[$id]['quantity'] = $quantity;
+        }
+        $fields = ['shipping_method_id' => (string)$order['shipping_method_id']];
+        foreach ($rows as $row) {
+            if (!$row['product_id']) {
+                throw new CliError("The product \"{$row['product_name']}\" no longer exists, so these items can't be recalculated. Remove item {$row['id']} or leave the order as it is.");
+            }
+            $fields['order_item_id'][] = $row['id'];
+            $fields['product_id'][] = $row['product_id'];
+            $fields['quantity'][] = $row['quantity'];
+            $fields['option_value_ids'][] = (string)$row['option_value_ids'];
+        }
+        foreach ($in->get('add', []) as $text) {
+            $item = self::item($k, $text);
+            $fields['order_item_id'][] = '';
+            $fields['product_id'][] = $item['product_id'];
+            $fields['quantity'][] = $item['quantity'];
+            $fields['option_value_ids'][] = implode(',', $item['options']);
+        }
+        if ($in->has('shipping-method')) {
+            $fields['shipping_method_id'] = $in->get('shipping-method') === '' ? '' : $k->find('shipping_methods', $in->get('shipping-method'), ['name'])['id'];
+        }
+        $result = $k->submit("/admin/orders/{$order['id']}/items", $fields);
+        return $result->report(['total' => self::order($k, (string)$order['id'])['total']]);
+    }
+}

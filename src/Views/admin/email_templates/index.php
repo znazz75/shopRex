@@ -54,8 +54,10 @@ $base = rtrim(SITE_URL, '/') . '/admin/email-templates';
       <?php /* Deliberately UNescaped (no e()) - $current['body_html'] is trusted rich-text HTML an admin authored via the Quill editor, meant to be rendered as real markup both here (to re-populate the editor) and in the actual sent email, the same "trusted content" model CMS pages use (see CLAUDE.md's Security posture section). The hidden textarea below is what actually gets submitted - synced from Quill's live content right before submit, see the script below. */ ?>
       <div class="form-group">
         <label><?= e(__('admin.email_templates.body')) ?></label>
-        <div id="quillEditor" style="background:#fff;min-height:280px;"><?= $current['body_html'] ?? '' ?></div>
-        <textarea name="body_html" id="contentField" style="display:none;"></textarea>
+        <?php /* _header/_footer are HTML fragments (the header opens a <div> the footer closes) - a rich-text editor "repairs" them and loses the content, so those two are edited as source. */ ?>
+        <?php $asSource = str_starts_with($editKey, '_'); ?>
+        <?php if (!$asSource): ?><div id="quillEditor" style="background:#fff;min-height:280px;"><?= $current['body_html'] ?? '' ?></div><?php endif; ?>
+        <textarea name="body_html" id="contentField" rows="12" style="width:100%;font-family:monospace;<?= $asSource ? '' : 'display:none;' ?>"><?= e($current['body_html'] ?? '') ?></textarea>
       </div>
       <button class="btn" type="submit"><?= e(__('admin.email_templates.save_template')) ?></button>
       <a class="btn btn-secondary" href="<?= e($base) ?>?lang=<?= e($lang) ?>"><?= e(__('common.cancel')) ?></a>
@@ -67,9 +69,13 @@ $base = rtrim(SITE_URL, '/') . '/admin/email-templates';
     // content lives in an in-memory editable <div>, not a form field, so
     // right before the form submits its current HTML is copied into the
     // real (hidden) "body_html" textarea that actually gets POSTed.
-    var quill = new Quill('#quillEditor', { theme: 'snow' });
+    // Only copied after a real edit: Quill drops inline styles it doesn't
+    // know, so saving an untouched template must not rewrite its HTML.
+    var changed = false;
+    var quill = document.getElementById('quillEditor') && new Quill('#quillEditor', { theme: 'snow' });
+    if (quill) quill.on('text-change', function (delta, old, source) { changed = changed || source === 'user'; });
     document.getElementById('templateForm').addEventListener('submit', function () {
-      document.getElementById('contentField').value = quill.root.innerHTML;
+      if (changed) document.getElementById('contentField').value = quill.root.innerHTML;
     });
   </script>
 <?php else: ?>

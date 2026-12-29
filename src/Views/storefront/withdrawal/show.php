@@ -53,7 +53,7 @@
       <?php endif; ?>
       <div class="alert alert-info">
         <?= e(__('withdrawal.status_label')) ?>:
-        <span class="badge text-bg-secondary"><?= e(ucwords(str_replace('_', ' ', $existing->status))) ?></span>
+        <span class="badge text-bg-secondary"><?= e(codeLabel($existing->status)) ?></span>
       </div>
       <?php if ($existing->reason): ?><p><?= e(__('withdrawal.reason_label')) ?>: <?= e($existing->reason) ?></p><?php endif; ?>
     <?php elseif ($pastDeadline): ?>

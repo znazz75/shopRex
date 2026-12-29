@@ -82,7 +82,7 @@ final class MenuAdminController extends AdminCrudController
 
         $categories = $this->categories->flatten($this->categories->tree());
         $pages = $this->pdo->query('SELECT slug, title FROM pages ORDER BY title')->fetchAll();
-        $menuTree = $this->menus->tree($activeLocation);
+        $menuTree = $this->menus->tree($activeLocation, includeInactive: true);
         // CategoryTreeService::flatten() is structurally generic (only
         // needs a node's children[]/depth), reused here for the menu
         // tree's own parent-item picker rather than duplicating the
@@ -207,7 +207,7 @@ final class MenuAdminController extends AdminCrudController
         $activeLocation = $location;
         $categories = $this->categories->flatten($this->categories->tree());
         $pages = $this->pdo->query('SELECT slug, title FROM pages ORDER BY title')->fetchAll();
-        $menuTree = $this->menus->tree($activeLocation);
+        $menuTree = $this->menus->tree($activeLocation, includeInactive: true);
         $menuTreeFlat = $this->categories->flatten($menuTree);
 
         return $this->render('menus/index', [...compact('errors', 'availableLangs', 'lang', 'defaultLang', 'editItem', 'labelForLang', 'activeLocation', 'categories', 'pages', 'menuTree', 'menuTreeFlat'), 'pageTitle' => __('admin.menus')]);

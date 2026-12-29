@@ -4,7 +4,7 @@
 
 [![Version](https://img.shields.io/badge/version-2.00-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-![PHP](https://img.shields.io/badge/PHP-8.0%2B-777bb4)
+![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
 ![No build step](https://img.shields.io/badge/dependencies-zero%20required-brightgreen)
 
@@ -49,6 +49,9 @@ unten.
 - **RMA-/Mängel-Tickets** — ein Problem mit einem bestimmten Bestellartikel unter gesetzlicher oder Herstellergarantie melden, mit Fotoanhängen; die Berechtigung wird aus der konfigurierten Garantiedauer des Produkts berechnet und serverseitig durchgesetzt
 - **Rechtsdokumente** pro Typ/Sprache herunterladbar (`/legal/{type}`) — Widerrufsbelehrung, Garantiebedingungen usw. — jeweils entweder als PDF hochgeladen oder im Backend aus eingegebenem Text generiert
 
+**Kommandozeile** (`bin/shoprex`)
+- **Jede Funktion des Shops im Terminal**, mit JSON-Ausgabe für Skripte — siehe [Kommandozeile](#kommandozeile)
+
 **Backend** (`/admin`)
 - **Installationsgeführte Einrichtung** — kein manueller SQL-Import nötig, siehe unten
 - **Mehrere Admin-Konten mit Rollen** — Super Admin (voller Zugriff) und Manager (nur Produkte/Kategorien/Lager/Inhalt); siehe [Admin-Rollen](#admin-rollen)
@@ -71,7 +74,7 @@ unten.
 
 ## Voraussetzungen
 
-- PHP 8.0+ mit den Erweiterungen `pdo_mysql`, `curl`, `gd` (Bildzuschnitt), `iconv` und `mbstring` (Zeichenkodierung für PDF-Rechnungen) - bei den meisten PHP-Installationen standardmäßig gebündelt/aktiviert
+- PHP 8.1+ mit den Erweiterungen `pdo_mysql`, `curl`, `gd` (Bildzuschnitt), `iconv` und `mbstring` (Zeichenkodierung für PDF-Rechnungen) - bei den meisten PHP-Installationen standardmäßig gebündelt/aktiviert
 - MySQL 5.7+ / MariaDB 10.3+
 - Ein lokaler Mail-Transport, damit `mail()` tatsächlich E-Mails zustellt (oder SMTP einsetzen — siehe unten)
 - Internetzugang aus dem Browser des Besuchers, um Bootstrap/jQuery/Quill/Cropper.js von deren CDNs zu laden (siehe [Externe Bibliotheken](#externe-bibliotheken), um sie stattdessen selbst zu hosten)
@@ -86,7 +89,7 @@ unten.
    Für echtes Hosting das Document Root des Webservers auf diesen Ordner
    **oder ein Unterverzeichnis davon** zeigen lassen (z. B. `https://example.com/shopRex/`)
    - beides funktioniert ohne Codeänderungen, siehe [Betrieb in einem Unterverzeichnis](#betrieb-in-einem-unterverzeichnis).
-   Stellen Sie sicher, dass `config/`, `includes/` und `sql/` **nicht** über
+   Stellen Sie sicher, dass `config/`, `includes/`, `sql/`, `src/`, `bin/` und `tests/` **nicht** über
    den Browser erreichbar sind (oder fügen Sie eine `.htaccess`-/nginx-Regel
    hinzu, die dies blockiert) — alles, was der Browser braucht, liegt im
    Projektstamm, in `assets/`, `admin/` und `uploads/`.
@@ -107,7 +110,9 @@ unten.
    Shop: http://localhost:8000/index.php
    Admin: http://localhost:8000/admin/login
 
-   *(Fortgeschrittene/unbeaufsichtigte Einrichtung: Sie können den Installer
+   Ohne Browser: `bin/shoprex install`, siehe [Kommandozeile](#kommandozeile).
+
+   *(Ganz von Hand: Sie können den Installer auch
    komplett überspringen, indem Sie selbst
    `mysql -u root -p your_db < sql/schema.sql` ausführen und die
    Umgebungsvariablen `SHOPREX_DB_*`/`SHOPREX_SITE_URL` setzen — siehe
@@ -134,6 +139,61 @@ muss nichts weiter geändert werden. Wird `https://` als Schema der
 Site-URL verwendet, leitet zudem jede reine HTTP-Anfrage automatisch auf
 HTTPS um (siehe [Sicherheit](#sicherheit)).
 
+## Kommandozeile
+
+Alles, was der Shop kann, geht auch im Terminal:
+
+```bash
+bin/shoprex                       # alle Befehle
+bin/shoprex help product:create   # ein Befehl im Detail
+
+bin/shoprex product:create --name="T-Shirt" --sku=TS-1 --price=19.90 --price-mode=gross \
+    --status=active --option "Größe=S,M" --option "Farbe=Rot,Blau" --variant "S,Rot=5"
+bin/shoprex product:update TS-1 --price=17.90
+bin/shoprex stock:adjust TS-1 10 --variant="M,Blau" --reason=restock
+bin/shoprex order:list --status=pending --json
+bin/shoprex order:update 42 --status=shipped --notify
+bin/shoprex setting:set default_language de
+```
+
+| Gruppe | Wofür |
+|---|---|
+| `product:` `image:` `category:` `stock:` | Katalog, Übersetzungen, Optionen, Bilder, Lager |
+| `order:` `invoice:` `withdrawal:` `rma:` `finance:` | Bestellungen (von Hand oder über die Kasse), Rechnungen, Widerrufe, Defekte, Jahresbericht |
+| `customer:` `contact:` `admin:` | Kunden samt DSGVO-Export/-Löschung, Nachrichten, Backend-Konten |
+| `page:` `menu:` `legal:` `email:` | Seiten, Menüs, Rechtsdokumente, E-Mail-Vorlagen, Test-E-Mail und E-Mail-Protokoll |
+| `setting:` `tax:` `shipping:` `numbering:` | Einstellungen, MwSt., Versandarten, Nummernkreise |
+| `install` `doctor` `dashboard` `audit:` `cron:` `route:` | Installation, Prüfung, Kennzahlen, Audit-Protokoll, tägliche Aufgaben, direkter Zugriff auf jede Seite und jedes Formular |
+
+- **Keine Anmeldung.** Wer Dateien im Projektordner ausführen kann, kann auch
+  `config/installed.php` und damit die Datenbank lesen. Die Kommandozeile hat
+  deshalb immer volle Rechte. Änderungen stehen unter Admin → Audit-Protokoll
+  als `cli:<Systembenutzer>`. Der Webserver liefert `bin/` nie aus.
+- **Gleiche Regeln wie auf der Website.** Die Befehle laufen durch dieselben
+  Controller wie die Seiten, mit denselben Prüfungen, Lagerbuchungen und
+  E-Mails.
+- **Änderungen betreffen nur, was Sie angeben.** Alles andere behält seinen
+  Wert.
+- **Für Skripte:** `--json` gibt Daten aus, Fehler gehen auf die
+  Standardfehlerausgabe, der Exit-Code ist 0 (erledigt), 1 (fehlgeschlagen)
+  oder 2 (falscher Aufruf). Löschen und Stornieren fragen vorher nach;
+  `--yes` überspringt die Frage und ist nötig, wenn niemand antworten kann.
+  `--content=@seite.html` liest einen Wert aus einer Datei, `-` von der
+  Standardeingabe - Letzteres empfiehlt sich für Passwörter, die sonst in der
+  Prozessliste stehen. Ein Wert, der wirklich mit `@` beginnt, wird mit `@@`
+  geschrieben.
+- **Als Benutzer des Webservers ausführen**, wo Dateien geschrieben werden
+  (Bilder, Rechnungen), sonst kann die Website sie später eventuell nicht
+  ersetzen: `sudo -u www-data bin/shoprex ...`
+
+Installation ohne Browser:
+
+```bash
+SHOPREX_INSTALL_DB_PASS=... SHOPREX_INSTALL_ADMIN_PASS=... bin/shoprex install \
+    --db-name=shoprex --db-user=shoprex --url=https://shop.example.com \
+    --admin-user=admin --admin-email=admin@example.com
+```
+
 ## Sicherheit
 
 - **CSRF**: jedes zustandsändernde Formular/jeder AJAX-Aufruf ist durch ein
@@ -152,7 +212,7 @@ HTTPS um (siehe [Sicherheit](#sicherheit)).
 - **`.htaccess`-Härtung** (nur Apache, siehe [Voraussetzungen](#voraussetzungen)):
   im Projektstamm werden `X-Frame-Options`, `X-Content-Type-Options`,
   `Referrer-Policy` und ein `Permissions-Policy`-Header gesetzt sowie
-  Dotfiles blockiert; `config/`, `includes/`, `sql/` und `admin/cron/` sind
+  Dotfiles blockiert; `config/`, `includes/`, `sql/`, `src/`, `bin/`, `tests/` und `admin/cron/` sind
   vom direkten Webzugriff vollständig ausgeschlossen; `uploads/` blockiert
   die Ausführung von PHP (zusätzliche Absicherung gegen einen bösartigen
   Datei-Upload); `uploads/invoices/` ist komplett gesperrt (Rechnungen
@@ -492,6 +552,13 @@ mit einer Referenz der `{{Platzhalter}}` beim Bearbeiten jeder Vorlage:
 | `order_status_update` | Admin → Bestellungen → ein Admin aktiviert „Kunden per E-Mail informieren" bei einer Statusänderung |
 | `registration_welcome` | Ein Kunde sich registriert |
 | `password_reset` | Anfrage „Passwort vergessen" (`/forgot-password` / `/reset-password`) |
+| `invoice_resend` | Admin → Bestellungen → Rechnung erneut senden |
+| `payment_reminder` | Eine Zahlungserinnerung, von Hand oder durch die tägliche Aufgabe |
+| `contact_form_notify_shop` / `contact_form_confirmation` | Das Kontaktformular wird abgeschickt - an den Shop / an den Absender |
+| `withdrawal_request_received` / `withdrawal_request_notify_shop` | Ein Widerruf wird eingereicht - an den Kunden / an den Shop |
+| `withdrawal_request_approved` / `withdrawal_request_rejected` | Entscheidung über einen Widerruf mit Benachrichtigung des Kunden |
+| `rma_ticket_received` / `rma_ticket_notify_shop` | Ein Defekt wird gemeldet - an den Kunden / an den Shop |
+| `rma_ticket_status_update` | Statusänderung eines RMA-Tickets mit Benachrichtigung des Kunden |
 | `account_deletion_warning` | Die DSGVO-Inaktivitätsbereinigung, 3 Monate bevor ein ruhendes Konto gelöscht wird - siehe [Datenschutz (DSGVO)](#datenschutz-dsgvo) |
 
 Eine Sprache ohne eigene Fassung eines Schlüssels fällt auf die englische
@@ -619,12 +686,13 @@ Abschnitt "Architecture" von [CLAUDE.md](CLAUDE.md).
 
 ```
 install.php           Ersteinrichtungsassistent (siehe Installation oben) - läuft eigenständig,
-                       außerhalb von src/, mit eigenen kleinen, in sich geschlossenen Kopien
-                       von e()/CSRF/writeInstalledConfigFile()
+                       außerhalb von src/, mit eigenen kleinen Kopien von e()/CSRF;
+                       teilt sich src/Services/Installer.php mit bin/shoprex
 config/                DB- und Site-Konfiguration; installed.php wird generiert, nicht eingecheckt
 includes/lang/en.php, de.php, fr.php   Übersetzungsstrings (Sprache hinzufügen: neue xx.php
                        hier ablegen) - das einzige, was noch unter includes/ liegt (v3.00 hat
                        jede PHP-Klasse entfernt, die dort früher lag)
+bin/shoprex            Die Kommandozeile (siehe Kommandozeile) - vom Web-Zugriff gesperrt
 src/                   Die objektorientierte Anwendung - per src/.htaccess vom direkten Web-
                        Zugriff gesperrt; nur über index.php / admin/index.php erreichbar
 src/bootstrap.php       Autoloader + config/database-Includes + Container-Aufbau
@@ -645,6 +713,8 @@ src/Payment/            PaymentGateway-/CapturableGateway-Interfaces + PayPal-/C
 src/Controllers/Storefront/, src/Controllers/Admin/   Eine Controller-Klasse je Seite/Bereich
 src/Views/storefront/, src/Views/admin/               Eine View-Datei je Seite
 src/Views/storefront/theme/<key>/   Theme-Paket-Vorlagen (siehe Frontend-Theme oben)
+src/Cli/                Die Kommandozeile: Application, Input/Output, Kernel (führt Anfragen
+                       über die normalen Controller aus), Commands/ (eine Klasse je Thema)
 src/Support/            Präsentations-Hilfsklassen (Pagination, Menübaum-Renderer, ...)
 assets/                Shop-CSS/JS/Bilder
 admin/assets/           Admin-CSS/JS
@@ -653,6 +723,7 @@ admin/cron/payment_reminders.php  Nur-CLI-Einstiegspunkt für automatische Zahlu
 themes/                 Installierbare Layout-Pakete (siehe Frontend-Theme oben) - themes/default/,
                        themes/sidebar/ und alle, die Sie hinzufügen; jedes ist eine theme.json +
                        style.css (die PHP-Vorlagen selbst liegen unter src/Views/storefront/theme/<key>/)
+tests/cli.php          Test des ganzen Shops in einer Wegwerf-Kopie mit eigener Datenbank
 uploads/products/      Hochgeladene Produktbilder (Originale + erzeugte zugeschnittene Derivate)
 uploads/invoices/      Erzeugte Rechnungs-PDFs (nie über den Browser erreichbar, siehe Sicherheit)
 uploads/legal_documents/   Hochgeladene/generierte Rechtsdokument-PDFs
@@ -719,7 +790,10 @@ sql/seed_demo.sql      Optionale Demo-Kategorien/-Produkte/-Menülinks (Checkbox
   rückwirkend - siehe [Datenschutz (DSGVO)](#datenschutz-dsgvo) für die
   Begründung und wo das anzupassen ist, falls Ihre
   Aufbewahrungspflichten abweichen.
-- Es ist keine automatisierte Testsuite enthalten.
+- `tests/cli.php` testet den Shop über die Kommandozeile von Anfang bis Ende,
+  in einer Wegwerf-Kopie mit eigener Datenbank - siehe
+  [CONTRIBUTING.md](CONTRIBUTING.md#tests). JavaScript und die echten
+  PayPal-/Stripe-Aufrufe sind nicht abgedeckt.
 
 ## Mitwirken
 
