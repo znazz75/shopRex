@@ -8,6 +8,12 @@
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
 ![No build step](https://img.shields.io/badge/dependencies-zero%20required-brightgreen)
 
+> [!IMPORTANT]
+> **No warranty, no guarantee - use at your own risk.** shopRex is published
+> free of charge by a private individual, who gives no guarantee and accepts
+> no warranty of any kind. You use it at your own risk. See
+> [Disclaimer](#disclaimer).
+
 A PHP + MySQL online shop framework — plain PHP (PDO, no Composer
 dependencies required to run), OOP with a router/controller/view
 structure, meant as a starting point you extend rather than a finished
@@ -727,6 +733,15 @@ sql/seed_demo.sql      Optional demo categories/products/menu links (installer c
 Bug reports, feature requests, and PRs are welcome - see
 [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, coding
 guidelines, and how to report a security issue privately.
+
+## Disclaimer
+
+I publish shopRex as a private individual, free of charge. **I give no
+guarantee and accept no warranty of any kind** - neither that it is free of
+errors, secure or always available, nor that it suits a particular purpose or
+meets the legal requirements for an online shop. **You use it at your own
+risk.** Test it thoroughly and make backups before you use it. The terms of
+the [MIT license](LICENSE) apply as well.
 
 ## License
 

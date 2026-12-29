@@ -11,6 +11,12 @@
 > Diese Übersetzung wird manuell parallel zur englischen README.md gepflegt.
 > Bei Abweichungen ist die englische Version maßgeblich.
 
+> [!IMPORTANT]
+> **Keine Garantie, keine Gewährleistung - Benutzung auf eigene Gefahr.**
+> shopRex wird von einer Privatperson kostenlos veröffentlicht, die keinerlei
+> Garantie oder Gewährleistung übernimmt. Die Benutzung erfolgt auf eigene
+> Gefahr. Siehe [Haftungsausschluss](#haftungsausschluss).
+
 Ein PHP + MySQL Online-Shop-Framework — reines PHP (PDO, keine
 Composer-Abhängigkeiten zum Ausführen nötig), objektorientiert mit einer
 Router-/Controller-/View-Struktur, gedacht als Ausgangspunkt zum
@@ -814,6 +820,16 @@ Fehlermeldungen, Feature-Wünsche und Pull Requests sind willkommen - siehe
 [CONTRIBUTING.md](CONTRIBUTING.md) für die Entwicklungsumgebung,
 Coding-Richtlinien und wie ein Sicherheitsproblem vertraulich gemeldet
 wird.
+
+## Haftungsausschluss
+
+Ich veröffentliche shopRex als Privatperson und kostenlos. **Ich übernehme
+keinerlei Garantie oder Gewährleistung** - weder dafür, dass die Software
+fehlerfrei, sicher oder jederzeit verfügbar ist, noch dafür, dass sie sich für
+einen bestimmten Zweck eignet oder die rechtlichen Anforderungen an einen
+Online-Shop erfüllt. **Die Benutzung erfolgt auf eigene Gefahr.** Testen Sie
+sie gründlich und legen Sie Sicherungen an, bevor Sie sie einsetzen. Es gelten
+außerdem die Bedingungen der [MIT-Lizenz](LICENSE).
 
 ## Lizenz
 
