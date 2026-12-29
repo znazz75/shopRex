@@ -40,11 +40,22 @@ final class DashboardController extends AdminCrudController
         $isSuperAdmin = AdminAuth::can('finance');
 
         $productCount = (int)$this->pdo->query('SELECT COUNT(*) FROM products')->fetchColumn();
-        // "Low stock" = current stock at or below the per-product reorder threshold.
-        $lowStockCount = (int)$this->pdo->query('SELECT COUNT(*) FROM products WHERE stock_quantity <= stock_threshold')->fetchColumn();
+        // "Low stock" = current stock at or below the per-product reorder
+        // threshold. A product with variants is stocked per variant (its own
+        // figure means nothing then), and archived products aren't restocked.
         $lowStock = $this->pdo->query(
-            'SELECT id, name, sku, stock_quantity, stock_threshold FROM products WHERE stock_quantity <= stock_threshold ORDER BY stock_quantity ASC LIMIT 8'
+            "SELECT * FROM (
+                 SELECT p.id, p.name, p.sku, p.stock_quantity, p.stock_threshold FROM products p
+                 WHERE p.status != 'archived' AND NOT EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id)
+                 UNION ALL
+                 SELECT p.id, CONCAT(p.name, ' (', COALESCE((SELECT GROUP_CONCAT(ov.value ORDER BY po.sort_order SEPARATOR ', ') FROM product_variant_values vv
+                     JOIN product_option_values ov ON ov.id = vv.product_option_value_id JOIN product_options po ON po.id = ov.product_option_id
+                     WHERE vv.product_variant_id = pv.id), ''), ')'), p.sku, pv.stock_quantity, p.stock_threshold
+                 FROM product_variants pv JOIN products p ON p.id = pv.product_id WHERE p.status != 'archived'
+             ) AS stock WHERE stock_quantity <= stock_threshold ORDER BY stock_quantity ASC, name ASC"
         )->fetchAll();
+        $lowStockCount = count($lowStock);
+        $lowStock = array_slice($lowStock, 0, 8);
 
         // Defaults used when the viewer isn't a Super Admin - keeps the view
         // template simple (it can always reference these keys) without leaking
@@ -63,10 +74,10 @@ final class DashboardController extends AdminCrudController
             // those are sandbox activity, not real sales, and must never appear in
             // financial totals.
             $revenueToday = (float)$this->pdo->query(
-                "SELECT COALESCE(SUM(total),0) FROM orders WHERE payment_status = 'paid' AND is_test_order = 0 AND DATE(created_at) = CURDATE()"
+                "SELECT COALESCE(SUM(total),0) FROM orders WHERE payment_status = 'paid' AND is_test_order = 0 AND created_at >= CURDATE()"
             )->fetchColumn();
             $revenueMonth = (float)$this->pdo->query(
-                "SELECT COALESCE(SUM(total),0) FROM orders WHERE payment_status = 'paid' AND is_test_order = 0 AND YEAR(created_at) = YEAR(CURDATE()) AND MONTH(created_at) = MONTH(CURDATE())"
+                "SELECT COALESCE(SUM(total),0) FROM orders WHERE payment_status = 'paid' AND is_test_order = 0 AND created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')"
             )->fetchColumn();
             $orderCount = (int)$this->pdo->query('SELECT COUNT(*) FROM orders WHERE is_test_order = 0')->fetchColumn();
             $pendingOrders = (int)$this->pdo->query("SELECT COUNT(*) FROM orders WHERE status = 'pending' AND is_test_order = 0")->fetchColumn();
@@ -82,7 +93,11 @@ final class DashboardController extends AdminCrudController
             )->fetchAll();
         }
 
+        // Nobody notices an email that wasn't sent, so say it here.
+        $failedEmails = (int)$this->pdo->query("SELECT COUNT(*) FROM email_log WHERE status = 'failed' AND created_at > NOW() - INTERVAL 7 DAY")->fetchColumn();
+
         return $this->render('dashboard/index', [
+            'failedEmails' => $failedEmails,
             'isSuperAdmin' => $isSuperAdmin, 'productCount' => $productCount, 'lowStockCount' => $lowStockCount,
             'lowStock' => $lowStock, 'revenueToday' => $revenueToday, 'revenueMonth' => $revenueMonth,
             'orderCount' => $orderCount, 'pendingOrders' => $pendingOrders, 'customerCount' => $customerCount,

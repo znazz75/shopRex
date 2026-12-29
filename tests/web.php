@@ -1,0 +1,623 @@
+<?php
+/**
+ * End-to-end test over HTTP, the way visitors use the shop: sessions,
+ * logins, permissions, cart, checkout, online payment and every email.
+ *
+ *   SHOPREX_TEST_DB_USER=... SHOPREX_TEST_DB_PASS=... php tests/web.php
+ *
+ * Works on a throwaway copy like cli.php. Emails go through a Mailpit of
+ * its own (https://mailpit.axllent.org, "mailpit" must be in the PATH) and
+ * are read back from there; nothing leaves this computer. PayPal and
+ * Stripe are played by a small local server.
+ * SHOPREX_TEST_MAILS=folder also saves every email there, to look at.
+ */
+require __DIR__ . '/shop.php';
+
+$mailpit = trim((string)shell_exec('command -v mailpit'));
+if ($mailpit === '') {
+    fwrite(STDERR, "mailpit was not found in the PATH.\n");
+    exit(2);
+}
+
+// ---------------------------------------------------------------- servers
+function freePort(): int
+{
+    $socket = stream_socket_server('tcp://127.0.0.1:0');
+    $port = (int)substr((string)strrchr((string)stream_socket_get_name($socket, false), ':'), 1);
+    fclose($socket);
+    return $port;
+}
+
+function serve(array $command, int $port, array $env = []): void
+{
+    global $servers, $tmp;
+    $servers[] = proc_open($command, [['file', '/dev/null', 'r'], ['file', "$tmp/server.log", 'a'], ['file', "$tmp/server.log", 'a']], $pipes, $tmp, $env + getenv());
+    for ($i = 0; $i < 100; $i++) {
+        if ($connection = @fsockopen('127.0.0.1', $port)) {
+            fclose($connection);
+            return;
+        }
+        usleep(50000);
+    }
+    exit("No server on port $port: " . file_get_contents("$tmp/server.log"));
+}
+
+[$shopPort, $payPort, $smtpPort, $mailPort] = [freePort(), freePort(), freePort(), freePort()];
+$sendmail = "$mailpit sendmail -S 127.0.0.1:$smtpPort";
+serve([$mailpit, '--listen', "127.0.0.1:$mailPort", '--smtp', "127.0.0.1:$smtpPort", '--database', "$tmp/mailpit.db", '--disable-version-check'], $mailPort);
+
+// PayPal and Stripe: payments are kept in a file the test can change
+file_put_contents("$tmp/pay.php", <<<'PHP'
+<?php
+$file = __DIR__ . '/payments.json';
+$all = json_decode((string)@file_get_contents($file), true) ?: [];
+$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$post = $_SERVER['REQUEST_METHOD'] === 'POST';
+$paypal = fn ($p) => ['id' => $p['id'], 'status' => $p['status'], 'links' => [['rel' => 'approve', 'href' => 'http://pay.example/' . $p['id']]],
+    'purchase_units' => [['amount' => ['value' => $p['asked'], 'currency_code' => $p['currency']]] + ($p['status'] === 'COMPLETED' ? ['payments' => ['captures' => [['status' => 'COMPLETED', 'amount' => ['value' => $p['paid'] ?? $p['asked'], 'currency_code' => $p['currency']]]]]] : [])]];
+$stripe = fn ($p) => ['id' => $p['id'], 'url' => 'http://pay.example/' . $p['id'], 'status' => $p['status'], 'payment_status' => $p['status'] === 'complete' ? 'paid' : 'unpaid', 'amount_total' => $p['paid'] ?? $p['asked'], 'currency' => $p['currency']];
+$answer = null;
+if ($path === '/v1/oauth2/token') {
+    $answer = ['access_token' => 'token'];
+} elseif ($path === '/v2/checkout/orders' && $post) {
+    $order = json_decode(file_get_contents('php://input'), true);
+    $amount = $order['purchase_units'][0]['amount'];
+    $p = ['id' => 'PP' . (count($all) + 1), 'status' => 'CREATED', 'asked' => $amount['value'], 'currency' => $amount['currency_code'], 'request' => $order];
+    $answer = $paypal($all[$p['id']] = $p);
+} elseif (preg_match('~^/v2/checkout/orders/(\w+)(/capture)?$~', $path, $m) && isset($all[$m[1]])) {
+    if (isset($m[2])) {
+        $all[$m[1]]['status'] = 'COMPLETED';
+        $all[$m[1]]['captures'] = ($all[$m[1]]['captures'] ?? 0) + 1;
+    }
+    $answer = $paypal($all[$m[1]]);
+} elseif ($path === '/v1/checkout/sessions' && $post) {
+    $sum = array_sum(array_map(fn ($l) => $l['price_data']['unit_amount'] * $l['quantity'], $_POST['line_items']));
+    $p = ['id' => 'cs_' . (count($all) + 1), 'status' => 'open', 'asked' => $sum, 'currency' => $_POST['line_items'][0]['price_data']['currency'], 'request' => $_POST];
+    $answer = $stripe($all[$p['id']] = $p);
+} elseif (preg_match('~^/v1/checkout/sessions/(\w+)$~', $path, $m) && isset($all[$m[1]])) {
+    $answer = $stripe($all[$m[1]]);
+}
+file_put_contents($file, json_encode($all));
+http_response_code($answer ? 200 : 404);
+echo json_encode($answer ?? ['message' => 'unknown']);
+PHP);
+serve([PHP_BINARY, '-S', "127.0.0.1:$payPort", "$tmp/pay.php"], $payPort);
+putenv("SHOPREX_PAYPAL_API_BASE=http://127.0.0.1:$payPort");
+putenv("SHOPREX_STRIPE_API_BASE=http://127.0.0.1:$payPort");
+
+file_put_contents("$tmp/router.php", <<<'PHP'
+<?php
+$path = rawurldecode(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
+$root = $_SERVER['DOCUMENT_ROOT'];
+if (preg_match('~^/(assets|uploads)/~', $path) && is_file($root . $path)) {
+    return false;
+}
+$script = preg_match('~^/admin(/|$)~', $path) ? '/admin/index.php' : '/index.php';
+$_SERVER['SCRIPT_NAME'] = $_SERVER['PHP_SELF'] = $script;
+chdir(dirname($root . $script));
+require $root . $script;
+PHP);
+
+$base = "http://127.0.0.1:$shopPort";
+$result = run(['install', '--db-host=' . $db['host'], '--db-port=' . $db['port'], '--db-name=' . $db['name'], '--db-user=' . $db['user'], "--url=$base", '--admin-user=boss', '--admin-email=boss@example.com', '--demo'], env: ['SHOPREX_INSTALL_DB_PASS' => $db['pass'], 'SHOPREX_INSTALL_ADMIN_PASS' => 'first-password']);
+check('install', $result[0] === 0, $result);
+if ($result[0] !== 0) {
+    exit(1);
+}
+$pdo = new PDO("mysql:host={$db['host']};port={$db['port']};dbname={$db['name']};charset=utf8mb4", $db['user'], $db['pass']);
+$shopServer = fn (int $port, string $mailer) => serve([PHP_BINARY, '-d', "sendmail_path=$mailer", '-d', "error_log=$tmp/php.log", '-d', 'log_errors=1', '-S', "127.0.0.1:$port", '-t', $shop, "$tmp/router.php"], $port);
+$shopServer($shopPort, $sendmail);
+
+// ---------------------------------------------------------------- helpers
+/** One browser: keeps its cookies and the page it saw last. */
+final class Browser
+{
+    public int $status = 0;
+    public string $body = '';
+    public string $headers = '';
+    private CurlHandle $curl;
+
+    public function __construct(private string $base, private string $address = '')
+    {
+        $this->curl = curl_init();
+        curl_setopt($this->curl, CURLOPT_COOKIEFILE, '');
+    }
+
+    public function get(string $path, array $options = []): self
+    {
+        return $this->request($path, $options + [CURLOPT_NOBODY => false, CURLOPT_HTTPGET => true, CURLOPT_CUSTOMREQUEST => 'GET']);
+    }
+
+    /** Sends the token of the page seen last, unless $data brings its own. */
+    public function post(string $path, array $data = [], array $options = []): self
+    {
+        $data += ['csrf_token' => $this->token()];
+        $file = (bool)array_filter($data, fn ($v) => $v instanceof CURLFile);
+        return $this->request($path, [CURLOPT_NOBODY => false, CURLOPT_POST => true, CURLOPT_CUSTOMREQUEST => 'POST', CURLOPT_POSTFIELDS => $file ? $data : http_build_query($data)] + $options);
+    }
+
+    /** Follows redirects inside the shop. */
+    public function follow(): self
+    {
+        for ($i = 0; $i < 5 && ($to = $this->location()) !== ''; $i++) {
+            $this->get(str_starts_with($to, $this->base) ? substr($to, strlen($this->base)) : $to);
+        }
+        return $this;
+    }
+
+    public function location(): string
+    {
+        return preg_match('/^Location: *(\S+)/mi', $this->headers, $m) ? $m[1] : '';
+    }
+
+    public function token(): string
+    {
+        return preg_match('/name="csrf_token" value="([^"]+)"/', $this->body, $m) ? $m[1] : '';
+    }
+
+    public function has(string $text): bool
+    {
+        return str_contains($this->body, $text);
+    }
+
+    public function session(): string
+    {
+        foreach (curl_getinfo($this->curl, CURLINFO_COOKIELIST) as $cookie) {
+            $parts = explode("\t", $cookie);
+            if (str_starts_with($parts[5], 'shoprex_')) {
+                return $parts[5] . '=' . $parts[6];
+            }
+        }
+        return '';
+    }
+
+    private function request(string $path, array $options): self
+    {
+        curl_setopt_array($this->curl, $options + [CURLOPT_URL => $this->base . $path, CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_TIMEOUT => 30, CURLOPT_HTTPHEADER => [], CURLOPT_REFERER => '']);
+        $answer = (string)curl_exec($this->curl);
+        $size = curl_getinfo($this->curl, CURLINFO_HEADER_SIZE);
+        $this->status = curl_getinfo($this->curl, CURLINFO_RESPONSE_CODE);
+        $this->headers = str_replace("\r", '', substr($answer, 0, $size));
+        $this->body = substr($answer, $size);
+        return $this;
+    }
+}
+
+function browser(): Browser
+{
+    return new Browser($GLOBALS['base']);
+}
+
+function mailApi(string $path, string $method = 'GET'): ?array
+{
+    $answer = file_get_contents("http://127.0.0.1:{$GLOBALS['mailPort']}/api/v1/$path", false, stream_context_create(['http' => ['method' => $method, 'ignore_errors' => true]]));
+    return json_decode((string)$answer, true);
+}
+
+/** Emails that arrived in Mailpit since the last call, oldest first; each is checked for what every email must have. */
+function mails(): array
+{
+    global $base;
+    static $seen = [];
+    $mails = [];
+    foreach (array_reverse(mailApi('messages?limit=500')['messages'] ?? []) as $summary) {
+        if (isset($seen[$summary['ID']])) {
+            continue;
+        }
+        $seen[$summary['ID']] = true;
+        $mail = mailApi('message/' . $summary['ID']);
+        $mail['HeaderList'] = mailApi('message/' . $summary['ID'] . '/headers');
+        $mails[] = $mail;
+        if ($folder = getenv('SHOPREX_TEST_MAILS')) {
+            $name = sprintf('%s/%03d-%s', $folder, count($seen), preg_replace('/[^a-z]+/', '-', strtolower($mail['To'][0]['Address'])));
+            file_put_contents("$name.html", $mail['HTML']);
+            file_put_contents("$name.txt", $mail['Subject'] . "\n\n" . $mail['Text']);
+            foreach ($mail['Attachments'] as $part) {
+                copy("http://127.0.0.1:{$GLOBALS['mailPort']}/api/v1/message/{$mail['ID']}/part/{$part['PartID']}", "$name.pdf");
+            }
+        }
+        $what = 'email "' . $mail['Subject'] . '": ';
+        $all = $mail['Subject'] . $mail['HTML'] . $mail['Text'];
+        check($what . 'has a text and an HTML version', trim($mail['Text']) !== '' && str_contains($mail['HTML'], '<html'));
+        // What a customer typed stays as it is, even if it looks like one
+        check($what . 'no placeholder left', !preg_match('/\{\{(?!email\}\}|shop_name\}\})/', $all));
+        check($what . 'valid characters', mb_check_encoding($all, 'UTF-8') && !preg_match('/Ã.|�/u', $all));
+        check($what . 'no tags or entities in the text version', !preg_match('~</?(p|a|h2|td|div|strong|br)\b|&(amp|lt|quot|#0?39|euro|nbsp);~', $mail['Text']), $mail['Text']);
+        check($what . 'no entities in the subject', !preg_match('/&(amp|lt|gt|quot|#0?39);/', $mail['Subject']));
+        same($what . 'sender', ['Müller & Söhne, "Laden"', 'laden@example.com'], [$mail['From']['Name'], $mail['From']['Address']]);
+        check($what . 'date and message id', isset($mail['HeaderList']['Date'], $mail['HeaderList']['Message-Id']));
+        preg_match_all('/href="([^"]*)"/', $mail['HTML'], $links);
+        same($what . 'links lead to the shop', [], array_values(array_filter($links[1], fn ($l) => !str_starts_with($l, $base . '/'))));
+    }
+    return $mails;
+}
+
+/** The only email that arrived; checks recipient and subject. */
+function mailTo(string $address, string $subject, ?array $mails = null): array
+{
+    $mails ??= mails();
+    $found = array_values(array_filter($mails, fn ($m) => $m['To'][0]['Address'] === $address));
+    same("one email to $address: $subject", 1, count($found));
+    $mail = $found[0] ?? ['Subject' => '', 'HTML' => '', 'Text' => '', 'Attachments' => [], 'ReplyTo' => []];
+    check("subject for $address", str_contains($mail['Subject'], $subject), $mail['Subject']);
+    return $mail;
+}
+
+function payment(string $id, array $change = []): array
+{
+    global $tmp;
+    $all = json_decode((string)file_get_contents("$tmp/payments.json"), true);
+    if ($change) {
+        $all[$id] = array_merge($all[$id], $change);
+        file_put_contents("$tmp/payments.json", json_encode($all));
+    }
+    return $all[$id] ?? [];
+}
+
+function lastOrder(): array
+{
+    return row('SELECT * FROM orders ORDER BY id DESC LIMIT 1');
+}
+
+function stock(int $product): int
+{
+    return (int)row("SELECT stock_quantity s FROM products WHERE id = $product")['s'];
+}
+
+// ------------------------------------------------------------- shop setup
+foreach (['default_language' => 'de', 'shop_name' => 'Müller & Söhne, "Laden"', 'shop_email' => 'laden@example.com', 'paypal_client_id' => 'client', 'paypal_client_secret' => 'secret', 'stripe_secret_key' => 'sk_test_local', 'bank_name' => 'Musterbank'] as $key => $value) {
+    ok('setting:set', $key, $value);
+}
+ok('shipping:create', '--name=Standard', '--tier=100=5.90', '--sort=0');
+$shipping = (int)row("SELECT id FROM shipping_methods WHERE name = 'Standard'")['id'];
+$lamp = (int)ok('product:create', '--name=Lampe <b>"Süß" & Co', '--sku=LAMPE', '--price=11.90', '--price-mode=gross', '--stock=10', '--weight=1', '--status=active')['id'];
+$lampUrl = '/product/' . row("SELECT slug FROM products WHERE id = $lamp")['slug'];
+$hidden = (int)ok('product:create', '--name=Entwurf', '--sku=ENTWURF', '--price=5', '--stock=5', '--status=draft')['id'];
+$shirt = (int)ok('product:create', '--name=Hemd', '--sku=HEMD', '--price=20', '--status=active', '--option=Größe=S,M', '--variant=S=1')['id'];
+$address = ['shipping_name' => 'Eva Größe', 'shipping_country' => 'Deutschland', 'shipping_address1' => 'Weg 1', 'shipping_address2' => '', 'shipping_postal_code' => '12345', 'shipping_city' => 'Köln', 'shipping_method_id' => $shipping, 'customer_notes' => ''];
+ok('setting:set', 'currency_symbol', 'CHF');
+mails();
+
+// --------------------------------------------------------------- sessions
+$eva = browser()->get('/register');
+check('session cookie is protected', (bool)preg_match('/^Set-Cookie: shoprex_\w+=.*HttpOnly; SameSite=Lax/mi', $eva->headers), $eva->headers);
+$form = ['first_name' => 'Eva', 'last_name' => "O'Größe", 'email' => 'eva@example.com', 'password' => 'customer-password'];
+browser()->post('/register', $form);
+same('no registration without the form token', 0, (int)row('SELECT COUNT(*) n FROM customers WHERE email = "eva@example.com"')['n']);
+$before = $eva->session();
+$eva->post('/register', $form)->follow();
+check('registered and signed in', $eva->status === 200 && $eva->get('/account')->has('Größe'), $eva->status);
+check('new session id after signing in', $before !== '' && $before !== $eva->session());
+$mail = mailTo('eva@example.com', 'Müller & Söhne, "Laden"');
+check('welcome: greets by name, links to the account', str_contains($mail['Text'], 'Eva') && str_contains($mail['HTML'], "href=\"$base/account\""), $mail['HTML']);
+$fixed = explode('=', $before)[0] . '=' . str_repeat('a', 32);
+$victim = browser()->get('/login', [CURLOPT_COOKIE => $fixed]);
+check('an unknown session id is not accepted', !str_contains($victim->headers, str_repeat('a', 32)) && $victim->session() !== $fixed && $victim->session() !== '');
+$anna = browser()->get('/register');
+$anna->post('/register', ['first_name' => 'Anna', 'last_name' => 'Zwei', 'email' => 'anna@example.com', 'password' => 'customer-password']);
+mails();
+
+// ------------------------------------------------------------- strange input
+$guest = browser();
+foreach (["/search?q=%27%20OR%201=1--%20", '/search?q[]=x', '/search?sort=price;DROP&q=a', "/product/x'%20OR%20'1'='1", '/category/%00', '/search?q=%ff%fe', '/?lang[]=de', "/order/x'%22", '/page/../../config', '/search?page=-1&q=a', '/search?page=99999999999999999999'] as $path) {
+    $guest->get($path);
+    check("no error page: $path", in_array($guest->status, [200, 302, 404], true), $guest->status);
+}
+check('search text is escaped', !$guest->get('/search?q=%3Cscript%3Ealert(1)%3C/script%3E')->has('<script>alert(1)'));
+check('product name is escaped', $guest->get($lampUrl)->has('Lampe &lt;b&gt;&quot;Süß&quot; &amp; Co') && !$guest->has('Lampe <b>'));
+same('unknown page', 404, $guest->get('/nowhere')->status);
+same('wrong method', 405, $guest->get('/cart/add')->status);
+same('HEAD', [200, ''], [$guest->get('/', [CURLOPT_NOBODY => true, CURLOPT_CUSTOMREQUEST => 'HEAD'])->status, $guest->body]);
+same('hidden product', 404, $guest->get('/product/' . row("SELECT slug FROM products WHERE id = $hidden")['slug'])->status);
+
+// ------------------------------------------------------------------- cart
+$add = fn (Browser $b, int $product, int|string $quantity = 1, array $more = []) => $b->get($GLOBALS['lampUrl'])->post('/cart/add', ['action' => 'add', 'product_id' => $product, 'quantity' => $quantity] + $more)->follow();
+$inCart = fn (Browser $b, string $text) => $b->get('/cart')->has($text);
+$add($guest, $hidden);
+check('a draft cannot be bought', !$inCart($guest, 'Entwurf'));
+$add($guest, $shirt);
+check('a product with options needs a choice', !$inCart($guest, 'Hemd'));
+$add($guest, $lamp, 99);
+check('not more than in stock', !preg_match('/value="99"/', $guest->get('/cart')->body));
+$guest = browser();
+$add($guest, $lamp, -5);
+check('no negative quantity', !preg_match('/value="-/', $guest->get('/cart')->body));
+$guest = browser();
+$guest->get($lampUrl)->post('/cart/add', ['action' => 'add', 'product_id' => $lamp, 'quantity' => 2], [CURLOPT_REFERER => 'https://evil.example/x']);
+check('no redirect to another site', $guest->location() === '' || str_starts_with($guest->location(), $base) || preg_match('~^/(?!/)~', $guest->location()), $guest->location());
+check('cart', $inCart($guest, 'Lampe &lt;b&gt;'));
+$guest->post('/checkout', $address + ['csrf_token' => 'x', 'email' => 'gast@example.com', 'payment_method' => 'bank_transfer']);
+same('an order needs the form token', 0, (int)row('SELECT COUNT(*) n FROM orders')['n']);
+
+// ----------------------------------------------------- order as a guest
+$guest->get('/checkout')->post('/checkout', $address + ['email' => 'kaputt', 'payment_method' => 'bank_transfer']);
+same('invalid email address refused', 0, (int)row('SELECT COUNT(*) n FROM orders')['n']);
+$guest->get('/checkout')->post('/checkout', $address + ['email' => 'gast@example.com', 'payment_method' => 'geschenkt']);
+same('unknown payment method refused', 0, (int)row('SELECT COUNT(*) n FROM orders')['n']);
+$guest->get('/checkout')->post('/checkout', $address + ['email' => 'gast@example.com', 'payment_method' => 'bank_transfer', 'total' => '0.01']);
+$order = lastOrder();
+$number = $order['order_number'] ?? '';
+same('order: 2 x 10 net + 5.90 shipping + VAT', [20.0, 5.90, 8], [(float)($order['subtotal'] ?? 0), (float)($order['shipping_cost'] ?? 0), stock($lamp)]);
+same('total adds up', round($order['subtotal'] + $order['shipping_cost'] + $order['tax_total'], 2), (float)$order['total']);
+$guest->follow();
+check('confirmation page', $guest->status === 200 && $guest->has($number));
+$price = number_format((float)$order['total'], 2, ',', '.');
+$mail = mailTo('gast@example.com', $number);
+check('confirmation: product, total, bank details', str_contains($mail['Text'], 'Lampe <b>"Süß" & Co') && str_contains($mail['Text'], 'CHF' . $price) && str_contains($mail['Text'], 'Musterbank'), $mail['Text']);
+check('confirmation: product name escaped', str_contains($mail['HTML'], 'Lampe &lt;b&gt;'));
+$pdf = $mail['Attachments'][0] ?? [];
+same('invoice attached', ['application/pdf', true], [$pdf['ContentType'] ?? '', ($pdf['Size'] ?? 0) > 1000]);
+$content = (string)@file_get_contents("http://127.0.0.1:$mailPort/api/v1/message/{$mail['ID']}/part/{$pdf['PartID']}");
+check('the attachment arrives undamaged', str_starts_with($content, '%PDF-') && $content === file_get_contents(row("SELECT pdf_path p FROM invoices WHERE order_id = {$order['id']}")['p']));
+check('the buyer may download the invoice', $guest->get("/order/$number/invoice")->status === 200 && str_starts_with($guest->body, '%PDF-'));
+foreach ([['a stranger', browser()], ['another customer', $anna]] as [$who, $other]) {
+    check("$who does not get the invoice", !str_starts_with($other->get("/order/$number/invoice")->body, '%PDF-') && $other->status !== 200, $other->status);
+    check("$who does not see the order", !$other->get("/order/$number")->has('Köln'));
+}
+$guest->get($lampUrl)->post('/checkout', $address + ['email' => 'gast@example.com', 'payment_method' => 'bank_transfer']);
+same('the same cart is not ordered twice', 1, (int)row('SELECT COUNT(*) n FROM orders')['n']);
+
+// The last one can only be sold once
+[$one, $two] = [browser(), browser()];
+$size = (int)row("SELECT v.id FROM product_option_values v JOIN product_options o ON o.id = v.product_option_id WHERE o.product_id = $shirt AND v.value = 'S'")['id'];
+$option = (int)row("SELECT id FROM product_options WHERE product_id = $shirt")['id'];
+foreach ([$one, $two] as $b) {
+    $add($b, $shirt, 1, ['options' => [$option => $size]]);
+}
+foreach ([$one, $two] as $b) {
+    $b->get('/checkout')->post('/checkout', $address + ['email' => 'schnell@example.com', 'payment_method' => 'bank_transfer']);
+}
+same('the last shirt is sold once', [1, 0], [(int)row("SELECT COUNT(*) n FROM order_items WHERE product_id = $shirt")['n'], (int)row("SELECT stock_quantity s FROM product_variants WHERE product_id = $shirt ORDER BY id LIMIT 1")['s']]);
+mails();
+
+// --------------------------------------------------------- online payment
+$buy = function (Browser $b, string $method) use ($add, $lamp, $address): array {
+    $add($b, $lamp);
+    $b->get('/checkout')->post('/checkout', $address + ['email' => 'zahler@example.com', 'payment_method' => $method]);
+    return lastOrder();
+};
+$status = fn (array $order) => row("SELECT payment_status s FROM orders WHERE id = {$order['id']}")['s'];
+$payer = browser();
+$paid = $buy($payer, 'paypal');
+$id = basename($payer->location());
+same('PayPal: sent to the payment page with the right amount', ["http://pay.example/$id", $paid['total'], 'EUR'], [$payer->location(), payment($id)['asked'] ?? null, payment($id)['currency'] ?? null]);
+$return = "/checkout/capture?gateway=paypal&order={$paid['order_number']}&action=capture&token=";
+$payer->get($return . $id);
+same('PayPal: not paid yet', 'pending', $status($paid));
+$payer->get($return . 'PP999');
+same('PayPal: foreign payment id refused', 'pending', $status($paid));
+payment($id, ['status' => 'APPROVED']);
+$payer->get($return . $id)->follow();
+same('PayPal: paid', ['paid', 200], [$status($paid), $payer->status]);
+$payer->get($return . $id)->follow();
+same('PayPal: returning twice captures and books once', [1, 1], [payment($id)['captures'], (int)row("SELECT COUNT(*) n FROM transactions WHERE order_id = {$paid['id']}")['n']]);
+
+$second = $buy($payer, 'paypal');
+$payer->get("/checkout/capture?gateway=paypal&order={$second['order_number']}&action=capture&token=$id");
+same('PayPal: an old payment does not pay a new order', 'pending', $status($second));
+$secondId = row("SELECT transaction_id t FROM payments WHERE order_id = {$second['id']}")['t'];
+payment($secondId, ['status' => 'APPROVED', 'paid' => '0.01']);
+$payer->get("/checkout/capture?gateway=paypal&order={$second['order_number']}&action=capture&token=$secondId");
+check('PayPal: a wrong amount does not count as paid', $status($second) !== 'paid', $status($second));
+
+$third = $buy($payer, 'paypal');
+$payer->get("/order/{$third['order_number']}?payment=cancelled");
+check('cancelled payment: order page offers to pay', $payer->status === 200 && $payer->has("/order/{$third['order_number']}/pay"));
+$payer->post("/order/{$third['order_number']}/pay");
+check('payment can be continued', str_starts_with($payer->location(), 'http://pay.example/PP'), $payer->location());
+payment(basename($payer->location()), ['status' => 'APPROVED']);
+ok('order:check-payments');
+same('paid without returning to the shop: found by order:check-payments', 'paid', $status($third));
+
+$card = $buy($payer, 'credit_card');
+$id = basename($payer->location());
+same('Stripe: right amount', (int)round($card['total'] * 100), payment($id)['asked'] ?? null);
+$return = "/checkout/capture?gateway=credit_card&order={$card['order_number']}&action=capture&session_id=";
+$payer->get($return . $id);
+same('Stripe: not paid yet', 'pending', $status($card));
+payment($id, ['status' => 'complete']);
+$payer->get($return . $id)->follow();
+same('Stripe: paid', 'paid', $status($card));
+$wrong = $buy($payer, 'credit_card');
+$id = basename($payer->location());
+payment($id, ['status' => 'complete', 'currency' => 'jpy']);
+$payer->get("/checkout/capture?gateway=credit_card&order={$wrong['order_number']}&action=capture&session_id=$id");
+check('Stripe: another currency does not count as paid', $status($wrong) !== 'paid');
+same('one confirmation per online order', 5, count(array_filter(mails(), fn ($m) => $m['To'][0]['Address'] === 'zahler@example.com')));
+
+// ------------------------------------------------- customer's own pages
+$add($eva, $lamp);
+$eva->get('/?lang=fr');
+$eva->get('/checkout')->post('/checkout', $address + ['email' => 'eva@example.com', 'payment_method' => 'bank_transfer']);
+$own = lastOrder();
+$number = $own['order_number'];
+same('order in French', 'fr', $own['language']);
+$mail = mailTo('eva@example.com', "Votre commande Müller & Söhne, \"Laden\" $number");
+check('French confirmation', str_contains($mail['Text'], 'Merci pour votre commande') && !preg_match('/Zwischensumme|Subtotal|Menge/', $mail['Text']), $mail['Text']);
+$eva->get('/?lang=de');
+check('own order visible', $eva->get('/account')->has($number));
+check('export', is_array(json_decode($eva->get('/account/export')->body, true)));
+foreach (['withdrawal', 'rma'] as $page) {
+    check("$page of someone else's order", $anna->get("/account/orders/$number/$page")->status !== 200 || !$anna->has($number), $anna->status);
+}
+$pdo->exec("UPDATE orders SET status = 'completed', shipped_at = NOW() WHERE id = {$own['id']}");
+$eva->get("/account/orders/$number/withdrawal")->post("/account/orders/$number/withdrawal", ['items' => [(int)row("SELECT id FROM order_items WHERE order_id = {$own['id']}")['id']], 'reason' => "Zu groß\n<i>wirklich</i>"]);
+$mails = mails();
+mailTo('eva@example.com', $number, $mails);
+$mail = mailTo('laden@example.com', $number, $mails);
+check('withdrawal: shop is told the reason, escaped, and can reply', str_contains($mail['HTML'], '&lt;i&gt;wirklich') && ($mail['ReplyTo'][0]['Address'] ?? '') === 'eva@example.com', $mail);
+$item = row("SELECT id FROM order_items WHERE order_id = {$own['id']}")['id'];
+$photo = imagecreatetruecolor(200, 100);
+imagepng($photo, "$tmp/photo.png");
+file_put_contents("$tmp/evil.php", '<?php echo 1;');
+$eva->get("/account/orders/$number/rma");
+$field = preg_match('/type="file"[^>]*name="(\w+)/', $eva->body, $m) || preg_match('/name="(\w+)[^"]*"[^>]*type="file"/', $eva->body, $m) ? $m[1] : 'photos';
+$claim = preg_match('/<option value="(\w+)"[^>]*>[^<]*Gew/', $eva->body, $m) || preg_match('/name="warranty_claim_type"[^>]*value="(\w+)"/', $eva->body, $m) ? $m[1] : 'statutory';
+$eva->post("/account/orders/$number/rma", ['order_item_id' => $item, 'warranty_claim_type' => $claim, 'defect_description' => 'Flackert & brummt', $field . '[0]' => new CURLFile("$tmp/photo.png", 'image/png', 'photo.png')]);
+$ticket = row('SELECT * FROM rma_tickets ORDER BY id DESC LIMIT 1');
+$file = row('SELECT * FROM rma_ticket_attachments ORDER BY id DESC LIMIT 1');
+check('warranty ticket with photo', $ticket && $file, $eva->body === '' ? $eva->headers : null);
+$mails = mails();
+mailTo('eva@example.com', $number, $mails);
+check('warranty ticket: shop is told in its language', str_contains(mailTo('laden@example.com', $number, $mails)['Text'], 'Flackert & brummt'));
+
+// ------------------------------------------------------- contact form
+$contact = browser()->get('/contact');
+$contact->post('/contact', ['name' => "Jörg\r\nBcc: x@evil.example", 'email' => 'joerg@example.com', 'subject' => "Frage {{shop_name}}\r\nBcc: x@evil.example", 'message' => "Hallo {{email}}\nÄÖÜ € ß 😀", 'website' => '']);
+$mails = mails();
+same('contact: two emails, no added recipients', [2, 0], [count($mails), count(array_filter($mails, fn ($m) => count($m['To']) + count($m['Cc'] ?? []) + count($m['Bcc'] ?? []) !== 1))]);
+
+$mail = mailTo('laden@example.com', 'Jörg', $mails);
+check('contact: message arrives unchanged, reply goes to the customer', str_contains($mail['Text'], 'Hallo {{email}}') && str_contains($mail['Text'], 'ÄÖÜ € ß 😀') && $mail['ReplyTo'][0]['Address'] === 'joerg@example.com', $mail['Text']);
+mailTo('joerg@example.com', 'Nachricht', $mails);
+$contact->get('/contact')->post('/contact', ['name' => 'Bot', 'email' => 'bot@example.com', 'subject' => 'x', 'message' => 'Kauft!', 'website' => 'http://spam.example']);
+same('contact: the hidden field stops bots', 0, count(mails()));
+
+// --------------------------------------------------- password and logout
+$other = browser();
+$other->get('/login')->post('/login', ['email' => 'eva@example.com', 'password' => 'customer-password'])->follow();
+check('second device signed in', $other->get('/account')->has($number));
+$lost = browser()->get('/forgot-password');
+$lost->post('/forgot-password', ['email' => 'niemand@example.com']);
+$answer = $lost->follow()->body;
+$lost->get('/forgot-password')->post('/forgot-password', ['email' => 'eva@example.com'])->follow();
+same('the answer does not tell whether an account exists', preg_replace('/value="[^"]*"/', '', $answer), preg_replace('/value="[^"]*"/', '', $lost->body));
+$mail = mailTo('eva@example.com', 'Müller & Söhne, "Laden"');
+preg_match('~href="' . preg_quote($base, '~') . '(/reset-password\?token=[^"]+)"~', $mail['HTML'], $m);
+$link = html_entity_decode($m[1] ?? '');
+check('reset: complete link in both versions', $link !== '' && str_contains($mail['Text'], $base . $link), $mail['Text']);
+parse_str((string)parse_url($link, PHP_URL_QUERY), $query);
+check('reset: the link is not in the database', !row("SELECT id FROM customers WHERE password_reset_token = " . $pdo->quote($query['token'] ?? '')));
+$lost->get('/reset-password?token=' . str_repeat('0', 64));
+check('reset: a made-up link does not work', !$lost->has('name="password_confirm"'));
+$lost->get($link)->post('/reset-password', ['token' => $query['token'], 'password' => 'brand-new-password', 'password_confirm' => 'brand-new-password'])->follow();
+check('reset: new password works', password_verify('brand-new-password', row('SELECT password_hash h FROM customers WHERE email = "eva@example.com"')['h']));
+check('reset: signed out everywhere', !$other->get('/account')->has($number) && !$eva->get('/account')->has($number));
+check('reset: the link works once', !browser()->get($link)->has('name="password_confirm"'));
+$eva->get('/login')->post('/login', ['email' => 'eva@example.com', 'password' => 'brand-new-password'])->follow();
+check('signed in with the new password', $eva->get('/account')->has($number));
+$pdo->exec("UPDATE customers SET status = 'blocked' WHERE email = 'eva@example.com'");
+check('a blocked customer is out at once', !$eva->get('/account')->has($number));
+$pdo->exec("UPDATE customers SET status = 'active' WHERE email = 'eva@example.com'");
+$eva->get('/login')->post('/login', ['email' => 'eva@example.com', 'password' => 'brand-new-password']);
+$eva->get('/logout');
+check('signed out', !$eva->get('/account')->has($number));
+$thief = browser();
+for ($i = 0; $i < 12; $i++) {
+    $thief->get('/login')->post('/login', ['email' => 'anna@example.com', 'password' => "guess-$i"]);
+}
+$thief->get('/login')->post('/login', ['email' => 'anna@example.com', 'password' => 'customer-password'])->follow();
+check('guessing passwords is stopped', !$thief->get('/account')->has('anna@example.com'));
+
+// --------------------------------------------------------- administration
+$routes = array_filter(ok('route:list'), fn ($r) => str_starts_with($r['path'], '/admin') && !preg_match('~^/admin/(login|logout)$~', $r['path']));
+$visitor = browser()->get('/login');
+$open = [];
+foreach ($routes as $route) {
+    $path = preg_replace('/\{\w+\}/', '1', $route['path']);
+    $route['method'] === 'GET' ? $visitor->get($path) : $visitor->post($path);
+    if ($visitor->status === 200 || ($visitor->status === 302 && !str_contains($visitor->location(), '/admin/login'))) {
+        $open[] = "{$route['method']} $path {$visitor->status}";
+    }
+}
+same(count($routes) . ' admin routes need a login', [], $open);
+$anna->get('/admin/orders');
+check('a customer is no admin', $anna->status !== 200);
+
+ok('admin:create', '--username=helfer', '--email=helfer@example.com', '--password=helper-password');
+$boss = browser();
+$before = $boss->get('/admin/login')->session();
+$boss->post('/admin/login', ['username' => 'boss', 'password' => 'first-password'])->follow();
+same('admin signed in, new session id', [200, true], [$boss->get('/admin/orders')->status, $boss->session() !== $before]);
+$helper = browser();
+$helper->get('/admin/login')->post('/admin/login', ['username' => 'helfer', 'password' => 'helper-password']);
+same('manager: orders yes, settings and admins no', [200, 302, 302], [$helper->get('/admin/orders')->status, $helper->get('/admin/settings')->status, $helper->get('/admin/admins')->status]);
+$helper->get("/admin/orders/{$own['id']}");
+$helper->post("/admin/orders/{$own['id']}", ['status' => 'cancelled', 'payment_status' => 'pending', 'admin_notes' => '']);
+same('manager: cannot cancel through the status field', 'completed', row("SELECT status s FROM orders WHERE id = {$own['id']}")['s']);
+$boss->get("/admin/orders/{$own['id']}");
+$token = $boss->token();
+$boss->post("/admin/orders/{$own['id']}", ['csrf_token' => 'wrong', 'status' => 'shipped', 'payment_status' => 'paid', 'admin_notes' => '']);
+same('admin: no change without the form token', 'completed', row("SELECT status s FROM orders WHERE id = {$own['id']}")['s']);
+$left = stock($lamp);
+$boss->get("/admin/orders/{$order['id']}")->post("/admin/orders/{$order['id']}", ['status' => 'shipped', 'payment_status' => 'paid', 'admin_notes' => "Paket 123\n<b>DHL</b>", 'notify_customer' => '1']);
+$mail = mailTo('gast@example.com', $order['order_number']);
+check('shipping notice: status in German, notes escaped', str_contains($mail['Text'], 'Versendet') && str_contains($mail['HTML'], '&lt;b&gt;DHL') && !preg_match('/\bshipped\b/i', $mail['Text']), $mail['Text']);
+$boss->get("/admin/orders/{$own['id']}")->post("/admin/orders/{$own['id']}", ['status' => 'processing', 'payment_status' => 'pending', 'admin_notes' => '', 'notify_customer' => '1']);
+$mail = mailTo('eva@example.com', $number);
+check('French customer, German admin: status in French', str_contains($mail['Text'], 'Le statut de votre commande'), $mail['Text']);
+$boss->get("/admin/orders/{$own['id']}")->post("/admin/orders/{$own['id']}/resend-invoice");
+$mail = mailTo('eva@example.com', 'Votre facture');
+same('invoice sent again', 'application/pdf', $mail['Attachments'][0]['ContentType'] ?? '');
+$boss->get("/admin/orders/{$own['id']}")->post("/admin/orders/{$own['id']}/send-payment-reminder");
+mailTo('eva@example.com', 'Rappel de paiement');
+$boss->get("/admin/orders/{$own['id']}")->post("/admin/orders/{$own['id']}", ['status' => 'cancelled', 'payment_status' => 'pending', 'admin_notes' => '']);
+$boss->get("/admin/orders/{$own['id']}")->post("/admin/orders/{$own['id']}/cancel");
+same('cancelling returns the stock once', $left + 1, stock($lamp));
+$withdrawal = (int)row('SELECT id FROM withdrawal_requests ORDER BY id DESC LIMIT 1')['id'];
+foreach (['approved' => 'acceptée', 'rejected' => 'refusée'] as $decision => $text) {
+    $boss->get("/admin/withdrawals/$withdrawal")->post("/admin/withdrawals/$withdrawal", ['status' => $decision, 'admin_notes' => 'Bien à vous', 'notify_customer' => '1']);
+    mailTo('eva@example.com', $text);
+}
+$boss->get("/admin/rma-tickets/{$ticket['id']}")->post("/admin/rma-tickets/{$ticket['id']}", ['status' => 'approved', 'admin_notes' => 'intern', 'resolution_notes' => 'Échange', 'notify_customer' => '1']);
+$mail = mailTo('eva@example.com', $number);
+check('warranty decision: resolution yes, internal notes no', str_contains($mail['Text'], 'Échange') && !str_contains($mail['Text'], 'intern'));
+$photoUrl = "/admin/rma-tickets/{$ticket['id']}/attachments/{$file['id']}";
+check('photo: admins see it', $boss->get("/admin/rma-tickets/{$ticket['id']}")->has($photoUrl) && $boss->get($photoUrl)->status === 200 && str_contains($boss->headers, 'image/'), $boss->headers);
+check('photo: nobody else does', browser()->get($photoUrl)->status !== 200);
+$boss->get("/admin/products/$lamp/edit");
+$ids = fn () => $pdo->query("SELECT GROUP_CONCAT(id ORDER BY id) FROM product_variants WHERE product_id = $shirt")->fetchColumn();
+$old = $ids();
+ok('product:update', 'HEMD', '--price=21');
+same('saving a product keeps its variants', $old, $ids());
+$boss->get('/admin/settings');
+$ok = $boss->status;
+ok('admin:update', 'boss', '--password=second-password');
+check('new password signs the admin out elsewhere', $ok === 200 && $boss->get('/admin/settings')->status !== 200);
+
+// ------------------------------------------- every email in every language
+$script = <<<'PHP'
+$make = require $argv[1] . '/src/bootstrap.php'; $make(false);
+foreach (db()->query('SELECT template_key k, language l FROM email_templates WHERE template_key NOT LIKE "\\_%"') as $t) {
+    $vars = [];
+    foreach (['customer_name', 'name', 'order_number', 'invoice_number', 'order_date', 'order_total', 'days_since_order', 'status', 'subject', 'message', 'reason', 'product_name', 'warranty_claim_type', 'defect_description', 'deletion_date', 'admin_notes', 'resolution_notes', 'email', 'order_items_table', 'bank_transfer_details'] as $v) { $vars[$v] = '#' . $v . '#'; }
+    foreach (['account_url', 'reset_link', 'login_url'] as $v) { $vars[$v] = SITE_URL . '/' . $v; }
+    $r = ShopRex\Services\Mailer::render($t['k'], $t['l'], $vars);
+    ShopRex\Services\Mailer::send($t['k'] . '.' . $t['l'] . '@example.com', $r['subject'], $r['html'], $t['k']);
+}
+PHP;
+echo (string)shell_exec(escapeshellarg(PHP_BINARY) . ' -d ' . escapeshellarg("sendmail_path=$sendmail") . ' -r ' . escapeshellarg($script) . ' -- ' . escapeshellarg($shop) . ' 2>&1');
+$all = [];
+foreach (mails() as $mail) {
+    [$key, $language] = explode('.', explode('@', $mail['To'][0]['Address'])[0]);
+    $all[$key][$language] = $mail['Subject'];
+}
+$incomplete = array_filter($all, fn ($languages) => count(array_unique($languages)) < 3);
+same(count($all) . ' emails exist in three languages', [16, []], [count($all), $incomplete]);
+$html = mailApi('message/' . $mail['ID'] . '/html-check');
+check('email programs support the layout (' . round($html['Total']['Supported'] ?? 0) . ' %)', ($html['Total']['Supported'] ?? 0) > 80, $html['Total'] ?? null);
+
+// ------------------------------------------------- email server is down
+$downPort = freePort();
+$shopServer($downPort, "$mailpit sendmail -S 127.0.0.1:" . freePort());
+$base = "http://127.0.0.1:$downPort";
+$late = browser();
+$late->get('/register')->post('/register', ['first_name' => 'Ohne', 'last_name' => 'Post', 'email' => 'ohne@example.com', 'password' => 'customer-password']);
+check('without email server: registration works', $late->status === 302 && row('SELECT id FROM customers WHERE email = "ohne@example.com"'), $late->status);
+$add($late, $lamp);
+$late->get('/checkout')->post('/checkout', $address + ['email' => 'ohne@example.com', 'payment_method' => 'bank_transfer']);
+check('without email server: order works', $late->status === 302 && lastOrder()['total'] > 0 && str_contains($late->location(), lastOrder()['order_number']), [$late->status, $late->location()]);
+$late->get('/contact')->post('/contact', ['name' => 'Ohne', 'email' => 'ohne@example.com', 'subject' => 'x', 'message' => 'Hallo', 'website' => '']);
+check('without email server: contact message is kept', $late->status < 500 && row('SELECT id FROM contact_messages WHERE email = "ohne@example.com"'));
+$undelivered = row("SELECT COUNT(*) n, MAX(error_message) m FROM email_log WHERE status = 'failed'");
+check('failed emails are in the log with a reason', (int)$undelivered['n'] >= 4 && $undelivered['m'] !== '', $undelivered);
+$base = "http://127.0.0.1:$shopPort";
+$boss = browser();
+$boss->get('/admin/login')->post('/admin/login', ['username' => 'boss', 'password' => 'second-password']);
+check('the dashboard warns about them', $boss->get('/admin')->has('bin/shoprex email:log --failed'), $boss->status);
+
+$log = array_filter(explode("\n", (string)@file_get_contents("$tmp/php.log")), fn ($l) => $l !== '' && !preg_match('/needs a look|was not sent|sendmail|connect|dial tcp/i', $l));
+same('no PHP errors logged', [], array_values($log));
+
+echo "\n$passed checks passed, " . count($failed) . " failed.\n";
+exit($failed ? 1 : 0);

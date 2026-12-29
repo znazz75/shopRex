@@ -8,6 +8,82 @@ bumps the version by exactly `0.01` (`1.00` → `1.01` → `1.02` → … → `1
 → `1.11` → …), tracked in the [VERSION](VERSION) file and mirrored in the
 `SHOPREX_VERSION` constant in `config/config.php`.
 
+## [3.13] - 2026-12-29
+
+Result of a complete audit: security, orders, payment, stock, emails and
+speed. **Updating is recommended.**
+
+To update from 3.12: make a backup, replace the program files (including the
+new `uploads/rma/.htaccess`), keep `config/installed.php` and the rest of
+`uploads/`, then run `sql/upgrade-3.13.sql` once:
+
+```bash
+mysql -u USER -p DATABASE < sql/upgrade-3.13.sql
+```
+
+It adds indexes and the French emails. Everybody has to sign in again after
+the update, and password links sent before it no longer work.
+
+### Security
+- **Photos of warranty claims were open to anyone who knew the address.**
+  They are only shown in the back office now.
+- Links for resetting a password are stored as a hash, no longer readable.
+- Changing a password signs the account out on all other devices, and blocked
+  customers are out at once.
+- A session name per installation, and session ids the shop didn't issue are
+  refused. Two shops on one server no longer share logins.
+- Guessing passwords is also limited per address, not only per account, and
+  the answer takes equally long whether or not the account exists.
+- Managers could cancel orders through the status field although only super
+  admins may.
+- Online payments: currency and the status of the actual payment are checked
+  too, not only the amount.
+- Error messages of the database are logged instead of shown.
+- Documentation and the version number can't be opened in the browser (Apache).
+- Too large images and malformed input (arrays, invalid characters) no
+  longer cause errors.
+
+### Fixed
+- **Customers could not reset their password**: the page behind the emailed
+  link always said the link was invalid.
+- **Saving a product replaced all of its variants**, which emptied them from
+  carts, and undid sales made while the form was open.
+- Payments: Stripe could charge a few cents more or less than the order,
+  orders with a total of 0 could not be placed, and a cancelled payment
+  could not be continued. The order page now has a "Pay now" button.
+- Stock: cancelling through the status field didn't return the goods,
+  reopening a cancelled order didn't take them again, and swapping items
+  didn't move stock. The same applies to the entries in Finance.
+- The cart accepted more than was in stock. The availability period and the
+  maximum quantity are checked again when ordering.
+- Guests could not download the invoice of the order they had just placed.
+- Reminders were sent for cancelled orders, and marked as sent when they
+  weren't.
+- Invoices used the date format of whoever triggered them, and long shipping
+  names ran into the amounts.
+- The currency symbol from the settings was ignored.
+- Deleting a customer kept some of their data (payment details, photos,
+  contact messages, email log); the export was missing some.
+- Emails: order details were in the admin's language instead of the
+  customer's, shop notifications came in the customer's language, long lines could break, and the sender was
+  `shop@example.com` unless set in a file.
+
+### Added
+- **French emails.** So far, French customers got them in English.
+- Emails have a plain-text version, and answers go to the shop.
+- The dashboard shows how many emails could not be sent.
+- `bin/shoprex order:check-payments` finds online payments of customers who
+  did not come back to the shop. Run it regularly, see
+  [README](README.md).
+- `tests/web.php` tests the shop over HTTP, with every email read back from
+  Mailpit.
+
+### Changed
+- Fewer database queries on product lists, product pages and in the cart; new
+  indexes.
+- The address of a product only changes when its name does.
+- `.htaccess`: forms may lead to PayPal and Stripe, but nowhere else; HSTS is prepared as a comment.
+
 ## [3.12] - 2026-12-29
 
 New feature: a command line for every function of the shop. Plus bug fixes

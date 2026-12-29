@@ -533,7 +533,12 @@ Weiterleitungen ist).
 
 `Services\Mailer` nutzt standardmäßig PHPs
 eingebautes `mail()`, damit das Framework ohne Pflichtabhängigkeiten
-auskommt. Jeder Sendeversuch wird in der Tabelle `email_log` protokolliert.
+auskommt. Jeder Sendeversuch wird in der Tabelle `email_log` protokolliert,
+und die Übersicht zeigt, wie viele in den letzten 7 Tagen fehlgeschlagen
+sind. Eine E-Mail, die nicht gesendet werden kann, verhindert nie eine
+Bestellung oder Registrierung. E-Mails haben eine HTML- und eine Textversion;
+Absender ist `SHOPREX_MAIL_FROM` oder, wenn das nicht gesetzt ist, die
+Shop-E-Mail aus **Admin → Einstellungen**.
 Für den Produktivbetrieb [PHPMailer](https://github.com/PHPMailer/PHPMailer)
 per Composer installieren und den Transport in `Mailer::deliver()` gegen
 einen SMTP-basierten Versand austauschen, unter Nutzung der bereits in
@@ -650,6 +655,12 @@ Composer-Paket wie `dompdf/dompdf` einsetzen.
   ```bash
   0 4 * * * php /path/to/shopRex/admin/cron/payment_reminders.php
   ```
+  Für Online-Zahlungen gibt es eine eigene Aufgabe: Sie fragt bei
+  PayPal/Stripe nach offenen Zahlungen, falls ein Kunde den Browser direkt
+  nach dem Bezahlen geschlossen hat:
+  ```bash
+  */15 * * * * php /path/to/shopRex/bin/shoprex order:check-payments
+  ```
   Gleiche HTTP-gesperrte/Nur-CLI-Absicherung wie das GDPR-Bereinigungsskript
   oben. Ein Manager oder Admin kann jederzeit auch manuell über den
   Button **Zahlungserinnerung senden** auf der jeweiligen Bestellseite eine
@@ -705,7 +716,7 @@ src/Models/             Product, Category, Cart, Order, Customer, ShippingMethod
                        MenuItem, Page, CustomerRequest (abstrakt) + WithdrawalRequest/RmaTicket,
                        ContactMessage, LegalDocument, ...
 src/Services/           CategoryTreeService, MenuTreeService, TaxCalculator, DiscountCalculator,
-                       ShippingCalculator, TranslationOverlay, CheckoutService, InvoiceGenerator,
+                       TranslationOverlay, CheckoutService, InvoiceGenerator,
                        SimplePdf, Mailer, ImageProcessor, GdprService, RateLimiter,
                        SettingsRepository, I18n, ...
 src/Payment/            PaymentGateway-/CapturableGateway-Interfaces + PayPal-/CreditCard-/
@@ -724,6 +735,7 @@ themes/                 Installierbare Layout-Pakete (siehe Frontend-Theme oben)
                        themes/sidebar/ und alle, die Sie hinzufügen; jedes ist eine theme.json +
                        style.css (die PHP-Vorlagen selbst liegen unter src/Views/storefront/theme/<key>/)
 tests/cli.php          Test des ganzen Shops in einer Wegwerf-Kopie mit eigener Datenbank
+tests/web.php          Dasselbe über HTTP: Sitzungen, Rechte, Kasse, Zahlung, alle E-Mails (braucht Mailpit)
 uploads/products/      Hochgeladene Produktbilder (Originale + erzeugte zugeschnittene Derivate)
 uploads/invoices/      Erzeugte Rechnungs-PDFs (nie über den Browser erreichbar, siehe Sicherheit)
 uploads/legal_documents/   Hochgeladene/generierte Rechtsdokument-PDFs
@@ -790,8 +802,9 @@ sql/seed_demo.sql      Optionale Demo-Kategorien/-Produkte/-Menülinks (Checkbox
   rückwirkend - siehe [Datenschutz (DSGVO)](#datenschutz-dsgvo) für die
   Begründung und wo das anzupassen ist, falls Ihre
   Aufbewahrungspflichten abweichen.
-- `tests/cli.php` testet den Shop über die Kommandozeile von Anfang bis Ende,
-  in einer Wegwerf-Kopie mit eigener Datenbank - siehe
+- `tests/cli.php` (Kommandozeile) und `tests/web.php` (HTTP, E-Mails über
+  Mailpit) testen den Shop von Anfang bis Ende, in einer Wegwerf-Kopie mit
+  eigener Datenbank - siehe
   [CONTRIBUTING.md](CONTRIBUTING.md#tests). JavaScript und die echten
   PayPal-/Stripe-Aufrufe sind nicht abgedeckt.
 

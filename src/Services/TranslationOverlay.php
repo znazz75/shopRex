@@ -18,6 +18,28 @@ final class TranslationOverlay
     {
     }
 
+    /** @var array<string, array<int, ?array>> Translations already read in this request: [language][product id] => row or null. */
+    private array $productTexts = [];
+
+    /** Reads the translations of a whole list of products with one query; applyToProduct() then needs none of its own. */
+    public function preload(array $productIds, ?string $lang = null): void
+    {
+        $lang = $lang ?? I18n::current();
+        $missing = array_diff(array_map('intval', $productIds), array_keys($this->productTexts[$lang] ?? []));
+        if (!$missing || $lang === $this->settings->get('default_language', 'en')) {
+            return;
+        }
+        $this->productTexts[$lang] = ($this->productTexts[$lang] ?? []) + array_fill_keys($missing, null);
+        $stmt = $this->pdo->prepare(
+            'SELECT product_id, name, short_description, description FROM product_translations
+             WHERE language = ? AND product_id IN (' . implode(',', array_fill(0, count($missing), '?')) . ')'
+        );
+        $stmt->execute([$lang, ...array_values($missing)]);
+        foreach ($stmt->fetchAll() as $row) {
+            $this->productTexts[$lang][(int)$row['product_id']] = $row;
+        }
+    }
+
     /** Overlays $lang onto name/short_description/description, per field, falling back to the base value. */
     public function applyToProduct(array $product, ?string $lang = null): array
     {
@@ -29,11 +51,8 @@ final class TranslationOverlay
             return $product;
         }
 
-        $stmt = $this->pdo->prepare(
-            'SELECT name, short_description, description FROM product_translations WHERE product_id = ? AND language = ?'
-        );
-        $stmt->execute([$product['id'], $lang]);
-        $translation = $stmt->fetch();
+        $this->preload([$product['id']], $lang);
+        $translation = $this->productTexts[$lang][$product['id']];
         if ($translation) {
             // Per-field fallback: only overwrite a field if the translation
             // row actually has non-empty text for it, so a partially
@@ -124,12 +143,8 @@ final class TranslationOverlay
     /**
      * Option-group-name and option-value translations for every group in
      * $options, pre-joined and keyed by [$groupIndex][$language]. Keyed
-     * positionally (by index, not by option/value id) because
-     * Controllers\Admin\ProductEditController deletes and recreates every
-     * product_options/product_option_values row on every save - the ids
-     * are never stable across saves, but the *position* in $options (Size
-     * is always group 0, Color always group 1, etc., for a given product)
-     * is, so that's what the edit form's translation tabs key against.
+     * positionally (by index, not by option/value id) because that's how the
+     * edit form's rows are numbered; a new row has no id yet.
      */
     public function optionTranslationsForForm(array $options): array
     {

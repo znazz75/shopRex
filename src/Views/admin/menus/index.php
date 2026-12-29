@@ -139,7 +139,7 @@
   // csrfToken() (a PHP global helper, not a JS function) returns the same
   // token csrfField() embeds in the form above - reused here so the
   // background reorder request below can pass CSRF verification too.
-  var csrfToken = <?= json_encode(csrfToken()) ?>;
+  var csrfToken = <?= json_encode(csrfToken(), JSON_HEX_TAG) ?>;
 
   // Shows only the one "link value" input matching the currently selected
   // link_type, hiding the other two (see the three linkValue* blocks above).

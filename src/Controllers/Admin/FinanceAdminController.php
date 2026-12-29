@@ -44,7 +44,7 @@ final class FinanceAdminController extends AdminCrudController
         // OrderAdminController::save()), so SUM(-amount) flips the sign
         // back to a positive "total refunded" figure for display.
         $totalRefunded = (float)$this->pdo->query("SELECT COALESCE(SUM(-amount),0) FROM transactions WHERE type = 'refund'")->fetchColumn();
-        $pendingPayments = (float)$this->pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE payment_status = 'pending' AND is_test_order = 0")->fetchColumn();
+        $pendingPayments = (float)$this->pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE payment_status = 'pending' AND status NOT IN ('cancelled', 'refunded') AND is_test_order = 0")->fetchColumn();
         $avgOrderValue = (float)$this->pdo->query("SELECT COALESCE(AVG(total),0) FROM orders WHERE payment_status = 'paid' AND is_test_order = 0")->fetchColumn();
         // Shown separately (not folded into the real-money figures above)
         // just so an admin can see how much test traffic exists, without
@@ -100,6 +100,7 @@ final class FinanceAdminController extends AdminCrudController
                     COALESCE(c.email, o.guest_email) AS customer_email
              FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
              WHERE o.payment_status = 'pending'
+               AND o.status NOT IN ('cancelled', 'refunded')
                AND o.payment_method IN ('bank_transfer', 'invoice')
                AND o.is_test_order = 0
                AND o.created_at <= NOW() - INTERVAL ? DAY
@@ -136,10 +137,10 @@ final class FinanceAdminController extends AdminCrudController
             "SELECT o.order_number, o.created_at, COALESCE(c.email, o.guest_email) AS customer_email,
                     o.subtotal, o.shipping_cost, o.tax_total, o.total
              FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
-             WHERE o.payment_status = 'paid' AND o.is_test_order = 0 AND YEAR(o.created_at) = ?
+             WHERE o.payment_status = 'paid' AND o.is_test_order = 0 AND o.created_at >= ? AND o.created_at < ?
              ORDER BY o.created_at ASC"
         );
-        $orders->execute([$year]);
+        $orders->execute(["$year-01-01", ($year + 1) . '-01-01']);
         $orders = $orders->fetchAll();
 
         $pdfBytes = $this->annualReportGenerator->generate($year, $orders);

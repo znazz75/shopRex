@@ -23,8 +23,17 @@ class Database
                     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                     PDO::ATTR_EMULATE_PREPARES   => false,
                 ]);
+                // MySQL's NOW() and PHP's date() are compared with each other all
+                // over the shop (discounts, availability, reset links), so both
+                // must use the same clock - config.php sets PHP's time zone.
+                self::$instance->exec("SET time_zone = '" . date('P') . "'");
             } catch (PDOException $e) {
                 error_log('Database connection failed: ' . $e->getMessage());
+                if (PHP_SAPI !== 'cli') {
+                    // Not 200: search engines and monitoring must not take this for a page.
+                    http_response_code(503);
+                    header('Retry-After: 300');
+                }
                 die('Database connection failed. Please check config/config.php and try again.');
             }
         }

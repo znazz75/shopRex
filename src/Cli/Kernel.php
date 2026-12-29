@@ -73,11 +73,11 @@ final class Kernel
     /** Acts as this customer in the storefront (null = as a guest). */
     public function actAsCustomer(?int $customerId): void
     {
-        unset($_SESSION['customer_id'], $_SESSION['cart']);
+        unset($_SESSION['cart']);
+        CustomerAuth::logout();
         if ($customerId !== null) {
-            $_SESSION['customer_id'] = $customerId;
+            CustomerAuth::login($this->rows('SELECT id, password_hash FROM customers WHERE id = ?', [$customerId])[0]);
         }
-        CustomerAuth::forget();
     }
 
     /** @param array<string, mixed> $input Query for GET, form fields for POST. */

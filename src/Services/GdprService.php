@@ -50,15 +50,21 @@ final class GdprService
         $orderStmt->execute([$customerId]);
         $orders = $orderStmt->fetchAll();
 
-        // Attach each order's line items individually (one query per order,
-        // since order counts per customer are small) and drop the internal
-        // numeric 'id' from the exported order - it's a database
-        // implementation detail the customer has no use for, unlike the
-        // human-facing order_number which is kept.
+        // Attach each order's line items and drop the internal numeric 'id'
+        // from the exported order - it's a database implementation detail
+        // the customer has no use for, unlike the human-facing order_number
+        // which is kept.
+        $itemStmt = $this->pdo->prepare(
+            'SELECT oi.order_id, oi.product_name, oi.option_summary, oi.sku, oi.quantity, oi.unit_price, oi.total_price
+             FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE o.customer_id = ? ORDER BY oi.id'
+        );
+        $itemStmt->execute([$customerId]);
+        $itemsByOrder = [];
+        foreach ($itemStmt->fetchAll() as $item) {
+            $itemsByOrder[$item['order_id']][] = array_diff_key($item, ['order_id' => 1]);
+        }
         foreach ($orders as &$order) {
-            $itemStmt = $this->pdo->prepare('SELECT product_name, option_summary, sku, quantity, unit_price, total_price FROM order_items WHERE order_id = ?');
-            $itemStmt->execute([$order['id']]);
-            $order['items'] = $itemStmt->fetchAll();
+            $order['items'] = $itemsByOrder[$order['id']] ?? [];
             unset($order['id']);
         }
         unset($order);
@@ -68,6 +74,18 @@ final class GdprService
             'profile'     => $customer,
             'addresses'   => $addresses,
             'orders'      => $orders,
+            'withdrawals' => $this->rows(
+                'SELECT w.withdrawal_number, o.order_number, w.reason, w.status, w.requested_at FROM withdrawal_requests w JOIN orders o ON o.id = w.order_id
+                 WHERE w.customer_id = ? ORDER BY w.id', [$customerId]
+            ),
+            'warranty_tickets' => $this->rows(
+                'SELECT r.rma_number, o.order_number, r.defect_description, r.warranty_claim_type, r.status, r.resolution_notes, r.requested_at,
+                        (SELECT COUNT(*) FROM rma_ticket_attachments a WHERE a.rma_ticket_id = r.id) AS photos
+                 FROM rma_tickets r JOIN orders o ON o.id = r.order_id WHERE r.customer_id = ? ORDER BY r.id', [$customerId]
+            ),
+            'messages'    => $this->rows(
+                'SELECT name, email, subject, message, order_number, created_at FROM contact_messages WHERE customer_id = ? ORDER BY id', [$customerId]
+            ),
         ];
     }
 
@@ -78,6 +96,10 @@ final class GdprService
         // orders UPDATE succeeds but the customers DELETE fails) can't leave
         // the data in a half-scrubbed state - either both steps happen or
         // neither does.
+        $email = $this->rows('SELECT email FROM customers WHERE id = ?', [$customerId])[0]['email'] ?? null;
+        $photos = array_column($this->rows(
+            'SELECT a.file_path FROM rma_ticket_attachments a JOIN rma_tickets r ON r.id = a.rma_ticket_id WHERE r.customer_id = ?', [$customerId]
+        ), 'file_path');
         $this->pdo->beginTransaction();
         try {
             // Scrubs personally-identifying fields on the customer's past
@@ -86,9 +108,21 @@ final class GdprService
             // for the GDPR Art. 17(3)(b) reasoning.
             $this->pdo->prepare(
                 "UPDATE orders SET shipping_name = 'Deleted Customer', shipping_address1 = '', shipping_address2 = NULL,
-                 shipping_city = '', shipping_postal_code = '', shipping_state = NULL, customer_notes = NULL, guest_email = NULL
+                 shipping_city = '', shipping_postal_code = '', shipping_state = NULL, customer_notes = NULL, guest_email = NULL,
+                 billing_name = NULL, billing_address1 = NULL, billing_address2 = NULL, billing_city = NULL, billing_state = NULL,
+                 billing_postal_code = NULL, billing_country = NULL
                  WHERE customer_id = ?"
             )->execute([$customerId]);
+            // PayPal's and Stripe's raw answers contain the payer's name and
+            // email address. The transaction id stays for the accounts.
+            $this->pdo->prepare('UPDATE payments p JOIN orders o ON o.id = p.order_id SET p.gateway_response = NULL WHERE o.customer_id = ?')->execute([$customerId]);
+            // What the customer wrote and sent in. The cases themselves stay
+            // attached to the order.
+            $this->pdo->prepare('UPDATE withdrawal_requests SET reason = NULL, admin_notes = NULL WHERE customer_id = ?')->execute([$customerId]);
+            $this->pdo->prepare('DELETE a FROM rma_ticket_attachments a JOIN rma_tickets r ON r.id = a.rma_ticket_id WHERE r.customer_id = ?')->execute([$customerId]);
+            $this->pdo->prepare("UPDATE rma_tickets SET defect_description = '', admin_notes = NULL, resolution_notes = NULL WHERE customer_id = ?")->execute([$customerId]);
+            $this->pdo->prepare('DELETE FROM contact_messages WHERE customer_id = ? OR email = ?')->execute([$customerId, $email]);
+            $this->pdo->prepare('DELETE FROM email_log WHERE recipient = ?')->execute([$email]);
 
             // customer_addresses cascade-deletes via its FK.
             $this->pdo->prepare('DELETE FROM customers WHERE id = ?')->execute([$customerId]);
@@ -100,6 +134,21 @@ final class GdprService
             $this->pdo->rollBack();
             throw $e;
         }
+
+        // Files last: they can't be rolled back.
+        foreach ($photos as $photo) {
+            $file = dirname(__DIR__, 2) . '/uploads/rma/' . basename($photo);
+            if (is_file($file) && !unlink($file)) {
+                error_log("Could not delete $file of a deleted customer.");
+            }
+        }
+    }
+
+    private function rows(string $sql, array $params): array
+    {
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll();
     }
 
     /**
@@ -153,10 +202,13 @@ final class GdprService
 
         // Anyone warned more than 3 months ago and still inactive/hasn't
         // logged back in (which would have reset deletion_warning_sent_at
-        // elsewhere) gets actually deleted now.
+        // elsewhere) gets actually deleted now. An order placed since the
+        // warning (e.g. by phone, entered by an admin) counts as activity too.
         $deleteCutoff = date('Y-m-d H:i:s', strtotime('-3 months'));
         $toDelete = $this->pdo->prepare(
-            "SELECT id FROM customers WHERE is_test_account = 0 AND deletion_warning_sent_at IS NOT NULL AND deletion_warning_sent_at < ?"
+            "SELECT c.id FROM customers c WHERE c.is_test_account = 0 AND c.deletion_warning_sent_at IS NOT NULL AND c.deletion_warning_sent_at < ?
+               AND COALESCE(c.last_login_at, c.created_at) <= c.deletion_warning_sent_at
+               AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id AND o.created_at > c.deletion_warning_sent_at)"
         );
         $toDelete->execute([$deleteCutoff]);
 

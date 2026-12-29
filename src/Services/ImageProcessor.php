@@ -67,6 +67,11 @@ final class ImageProcessor
         }
         [$origWidth, $origHeight] = $info;
         $mime = $info['mime'];
+        // A tiny file can claim gigantic dimensions; decoding it would use up
+        // all memory (about 4 bytes per pixel).
+        if ($origWidth * $origHeight > 50_000_000) {
+            throw new \RuntimeException('The image is too large (more than 50 megapixels).');
+        }
 
         if (!isset(self::MIME_LOADERS[$mime])) {
             throw new \RuntimeException('Unsupported image type: ' . $mime);

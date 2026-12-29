@@ -1,0 +1,108 @@
+<?php
+/**
+ * Shared by the tests: a throwaway copy of the shop with a database of its
+ * own (both removed at the end) and the helpers run/ok/fails/same/check.
+ * See cli.php for the environment variables.
+ */
+if (PHP_SAPI !== 'cli') {
+    exit;
+}
+
+$db = [
+    'host' => getenv('SHOPREX_TEST_DB_HOST') ?: '127.0.0.1', 'port' => getenv('SHOPREX_TEST_DB_PORT') ?: '3306',
+    'user' => getenv('SHOPREX_TEST_DB_USER') ?: '', 'pass' => getenv('SHOPREX_TEST_DB_PASS') ?: '', 'name' => 'shoprex_test_' . bin2hex(random_bytes(4)),
+];
+if ($db['user'] === '') {
+    fwrite(STDERR, "Set SHOPREX_TEST_DB_USER (and SHOPREX_TEST_DB_PASS).\n");
+    exit(2);
+}
+
+$source = dirname(__DIR__);
+$tmp = sys_get_temp_dir() . '/' . $db['name'];
+$shop = $tmp . '/shop';
+mkdir($shop, 0700, true);
+mkdir($tmp . '/mail');
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($source, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST) as $file) {
+    $path = substr($file->getPathname(), strlen($source) + 1);
+    // No configuration and no uploads of the shop we're started from
+    if (str_starts_with($path, '.git/') || $path === '.git' || $path === 'config/installed.php' || (str_starts_with($path, 'uploads/') && $file->isFile() && !str_starts_with($file->getFilename(), '.'))) {
+        continue;
+    }
+    $file->isDir() ? mkdir("$shop/$path") : copy($file->getPathname(), "$shop/$path");
+}
+file_put_contents("$tmp/sendmail", "#!/bin/sh\ncat > \"$tmp/mail/$(date +%s%N)-\$\$\"\n");
+chmod("$tmp/sendmail", 0755);
+$sendmail = "$tmp/sendmail";
+/** Servers started by a test; stopped at the end. */
+$servers = [];
+
+$pdo = null;
+register_shutdown_function(function () use (&$pdo, &$servers, $db, $tmp) {
+    foreach ($servers as $server) {
+        proc_terminate($server);
+        proc_close($server);
+    }
+    $pdo?->exec("DROP DATABASE IF EXISTS `{$db['name']}`");
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tmp, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $file) {
+        $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
+    }
+    rmdir($tmp);
+});
+
+$passed = 0;
+$failed = [];
+$covered = [];
+
+/** Runs a command; returns [exit code, decoded JSON or text, error output]. */
+function run(array $args, string $stdin = '', bool $json = true, array $env = []): array
+{
+    global $shop, $tmp, $covered, $sendmail;
+    $covered[$args[0]] = true;
+    if ($json) {
+        // Right after the command: a later "--" ends the options
+        array_splice($args, 1, 0, ['--json']);
+    }
+    $process = proc_open([PHP_BINARY, '-d', "sendmail_path=$sendmail", '-d', 'error_log=' . $tmp . '/php.log', "$shop/bin/shoprex", ...$args], [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes, $tmp, $env + getenv());
+    fwrite($pipes[0], $stdin);
+    fclose($pipes[0]);
+    $out = (string)stream_get_contents($pipes[1]);
+    $err = (string)stream_get_contents($pipes[2]);
+    return [proc_close($process), $json ? json_decode($out, true) : $out, $err];
+}
+
+function check(string $what, bool $ok, mixed $detail = null): void
+{
+    global $passed, $failed;
+    if ($ok) {
+        $passed++;
+        return;
+    }
+    $failed[] = $what;
+    echo "FAILED: $what" . ($detail !== null ? "\n        " . json_encode($detail, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '') . "\n";
+}
+
+/** The command must succeed; returns its data. */
+function ok(string ...$args): mixed
+{
+    [$code, $data, $err] = run($args);
+    check(implode(' ', $args), $code === 0 && $err === '', [$code, $data, $err]);
+    return $data;
+}
+
+/** The command must fail with this in its message. */
+function fails(string $expected, string ...$args): void
+{
+    [$code, $data, $err] = run($args);
+    check(implode(' ', $args) . " -> \"$expected\"", $code !== 0 && str_contains((string)(json_decode($err, true)['error'] ?? ''), $expected), [$code, $err]);
+}
+
+function same(string $what, mixed $expected, mixed $actual): void
+{
+    check($what, $expected == $actual, ['expected' => $expected, 'actual' => $actual]);
+}
+
+function row(string $sql): array
+{
+    global $pdo;
+    return $pdo->query($sql)->fetch(PDO::FETCH_ASSOC) ?: [];
+}

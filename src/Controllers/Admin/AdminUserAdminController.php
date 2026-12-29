@@ -152,8 +152,13 @@ final class AdminUserAdminController extends AdminCrudController
                     // typed - otherwise UPDATE every other column but leave the
                     // existing hash alone.
                     if ($password !== '') {
+                        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
                         $stmt = $this->pdo->prepare('UPDATE admin_users SET username=?, email=?, role=?, status=?, password_hash=? WHERE id=?');
-                        $stmt->execute([$username, $email, $role, $status, password_hash($password, PASSWORD_DEFAULT), $id]);
+                        $stmt->execute([$username, $email, $role, $status, $passwordHash, $id]);
+                        if ($id === (int)$me['id'] && $me['id'] !== null) {
+                            // A new password ends all sessions of that account - except the one it was changed in.
+                            AdminAuth::login(['id' => $id, 'password_hash' => $passwordHash]);
+                        }
                     } else {
                         $stmt = $this->pdo->prepare('UPDATE admin_users SET username=?, email=?, role=?, status=? WHERE id=?');
                         $stmt->execute([$username, $email, $role, $status, $id]);

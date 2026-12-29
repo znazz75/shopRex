@@ -95,20 +95,16 @@ final class ProductController extends Controller
         // real combination stock instead of a per-value approximation.
         $variantStockByValueIds = [];
         if ($options) {
-            $variantStmt = $this->pdo->prepare('SELECT id, stock_quantity FROM product_variants WHERE product_id = ?');
+            // One row per variant: its value ids, sorted and joined with "-"
+            // (the same key the page's script builds from the chosen options).
+            $variantStmt = $this->pdo->prepare(
+                "SELECT GROUP_CONCAT(pvv.product_option_value_id ORDER BY pvv.product_option_value_id SEPARATOR '-') AS value_ids, pv.stock_quantity
+                 FROM product_variants pv JOIN product_variant_values pvv ON pvv.product_variant_id = pv.id
+                 WHERE pv.product_id = ? GROUP BY pv.id"
+            );
             $variantStmt->execute([$product->id]);
             foreach ($variantStmt->fetchAll() as $variant) {
-                // Every option-value combination that makes up this
-                // variant (e.g. "Size: M" + "Color: Blue").
-                $vvStmt = $this->pdo->prepare('SELECT product_option_value_id FROM product_variant_values WHERE product_variant_id = ?');
-                $vvStmt->execute([$variant['id']]);
-                $valueIds = array_map('intval', array_column($vvStmt->fetchAll(), 'product_option_value_id'));
-                // sort() makes the combination order-independent - matches
-                // Models\Cart::key()'s own sort() so the same combination
-                // always produces the same lookup key regardless of the
-                // order the customer clicked the options in.
-                sort($valueIds);
-                $variantStockByValueIds[implode('-', $valueIds)] = (int)$variant['stock_quantity'];
+                $variantStockByValueIds[$variant['value_ids']] = (int)$variant['stock_quantity'];
             }
         }
 

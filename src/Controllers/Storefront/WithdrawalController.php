@@ -134,11 +134,9 @@ final class WithdrawalController extends Controller
             ]);
             Mailer::send($customer['email'] ?? $order->customerEmail, $received['subject'], $received['html'], 'withdrawal_request_received', $order->id);
 
-            $shopEmail = $this->settings->get('shop_email', ADMIN_EMAIL);
-            $notifyShop = Mailer::render('withdrawal_request_notify_shop', $lang, [
-                'order_number' => e($order->orderNumber), 'reason' => e($reason ?: '–'),
-            ]);
-            Mailer::send((string)$shopEmail, $notifyShop['subject'], $notifyShop['html'], 'withdrawal_request_notify_shop', $order->id, replyTo: $customer['email'] ?? null);
+            Mailer::notifyShop('withdrawal_request_notify_shop', [
+                'order_number' => e($order->orderNumber), 'reason' => nl2br(e($reason ?: '–')),
+            ], $customer['email'] ?? null, $order->id);
         } catch (\Throwable $e) {
             error_log('Withdrawal request #' . $withdrawal->id . ' created, but notification step failed: ' . $e->getMessage());
         }
@@ -163,7 +161,7 @@ final class WithdrawalController extends Controller
         $orderNumber = (string)$request->routeParam('orderNumber', '');
         $order = Order::findByNumber($orderNumber);
         if (!$order) {
-            return [null, Response::html(__('order.not_found_text'), 404)];
+            return [null, Response::error(__('order.not_found_text'), 404)];
         }
         $customer = CustomerAuth::current();
         $isOwner = $customer && $order->customerId !== null && (int)$order->customerId === (int)$customer['id'];
@@ -171,7 +169,7 @@ final class WithdrawalController extends Controller
         // withdraw from any order just by knowing/guessing its order
         // number in the URL.
         if (!$isOwner) {
-            return [null, Response::html(__('order.not_found_text'), 403)];
+            return [null, Response::error(__('order.not_found_text'), 403)];
         }
         return [$order, null];
     }

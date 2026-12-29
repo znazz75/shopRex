@@ -7,6 +7,7 @@ use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Services\CategoryTreeService;
 use ShopRex\Services\I18n;
+use ShopRex\Services\ProductOptionsWriter;
 use ShopRex\Services\SettingsRepository;
 use ShopRex\Services\TaxCalculator;
 use ShopRex\Services\TranslationOverlay;
@@ -219,7 +220,7 @@ final class ProductEditController extends AdminCrudController
         $categoryId = $request->post('category_id', '') !== '' ? (int)$request->post('category_id') : null;
         $shortDescription = trim((string)$request->post('short_description', ''));
         $description = trim((string)$request->post('description', ''));
-        $stockQuantity = (int)$request->post('stock_quantity', 0);
+        $stockQuantity = max(0, (int)$request->post('stock_quantity', 0));
         $stockThreshold = (int)$request->post('stock_threshold', 5);
         // max(1, ...) - a max order quantity of 0 or negative would make the
         // product impossible to buy at all, so 1 is the effective floor;
@@ -322,7 +323,7 @@ final class ProductEditController extends AdminCrudController
             // catch block below rolls back ALL of it, so a save can never leave
             // the product half-updated (e.g. new options saved but stale
             // variants left pointing at deleted option values).
-            $priceModifiers = [];
+            $optionsWriter = new ProductOptionsWriter($this->pdo);
             $this->pdo->beginTransaction();
             try {
                 if ($id) {
@@ -330,40 +331,33 @@ final class ProductEditController extends AdminCrudController
                     // every field is rewritten each save (not just changed ones),
                     // which is simple and safe since the whole form always
                     // submits the complete set of fields anyway.
+                    $lock = $this->pdo->prepare('SELECT name, slug, stock_quantity FROM products WHERE id = ? FOR UPDATE');
+                    $lock->execute([$id]);
+                    $current = $lock->fetch();
+                    if (!$current) {
+                        throw new \RuntimeException(__('admin.orders.edit.product_not_found', ['id' => $id]));
+                    }
+                    // The address only changes with the name, so links keep working.
+                    $slug = $current['name'] === $name ? $current['slug'] : $this->freeSlug($slug, $id);
+                    $stockWas = $request->post('stock_quantity_was', '');
+                    $stockChange = ProductOptionsWriter::stockChange($stockQuantity, $stockWas !== '' ? (int)$stockWas : null, (int)$current['stock_quantity']);
                     $stmt = $this->pdo->prepare(
                         'UPDATE products SET category_id=?, sku=?, name=?, slug=?, short_description=?, description=?,
                          price=?, price_entry_mode=?, tax_rate_id=?, discount_type=?, discount_value=?, discount_starts_at=?, discount_ends_at=?,
-                         available_from=?, available_until=?, stock_quantity=?, stock_threshold=?, max_order_quantity=?, weight_kg=?, status=?,
+                         available_from=?, available_until=?, stock_quantity=stock_quantity+?, stock_threshold=?, max_order_quantity=?, weight_kg=?, status=?,
                          statutory_warranty_months=?, manufacturer_warranty_months=?, manufacturer_warranty_notes=?, contains_battery=?, is_hygiene_product=?
                          WHERE id=?'
                     );
                     $stmt->execute([
                         $categoryId, $sku, $name, $slug, $shortDescription, $description,
                         $price, $priceEntryMode, $taxRateId, $discountType, $discountValue, $discountStartsAt, $discountEndsAt,
-                        $availableFrom, $availableUntil, $stockQuantity, $stockThreshold, $maxOrderQuantity, $weight, $status,
+                        $availableFrom, $availableUntil, $stockChange, $stockThreshold, $maxOrderQuantity, $weight, $status,
                         $statutoryWarrantyMonths, $manufacturerWarrantyMonths, $manufacturerWarrantyNotes, $containsBattery, $isHygieneProduct, $id,
                     ]);
                     $productId = $id;
-                    // Reset options - simplest consistent approach for a basic
-                    // admin UI (see class docblock and CLAUDE.md's Architecture
-                    // section on the delete-and-recreate pattern). Deleting the
-                    // product_options rows is expected to cascade-delete their
-                    // child product_option_values rows too (a foreign key with
-                    // ON DELETE CASCADE in sql/schema.sql) - this statement only
-                    // needs to target the parent table.
-                    // price_modifier has no field in the form, so remember it
-                    // by option name + value before the rows are recreated.
-                    $modStmt = $this->pdo->prepare('SELECT po.name, ov.value, ov.price_modifier FROM product_option_values ov JOIN product_options po ON po.id = ov.product_option_id WHERE po.product_id = ?');
-                    $modStmt->execute([$productId]);
-                    foreach ($modStmt->fetchAll() as $row) {
-                        $priceModifiers[$row['name']][$row['value']] = $row['price_modifier'];
-                    }
-                    $this->pdo->prepare('DELETE FROM product_options WHERE product_id = ?')->execute([$productId]);
-                    // product_variants isn't cascade-deleted by the above
-                    // (it's tied to products, not product_options) - clear
-                    // it explicitly so it's rebuilt from scratch below.
-                    $this->pdo->prepare('DELETE FROM product_variants WHERE product_id = ?')->execute([$productId]);
+                    $optionsWriter->logStock($productId, null, $stockChange, $this->admin['id']);
                 } else {
+                    $slug = $this->freeSlug($slug, null);
                     $stmt = $this->pdo->prepare(
                         'INSERT INTO products (category_id, sku, name, slug, short_description, description, price,
                          price_entry_mode, tax_rate_id, discount_type, discount_value, discount_starts_at, discount_ends_at, available_from, available_until,
@@ -383,6 +377,7 @@ final class ProductEditController extends AdminCrudController
                     // reference this product by id, and a brand-new product has
                     // no id until right now.
                     $productId = (int)$this->pdo->lastInsertId();
+                    $optionsWriter->logStock($productId, null, $stockQuantity, $this->admin['id']);
                 }
 
                 // Translations for name/short_description/description - one
@@ -404,142 +399,9 @@ final class ProductEditController extends AdminCrudController
                     }
                 }
 
-                // Option groups: option_name[] / option_values[] (comma-
-                // separated). $groupIndex is a fresh sequential counter over
-                // only the non-empty groups (skipping a blank row entirely) -
-                // this has to match how the variant-matrix JS numbers groups
-                // (also sequential over non-empty rows only), since
-                // variant_combo[] below is keyed by that same group order,
-                // not by the original option_name[]/option_values[] array index.
-                $optionNames = (array)$request->post('option_name', []);
-                $optionValues = (array)$request->post('option_values', []);
-                $nameTranslationsPosted = (array)$request->post('option_name_translations', []);
-                $valueTranslationsPosted = (array)$request->post('option_values_translations', []);
-                $newValueIdByGroupText = [];
-                // Same value ids as $newValueIdByGroupText, but keyed by a
-                // contiguous 0-based position within the group instead of by
-                // text - what a translated values list is aligned against,
-                // since it obviously can't be matched by the (untranslated)
-                // base text.
-                $newValueIdByGroupPosition = [];
-                $groupIndex = 0;
-                foreach ($optionNames as $i => $optName) {
-                    $optName = trim($optName);
-                    $valuesRaw = trim($optionValues[$i] ?? '');
-                    if ($optName === '' || $valuesRaw === '') {
-                        continue;
-                    }
+                [$groups, $variants] = $this->postedOptions($request, $otherLanguages);
+                $optionsWriter->save($productId, $groups, $variants, $stockQuantity, $this->admin['id']);
 
-                    $optStmt = $this->pdo->prepare('INSERT INTO product_options (product_id, name, sort_order) VALUES (?, ?, ?)');
-                    $optStmt->execute([$productId, $optName, $groupIndex]);
-                    $optionId = (int)$this->pdo->lastInsertId();
-
-                    // Splits the comma-separated value list (e.g. "S, M, L")
-                    // into individual product_option_values rows. The
-                    // stock_quantity column written here is legacy/unused once
-                    // a product has variants (see sql/schema.sql's comment on
-                    // product_option_values) - the real per-combination stock
-                    // lives on product_variants below; this is just filled with
-                    // the product-level $stockQuantity as a harmless placeholder.
-                    $valStmt = $this->pdo->prepare('INSERT INTO product_option_values (product_option_id, value, price_modifier, stock_quantity, sort_order) VALUES (?, ?, ?, ?, ?)');
-                    $position = 0;
-                    foreach (explode(',', $valuesRaw) as $j => $val) {
-                        $val = trim($val);
-                        if ($val === '') {
-                            continue;
-                        }
-                        $valStmt->execute([$optionId, $val, $priceModifiers[$optName][$val] ?? 0, $stockQuantity, $j]);
-                        $valueId = (int)$this->pdo->lastInsertId();
-                        // Records this brand-new value's id both by its text (for
-                        // the variant-combo matching below, which works off what
-                        // the admin typed) and by its position within the group
-                        // (for matching translated values, which can't be looked
-                        // up by the - untranslated - base text).
-                        $newValueIdByGroupText[$groupIndex][$val] = $valueId;
-                        $newValueIdByGroupPosition[$groupIndex][$position] = $valueId;
-                        $position++;
-                    }
-
-                    // Translations for this option group's name and values,
-                    // keyed by the raw form row index $i (NOT $groupIndex -
-                    // a blank row earlier in the form would otherwise
-                    // misalign them). Values are matched by position
-                    // against $newValueIdByGroupPosition, same comma-
-                    // separated convention as the base field.
-                    foreach ($otherLanguages as $langCode) {
-                        $translatedName = trim((string)($nameTranslationsPosted[$langCode][$i] ?? ''));
-                        if ($translatedName !== '') {
-                            $this->pdo->prepare('INSERT INTO product_option_translations (product_option_id, language, name) VALUES (?, ?, ?)')
-                                ->execute([$optionId, $langCode, $translatedName]);
-                        }
-                        $translatedValuesRaw = trim((string)($valueTranslationsPosted[$langCode][$i] ?? ''));
-                        if ($translatedValuesRaw !== '') {
-                            foreach (explode(',', $translatedValuesRaw) as $valuePosition => $tVal) {
-                                $tVal = trim($tVal);
-                                if ($tVal === '' || !isset($newValueIdByGroupPosition[$groupIndex][$valuePosition])) {
-                                    continue;
-                                }
-                                $this->pdo->prepare('INSERT INTO product_option_value_translations (product_option_value_id, language, value) VALUES (?, ?, ?)')
-                                    ->execute([$newValueIdByGroupPosition[$groupIndex][$valuePosition], $langCode, $tVal]);
-                            }
-                        }
-                    }
-
-                    $groupIndex++;
-                }
-
-                // Variant matrix (one row per option combination, built
-                // client-side and posted as parallel variant_combo[]/
-                // variant_stock[] arrays) - only meaningful once at least
-                // one option group was actually saved above.
-                if ($newValueIdByGroupText) {
-                    $variantStmt = $this->pdo->prepare('INSERT INTO product_variants (product_id, stock_quantity, sort_order) VALUES (?, ?, ?)');
-                    $variantValueStmt = $this->pdo->prepare('INSERT INTO product_variant_values (product_variant_id, product_option_value_id) VALUES (?, ?)');
-                    // variant_combo[$vi] is a "||"-joined combo signature exactly
-                    // like $variantStockByCombo's keys in form() (e.g. "M||Red"),
-                    // and variant_stock[$vi] is that combination's stock count -
-                    // the two arrays are parallel, matched by the same $vi index.
-                    $variantCombos = (array)$request->post('variant_combo', []);
-                    $variantStocks = (array)$request->post('variant_stock', []);
-                    $expectedGroups = count($newValueIdByGroupText);
-                    foreach ($variantCombos as $vi => $combo) {
-                        $parts = explode('||', (string)$combo);
-                        $valueIds = [];
-                        foreach ($parts as $gIdx => $text) {
-                            $text = trim($text);
-                            // Resolve each combo part's raw text back to the
-                            // freshly-inserted option value id for that group
-                            // (via $newValueIdByGroupText built above) - if the
-                            // text doesn't match any current value in that group,
-                            // the whole combo is unresolvable and abandoned.
-                            if ($text === '' || !isset($newValueIdByGroupText[$gIdx][$text])) {
-                                $valueIds = null;
-                                break;
-                            }
-                            $valueIds[] = $newValueIdByGroupText[$gIdx][$text];
-                        }
-                        // Skip a row that doesn't resolve to exactly one
-                        // value per saved group (stale combo referencing a
-                        // renamed/removed option value).
-                        if ($valueIds === null || count($valueIds) !== $expectedGroups) {
-                            continue;
-                        }
-                        // Stock can never go negative even if a tampered/buggy
-                        // client posted a negative number.
-                        $stock = max(0, (int)($variantStocks[$vi] ?? 0));
-                        $variantStmt->execute([$productId, $stock, $vi]);
-                        $newVariantId = (int)$this->pdo->lastInsertId();
-                        // One product_variant_values row per option group this
-                        // variant belongs to (see sql/schema.sql's comment on
-                        // that join table) - ties the new variant to every value
-                        // in its combination.
-                        foreach ($valueIds as $valueId) {
-                            $variantValueStmt->execute([$newVariantId, $valueId]);
-                        }
-                    }
-                }
-
-                // Everything above succeeded - make it all permanent at once.
                 $this->pdo->commit();
                 $this->flash('success', __('admin.product_edit.flash_saved'));
                 return $this->redirect('/admin/products/' . $productId . '/edit');
@@ -549,7 +411,12 @@ final class ProductEditController extends AdminCrudController
                 // since beginTransaction() - the product keeps whatever state
                 // it had before this save attempt.
                 $this->pdo->rollBack();
-                $errors[] = __('admin.product_edit.save_error', ['message' => $e->getMessage()]);
+                if ($e instanceof \PDOException && ($e->errorInfo[1] ?? 0) === 1062) {
+                    $errors[] = __('admin.product_edit.sku_taken', ['sku' => $sku]);
+                } else {
+                    error_log('shopRex product: ' . $e);
+                    $errors[] = __('admin.product_edit.save_error', ['message' => $e instanceof \PDOException ? __('error.text_500') : $e->getMessage()]);
+                }
             }
         }
 
@@ -567,5 +434,61 @@ final class ProductEditController extends AdminCrudController
             'manufacturer_warranty_notes' => $manufacturerWarrantyNotes, 'contains_battery' => $containsBattery, 'is_hygiene_product' => $isHygieneProduct,
         ];
         return $this->form($id, $errors, $postedProduct);
+    }
+
+    /** Appends -2, -3, ... if another product already uses this address (two products may well have the same name). */
+    private function freeSlug(string $slug, ?int $ownId): string
+    {
+        $stmt = $this->pdo->prepare('SELECT 1 FROM products WHERE slug = ? AND id != ?');
+        for ($n = 1; ; $n++) {
+            $candidate = $n === 1 ? $slug : "$slug-$n";
+            $stmt->execute([$candidate, $ownId ?? 0]);
+            if (!$stmt->fetchColumn()) {
+                return $candidate;
+            }
+        }
+    }
+
+    /** The form's option rows in the shape of ProductOptionsWriter::save(). Rows without a name or without values are left out. */
+    private function postedOptions(Request $request, array $otherLanguages): array
+    {
+        $list = fn ($text) => array_map('trim', explode(',', is_string($text) ? $text : ''));
+        $text = fn ($value) => is_scalar($value) ? trim((string)$value) : '';
+        $names = $request->post('option_name', []);
+        $values = $request->post('option_values', []);
+        $nameTranslations = $request->post('option_name_translations', []);
+        $valueTranslations = $request->post('option_values_translations', []);
+
+        $groups = [];
+        foreach ($names as $i => $name) {
+            $name = $text($name);
+            // Translated values are matched by their place in the list.
+            $places = array_filter($list($values[$i] ?? ''), fn ($v) => $v !== '');
+            if ($name === '' || !$places) {
+                continue;
+            }
+            $unique = array_unique($places);
+            $translations = [];
+            foreach ($otherLanguages as $language) {
+                $translated = $list($valueTranslations[$language][$i] ?? '');
+                $translations[$language] = [
+                    'name' => $text($nameTranslations[$language][$i] ?? ''),
+                    'values' => array_values(array_map(fn ($place) => $translated[$place] ?? '', array_keys($unique))),
+                ];
+            }
+            $groups[] = ['name' => $name, 'values' => array_values($unique), 'translations' => $translations];
+        }
+
+        $stocks = $request->post('variant_stock', []);
+        $before = $request->post('variant_stock_was', []);
+        $variants = [];
+        foreach ($request->post('variant_combo', []) as $i => $combo) {
+            $variants[] = [
+                'combo' => array_map('trim', explode('||', $text($combo))),
+                'stock' => max(0, (int)$text($stocks[$i] ?? '')),
+                'was' => is_numeric($before[$i] ?? null) ? (int)$before[$i] : null,
+            ];
+        }
+        return [$groups, $variants];
     }
 }

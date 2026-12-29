@@ -41,6 +41,7 @@ docs corrections, and translations don't need this step.
 
 ```bash
 SHOPREX_TEST_DB_USER=root SHOPREX_TEST_DB_PASS=secret php tests/cli.php
+SHOPREX_TEST_DB_USER=root SHOPREX_TEST_DB_PASS=secret php tests/web.php
 ```
 
 This copies the project to a temporary folder, installs it into a new
@@ -48,6 +49,11 @@ database (`shoprex_test_<random>`), runs every command and removes both
 again. Your own shop is not touched and no email is sent. The database user
 must be allowed to create databases. The test also fails when a command is
 not covered or the language files have different keys.
+
+`tests/web.php` does the same over HTTP, the way visitors use the shop. It
+starts [Mailpit](https://mailpit.axllent.org) and a stand-in for PayPal and
+Stripe on free local ports and checks every email that arrives; set
+`SHOPREX_TEST_MAILS=folder` to keep the emails and look at them.
 
 ## Adding a language
 
@@ -120,5 +126,5 @@ genuinely appreciated.
 - Describe what changed and why in the PR description; link the issue if
   there is one.
 - Make sure `php -l` passes on every changed file and the relevant flow
-  still works end-to-end in a browser, and that `tests/cli.php` passes
+  still works end-to-end in a browser, and that both tests pass
   (there's no CI yet).

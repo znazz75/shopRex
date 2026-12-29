@@ -21,6 +21,9 @@ final class PlaceOrderResult
         // fully placed and the customer can go straight to the confirmation page
         // (e.g. bank transfer, or a test account using TestGateway).
         public readonly ?string $gatewayRedirectUrl,
+        // True if the online payment couldn't be started; the order exists and
+        // the customer can try again from its page.
+        public readonly bool $paymentNotStarted = false,
     ) {
     }
 }

@@ -107,6 +107,14 @@ class Order extends Model
         return $stmt->fetchAll();
     }
 
+    /** Whether the customer can (still) pay this order with PayPal or by card. */
+    public function canPayOnline(): bool
+    {
+        return in_array($this->paymentMethod, ['paypal', 'credit_card'], true)
+            && in_array($this->paymentStatus, ['pending', 'failed'], true)
+            && $this->status !== 'cancelled' && !$this->isTestOrder && $this->total > 0;
+    }
+
     /**
      * Three-way access grant - direct port of the identical check that used
      * to be duplicated in order_confirmation.php and invoice_download.php:
@@ -161,15 +169,45 @@ class Order extends Model
             return;
         }
 
-        $stmt = $pdo->prepare('UPDATE orders SET status = "processing", payment_status = "paid" WHERE id = ? AND payment_status != "paid"');
+        $ownTransaction = !$pdo->inTransaction();
+        if ($ownTransaction) {
+            $pdo->beginTransaction();
+        }
+        try {
+            $this->recordPayment($transactionId, $gatewayResponse, $pdo);
+            if ($ownTransaction) {
+                $pdo->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($ownTransaction) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    private function recordPayment(?string $transactionId, string $gatewayResponse, \PDO $pdo): void
+    {
+        // Only a new order moves on to "processing". One that is already
+        // shipped stays shipped, and a cancelled one stays cancelled: its
+        // goods are back in stock and may have been sold to somebody else.
+        $stmt = $pdo->prepare('UPDATE orders SET status = IF(status = "pending", "processing", status), payment_status = "paid" WHERE id = ? AND payment_status != "paid"');
         $stmt->execute([$this->id]);
-        if ($stmt->rowCount() === 0) {
-            // Lost the race to another concurrent call - that call is
-            // already writing (or has written) the payments/transactions
-            // rows below, so this call must not write them a second time.
-            $this->status = 'processing';
-            $this->paymentStatus = 'paid';
+        $lostRace = $stmt->rowCount() === 0;
+        $statusStmt = $pdo->prepare('SELECT status FROM orders WHERE id = ?');
+        $statusStmt->execute([$this->id]);
+        // Keeps this in-memory object's fields in sync with the database, so
+        // the caller can use them without re-fetching.
+        $this->status = (string)$statusStmt->fetchColumn();
+        $this->paymentStatus = 'paid';
+        if ($lostRace) {
+            // Another concurrent call is already writing (or has written)
+            // the payments/transactions rows below, so this call must not
+            // write them a second time.
             return;
+        }
+        if ($this->status === 'cancelled') {
+            error_log("Order {$this->orderNumber} was paid after it had been cancelled - please refund the payment.");
         }
         // COALESCE(?, transaction_id) keeps the existing transaction_id if
         // this call didn't provide a new one (e.g. a gateway path that
@@ -178,12 +216,6 @@ class Order extends Model
         $pdo->prepare(
             'UPDATE payments SET status = "completed", transaction_id = COALESCE(?, transaction_id), gateway_response = ? WHERE order_id = ?'
         )->execute([$transactionId, $gatewayResponse, $this->id]);
-
-        // Keeps this in-memory object's fields in sync with what was just
-        // written to the database, so the caller can immediately use
-        // $order->status/$order->paymentStatus without re-fetching.
-        $this->status = 'processing';
-        $this->paymentStatus = 'paid';
 
         // Test orders never touch the financial ledger.
         if (!$this->isTestOrder) {

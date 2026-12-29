@@ -25,10 +25,13 @@ if (!IS_INSTALLED) {
     // Nothing has been configured yet (no config/installed.php and no
     // SHOPREX_DB_* env vars) - send the visitor to the installer instead of
     // letting the app try (and fail) to use a database connection that
-    // doesn't exist yet. The path differs because admin/index.php lives one
-    // directory deeper than index.php, so it needs an extra "../" to reach
-    // install.php at the project root.
-    header('Location: ' . (str_starts_with($_SERVER['REQUEST_URI'] ?? '', '/admin') ? '../install.php' : 'install.php'));
+    // doesn't exist yet. The folder comes from the running script (index.php
+    // or admin/index.php), so this works for any address and any subfolder.
+    $folder = dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php');
+    if (basename($folder) === 'admin' && is_file(($_SERVER['SCRIPT_FILENAME'] ?? '') ?: '') && dirname(realpath($_SERVER['SCRIPT_FILENAME'])) === realpath(__DIR__ . '/../admin')) {
+        $folder = dirname($folder);
+    }
+    header('Location: ' . rtrim(str_replace('\\', '/', $folder), '/') . '/install.php');
     exit;
 }
 

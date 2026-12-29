@@ -31,12 +31,37 @@ final class CustomerAuth
             return null;
         }
         if (!self::$lookedUp) {
-            $stmt = \Database::getConnection()->prepare('SELECT * FROM customers WHERE id = ?');
+            // status = 'active': blocking a customer also ends their running sessions.
+            $stmt = \Database::getConnection()->prepare("SELECT * FROM customers WHERE id = ? AND status = 'active'");
             $stmt->execute([$_SESSION['customer_id']]);
-            self::$cachedCustomer = $stmt->fetch() ?: null;
+            $customer = $stmt->fetch() ?: null;
+            if ($customer && !hash_equals(self::fingerprint($customer), (string)($_SESSION['customer_key'] ?? ''))) {
+                $customer = null; // the password was changed since this sign-in
+            }
+            self::$cachedCustomer = $customer;
             self::$lookedUp = true;
         }
         return self::$cachedCustomer;
+    }
+
+    /** Signs a customer in (row from the customers table) - the only place that writes these session values. */
+    public static function login(array $customer): void
+    {
+        $_SESSION['customer_id'] = (int)$customer['id'];
+        $_SESSION['customer_key'] = self::fingerprint($customer);
+        self::forget();
+    }
+
+    public static function logout(): void
+    {
+        unset($_SESSION['customer_id'], $_SESSION['customer_key']);
+        self::forget();
+    }
+
+    /** Changes with the password, so a new password signs out every other device. */
+    private static function fingerprint(array $customer): string
+    {
+        return hash('sha256', 'customer|' . $customer['id'] . '|' . $customer['password_hash']);
     }
 
     /** Convenience boolean form of current() for places that only need to know "is someone logged in", not who. */

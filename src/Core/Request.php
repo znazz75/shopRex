@@ -75,7 +75,8 @@ final class Request
         // above for why this comes from SITE_URL rather than SCRIPT_NAME.
         $basePath = defined('SITE_URL') ? (string)parse_url(SITE_URL, PHP_URL_PATH) : '';
         $basePath = rtrim($basePath, '/');
-        if ($basePath !== '' && str_starts_with($path, $basePath)) {
+        // Only whole folders: "/shop" is not the start of "/shop2".
+        if ($basePath !== '' && ($path === $basePath || str_starts_with($path, $basePath . '/'))) {
             $path = substr($path, strlen($basePath));
         }
         if ($path === '' ) {
@@ -97,25 +98,48 @@ final class Request
     /** Reads one query-string ($_GET) value, or $default if it wasn't sent. */
     public function get(string $key, mixed $default = null): mixed
     {
-        return $_GET[$key] ?? $default;
+        return self::clean($_GET[$key] ?? $default, $default);
+    }
+
+    /**
+     * Whoever sends a request decides whether a field is a text or a list
+     * ("email" or "email[]"). A caller that names a plain default expects a
+     * plain value, so a list is treated like a missing field there instead
+     * of crashing the page. Lists are read with an array (or no) default.
+     * NUL bytes and broken UTF-8, which neither password_hash() nor MySQL
+     * accept, are removed from texts.
+     */
+    private static function clean(mixed $value, mixed $default): mixed
+    {
+        if (is_array($value)) {
+            if ($default !== null && !is_array($default)) {
+                return $default;
+            }
+            return array_map(fn ($v) => self::clean($v, null), $value);
+        }
+        if (!is_string($value)) {
+            return $value;
+        }
+        $value = str_replace("\0", '', $value);
+        return mb_check_encoding($value, 'UTF-8') ? $value : mb_scrub($value, 'UTF-8');
     }
 
     /** Reads one submitted form ($_POST) value, or $default if it wasn't sent. */
     public function post(string $key, mixed $default = null): mixed
     {
-        return $_POST[$key] ?? $default;
+        return self::clean($_POST[$key] ?? $default, $default);
     }
 
     /** POST value if present, else GET - convenient for handlers reachable via either verb. */
     public function input(string $key, mixed $default = null): mixed
     {
-        return $_POST[$key] ?? $_GET[$key] ?? $default;
+        return self::clean($_POST[$key] ?? $_GET[$key] ?? $default, $default);
     }
 
     /** Returns the whole input array for this request's method - $_POST for a POST request, $_GET otherwise. */
     public function all(): array
     {
-        return $this->method() === 'POST' ? $_POST : $_GET;
+        return self::clean($this->method() === 'POST' ? $_POST : $_GET, null);
     }
 
     /** Returns the raw $_FILES entry for one uploaded file field, or null if nothing was uploaded under that name. */

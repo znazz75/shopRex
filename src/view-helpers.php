@@ -44,11 +44,20 @@ if (!function_exists('e')) {
     }
 }
 
+if (!function_exists('currencySymbol')) {
+    /** The symbol from Admin -> Settings, in front of every price. */
+    function currencySymbol(): string
+    {
+        $symbol = (string)getSetting('currency_symbol', SHOPREX_CURRENCY_SYMBOL);
+        return $symbol !== '' ? $symbol : SHOPREX_CURRENCY_SYMBOL;
+    }
+}
+
 if (!function_exists('formatPrice')) {
     /** Formats a raw float amount as a display price string using the shop's currency symbol and German-style number formatting (comma decimal separator, dot thousands separator - e.g. "1.234,56 €"). */
     function formatPrice(float $amount): string
     {
-        return SHOPREX_CURRENCY_SYMBOL . number_format($amount, 2, ',', '.');
+        return currencySymbol() . number_format($amount, 2, ',', '.');
     }
 }
 
@@ -403,7 +412,7 @@ if (!function_exists('currentPath')) {
         // reasoning on why this is derived from SITE_URL specifically.
         $basePath = defined('SITE_URL') ? (string)parse_url(SITE_URL, PHP_URL_PATH) : '';
         $basePath = rtrim($basePath, '/');
-        if ($basePath !== '' && str_starts_with($path, $basePath)) {
+        if ($basePath !== '' && ($path === $basePath || str_starts_with($path, $basePath . '/'))) {
             $path = substr($path, strlen($basePath));
         }
         if ($path === '') {

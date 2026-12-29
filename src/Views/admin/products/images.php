@@ -111,7 +111,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/products/' . $productId . '/images';
       update: function () {
         var ids = $(this).children('li').map(function () { return $(this).data('id'); }).get();
         $.post('<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$productId ?>/images/reorder', {
-          csrf_token: <?= json_encode(csrfToken()) ?>,
+          csrf_token: <?= json_encode(csrfToken(), JSON_HEX_TAG) ?>,
           product_id: <?= (int)$productId ?>,
           ids: ids
         });

@@ -95,9 +95,27 @@ final class I18n
         return $available ?: ['en' => 'English'];
     }
 
+    /** Language set by withLanguage(), null otherwise. */
+    private static ?string $forced = null;
+
+    /** Runs $work with another language than the visitor's - e.g. to write an email in the language its order was placed in while an admin with a different one is signed in. */
+    public static function withLanguage(string $lang, callable $work): mixed
+    {
+        $before = self::$forced;
+        self::$forced = isset(self::availableLanguages()[$lang]) ? $lang : 'en';
+        try {
+            return $work();
+        } finally {
+            self::$forced = $before;
+        }
+    }
+
     /** Decides which language this specific request should render in, honoring an explicit ?lang= switch (remembered in the session for later requests) and otherwise falling back through the session's remembered choice, then the site default. */
     public static function current(): string
     {
+        if (self::$forced !== null) {
+            return self::$forced;
+        }
         $available = array_keys(self::enabledLanguages());
 
         // Only accept ?lang= if it's actually one of the currently-enabled

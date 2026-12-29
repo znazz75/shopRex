@@ -28,6 +28,21 @@ final class Response
     ) {
     }
 
+    private bool $isError = false;
+
+    /** A short message instead of a page; App turns it into a readable page (ErrorPage), the command line prints it as it is. */
+    public static function error(string $message, int $status): self
+    {
+        $response = self::html($message, $status);
+        $response->isError = true;
+        return $response;
+    }
+
+    public function isError(): bool
+    {
+        return $this->isError;
+    }
+
     /** Builds a normal HTML page response - this is what nearly every storefront/admin page uses. */
     public static function html(string $body, int $status = 200): self
     {
@@ -55,13 +70,13 @@ final class Response
     /** Shortcut for a 404 "page doesn't exist" HTML response. */
     public static function notFound(string $body = '404 Not Found'): self
     {
-        return self::html($body, 404);
+        return self::error($body, 404);
     }
 
     /** Shortcut for a 405 response - used when a URL matched a route's path but not its allowed HTTP method (e.g. a GET-only page requested via POST). */
     public static function methodNotAllowed(string $body = '405 Method Not Allowed'): self
     {
-        return self::html($body, 405);
+        return self::error($body, 405);
     }
 
     /** Adds/overwrites one header and returns $this, so calls can be chained (e.g. Response::html($body)->withHeader(...)). */

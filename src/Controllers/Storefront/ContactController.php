@@ -93,9 +93,15 @@ final class ContactController extends Controller
         // Only check the rate limit once the basic fields are valid - no
         // point burning an attempt against the limiter for a submission
         // that would be rejected anyway.
+        if (mb_strlen($name) > 150 || mb_strlen($subject) > 200 || mb_strlen($orderNumber) > 32 || mb_strlen($message) > 10000 || ($email && strlen($email) > 190)) {
+            $errors[] = __('validation.input_too_long');
+        }
+        // The confirmation goes to whatever address was typed in, so the
+        // sender's own address is limited too - not only sender + email.
+        $addressId = $this->rateLimiter->addressIdentifier('contact');
         if (!$errors) {
             $rateLimitId = $this->rateLimiter->identifierFor($email);
-            if ($this->rateLimiter->tooManyAttempts($rateLimitId, 5, 60)) {
+            if ($this->rateLimiter->tooManyAttempts($rateLimitId, 5, 60) || $this->rateLimiter->tooManyAttempts($addressId, 10, 60)) {
                 $errors[] = __('auth.too_many_attempts');
             }
         }
@@ -112,6 +118,7 @@ final class ContactController extends Controller
         // class login throttling uses (there, every login try - success or
         // not - counts toward the limit; here, every genuine submission does).
         $this->rateLimiter->recordFailedAttempt($this->rateLimiter->identifierFor($email));
+        $this->rateLimiter->recordFailedAttempt($addressId);
 
         $contactMessage = ContactMessage::submit([
             'name' => $name, 'email' => $email, 'subject' => $subject, 'message' => $message,
@@ -119,16 +126,14 @@ final class ContactController extends Controller
         ], $this->pdo);
 
         $lang = I18n::current();
-        $shopEmail = $this->container->make(\ShopRex\Services\SettingsRepository::class)->get('shop_email', ADMIN_EMAIL);
 
         // Two separate emails: one alerting the shop to the new message,
         // one confirming receipt to the person who sent it. e()/nl2br(e())
         // escape the user-supplied text before it's embedded in HTML email,
         // preventing it from injecting markup into the email template.
-        $notifyShop = Mailer::render('contact_form_notify_shop', $lang, [
+        Mailer::notifyShop('contact_form_notify_shop', [
             'name' => e($name), 'email' => e($email), 'subject' => e($subject ?: '–'), 'message' => nl2br(e($message)),
-        ]);
-        Mailer::send((string)$shopEmail, $notifyShop['subject'], $notifyShop['html'], 'contact_form_notify_shop', replyTo: $email);
+        ], $email);
 
         $confirmation = Mailer::render('contact_form_confirmation', $lang, ['name' => e($name)]);
         Mailer::send($email, $confirmation['subject'], $confirmation['html'], 'contact_form_confirmation');

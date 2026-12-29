@@ -166,7 +166,7 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
       </div>
     </fieldset>
     <div class="form-grid">
-      <div class="form-group"><label for="stock_quantity"><?= e(__('admin.product_edit.stock_quantity')) ?></label><input type="number" id="stock_quantity" name="stock_quantity" value="<?= e($product['stock_quantity'] ?? '0') ?>"></div>
+      <div class="form-group"><label for="stock_quantity"><?= e(__('admin.product_edit.stock_quantity')) ?></label><input type="number" id="stock_quantity" name="stock_quantity" value="<?= e($product['stock_quantity'] ?? '0') ?>"><?php /* What the form showed - a sale in the meantime isn't undone by saving, see ProductOptionsWriter::stockChange(). */ ?><?php if ($id && isset($product['stock_quantity'])): ?><input type="hidden" name="stock_quantity_was" value="<?= e($product['stock_quantity']) ?>"><?php endif; ?></div>
       <div class="form-group"><label for="stock_threshold"><?= e(__('admin.product_edit.stock_threshold')) ?></label><input type="number" id="stock_threshold" name="stock_threshold" value="<?= e($product['stock_threshold'] ?? '5') ?>"></div>
     </div>
     <div class="form-grid">
@@ -185,8 +185,8 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
     // the form. The actual net/gross conversion used for STORAGE happens
     // server-side (mirroring $prefillPrice's math above) - this JS never
     // writes into any form field, it only updates the on-screen hint text.
-    var grossSuffixTpl = <?= json_encode(__('admin.product_edit.gross_incl_vat')) ?>;
-    var netSuffix = <?= json_encode(__('admin.product_edit.net')) ?>;
+    var grossSuffixTpl = <?= json_encode(__('admin.product_edit.gross_incl_vat'), JSON_HEX_TAG) ?>;
+    var netSuffix = <?= json_encode(__('admin.product_edit.net'), JSON_HEX_TAG) ?>;
     function syncPriceMode() {
       var priceInput = document.getElementById('price_input');
       var hint = document.getElementById('priceConversionHint');
@@ -379,9 +379,9 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
   // arrays back together into product_variant rows on save. See
   // CLAUDE.md's Cart section for why stock is tracked per exact
   // combination rather than per single option value.
-  var initialVariantStock = <?= json_encode($variantStockByCombo, JSON_FORCE_OBJECT) ?>;
-  var noOptionsMsg = <?= json_encode(__('admin.product_edit.no_options_yet')) ?>;
-  var variantRowLabelSep = <?= json_encode(': ') ?>;
+  var initialVariantStock = <?= json_encode($variantStockByCombo, JSON_FORCE_OBJECT | JSON_HEX_TAG) ?>;
+  var noOptionsMsg = <?= json_encode(__('admin.product_edit.no_options_yet'), JSON_HEX_TAG) ?>;
+  var variantRowLabelSep = <?= json_encode(': ', JSON_HEX_TAG) ?>;
 
   // Used instead of directly concatenating untrusted strings into
   // innerHTML below - textContent-then-read-innerHTML is a safe way to
@@ -389,7 +389,7 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
   function escapeHtml(s) {
     var div = document.createElement('div');
     div.textContent = s;
-    return div.innerHTML;
+    return div.innerHTML.replace(/"/g, '&quot;');
   }
 
   // Snapshots whatever stock numbers are CURRENTLY typed into the variant
@@ -467,6 +467,7 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
         '<div class="form-group" style="margin-bottom:0;">' +
         '<input type="number" min="0" name="variant_stock[]" value="' + escapeHtml(String(stockVal)) + '">' +
         '<input type="hidden" name="variant_combo[]" value="' + escapeHtml(comboKey) + '">' +
+        '<input type="hidden" name="variant_stock_was[]" value="' + escapeHtml(String(Object.prototype.hasOwnProperty.call(initialVariantStock, comboKey) ? initialVariantStock[comboKey] : '')) + '">' +
         '</div>';
       container.appendChild(row);
     });

@@ -22,6 +22,12 @@ final class CaptureResult
         // The raw JSON response from the gateway, kept as-is (not parsed)
         // for logging/debugging a disputed or failed payment later.
         public readonly string $rawResponse,
+        // Set while the customer hasn't paid yet but still can: the
+        // provider's payment page for this very attempt.
+        public readonly ?string $continueUrl = null,
+        // Money moved, but it isn't (yet) the expected amount. Somebody has
+        // to look at it, and the customer must not be asked to pay again.
+        public readonly bool $needsReview = false,
     ) {
     }
 

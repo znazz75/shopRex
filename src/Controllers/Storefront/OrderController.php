@@ -9,6 +9,7 @@ use ShopRex\Core\Controller;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Models\Order;
+use ShopRex\Services\InvoiceGenerator;
 
 /**
  * Order confirmation page and invoice PDF download - both are pages that
@@ -62,16 +63,15 @@ final class OrderController extends Controller
         $invoiceStmt->execute([$order->id]);
         $invoiceExists = (bool)$invoiceStmt->fetch();
 
+        $paymentCancelled = $request->get('payment', '') === 'cancelled' && $order->canPayOnline();
         $pageTitle = __('order.confirmation_title');
 
-        return $this->render('order/confirmation', compact('order', 'items', 'invoiceExists', 'pageTitle'));
+        return $this->render('order/confirmation', compact('order', 'items', 'invoiceExists', 'paymentCancelled', 'pageTitle'));
     }
 
     /**
-     * Streams the order's invoice PDF, gated by ownership or admin status
-     * only - unlike confirmation() above, there's no "just placed this
-     * order" allowance here, since a guest who just checked out doesn't
-     * have an invoice generated yet at that point in the flow anyway.
+     * Streams the order's invoice PDF. Whoever may see the confirmation page
+     * may also use the download link on it.
      */
     public function downloadInvoice(Request $request): Response
     {
@@ -79,33 +79,29 @@ final class OrderController extends Controller
         $order = Order::findByNumber($orderNumber);
 
         if (!$order) {
-            return Response::html('Order not found.', 404);
+            return Response::error(__('order.not_found_text'), 404);
         }
 
-        $customer = CustomerAuth::current();
-        $isOwner = $customer && $order->customerId !== null && (int)$order->customerId === (int)$customer['id'];
-        $isAdmin = AdminAuth::current() !== null;
-
-        // Access control: only the order's own logged-in customer or any
-        // admin may download this invoice - without this check, anyone who
-        // knew/guessed the order number could pull another customer's
-        // invoice (name, address, itemized purchase, price paid).
-        if (!$isOwner && !$isAdmin) {
-            return Response::html('You do not have permission to view this invoice.', 403);
+        // Same rule as the page with the download link (owner, admin, or the
+        // guest who just placed this order) - without it anyone who knew an
+        // order number could pull another customer's invoice.
+        if (!$this->isAccessible($order, $request)) {
+            return Response::error(__('order.not_found_text'), 403);
         }
 
         $invStmt = $this->pdo->prepare('SELECT * FROM invoices WHERE order_id = ? LIMIT 1');
         $invStmt->execute([$order->id]);
         $invoice = $invStmt->fetch();
 
-        if (!$invoice || !is_file($invoice['pdf_path'])) {
-            return Response::html('Invoice not available for this order yet.', 404);
+        $path = $invoice ? InvoiceGenerator::file($invoice) : null;
+        if ($path === null) {
+            return Response::error(__('order.invoice_not_ready'), 404);
         }
 
-        $pdfBytes = (string)file_get_contents($invoice['pdf_path']);
+        $pdfBytes = (string)file_get_contents($path);
         return Response::html($pdfBytes)
             ->withHeader('Content-Type', 'application/pdf')
-            ->withHeader('Content-Disposition', 'inline; filename="' . basename($invoice['invoice_number']) . '.pdf"')
+            ->withHeader('Content-Disposition', 'inline; filename="' . preg_replace('/[^A-Za-z0-9._-]+/', '-', $invoice['invoice_number']) . '.pdf"')
             // X-Content-Type-Options: nosniff stops the browser from
             // second-guessing the declared Content-Type based on sniffed
             // file content.

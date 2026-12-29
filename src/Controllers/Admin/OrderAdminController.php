@@ -7,6 +7,7 @@ use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Models\Order;
+use ShopRex\Services\InvoiceGenerator;
 use ShopRex\Services\Mailer;
 use ShopRex\Services\OrderEditingService;
 use ShopRex\Services\PaymentReminderService;
@@ -113,6 +114,17 @@ final class OrderAdminController extends AdminCrudController
         $shippingMethods = $this->pdo->query('SELECT id, name FROM shipping_methods WHERE is_active = 1 ORDER BY sort_order, id')->fetchAll();
         $editLog = $this->fetchAll('SELECT oel.*, au.username FROM order_edit_log oel LEFT JOIN admin_users au ON au.id = oel.admin_id WHERE oel.order_id = ? ORDER BY oel.created_at DESC', [$id]);
         $canDelete = AdminAuth::can('orders_delete');
+        if (!$canDelete && $order['status'] !== 'cancelled') {
+            $statuses = array_diff($statuses, ['cancelled']);
+        }
+        // What this order already contains must stay selectable even if it is
+        // no longer offered - otherwise saving the form would drop it.
+        $products = array_merge($products, $this->fetchAll(
+            'SELECT DISTINCT p.id, p.name, p.sku, p.price FROM products p JOIN order_items oi ON oi.product_id = p.id WHERE oi.order_id = ? AND p.status != "active"', [$id]
+        ));
+        if ($order['shipping_method_id'] && !in_array((int)$order['shipping_method_id'], array_map('intval', array_column($shippingMethods, 'id')), true)) {
+            $shippingMethods[] = ['id' => $order['shipping_method_id'], 'name' => $order['shipping_method_name']];
+        }
 
         $pageTitle = __('admin.order_view.title', ['number' => $order['order_number']]);
         return $this->render('orders/show', compact('order', 'statuses', 'paymentStatuses', 'items', 'payments', 'invoice', 'products', 'shippingMethods', 'editLog', 'canDelete', 'pageTitle'));
@@ -149,6 +161,13 @@ final class OrderAdminController extends AdminCrudController
         $newPaymentStatus = in_array($request->post('payment_status', ''), $paymentStatuses, true) ? $request->post('payment_status') : $order['payment_status'];
         $adminNotes = trim((string)$request->post('admin_notes', ''));
 
+        // "cancelled" in this list does exactly what the cancel button does,
+        // so it needs the same right.
+        if ($newStatus === 'cancelled' && $order['status'] !== 'cancelled' && !AdminAuth::can('orders_delete')) {
+            $this->flash('error', __('admin.no_access'));
+            return $this->redirect('/admin/orders/' . $id);
+        }
+
         // The order row itself, its payments row, and a transactions ledger
         // entry all need to agree with each other - run as one transaction
         // so a mid-way failure (e.g. the ledger INSERT) can't leave the
@@ -156,44 +175,55 @@ final class OrderAdminController extends AdminCrudController
         // or vice versa.
         $this->pdo->beginTransaction();
         try {
+            // Read again under a lock: a payment may have arrived, or a second
+            // admin may have saved, since the page was opened.
+            $lock = $this->pdo->prepare('SELECT status, payment_status FROM orders WHERE id = ? FOR UPDATE');
+            $lock->execute([$id]);
+            $before = $lock->fetch();
+
             // v2.00 - stamp shipped_at the first time an order transitions to
             // 'shipped', for Models\WithdrawalRequest::calculateDeadline().
-            // Never overwritten on a later save (a re-save while already
-            // 'shipped' leaves the original ship date intact).
-            if ($newStatus === 'shipped' && $order['status'] !== 'shipped') {
-                $this->pdo->prepare('UPDATE orders SET status = ?, payment_status = ?, admin_notes = ?, shipped_at = NOW() WHERE id = ?')
-                    ->execute([$newStatus, $newPaymentStatus, $adminNotes, $id]);
-            } else {
-                $this->pdo->prepare('UPDATE orders SET status = ?, payment_status = ?, admin_notes = ? WHERE id = ?')
-                    ->execute([$newStatus, $newPaymentStatus, $adminNotes, $id]);
-            }
+            // Never overwritten later: setting an order back and shipping it
+            // again must not extend the withdrawal period.
+            $this->pdo->prepare(
+                'UPDATE orders SET payment_status = ?, admin_notes = ?, shipped_at = IF(? = "shipped", COALESCE(shipped_at, NOW()), shipped_at) WHERE id = ?'
+            )->execute([$newPaymentStatus, $adminNotes, $newStatus, $id]);
 
-            $adminId = $this->admin['id'];
-            // Only log a ledger entry on the actual transition INTO "paid"
-            // (not every save while it's already paid) - otherwise re-saving
-            // the same order repeatedly would double/triple-count its revenue
-            // in Admin -> Finance.
-            if ($newPaymentStatus === 'paid' && $order['payment_status'] !== 'paid') {
-                $this->pdo->prepare('UPDATE payments SET status = "completed" WHERE order_id = ?')->execute([$id]);
-                // Test orders (is_test_account customers) are excluded from
-                // every financial figure by design (see CLAUDE.md's "Test
-                // accounts" section) - so no ledger row is written for them.
-                if (empty($order['is_test_order'])) {
-                    $this->pdo->prepare('INSERT INTO transactions (order_id, type, amount, note, created_by) VALUES (?, "sale", ?, "Marked paid by admin", ?)')
-                        ->execute([$id, $order['total'], $adminId]);
+            if ($newPaymentStatus !== $before['payment_status']) {
+                $this->pdo->prepare('UPDATE payments SET status = ? WHERE order_id = ?')
+                    ->execute([$newPaymentStatus === 'paid' ? 'completed' : $newPaymentStatus, $id]);
+                // Only the actual change is booked (not every save of an
+                // already paid order), and only if money came or went. Test
+                // orders (is_test_account customers) are excluded from every
+                // financial figure by design - see CLAUDE.md's "Test
+                // accounts" section. Amounts going out are negative, so
+                // FinanceAdminController's SUM() nets them against sales.
+                $wasPaid = $before['payment_status'] === 'paid';
+                $entry = match (true) {
+                    $newPaymentStatus === 'paid' => ['sale', $order['total'], 'Marked paid by admin'],
+                    $wasPaid && $newPaymentStatus === 'refunded' => ['refund', -$order['total'], 'Refund recorded by admin'],
+                    $wasPaid => ['adjustment', -$order['total'], 'Payment status set back by admin'],
+                    default => null,
+                };
+                if ($entry && empty($order['is_test_order'])) {
+                    $this->pdo->prepare('INSERT INTO transactions (order_id, type, amount, note, created_by) VALUES (?, ?, ?, ?, ?)')
+                        ->execute([$id, ...$entry, $this->admin['id']]);
                 }
             }
-            // Same "only on the actual transition" + "skip test orders" logic
-            // as above, but for refunds - amount is stored negative so
-            // FinanceAdminController's SUM() naturally nets refunds against sales.
-            if ($newPaymentStatus === 'refunded' && $order['payment_status'] !== 'refunded' && empty($order['is_test_order'])) {
-                $this->pdo->prepare('INSERT INTO transactions (order_id, type, amount, note, created_by) VALUES (?, "refund", ?, "Refund recorded by admin", ?)')
-                    ->execute([$id, -$order['total'], $adminId]);
+
+            if ($newStatus === 'cancelled') {
+                // Returns the stock and books the refund.
+                $newPaymentStatus = $this->orderEditing->cancelAndRestock(Order::find($id), $this->admin['id'])->paymentStatus;
+            } elseif ($newStatus !== $before['status']) {
+                if ($before['status'] === 'cancelled') {
+                    $this->orderEditing->takeStockAgain(Order::find($id));
+                }
+                $this->pdo->prepare('UPDATE orders SET status = ? WHERE id = ?')->execute([$newStatus, $id]);
             }
             $this->pdo->commit();
         } catch (\Throwable $e) {
             $this->pdo->rollBack();
-            $this->flash('error', __('admin.order_view.flash_updated_error', ['message' => $e->getMessage()]));
+            $this->flash('error', __('admin.order_view.flash_updated_error', ['message' => self::reason($e)]));
             return $this->redirect('/admin/orders/' . $id);
         }
 
@@ -209,7 +239,7 @@ final class OrderAdminController extends AdminCrudController
         // admin explicitly asked to, so routine/internal-only status
         // tweaks don't spam the customer.
         if ($request->post('notify_customer')) {
-            Mailer::sendOrderStatusUpdate($order);
+            Mailer::sendOrderStatusUpdate($order) || $this->flash('error', __('admin.mail_failed'));
         }
 
         $this->flash('success', __('admin.order_view.flash_updated'));
@@ -240,7 +270,7 @@ final class OrderAdminController extends AdminCrudController
         try {
             $order = $this->orderEditing->createManualOrder($request->all(), $customer, $this->admin['id']);
         } catch (\RuntimeException $e) {
-            return $this->render('orders/create', $this->createFormData([$e->getMessage()]));
+            return $this->render('orders/create', $this->createFormData([self::reason($e)]));
         }
 
         $this->flash('success', __('admin.orders.create.flash_created', ['number' => $order->orderNumber]));
@@ -264,7 +294,7 @@ final class OrderAdminController extends AdminCrudController
             $this->orderEditing->applyLineItemChanges($order, $request->all(), $this->admin['id']);
             $this->flash('success', __('admin.orders.edit.flash_saved'));
         } catch (\RuntimeException $e) {
-            $this->flash('error', $e->getMessage());
+            $this->flash('error', self::reason($e));
         }
 
         return $this->redirect('/admin/orders/' . $id);
@@ -293,7 +323,7 @@ final class OrderAdminController extends AdminCrudController
         $invStmt = $this->pdo->prepare('SELECT * FROM invoices WHERE order_id = ? LIMIT 1');
         $invStmt->execute([$id]);
         $invoice = $invStmt->fetch();
-        if (!$invoice || !is_file($invoice['pdf_path'])) {
+        if (!$invoice || !InvoiceGenerator::file($invoice)) {
             $this->flash('error', __('admin.orders.resend.no_invoice'));
             return $this->redirect('/admin/orders/' . $id);
         }
@@ -328,7 +358,7 @@ final class OrderAdminController extends AdminCrudController
             $this->flash('error', __('admin.order_view.not_found'));
             return $this->redirect('/admin/orders');
         }
-        if ($order['payment_status'] !== 'pending') {
+        if ($order['payment_status'] !== 'pending' || in_array($order['status'], ['cancelled', 'refunded'], true)) {
             $this->flash('error', __('admin.orders.payment_reminder.not_unpaid'));
             return $this->redirect('/admin/orders/' . $id);
         }
@@ -365,6 +395,16 @@ final class OrderAdminController extends AdminCrudController
         $this->orderEditing->cancelAndRestock($order, $this->admin['id']);
         $this->flash('success', __('admin.orders.cancel.flash_cancelled'));
         return $this->redirect('/admin/orders/' . $id);
+    }
+
+    /** What the admin gets to read about a failure: our own messages, but no SQL. */
+    private static function reason(\Throwable $e): string
+    {
+        if (get_class($e) === \RuntimeException::class) {
+            return $e->getMessage();
+        }
+        error_log('shopRex order: ' . $e);
+        return __('error.text_500');
     }
 
     /** Shared view-data builder for create()/a failed store() - every active product/shipping method/customer the form's dropdowns need, plus whatever validation errors (if any) should be shown above it. */

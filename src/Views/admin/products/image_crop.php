@@ -71,7 +71,7 @@ $saveUrl = rtrim(SITE_URL, '/') . '/admin/images/' . (int)$image['id'] . '/crop'
     <?php endif; ?>
   });
 
-  var selectionRequiredMsg = <?= json_encode(__('admin.image_crop.selection_required')) ?>;
+  var selectionRequiredMsg = <?= json_encode(__('admin.image_crop.selection_required'), JSON_HEX_TAG) ?>;
   // Right before the form submits, pull the crop rectangle's current
   // pixel coordinates out of the Cropper.js widget (getData(true) rounds
   // to whole pixels) and copy them into the hidden crop_x/y/w/h fields -

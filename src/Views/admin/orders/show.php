@@ -18,7 +18,7 @@
 ?>
 <div class="page-header">
   <h1><?= e(__('admin.order_view.heading', ['number' => $order['order_number']])) ?> <?php if ($order['is_test_order']): ?><span class="badge badge-pending"><?= e(__('admin.dashboard.test_badge')) ?></span><?php endif; ?></h1>
-  <?php /* Reuses the storefront's own invoice-download route (/order/{number}/invoice, the same one a customer uses) rather than a separate admin-only PDF endpoint - see Services\InvoiceService. Only shown once an invoice actually exists for this order. */ ?>
+  <?php /* Reuses the storefront's own invoice-download route (/order/{number}/invoice, the same one a customer uses) rather than a separate admin-only PDF endpoint - see Services\InvoiceGenerator. Only shown once an invoice actually exists for this order. */ ?>
   <?php if ($invoice): ?>
     <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order['order_number']) ?>/invoice" target="_blank"><?= e(__('admin.order_view.download_invoice', ['number' => $invoice['invoice_number']])) ?></a>
     <?php /* Re-sends the same PDF already shown by the download link above, as an email attachment - Services\Mailer::sendInvoiceEmail(). A plain POST form styled as a button, not a link, since it's a state-changing action (sends an email, writes to email_log). */ ?>
@@ -28,7 +28,7 @@
     </form>
   <?php endif; ?>
   <?php /* v3.10 - Services\PaymentReminderService. Only shown while the order is actually still unpaid; always available regardless of the Admin -> Settings -> Payment Reminders automatic-send toggle, which only controls the daily cron sweep. */ ?>
-  <?php if ($order['payment_status'] === 'pending'): ?>
+  <?php if ($order['payment_status'] === 'pending' && !in_array($order['status'], ['cancelled', 'refunded'], true)): ?>
     <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/send-payment-reminder" style="display:inline;">
       <?= csrfField() ?>
       <button class="btn btn-secondary" type="submit"><?= e(__('admin.orders.payment_reminder.submit')) ?></button>
@@ -83,6 +83,7 @@
   </div>
 </div>
 
+<?php if ($order['status'] !== 'cancelled'): ?>
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.orders.edit.heading')) ?></h2>
   <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.orders.edit.hint')) ?></p>
@@ -106,6 +107,7 @@
     <div style="margin-top:14px;"><button class="btn" type="submit"><?= e(__('admin.orders.edit.submit')) ?></button></div>
   </form>
 </div>
+<?php endif; ?>
 
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.order_view.payments')) ?></h2>
@@ -194,14 +196,15 @@
 <?php endif; ?>
 
 <?php /* Same repeating-row product/quantity/option-value-ids editor as Admin -> Orders -> Create (see that view's docblock for why option selection is a plain text field, not a picker) - the only difference is every existing line item pre-fills a row (including its order_item_id, so OrderEditingService::applyLineItemChanges() can tell "quantity changed on an existing line" apart from "a brand-new line"). */ ?>
+<?php if ($order['status'] !== 'cancelled'): ?>
 <script>
   var editProductOptionsHtml = <?= json_encode('<option value="">' . __('admin.orders.create.choose_product') . '</option>' . implode('', array_map(
       fn ($p) => '<option value="' . (int)$p['id'] . '">' . e($p['name']) . ' (' . e($p['sku'] ?? '') . ') - ' . formatPrice((float)$p['price']) . '</option>',
       $products
-  ))) ?>;
+  )), JSON_HEX_TAG) ?>;
   var editItemRowIndex = 0;
 
-  function addEditItemRow(orderItemId, productId, quantity, optionValueIds) {
+  function addEditItemRow(orderItemId, productId, quantity, optionValueIds, productName) {
     var container = document.getElementById('editItemRows');
     var row = document.createElement('div');
     row.className = 'form-grid';
@@ -214,6 +217,10 @@
       '<div class="form-group"><label><?= e(__("admin.orders.create.option_value_ids")) ?></label><input type="text" name="option_value_ids[]" placeholder="<?= e(__("admin.orders.create.option_value_ids_placeholder")) ?>" value="' + (optionValueIds || '') + '"></div>' +
       '<div class="form-group"><button type="button" class="btn btn-sm btn-danger" onclick="this.closest(\'.form-grid\').remove()"><?= e(__("common.delete")) ?></button></div>';
     container.appendChild(row);
+    if (orderItemId && !productId) {
+      // The product was deleted; the line itself stays part of the order.
+      row.querySelector('select').options[0].textContent = productName;
+    }
     if (productId) {
       document.getElementById('editLineProduct' + idx).value = productId;
     }
@@ -225,8 +232,10 @@
         <?= (int)$item['id'] ?>,
         <?= (int)$item['product_id'] ?>,
         <?= (int)$item['quantity'] ?>,
-        <?= json_encode($item['option_value_ids'] ?? '') ?>
+        <?= json_encode($item['option_value_ids'] ?? '', JSON_HEX_TAG) ?>,
+        <?= json_encode($item['product_name'], JSON_HEX_TAG) ?>
       );
     <?php endforeach; ?>
   });
 </script>
+<?php endif; ?>

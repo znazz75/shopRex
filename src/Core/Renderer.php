@@ -67,9 +67,20 @@ class Renderer
         // reference e.g. $product directly instead of $data['product'].
         extract($data, EXTR_SKIP);
         require $this->theme->resolve('header.php');
+        extract(self::pageData($data));
         require $this->viewPath($view);
         require $this->theme->resolve('footer.php');
         return (string)ob_get_clean();
+    }
+
+    /**
+     * What a page gets back after the header ran. Header and page share one
+     * scope, so a header variable of the same name (the signed-in
+     * $customer, say) would otherwise replace the page's own.
+     */
+    private static function pageData(array $data): array
+    {
+        return array_diff_key($data, ['this' => 1, 'data' => 1, 'view' => 1, 'slot' => 1]);
     }
 
     /** Render a themeable slot on its own, with no surrounding header/footer. */
@@ -87,6 +98,7 @@ class Renderer
         ob_start();
         extract($data, EXTR_SKIP);
         require $this->theme->resolve('header.php');
+        extract(self::pageData($data));
         require $this->theme->resolve($slot . '.php');
         require $this->theme->resolve('footer.php');
         return (string)ob_get_clean();

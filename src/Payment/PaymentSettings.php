@@ -34,6 +34,10 @@ final class PaymentSettings
     /** The PayPal REST API host to call - the sandbox and live PayPal environments are entirely separate hosts, so every API call elsewhere in PayPalGateway starts from whichever base this returns. */
     public function paypalApiBase(): string
     {
+        // Only for automated tests against a local stand-in for PayPal.
+        if ($testServer = getenv('SHOPREX_PAYPAL_API_BASE')) {
+            return $testServer;
+        }
         return $this->paypalMode() === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com';
     }
 
@@ -47,6 +51,11 @@ final class PaymentSettings
     public function paypalClientSecret(): string
     {
         return $this->settings->get('paypal_client_secret', PAYPAL_CLIENT_SECRET) ?: PAYPAL_CLIENT_SECRET;
+    }
+
+    public function stripeApiBase(): string
+    {
+        return getenv('SHOPREX_STRIPE_API_BASE') ?: 'https://api.stripe.com'; // the variable is only for automated tests
     }
 
     /** Stripe's publishable key - safe to expose client-side (that's what "publishable" means), used wherever the theme needs to talk to Stripe.js directly. */

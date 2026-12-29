@@ -38,7 +38,7 @@ final class LegalDocumentController extends Controller
         // translated into some languages still resolves to something.
         $doc = LegalDocument::findForTypeAndLanguage($type, I18n::current(), $pdo, $defaultLang);
         if (!$doc) {
-            return Response::html('Document not found.', 404);
+            return Response::error(__('error.text_404'), 404);
         }
 
         // resolvedPdfPath() picks between an admin-uploaded PDF and one
@@ -50,7 +50,7 @@ final class LegalDocumentController extends Controller
         $absolutePath = $relativePath ? dirname(__DIR__, 3) . '/uploads/legal_documents/' . basename($relativePath) : null;
 
         if (!$absolutePath || !is_file($absolutePath)) {
-            return Response::html('Document not available.', 404);
+            return Response::error(__('error.text_404'), 404);
         }
 
         $bytes = (string)file_get_contents($absolutePath);

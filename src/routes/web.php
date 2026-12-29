@@ -62,6 +62,7 @@ return function (Router $router, Container $container): void {
     $router->get('/checkout/capture', [CheckoutController::class, 'capture']);
 
     $router->get('/order/{orderNumber}', [OrderController::class, 'confirmation']);
+    $router->post('/order/{orderNumber}/pay', [CheckoutController::class, 'pay']);
     $router->get('/order/{orderNumber}/invoice', [OrderController::class, 'downloadInvoice']);
 
     // Customer authentication (registration/login/password reset) - none of

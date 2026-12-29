@@ -77,6 +77,12 @@ final class OrderEditingService
             throw new \RuntimeException(__('admin.orders.create.payment_method_required'));
         }
 
+        if (!in_array($paymentMethod, ['paypal', 'credit_card', 'bank_transfer', 'invoice'], true)) {
+            throw new \RuntimeException(__('admin.orders.create.payment_method_required'));
+        }
+        // The customer's emails and invoice are in their own language, not in the admin's.
+        $language = ($customer['language'] ?? '') ?: I18n::current();
+
         $lines = $this->parseLineItems($post);
         if (empty($lines)) {
             throw new \RuntimeException(__('admin.orders.create.no_items'));
@@ -87,7 +93,7 @@ final class OrderEditingService
         $weightKg = 0.0;
         $totalQty = 0;
         foreach ($lines as $line) {
-            $item = $this->cart->priceLine($line['product_id'], $line['quantity'], $line['option_value_ids']);
+            $item = $this->cart->priceLine($line['product_id'], $line['quantity'], $line['option_value_ids'], $language);
             if ($item === null) {
                 throw new \RuntimeException(__('admin.orders.create.product_not_found', ['id' => $line['product_id']]));
             }
@@ -128,7 +134,7 @@ final class OrderEditingService
                  VALUES (?, ?, ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)'
             );
             $stmt->execute([
-                $orderNumber, $customer['id'] ?? null, $customer ? null : $email, $paymentMethod, $paymentStatus, $isTestOrder ? 1 : 0, I18n::current(),
+                $orderNumber, $customer['id'] ?? null, $customer ? null : $email, $paymentMethod, $paymentStatus, $isTestOrder ? 1 : 0, $language,
                 $subtotal, $shippingCost, $shippingMethodId, $shippingMethodName, $taxTotal, $total,
                 $shippingName, $shippingAddress1, $shippingAddress2, $shippingCity, $shippingPostal, $shippingCountry,
                 $customerNotes !== '' ? $customerNotes : null, $adminNotes !== '' ? $adminNotes : null,
@@ -136,12 +142,12 @@ final class OrderEditingService
             $orderId = (int)$this->pdo->lastInsertId();
 
             $itemStmt = $this->pdo->prepare(
-                'INSERT INTO order_items (order_id, product_id, product_name, option_summary, product_variant_id, option_value_ids, quantity, unit_price, total_price, tax_rate_percent, tax_amount)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, quantity, unit_price, total_price, tax_rate_percent, tax_amount)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             foreach ($priced as $item) {
                 $itemStmt->execute([
-                    $orderId, $item['product_id'], $item['name'], $item['option_label'],
+                    $orderId, $item['product_id'], $item['name'], $item['sku'], $item['option_label'],
                     $item['variant_id'] ?: null,
                     !empty($item['option_value_ids']) ? implode(',', $item['option_value_ids']) : null,
                     $item['quantity'], $item['unit_price'], $item['line_total'],
@@ -151,7 +157,7 @@ final class OrderEditingService
             $this->stock->decrementForItems($priced, $orderNumber, $isTestOrder, $this->pdo);
 
             $this->pdo->prepare('INSERT INTO payments (order_id, payment_method, amount, currency, status) VALUES (?, ?, ?, ?, ?)')
-                ->execute([$orderId, $paymentMethod, $total, 'EUR', $paymentStatus === 'paid' ? 'completed' : 'pending']);
+                ->execute([$orderId, $paymentMethod, $total, getSetting('currency', 'EUR'), $paymentStatus === 'paid' ? 'completed' : 'pending']);
 
             // Matches the ledger convention OrderAdminController::save()
             // already uses when an order transitions into 'paid' - a manual
@@ -185,6 +191,10 @@ final class OrderEditingService
      */
     public function applyLineItemChanges(Order $order, array $post, ?int $adminId): Order
     {
+        if ($order->status === 'cancelled') {
+            // Its goods are back in stock already.
+            throw new \RuntimeException(__('admin.orders.edit.cancelled'));
+        }
         $existingRows = $order->items();
         $existingById = [];
         foreach ($existingRows as $row) {
@@ -195,16 +205,23 @@ final class OrderEditingService
         $finalLines = [];
         $submittedIds = [];
         foreach ($submittedLines as $line) {
-            $priced = $this->cart->priceLine($line['product_id'], $line['quantity'], $line['option_value_ids']);
+            $existingId = $line['order_item_id'];
+            // An item id counts once; a repeated one is a new line.
+            $old = ($existingId && isset($existingById[$existingId]) && !in_array($existingId, $submittedIds, true)) ? $existingById[$existingId] : null;
+            $sameArticle = $old && (int)$old['product_id'] === $line['product_id'] && self::optionIds($old) == $line['option_value_ids'];
+            $priced = $line['product_id'] ? $this->cart->priceLine($line['product_id'], $line['quantity'], $line['option_value_ids'], $order->language) : null;
+            if ($sameArticle && ($priced === null || !$this->optionsExist($line['product_id'], $line['option_value_ids']))) {
+                // The product or the chosen options are gone, so there is no
+                // current price any more - the ordered one stays.
+                $priced = $this->pricedAsOrdered($old, $line['quantity']);
+            }
             if ($priced === null) {
                 throw new \RuntimeException(__('admin.orders.edit.product_not_found', ['id' => $line['product_id']]));
             }
-            $existingId = $line['order_item_id'];
-            $old = ($existingId && isset($existingById[$existingId])) ? $existingById[$existingId] : null;
             if ($old) {
                 $submittedIds[] = $existingId;
             }
-            $finalLines[] = ['order_item_id' => $old ? $existingId : null, 'old' => $old, 'priced' => $priced];
+            $finalLines[] = ['order_item_id' => $old ? $existingId : null, 'old' => $old, 'priced' => $priced, 'same_article' => $sameArticle];
         }
         if (empty($finalLines)) {
             throw new \RuntimeException(__('admin.orders.edit.no_items'));
@@ -220,7 +237,7 @@ final class OrderEditingService
             $this->assertNoReturnHistory((int)$row['id'], $row['product_name']);
         }
         foreach ($finalLines as $line) {
-            if ($line['old'] !== null && $line['priced']['quantity'] < (int)$line['old']['quantity']) {
+            if ($line['old'] !== null && (!$line['same_article'] || $line['priced']['quantity'] < (int)$line['old']['quantity'])) {
                 $this->assertNoReturnHistory((int)$line['order_item_id'], $line['old']['product_name']);
             }
         }
@@ -241,11 +258,11 @@ final class OrderEditingService
             }
 
             $insertStmt = $this->pdo->prepare(
-                'INSERT INTO order_items (order_id, product_id, product_name, option_summary, product_variant_id, option_value_ids, quantity, unit_price, total_price, tax_rate_percent, tax_amount)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, quantity, unit_price, total_price, tax_rate_percent, tax_amount)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $updateStmt = $this->pdo->prepare(
-                'UPDATE order_items SET product_id=?, product_name=?, option_summary=?, product_variant_id=?, option_value_ids=?, quantity=?, unit_price=?, total_price=?, tax_rate_percent=?, tax_amount=? WHERE id=?'
+                'UPDATE order_items SET product_id=?, product_name=?, sku=?, option_summary=?, product_variant_id=?, option_value_ids=?, quantity=?, unit_price=?, total_price=?, tax_rate_percent=?, tax_amount=? WHERE id=?'
             );
 
             foreach ($finalLines as $line) {
@@ -256,7 +273,7 @@ final class OrderEditingService
 
                 if ($line['order_item_id'] === null) {
                     $insertStmt->execute([
-                        $order->id, $p['product_id'], $p['name'], $p['option_label'],
+                        $order->id, $p['product_id'], $p['name'], $p['sku'], $p['option_label'],
                         $p['variant_id'] ?: null, $optIdsStr, $p['quantity'], $p['unit_price'], $p['line_total'], $p['tax_rate'], $p['tax_amount'],
                     ]);
                     $stockDecrementItems[] = $p;
@@ -266,10 +283,16 @@ final class OrderEditingService
                     $oldQty = (int)$old['quantity'];
                     $newQty = $p['quantity'];
                     $updateStmt->execute([
-                        $p['product_id'], $p['name'], $p['option_label'], $p['variant_id'] ?: null, $optIdsStr,
+                        $p['product_id'], $p['name'], $p['sku'], $p['option_label'], $p['variant_id'] ?: null, $optIdsStr,
                         $p['quantity'], $p['unit_price'], $p['line_total'], $p['tax_rate'], $p['tax_amount'], $line['order_item_id'],
                     ]);
-                    if ($newQty > $oldQty) {
+                    if (!$line['same_article']) {
+                        // Swapped for something else: everything old goes back, everything new comes out.
+                        $stockRestockItems[] = $this->toStockShape($old);
+                        $stockDecrementItems[] = $p;
+                        $summaryParts[] = __('admin.orders.log.removed', ['qty' => $oldQty, 'name' => $old['product_name']]);
+                        $summaryParts[] = __('admin.orders.log.added', ['qty' => $newQty, 'name' => $p['name']]);
+                    } elseif ($newQty > $oldQty) {
                         $delta = $p;
                         $delta['quantity'] = $newQty - $oldQty;
                         $stockDecrementItems[] = $delta;
@@ -283,11 +306,11 @@ final class OrderEditingService
                 }
             }
 
-            if ($stockDecrementItems) {
-                $this->stock->decrementForItems($stockDecrementItems, $order->orderNumber, $order->isTestOrder, $this->pdo, 'sale');
-            }
             if ($stockRestockItems) {
                 $this->stock->restockForItems($stockRestockItems, $order->orderNumber, $order->isTestOrder, $this->pdo, 'adjustment');
+            }
+            if ($stockDecrementItems) {
+                $this->stock->decrementForItems($stockDecrementItems, $order->orderNumber, $order->isTestOrder, $this->pdo, 'sale');
             }
 
             $shippingCost = $order->shippingCost;
@@ -326,6 +349,9 @@ final class OrderEditingService
 
             $this->pdo->prepare('UPDATE orders SET subtotal=?, shipping_cost=?, shipping_method_id=?, shipping_method_name=?, tax_total=?, total=? WHERE id=?')
                 ->execute([$newSubtotal, $shippingCost, $shippingMethodId, $shippingMethodName, $newTax, $newTotal, $order->id]);
+
+            // What is still to be paid (a payment already made keeps its amount).
+            $this->pdo->prepare('UPDATE payments SET amount = ? WHERE order_id = ? AND status = "pending"')->execute([$newTotal, $order->id]);
 
             // Keeps the finance ledger internally consistent with the live
             // order total for an already-paid order (see class docblock -
@@ -380,40 +406,97 @@ final class OrderEditingService
      */
     public function cancelAndRestock(Order $order, ?int $adminId): Order
     {
-        // Idempotent no-op if already cancelled - same style as
-        // Order::markPaid()'s own guard, avoids double-restocking/
-        // double-refunding on a re-submitted cancel request.
-        if ($order->status === 'cancelled') {
-            return $order;
+        $ownTransaction = !$this->pdo->inTransaction();
+        if ($ownTransaction) {
+            $this->pdo->beginTransaction();
         }
-
-        $items = $order->items();
-        $this->pdo->beginTransaction();
         try {
-            $this->pdo->prepare('UPDATE orders SET status = "cancelled" WHERE id = ?')->execute([$order->id]);
+            // Idempotent: only the request that actually changes the row goes
+            // on, so a double click can't restock or refund twice.
+            $stmt = $this->pdo->prepare('UPDATE orders SET status = "cancelled" WHERE id = ? AND status != "cancelled"');
+            $stmt->execute([$order->id]);
+            if ($stmt->rowCount() === 0) {
+                if ($ownTransaction) {
+                    $this->pdo->commit();
+                }
+                return Order::findByNumber($order->orderNumber);
+            }
+            $items = $order->items();
+            $statusStmt = $this->pdo->prepare('SELECT payment_status FROM orders WHERE id = ?');
+            $statusStmt->execute([$order->id]);
+            $wasPaid = $statusStmt->fetchColumn() === 'paid';
 
             $stockItems = array_map(fn ($row) => $this->toStockShape($row), $items);
             if ($stockItems) {
                 $this->stock->restockForItems($stockItems, $order->orderNumber, $order->isTestOrder, $this->pdo, 'cancellation');
             }
 
-            if ($order->paymentStatus === 'paid' && !$order->isTestOrder) {
-                $this->pdo->prepare('INSERT INTO transactions (order_id, type, amount, note, created_by) VALUES (?, "refund", ?, "Order cancelled by admin", ?)')
-                    ->execute([$order->id, -$order->total, $adminId]);
+            // The refund is booked here, so the payment has to say so too -
+            // otherwise the order would still count as revenue, and marking
+            // it "refunded" later would book the refund a second time.
+            if ($wasPaid) {
+                $this->pdo->prepare('UPDATE orders SET payment_status = "refunded" WHERE id = ?')->execute([$order->id]);
+                $this->pdo->prepare('UPDATE payments SET status = "refunded" WHERE order_id = ?')->execute([$order->id]);
+                if (!$order->isTestOrder) {
+                    $this->pdo->prepare('INSERT INTO transactions (order_id, type, amount, note, created_by) VALUES (?, "refund", ?, "Order cancelled by admin", ?)')
+                        ->execute([$order->id, -$order->total, $adminId]);
+                }
             }
 
             $this->pdo->prepare('INSERT INTO order_edit_log (order_id, admin_id, action, summary) VALUES (?, ?, "cancelled", ?)')
                 ->execute([$order->id, $adminId, __('admin.orders.log.cancelled')]);
 
-            $this->pdo->commit();
+            if ($ownTransaction) {
+                $this->pdo->commit();
+            }
         } catch (\Throwable $e) {
-            if ($this->pdo->inTransaction()) {
+            if ($ownTransaction && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;
         }
 
         return Order::findByNumber($order->orderNumber);
+    }
+
+    /**
+     * Takes the goods of a cancelled order out of stock again when its
+     * status is set back. Nothing happens if cancelling never returned them
+     * (orders cancelled before version 3.13 by changing only the status).
+     *
+     * @throws \RuntimeException if something is sold out by now
+     */
+    public function takeStockAgain(Order $order): void
+    {
+        $stmt = $this->pdo->prepare('SELECT COALESCE(SUM(change_qty), 0) AS net, COUNT(*) AS entries FROM inventory_log WHERE reference = ?');
+        $stmt->execute([$order->orderNumber]);
+        $log = $stmt->fetch();
+        if ((int)$log['entries'] > 0 && (int)$log['net'] === 0) {
+            $this->stock->decrementForItems(array_map(fn ($row) => $this->toStockShape($row), $order->items()), $order->orderNumber, $order->isTestOrder, $this->pdo);
+        }
+    }
+
+    /** @return int[] The option values an order line was placed with. */
+    private static function optionIds(array $orderItemRow): array
+    {
+        return !empty($orderItemRow['option_value_ids']) ? array_map('intval', explode(',', $orderItemRow['option_value_ids'])) : [];
+    }
+
+    private function optionsExist(int $productId, array $optionValueIds): bool
+    {
+        return !$optionValueIds || $this->cart->isCompleteSelection($productId, $optionValueIds, $this->cart->findVariant($productId, $optionValueIds));
+    }
+
+    /** An existing line in the shape of Cart::priceLine(), with the price it was ordered at. */
+    private function pricedAsOrdered(array $row, int $quantity): array
+    {
+        $lineTotal = round((float)$row['unit_price'] * $quantity, 2);
+        return [
+            'product_id' => $row['product_id'], 'option_label' => $row['option_summary'], 'sku' => $row['sku'],
+            'unit_price' => (float)$row['unit_price'], 'line_total' => $lineTotal,
+            'tax_rate' => (float)$row['tax_rate_percent'], 'tax_amount' => round($lineTotal * (float)$row['tax_rate_percent'] / 100, 2),
+            'weight_kg' => 0.0, 'quantity' => $quantity,
+        ] + $this->toStockShape($row);
     }
 
     /** Throws if $orderItemId already has an RMA ticket or withdrawal-request line filed against it - see order_items(id)'s ON DELETE CASCADE from both child tables in sql/schema.sql. */
@@ -434,12 +517,19 @@ final class OrderEditingService
     /** Translates a raw order_items DB row (snake_case array) into the shape Services\OrderStockService expects - see that column's docblock in sql/schema.sql for the "NULL on pre-existing orders" degrade-gracefully note. */
     private function toStockShape(array $orderItemRow): array
     {
+        $productId = (int)$orderItemRow['product_id'];
+        $optionValueIds = self::optionIds($orderItemRow);
+        $variantId = $orderItemRow['product_variant_id'] ? (int)$orderItemRow['product_variant_id'] : null;
+        if ($variantId === null && $productId && $optionValueIds) {
+            // Lost its variant id when the product was edited (before 3.13).
+            $variantId = ((int)($this->cart->findVariant($productId, $optionValueIds)['id'] ?? 0)) ?: null;
+        }
         return [
-            'product_id'       => (int)$orderItemRow['product_id'],
+            'product_id'       => $productId,
             'name'             => $orderItemRow['product_name'],
             'quantity'         => (int)$orderItemRow['quantity'],
-            'variant_id'       => $orderItemRow['product_variant_id'] ? (int)$orderItemRow['product_variant_id'] : null,
-            'option_value_ids' => !empty($orderItemRow['option_value_ids']) ? array_map('intval', explode(',', $orderItemRow['option_value_ids'])) : [],
+            'variant_id'       => $variantId,
+            'option_value_ids' => $optionValueIds,
         ];
     }
 
@@ -460,8 +550,10 @@ final class OrderEditingService
 
         $lines = [];
         foreach ($productIds as $i => $rawProductId) {
-            $productId = (int)$rawProductId;
-            if ($productId <= 0) {
+            $productId = max(0, (int)$rawProductId);
+            // A line of the order whose product was deleted has no product
+            // either, but it is still part of the order.
+            if ($productId === 0 && !($includeOrderItemId && (int)($orderItemIds[$i] ?? 0))) {
                 continue;
             }
             $quantity = max(1, (int)($quantities[$i] ?? 1));

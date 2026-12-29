@@ -333,7 +333,8 @@ CREATE TABLE login_attempts (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     identifier VARCHAR(191) NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_login_attempts_identifier_created (identifier, created_at)
+    INDEX idx_login_attempts_identifier_created (identifier, created_at),
+    INDEX idx_login_attempts_created (created_at)
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
@@ -472,7 +473,8 @@ CREATE TABLE orders (
     FOREIGN KEY (shipping_method_id) REFERENCES shipping_methods(id) ON DELETE SET NULL,
     INDEX idx_orders_status (status),
     INDEX idx_orders_payment_status (payment_status),
-    INDEX idx_orders_is_test (is_test_order)
+    INDEX idx_orders_is_test (is_test_order),
+    INDEX idx_orders_created (created_at)
 ) ENGINE=InnoDB;
 
 -- unit_price/total_price are NET (before tax) - tax_rate_percent and
@@ -538,7 +540,8 @@ CREATE TABLE transactions (
     created_by INT UNSIGNED NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL,
-    FOREIGN KEY (created_by) REFERENCES admin_users(id) ON DELETE SET NULL
+    FOREIGN KEY (created_by) REFERENCES admin_users(id) ON DELETE SET NULL,
+    INDEX idx_transactions_created (created_at)
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
@@ -564,7 +567,9 @@ CREATE TABLE inventory_log (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
     FOREIGN KEY (product_variant_id) REFERENCES product_variants(id) ON DELETE SET NULL,
-    FOREIGN KEY (created_by) REFERENCES admin_users(id) ON DELETE SET NULL
+    FOREIGN KEY (created_by) REFERENCES admin_users(id) ON DELETE SET NULL,
+    INDEX idx_inventory_log_created (created_at),
+    INDEX idx_inventory_log_reference (reference)
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
@@ -627,7 +632,9 @@ CREATE TABLE email_log (
     status ENUM('sent','failed') NOT NULL DEFAULT 'sent',
     error_message VARCHAR(500) NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL,
+    INDEX idx_email_log_status (status, created_at),
+    INDEX idx_email_log_recipient (recipient)
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
@@ -827,9 +834,9 @@ INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
      '<h2 style="margin-top:0;">Passwort zurücksetzen angefordert</h2><p>Hallo {{customer_name}}, klicken Sie auf den folgenden Link, um ein neues Passwort zu wählen. Dieser Link ist 1 Stunde gültig.</p><p><a href="{{reset_link}}">Mein Passwort zurücksetzen</a></p><p style="color:#666;font-size:13px;">Falls Sie dies nicht angefordert haben, können Sie diese E-Mail ignorieren.</p>'),
 
     ('account_deletion_warning', 'en', 'Your {{shop_name}} account will be deleted soon',
-     '<h2 style="margin-top:0;">Your account is scheduled for deletion</h2><p>Hi {{customer_name}}, your account has been inactive for a while. In line with our data retention policy, it - along with your order history - will be automatically deleted on <strong>{{deletion_date}}</strong> unless you sign in before then.</p><p><a href="{{login_url}}">Sign in to keep your account</a></p>'),
+     '<h2 style="margin-top:0;">Your account is scheduled for deletion</h2><p>Hi {{customer_name}}, your account has been inactive for a while. In line with our data retention policy, it will be automatically deleted on <strong>{{deletion_date}}</strong> unless you sign in before then. Orders are kept without your personal details, as the law requires.</p><p><a href="{{login_url}}">Sign in to keep your account</a></p>'),
     ('account_deletion_warning', 'de', 'Ihr {{shop_name}} Konto wird bald gelöscht',
-     '<h2 style="margin-top:0;">Ihr Konto wird demnächst gelöscht</h2><p>Hallo {{customer_name}}, Ihr Konto war längere Zeit inaktiv. Gemäß unserer Datenaufbewahrungsrichtlinie wird es zusammen mit Ihrem Bestellverlauf am <strong>{{deletion_date}}</strong> automatisch gelöscht, sofern Sie sich nicht vorher anmelden.</p><p><a href="{{login_url}}">Jetzt anmelden, um Ihr Konto zu behalten</a></p>');
+     '<h2 style="margin-top:0;">Ihr Konto wird demnächst gelöscht</h2><p>Hallo {{customer_name}}, Ihr Konto war längere Zeit inaktiv. Gemäß unserer Datenaufbewahrungsrichtlinie wird es am <strong>{{deletion_date}}</strong> automatisch gelöscht, sofern Sie sich nicht vorher anmelden. Bestellungen bleiben ohne Ihre persönlichen Daten erhalten, wie es das Gesetz verlangt.</p><p><a href="{{login_url}}">Jetzt anmelden, um Ihr Konto zu behalten</a></p>');
 
 -- ------------------------------------------------------------
 -- Main navigation and footer submenu (both editable in the back office).
@@ -1082,6 +1089,45 @@ INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
     ('rma_ticket_status_update', 'de', 'Update zu Ihrer Mängelmeldung für Bestellung {{order_number}}',
      '<h2 style="margin-top:0;">Ihr RMA-Ticket-Status hat sich geändert</h2><p>Bestellung <strong>{{order_number}}</strong> hat jetzt den Status:</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;">{{status}}</p>{{resolution_notes}}');
 
+-- French versions of all emails (since 3.13, also in upgrade-3.13.sql).
+INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
+    ('_header', 'fr', NULL,
+     '<div style="background:#1f2937;color:#fff;padding:20px 24px;"><h1 style="margin:0;font-size:20px;">{{shop_name}}</h1></div><div style="padding:24px;">'),
+    ('_footer', 'fr', NULL,
+     '<p style="margin-top:24px;color:#666;font-size:13px;">Pour toute question, répondez simplement à cet e-mail.</p></div>'),
+    ('order_confirmation', 'fr', 'Votre commande {{shop_name}} {{order_number}} a bien été reçue',
+     '<h2 style="margin-top:0;">Merci pour votre commande, {{customer_name}} !</h2><p>Nous avons reçu votre commande <strong>{{order_number}}</strong> et la traiterons rapidement. Vous recevrez un autre e-mail dès son expédition.</p>{{order_items_table}}{{bank_transfer_details}}'),
+    ('invoice_resend', 'fr', 'Votre facture pour la commande {{shop_name}} {{order_number}}',
+     '<h2 style="margin-top:0;">Voici votre facture, {{customer_name}}</h2><p>Comme demandé, vous trouverez ci-joint la facture <strong>{{invoice_number}}</strong> de votre commande <strong>{{order_number}}</strong>.</p>'),
+    ('payment_reminder', 'fr', 'Rappel de paiement : votre commande {{shop_name}} {{order_number}}',
+     '<h2 style="margin-top:0;">Paiement en attente, {{customer_name}}</h2><p>La commande <strong>{{order_number}}</strong> du {{order_date}} (montant total <strong>{{order_total}}</strong>) n''est pas encore enregistrée comme payée - cela fait maintenant {{days_since_order}} jour(s). Merci d''effectuer le paiement dès que possible, ou de nous contacter si vous avez déjà payé.</p>'),
+    ('order_status_update', 'fr', 'Des nouvelles de votre commande {{shop_name}} {{order_number}}',
+     '<h2 style="margin-top:0;">Le statut de votre commande a changé</h2><p>La commande <strong>{{order_number}}</strong> a maintenant le statut :</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;color:#1f2937;">{{status}}</p>{{admin_notes}}'),
+    ('registration_welcome', 'fr', 'Bienvenue chez {{shop_name}}, {{customer_name}} !',
+     '<h2 style="margin-top:0;">Bienvenue, {{customer_name}} !</h2><p>Votre compte chez {{shop_name}} a été créé. Vous pouvez vous connecter à tout moment pour consulter vos commandes et les données de votre compte.</p><p><a href="{{account_url}}">Accéder à mon compte</a></p>'),
+    ('password_reset', 'fr', 'Réinitialisez votre mot de passe {{shop_name}}',
+     '<h2 style="margin-top:0;">Réinitialisation du mot de passe</h2><p>Bonjour {{customer_name}}, cliquez sur le lien ci-dessous pour choisir un nouveau mot de passe. Ce lien est valable 1 heure.</p><p><a href="{{reset_link}}">Réinitialiser mon mot de passe</a></p><p style="color:#666;font-size:13px;">Si vous n''êtes pas à l''origine de cette demande, vous pouvez ignorer cet e-mail.</p>'),
+    ('account_deletion_warning', 'fr', 'Votre compte {{shop_name}} sera bientôt supprimé',
+     '<h2 style="margin-top:0;">La suppression de votre compte est prévue</h2><p>Bonjour {{customer_name}}, votre compte est inactif depuis longtemps. Conformément à notre politique de conservation des données, il sera supprimé automatiquement le <strong>{{deletion_date}}</strong>, sauf si vous vous connectez d''ici là. Les commandes sont conservées sans vos données personnelles, comme la loi l''exige.</p><p><a href="{{login_url}}">Me connecter pour conserver mon compte</a></p>'),
+    ('contact_form_notify_shop', 'fr', 'Nouveau message de {{name}}',
+     '<h2 style="margin-top:0;">Nouveau message du formulaire de contact</h2><p><strong>De :</strong> {{name}} ({{email}})</p><p><strong>Objet :</strong> {{subject}}</p><p>{{message}}</p>'),
+    ('contact_form_confirmation', 'fr', 'Nous avons reçu votre message - {{shop_name}}',
+     '<h2 style="margin-top:0;">Merci pour votre message, {{name}} !</h2><p>Nous avons bien reçu votre message et vous répondrons dès que possible.</p>'),
+    ('withdrawal_request_received', 'fr', 'Nous avons reçu votre rétractation pour la commande {{order_number}}',
+     '<h2 style="margin-top:0;">Rétractation reçue</h2><p>Bonjour {{customer_name}}, nous avons reçu votre demande de rétractation pour la commande <strong>{{order_number}}</strong>. Nous l''examinerons et reviendrons vers vous rapidement.</p>'),
+    ('withdrawal_request_notify_shop', 'fr', 'Rétractation pour la commande {{order_number}}',
+     '<h2 style="margin-top:0;">Nouvelle rétractation</h2><p>Commande <strong>{{order_number}}</strong> - motif indiqué : {{reason}}</p>'),
+    ('withdrawal_request_approved', 'fr', 'Votre rétractation pour la commande {{order_number}} a été acceptée',
+     '<h2 style="margin-top:0;">Rétractation acceptée</h2><p>Bonjour {{customer_name}}, votre rétractation pour la commande <strong>{{order_number}}</strong> a été acceptée. {{admin_notes}}</p>'),
+    ('withdrawal_request_rejected', 'fr', 'Votre rétractation pour la commande {{order_number}} a été refusée',
+     '<h2 style="margin-top:0;">Rétractation refusée</h2><p>Bonjour {{customer_name}}, votre rétractation pour la commande <strong>{{order_number}}</strong> a été refusée. {{admin_notes}}</p>'),
+    ('rma_ticket_received', 'fr', 'Nous avons reçu votre signalement pour la commande {{order_number}}',
+     '<h2 style="margin-top:0;">Signalement de défaut reçu</h2><p>Bonjour {{customer_name}}, nous avons reçu votre signalement concernant <strong>{{product_name}}</strong> de la commande {{order_number}}. Nous l''examinerons et reviendrons vers vous.</p>'),
+    ('rma_ticket_notify_shop', 'fr', 'Défaut signalé pour la commande {{order_number}}',
+     '<h2 style="margin-top:0;">Nouveau ticket SAV</h2><p>Commande <strong>{{order_number}}</strong>, produit : {{product_name}}, type de garantie : {{warranty_claim_type}}</p><p>{{defect_description}}</p>'),
+    ('rma_ticket_status_update', 'fr', 'Des nouvelles de votre signalement pour la commande {{order_number}}',
+     '<h2 style="margin-top:0;">Le statut de votre ticket SAV a changé</h2><p>Commande <strong>{{order_number}}</strong>, nouveau statut :</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;">{{status}}</p>{{resolution_notes}}');
+
 -- ------------------------------------------------------------
 -- Contact form (Controllers\Storefront\ContactController). Rate-limited
 -- via Services\RateLimiter bound to contact_message_attempts (same class,
@@ -1101,14 +1147,16 @@ CREATE TABLE contact_messages (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,
-    INDEX idx_contact_messages_status (status)
+    INDEX idx_contact_messages_status (status),
+    INDEX idx_contact_messages_email (email)
 ) ENGINE=InnoDB;
 
 CREATE TABLE contact_message_attempts (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     identifier VARCHAR(255) NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_contact_attempts_identifier (identifier, created_at)
+    INDEX idx_contact_attempts_identifier (identifier, created_at),
+    INDEX idx_contact_attempts_created (created_at)
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------

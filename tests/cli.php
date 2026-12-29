@@ -12,95 +12,7 @@
  * drop databases with that prefix.
  * Optional: SHOPREX_TEST_DB_HOST (127.0.0.1), SHOPREX_TEST_DB_PORT (3306).
  */
-if (PHP_SAPI !== 'cli') {
-    exit;
-}
-
-$db = [
-    'host' => getenv('SHOPREX_TEST_DB_HOST') ?: '127.0.0.1', 'port' => getenv('SHOPREX_TEST_DB_PORT') ?: '3306',
-    'user' => getenv('SHOPREX_TEST_DB_USER') ?: '', 'pass' => getenv('SHOPREX_TEST_DB_PASS') ?: '', 'name' => 'shoprex_test_' . bin2hex(random_bytes(4)),
-];
-if ($db['user'] === '') {
-    fwrite(STDERR, "Set SHOPREX_TEST_DB_USER (and SHOPREX_TEST_DB_PASS).\n");
-    exit(2);
-}
-
-$source = dirname(__DIR__);
-$tmp = sys_get_temp_dir() . '/' . $db['name'];
-$shop = $tmp . '/shop';
-mkdir($shop, 0700, true);
-mkdir($tmp . '/mail');
-foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($source, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST) as $file) {
-    $path = substr($file->getPathname(), strlen($source) + 1);
-    // No configuration and no uploads of the shop we're started from
-    if (str_starts_with($path, '.git/') || $path === '.git' || $path === 'config/installed.php' || (str_starts_with($path, 'uploads/') && $file->isFile() && !str_starts_with($file->getFilename(), '.'))) {
-        continue;
-    }
-    $file->isDir() ? mkdir("$shop/$path") : copy($file->getPathname(), "$shop/$path");
-}
-file_put_contents("$tmp/sendmail", "#!/bin/sh\ncat > \"$tmp/mail/$(date +%s%N)-\$\$\"\n");
-chmod("$tmp/sendmail", 0755);
-
-$pdo = null;
-register_shutdown_function(function () use (&$pdo, $db, $tmp) {
-    $pdo?->exec("DROP DATABASE IF EXISTS `{$db['name']}`");
-    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tmp, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $file) {
-        $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
-    }
-    rmdir($tmp);
-});
-
-$passed = 0;
-$failed = [];
-$covered = [];
-
-/** Runs a command; returns [exit code, decoded JSON or text, error output]. */
-function run(array $args, string $stdin = '', bool $json = true, array $env = []): array
-{
-    global $shop, $tmp, $covered;
-    $covered[$args[0]] = true;
-    if ($json) {
-        // Right after the command: a later "--" ends the options
-        array_splice($args, 1, 0, ['--json']);
-    }
-    $process = proc_open([PHP_BINARY, '-d', "sendmail_path=$tmp/sendmail", '-d', 'error_log=' . $tmp . '/php.log', "$shop/bin/shoprex", ...$args], [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes, $tmp, $env + getenv());
-    fwrite($pipes[0], $stdin);
-    fclose($pipes[0]);
-    $out = (string)stream_get_contents($pipes[1]);
-    $err = (string)stream_get_contents($pipes[2]);
-    return [proc_close($process), $json ? json_decode($out, true) : $out, $err];
-}
-
-function check(string $what, bool $ok, mixed $detail = null): void
-{
-    global $passed, $failed;
-    if ($ok) {
-        $passed++;
-        return;
-    }
-    $failed[] = $what;
-    echo "FAILED: $what" . ($detail !== null ? "\n        " . json_encode($detail, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '') . "\n";
-}
-
-/** The command must succeed; returns its data. */
-function ok(string ...$args): mixed
-{
-    [$code, $data, $err] = run($args);
-    check(implode(' ', $args), $code === 0 && $err === '', [$code, $data, $err]);
-    return $data;
-}
-
-/** The command must fail with this in its message. */
-function fails(string $expected, string ...$args): void
-{
-    [$code, $data, $err] = run($args);
-    check(implode(' ', $args) . " -> \"$expected\"", $code !== 0 && str_contains((string)(json_decode($err, true)['error'] ?? ''), $expected), [$code, $err]);
-}
-
-function same(string $what, mixed $expected, mixed $actual): void
-{
-    check($what, $expected == $actual, ['expected' => $expected, 'actual' => $actual]);
-}
+require __DIR__ . '/shop.php';
 
 /** Emails since the last call, decoded enough to search in. @return string[] */
 function mails(): array
@@ -109,16 +21,10 @@ function mails(): array
     $mails = [];
     foreach (glob("$tmp/mail/*") as $file) {
         [$head, $body] = explode("\n\n", str_replace("\r\n", "\n", (string)file_get_contents($file)), 2);
-        $mails[] = preg_replace_callback('/^Subject: (.+(?:\n[ \t].+)*)/m', fn ($m) => 'Subject: ' . mb_decode_mimeheader($m[1]), $head) . "\n\n" . $body;
+        $mails[] = preg_replace_callback('/^Subject: (.+(?:\n[ \t].+)*)/m', fn ($m) => 'Subject: ' . mb_decode_mimeheader($m[1]), $head) . "\n\n" . quoted_printable_decode($body);
         unlink($file);
     }
     return $mails;
-}
-
-function row(string $sql): array
-{
-    global $pdo;
-    return $pdo->query($sql)->fetch(PDO::FETCH_ASSOC) ?: [];
 }
 
 // ------------------------------------------------------------------ setup
@@ -253,7 +159,7 @@ same('stock added', 13, ok('stock:adjust', 'STUHL-1', '--', '-2')['stock']);
 same('variant stock', 7, ok('stock:adjust', 'HEMD', '2', '--variant=S,Rot')['stock']);
 fails('pass --variant', 'stock:adjust', 'HEMD', '2');
 fails('whole number', 'stock:adjust', 'STUHL-1', 'viel');
-same('stock log', [-2, 5], array_map('intval', array_column(ok('stock:log', '--product=STUHL-1'), 'change_qty')));
+same('stock log', [-2, 5, 10], array_map('intval', array_column(ok('stock:log', '--product=STUHL-1'), 'change_qty')));
 
 $first = ok('image:add', 'STUHL-1', "$tmp/red.png", '--description=Vorne')['id'];
 $second = ok('image:add', 'STUHL-1', "$tmp/red.png", '--primary')['id'];
@@ -318,7 +224,7 @@ fails('valid email', 'email:test', 'nobody');
 // ------------------------------------------------------ customers
 $customer = ok('customer:create', '--first-name=<b>Eva</b>', "--last-name=O'Neil", '--email=eva@example.com', '--password=customer-password')['id'];
 $mail = implode(mails());
-check('welcome email, name escaped', str_contains($mail, '&lt;b&gt;Eva') && !str_contains(explode("\n\n", $mail, 2)[1] ?? '', '<b>Eva</b>'), $mail);
+check('welcome email, name escaped', str_contains($mail, '&lt;b&gt;Eva') && !str_contains(explode('text/html', $mail, 2)[1] ?? '<b>Eva</b>', '<b>Eva</b>'), $mail);
 check('no HTML entities in the subject', (bool)preg_match("/^Subject: .*Müller's Laden.*<b>Eva<\/b>/m", $mail), $mail);
 fails('', 'customer:create', '--first-name=A', '--last-name=B', '--email=eva@example.com');
 $tester = ok('customer:create', '--test', '--first-name=Tim', '--last-name=Test', '--email=tim@example.com')['id'];
@@ -340,7 +246,7 @@ $stockBefore = (int)row("SELECT stock_quantity s FROM products WHERE id = $chair
 $order = ok('order:checkout', '--customer=eva@example.com', '--item=STUHL-1:2', '--item=HEMD:1:M,Blau', '--payment=bank_transfer', '--shipping-method=Express', ...$address);
 $mail = mails();
 same('order confirmation', 1, count($mail));
-check('no injected link', !str_contains($mail[0], "<a href='http://evil.example'>"));
+check('no injected link', !str_contains(explode('text/html', $mail[0], 2)[1] ?? '', "<a href='http://evil.example'>"));
 check('invoice attached', str_contains($mail[0], 'application/pdf'));
 same('total: 2 x 100 + 28.50, VAT, shipping', round(200 + 28.5 + 38 + round(28.5 * (float)row("SELECT COALESCE((SELECT rate FROM tax_rates WHERE id = p.tax_rate_id), 0) r FROM products p WHERE id = $shirt")['r'] / 100, 2) + 14.9, 2), (float)$order['total']);
 same('stock reduced', $stockBefore - 2, (int)row("SELECT stock_quantity s FROM products WHERE id = $chair")['s']);
@@ -456,6 +362,7 @@ ok('customer:delete', 'tim@example.com', '--yes');
 ok('customer:delete', 'eva@example.com', '--yes');
 same('order kept without personal data', 'Deleted Customer', row("SELECT shipping_name n FROM orders WHERE order_number = '$number'")['n']);
 check('email log', count(ok('email:log')) > 5);
+same('no online payments are open', 0, count(ok('order:check-payments', '--days=30')['orders'] ?? []));
 same('no failed emails', [], ok('email:log', '--failed'));
 same('search through a route', ['HEMD'], array_column(ok('route:call', 'GET', '/search', '--data=q=Hemd')['products'] ?? [], 'sku'));
 fails('404', 'route:call', 'GET', '/nowhere');

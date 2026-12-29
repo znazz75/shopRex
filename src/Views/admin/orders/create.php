@@ -116,7 +116,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/orders/create';
   var productOptionsHtml = <?= json_encode('<option value="">' . __('admin.orders.create.choose_product') . '</option>' . implode('', array_map(
       fn ($p) => '<option value="' . (int)$p['id'] . '">' . e($p['name']) . ' (' . e($p['sku'] ?? '') . ') - ' . formatPrice((float)$p['price']) . '</option>',
       $products
-  ))) ?>;
+  )), JSON_HEX_TAG) ?>;
   var lineItemRowIndex = 0;
 
   // Appends one repeating line-item row (product select + quantity +

@@ -1,5 +1,9 @@
 # shopRex Security Audit
 
+> A second, wider audit was made for version 3.13 - see
+> [AUDIT-3.13.de.md](AUDIT-3.13.de.md) (German) and the
+> [changelog](../CHANGELOG.md).
+
 **Date:** 2026-08-14
 **Scope:** Full source review of the shopRex codebase (storefront, back office, installer, payment/email/PDF/GDPR subsystems) as of commit `aa7a501` (initial public commit).
 **Method:** Manual line-by-line review — authentication, session/CSRF handling, SQL construction, output encoding, file upload/download, payment gateway integration, admin RBAC, and GDPR tooling — supplemented by repo-wide pattern searches for common injection/traversal sinks. No automated scanner or dynamic/black-box testing was used.

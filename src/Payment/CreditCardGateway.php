@@ -32,9 +32,8 @@ final class CreditCardGateway implements PaymentGateway, CapturableGateway
     {
         $secretKey = $this->settings->stripeSecretKey();
         if ($secretKey === 'sk_test_yourkey' || $secretKey === '') {
-            // No real Stripe key configured - keep the demo flow working
-            // without an external call.
-            return ['redirect_url' => null, 'transaction_id' => null, 'status' => 'pending'];
+            // No real Stripe key configured - the order stays open.
+            return ['redirect_url' => null, 'transaction_id' => null, 'status' => 'pending', 'failed' => true];
         }
 
         $fields = [
@@ -45,43 +44,66 @@ final class CreditCardGateway implements PaymentGateway, CapturableGateway
             // also carries the order number as a plain query parameter -
             // see capture()'s docblock for why that alone is never trusted.
             'success_url' => rtrim(SITE_URL, '/') . '/checkout/capture?gateway=credit_card&order=' . $order['order_number'] . '&action=capture&session_id={CHECKOUT_SESSION_ID}',
-            'cancel_url' => rtrim(SITE_URL, '/') . '/checkout?cancelled=1',
-            'customer_email' => $order['guest_email'] ?? $order['customer_email'] ?? '',
+            'cancel_url' => rtrim(SITE_URL, '/') . '/order/' . $order['order_number'] . '?payment=cancelled',
+            // Shows up in Stripe's dashboard, so a payment can be matched to its order.
+            'client_reference_id' => $order['order_number'],
         ];
+        if ($email = ($order['guest_email'] ?? '') ?: ($order['customer_email'] ?? '')) {
+            $fields['customer_email'] = $email; // Stripe refuses an empty one
+        }
 
         // Stripe's Checkout API expects each line item as indexed form
         // fields (line_items[0][...], line_items[1][...], ...) rather than
         // a JSON array, so this builds that shape by hand.
-        $i = 0;
-        foreach ($items as $item) {
-            $fields["line_items[$i][price_data][currency]"] = strtolower(getSetting('currency', 'EUR'));
-            $fields["line_items[$i][price_data][product_data][name]"] = $item['product_name'];
-            // Stripe expects amounts in the smallest currency unit (cents
-            // for EUR/USD), hence *100 and rounding to a whole integer.
-            $fields["line_items[$i][price_data][unit_amount]"] = (int)round($item['unit_price'] * 100);
-            $fields["line_items[$i][quantity]"] = $item['quantity'];
-            $i++;
+        $currency = strtolower(getSetting('currency', 'EUR'));
+        foreach ($this->lineItems($order, $items, $currency) as $i => [$name, $amount]) {
+            $fields["line_items[$i][price_data][currency]"] = $currency;
+            $fields["line_items[$i][price_data][product_data][name]"] = $name;
+            $fields["line_items[$i][price_data][unit_amount]"] = $amount;
+            $fields["line_items[$i][quantity]"] = 1;
         }
 
-        $ch = curl_init('https://api.stripe.com/v1/checkout/sessions');
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST           => true,
-            // Stripe authenticates API calls via HTTP Basic Auth with the
-            // secret key as the username and an empty password.
-            CURLOPT_USERPWD        => $secretKey . ':',
-            CURLOPT_POSTFIELDS     => http_build_query($fields),
-            CURLOPT_TIMEOUT        => 15,
-        ]);
-        $response = curl_exec($ch);
-
-        $data = json_decode((string)$response, true);
+        // Stripe authenticates API calls via HTTP Basic Auth with the
+        // secret key as the username and an empty password.
+        $data = HttpClient::json($this->settings->stripeApiBase() . '/v1/checkout/sessions', basicAuth: $secretKey . ':', body: http_build_query($fields));
 
         return [
             'redirect_url'   => $data['url'] ?? null,
             'transaction_id' => $data['id'] ?? null,
             'status'         => 'pending',
+            'failed'         => empty($data['url']),
         ];
+    }
+
+    /**
+     * What the customer sees on Stripe's page: [name, amount in the smallest
+     * currency unit]. The order's prices are net, so VAT and shipping are
+     * lines of their own. Stripe charges the sum of the lines, which must be
+     * exactly the order total; each line is therefore one whole position
+     * ("2 × Shirt") instead of a unit price that would be rounded again.
+     */
+    private function lineItems(array $order, array $items, string $currency): array
+    {
+        $cents = fn ($amount) => (int)round((float)$amount * self::unitsPer($currency));
+        $lines = [];
+        foreach ($items as $item) {
+            $name = ((int)$item['quantity'] > 1 ? (int)$item['quantity'] . ' × ' : '') . $item['product_name'];
+            $lines[] = [mb_substr($name, 0, 250), $cents($item['total_price'])];
+        }
+        if ((float)$order['shipping_cost'] > 0) {
+            $lines[] = [__('common.shipping'), $cents($order['shipping_cost'])];
+        }
+        if ((float)$order['tax_total'] > 0) {
+            $lines[] = [__('common.tax'), $cents($order['tax_total'])];
+        }
+        $total = $cents($order['total']);
+        return array_sum(array_column($lines, 1)) === $total ? $lines : [[__('order.number') . ' ' . $order['order_number'], $total]];
+    }
+
+    /** Stripe counts in the smallest unit of a currency: cents, but whole yen. */
+    private static function unitsPer(string $currency): int
+    {
+        return in_array(strtoupper($currency), ['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'], true) ? 1 : 100;
     }
 
     /**
@@ -105,7 +127,7 @@ final class CreditCardGateway implements PaymentGateway, CapturableGateway
      * closed via CaptureResult::failure() - it never falls back to
      * trusting $submitted.
      */
-    public function capture(?string $storedIdentifier, ?string $submitted, float $orderTotal): CaptureResult
+    public function capture(?string $storedIdentifier, ?string $submitted, float $orderTotal, string $currency): CaptureResult
     {
         // SECURITY (docs/SECURITY_AUDIT.md finding #2): only ever capture
         // using the Stripe Checkout Session id THIS order's payment was
@@ -114,46 +136,33 @@ final class CreditCardGateway implements PaymentGateway, CapturableGateway
             return CaptureResult::failure();
         }
 
-        $sessionData = $this->fetchStripeSession($storedIdentifier);
-        // Stripe reports amount_total in the smallest currency unit
-        // (cents), so divide by 100 to get back to a normal decimal amount
-        // comparable to $orderTotal.
-        $paidAmount = isset($sessionData['amount_total']) ? $sessionData['amount_total'] / 100 : null;
-
-        // Success requires ALL three: Stripe reports the session as fully
-        // paid, an amount was actually returned, and that amount matches
-        // the order total to within a cent (floating-point-safe comparison
-        // rather than exact equality) - a partial or short payment must
-        // never be treated as a full payment.
-        $success = ($sessionData['payment_status'] ?? '') === 'paid'
-            && is_numeric($paidAmount)
-            && abs((float)$paidAmount - $orderTotal) < 0.01;
-
-        return new CaptureResult($success, $storedIdentifier, (string)json_encode($sessionData));
+        return $this->check($storedIdentifier, $orderTotal, $currency);
     }
 
     /**
-     * Looks up a Checkout Session's current status directly from Stripe
-     * (a read-only GET, no state changes on Stripe's side) so capture()
-     * can verify it independently rather than trusting anything the
-     * browser's return URL claims. Kept private/internal because capture()
-     * above is the only safe entry point - it's what enforces that
-     * $sessionId came from this order's own stored identifier, never from
-     * unchecked user input.
+     * Looks up the Checkout Session directly at Stripe (read-only) and
+     * decides whether this order has been paid.
      */
-    private function fetchStripeSession(string $sessionId): array
+    public function check(string $storedIdentifier, float $orderTotal, string $currency): CaptureResult
     {
-        // urlencode() guards against the session id containing characters
-        // that would break the URL path.
-        $ch = curl_init('https://api.stripe.com/v1/checkout/sessions/' . urlencode($sessionId));
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_USERPWD        => $this->settings->stripeSecretKey() . ':',
-            CURLOPT_TIMEOUT        => 15,
-        ]);
-        $response = curl_exec($ch);
-        // ?: [] turns a failed/empty decode into an empty array so callers
-        // can safely use ?? on its keys instead of checking for null first.
-        return json_decode((string)$response, true) ?: [];
+        $session = HttpClient::json(
+            $this->settings->stripeApiBase() . '/v1/checkout/sessions/' . urlencode($storedIdentifier),
+            basicAuth: $this->settings->stripeSecretKey() . ':'
+        ) ?? [];
+        $raw = (string)json_encode($session);
+        if (($session['payment_status'] ?? '') !== 'paid') {
+            // An order edited after this attempt began needs a new one, since this one asks for the wrong amount.
+            $open = ($session['status'] ?? '') === 'open' && abs(($session['amount_total'] ?? 0) / self::unitsPer($currency) - $orderTotal) < 0.01;
+            return new CaptureResult(false, $storedIdentifier, $raw, $open ? ($session['url'] ?? null) : null);
+        }
+
+        // Paid - but only amount AND currency of this order settle it. A
+        // partial payment must never be treated as a full payment.
+        $amount = ($session['amount_total'] ?? 0) / self::unitsPer($currency);
+        $success = abs($amount - $orderTotal) < 0.01 && strcasecmp((string)($session['currency'] ?? ''), $currency) === 0;
+        if (!$success) {
+            error_log("Stripe payment $storedIdentifier needs a look: $amount " . ($session['currency'] ?? '?') . ", expected $orderTotal $currency");
+        }
+        return new CaptureResult($success, $storedIdentifier, $raw, needsReview: !$success);
     }
 }

@@ -29,6 +29,10 @@ There is no build step or package manager.
   every CLI command against the real controllers and renders the pages. It
   fails if a command isn't covered or the language files differ, so extend it
   with every change.
+- **Test over HTTP**: `php tests/web.php` with the same variables (about 20
+  seconds, needs `mailpit` in the PATH): sessions, permissions, cart,
+  checkout, mocked PayPal/Stripe and every email. Shared setup is in
+  `tests/shop.php`; run both next to each other.
 - **Drive the shop without a browser**: `bin/shoprex` (`help` lists all
   commands, `--json` for parsing, `route:call` for any page or form).
 - **Database**: either let `install.php` create/import it on first run
@@ -95,7 +99,7 @@ FlashBag, Session, `Auth/AdminAuth`, `Auth/CustomerAuth`), `Models/`
 MenuItem, Page, `CustomerRequest` abstract base + `WithdrawalRequest`/
 `RmaTicket`, ContactMessage, LegalDocument, ...), `Services/`
 (CategoryTreeService, MenuTreeService, TaxCalculator, DiscountCalculator,
-ShippingCalculator, TranslationOverlay, CheckoutService, InvoiceGenerator,
+TranslationOverlay, CheckoutService, InvoiceGenerator,
 Mailer, SimplePdf, ImageProcessor, GdprService, RateLimiter,
 SettingsRepository, I18n, PdfDocumentGenerator, PerPageResolver, ...),
 `Payment/` (`PaymentGateway`
@@ -224,15 +228,14 @@ separate mechanism from the UI-chrome i18n above: `products`/
 `product_option_value_translations` row, overlaid at read time.
 `Models\Cart` injects `TranslationOverlay` directly to re-derive a
 translated name/description for whatever's already in `$_SESSION['cart']`
-on every read. Because `product_options`/
-`product_option_values` are fully deleted and recreated on every product
-save (`Controllers\Admin\ProductEditController`), that controller's
+on every read. `Services\ProductOptionsWriter` saves options, values and
+variants and keeps the ids of unchanged ones (carts refer to them) and
+applies stock as a difference, so sales made while the form was open aren't
+lost. Translations are rewritten on every save, so the
 translation inputs for *every* language are always present in the form
 (just CSS-hidden for inactive tabs) so they get resubmitted and
 re-inserted on every save — don't "optimize" that away or translations
-will vanish on the next edit that doesn't touch them. Category *names*
-are NOT translated this way (only a category's `intro_text` is
-per-language); CMS pages (`pages` table) use a third pattern again — one
+will vanish on the next edit that doesn't touch them. CMS pages (`pages` table) use a third pattern again — one
 whole row per (slug, language).
 
 **Payment gateways** (`Payment\*`): one `PaymentGateway` interface

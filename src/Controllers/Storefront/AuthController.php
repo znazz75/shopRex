@@ -3,6 +3,7 @@
 namespace ShopRex\Controllers\Storefront;
 
 use ShopRex\Core\Auth\CustomerAuth;
+use ShopRex\Core\Auth\Password;
 use ShopRex\Core\Container;
 use ShopRex\Core\Controller;
 use ShopRex\Core\Request;
@@ -66,7 +67,8 @@ final class AuthController extends Controller
         $rateLimitId = $this->rateLimiter->identifierFor($email);
 
         $error = null;
-        if ($this->rateLimiter->tooManyAttempts($rateLimitId)) {
+        $addressId = $this->rateLimiter->addressIdentifier('login');
+        if ($this->rateLimiter->tooManyAttempts($rateLimitId) || $this->rateLimiter->tooManyAttempts($addressId, 30)) {
             $error = __('auth.too_many_attempts');
         } else {
             // status = 'active' excludes disabled/deleted accounts from
@@ -75,11 +77,11 @@ final class AuthController extends Controller
             $stmt->execute([$email]);
             $customer = $stmt->fetch();
 
-            // password_verify() does the bcrypt comparison; a missing
-            // customer still reaches this check (short-circuited by &&)
-            // rather than being handled as a separate branch, which avoids
-            // giving a timing/behavioral hint about whether the email exists.
-            if ($customer && password_verify($password, $customer['password_hash'])) {
+            // password_verify() does the bcrypt comparison. It is slow on
+            // purpose, so it also runs (against a hash no password matches)
+            // when there is no such customer - otherwise the response time
+            // would tell which email addresses have an account.
+            if (Password::verify($password, $customer['password_hash'] ?? null)) {
                 $this->rateLimiter->clearAttempts($rateLimitId);
                 // Session-fixation defense: issue a brand new session id and
                 // CSRF token at the moment of login, so a session id an
@@ -87,18 +89,16 @@ final class AuthController extends Controller
                 // never valid afterward.
                 $this->request->session()->regenerate();
                 $this->csrf->rotate();
-                $this->request->session()->set('customer_id', (int)$customer['id']);
+                $customer['password_hash'] = Password::upgrade($this->pdo, 'customers', $customer, $password);
+                CustomerAuth::login($customer);
                 // deletion_warning_sent_at = NULL cancels any pending GDPR
                 // inactivity-deletion warning now that the customer has
                 // proven the account is still in use.
                 $this->pdo->prepare('UPDATE customers SET last_login_at = NOW(), deletion_warning_sent_at = NULL WHERE id = ?')->execute([$customer['id']]);
-                // Clears CustomerAuth's per-request cached "current customer"
-                // so the next read reflects the session we just set, rather
-                // than a stale null cached from earlier in this same request.
-                CustomerAuth::forget();
                 return $this->redirect('/account');
             }
             $this->rateLimiter->recordFailedAttempt($rateLimitId);
+            $this->rateLimiter->recordFailedAttempt($addressId);
             $error = __('auth.invalid_credentials');
         }
 
@@ -140,6 +140,16 @@ final class AuthController extends Controller
             $errors[] = __('validation.password_min_length');
         }
 
+        if (mb_strlen($firstName) > 100 || mb_strlen($lastName) > 100 || ($email && strlen($email) > 190)) {
+            $errors[] = __('validation.input_too_long');
+        }
+        // Every account means an email to the given address - a limit keeps
+        // this form from being used to flood other people's mailboxes.
+        $addressId = $this->rateLimiter->addressIdentifier('register');
+        if (!$errors && $this->rateLimiter->tooManyAttempts($addressId, 10, 60)) {
+            $errors[] = __('auth.too_many_attempts');
+        }
+
         // Only check for a duplicate email once the basic fields are
         // already valid - no point querying the DB for a submission that
         // would be rejected anyway.
@@ -155,16 +165,17 @@ final class AuthController extends Controller
             // password_hash(...,PASSWORD_DEFAULT) is bcrypt (PHP's
             // currently-recommended default algorithm) - the plaintext
             // password itself is never stored.
+            $this->rateLimiter->recordFailedAttempt($addressId);
+            $passwordHash = password_hash($password, PASSWORD_DEFAULT);
             $customerNumber = $this->sequences->next('customer');
             $stmt = $this->pdo->prepare('INSERT INTO customers (customer_number, first_name, last_name, email, password_hash, language) VALUES (?, ?, ?, ?, ?, ?)');
-            $stmt->execute([$customerNumber, $firstName, $lastName, $email, password_hash($password, PASSWORD_DEFAULT), I18n::current()]);
+            $stmt->execute([$customerNumber, $firstName, $lastName, $email, $passwordHash, I18n::current()]);
             $newCustomerId = (int)$this->pdo->lastInsertId();
             // Same session-fixation defenses as login() - a freshly
             // registered account is a fresh authentication event too.
             $this->request->session()->regenerate();
             $this->csrf->rotate();
-            $this->request->session()->set('customer_id', $newCustomerId);
-            CustomerAuth::forget();
+            CustomerAuth::login(['id' => $newCustomerId, 'password_hash' => $passwordHash]);
             $this->flash('success', __('auth.welcome', ['name' => $firstName]));
             Mailer::sendRegistrationWelcome($newCustomerId);
             return $this->redirect('/account');
@@ -176,9 +187,13 @@ final class AuthController extends Controller
     /** Ends the customer's session and sends them back to the storefront home page. */
     public function logout(Request $request): Response
     {
-        $this->request->session()->remove('customer_id');
-        CustomerAuth::forget();
-        $this->flash('success', 'You have been signed out.');
+        // A link on somebody else's website must not sign people out.
+        if ($request->header('Sec-Fetch-Site') !== 'cross-site') {
+            CustomerAuth::logout();
+            $this->request->session()->regenerate();
+            $this->csrf->rotate();
+            $this->flash('success', __('auth.signed_out'));
+        }
         return $this->redirect('/');
     }
 
@@ -208,8 +223,10 @@ final class AuthController extends Controller
         // unlimited email-bombing / token-guessing surface on its own,
         // even though the "check your email" response never confirms the
         // address exists.
-        if (!$this->rateLimiter->tooManyAttempts($rateLimitId, 5, 15)) {
+        $addressId = $this->rateLimiter->addressIdentifier('reset');
+        if (!$this->rateLimiter->tooManyAttempts($rateLimitId, 5, 15) && !$this->rateLimiter->tooManyAttempts($addressId, 20, 60)) {
             $this->rateLimiter->recordFailedAttempt($rateLimitId);
+            $this->rateLimiter->recordFailedAttempt($addressId);
 
             $stmt = $this->pdo->prepare("SELECT * FROM customers WHERE email = ? AND status = 'active'");
             $stmt->execute([$email]);
@@ -221,9 +238,11 @@ final class AuthController extends Controller
                 // URL-safe hex string; unguessable, unlike e.g. a short
                 // numeric code. The token expires after 1 hour so an old,
                 // unused reset link/email can't be replayed indefinitely.
+                // Only its hash is stored: a copy of the database (a backup,
+                // say) must not contain working links into accounts.
                 $token = bin2hex(random_bytes(32));
                 $this->pdo->prepare('UPDATE customers SET password_reset_token = ?, password_reset_expires_at = DATE_ADD(NOW(), INTERVAL 1 HOUR) WHERE id = ?')
-                    ->execute([$token, $customer['id']]);
+                    ->execute([hash('sha256', $token), $customer['id']]);
                 Mailer::sendPasswordReset($customer, $token);
             }
         }
@@ -249,7 +268,7 @@ final class AuthController extends Controller
      */
     public function resetPassword(Request $request): Response
     {
-        $token = (string)($request->post('token') ?? $request->get('token', ''));
+        $token = $request->post('token', '') ?: $request->get('token', '');
 
         // password_reset_expires_at > NOW() means an expired token simply
         // fails to match any row here, same as a wrong/unknown token -
@@ -257,7 +276,7 @@ final class AuthController extends Controller
         $stmt = $this->pdo->prepare(
             "SELECT * FROM customers WHERE password_reset_token = ? AND password_reset_expires_at > NOW() AND status = 'active'"
         );
-        $stmt->execute([$token]);
+        $stmt->execute([hash('sha256', $token)]);
         $customer = $stmt->fetch();
 
         if ($csrfFailure = $this->requireCsrf()) {
@@ -299,11 +318,11 @@ final class AuthController extends Controller
     /** Shared lookup-and-render for the reset password view (used by both showResetPassword() and as the fallback render inside resetPassword()) - looks up the token so the template can tell an unknown/expired link apart from a valid one still awaiting a new password. */
     private function resetPasswordView(Request $request, array $errors, bool $success): Response
     {
-        $token = (string)($request->get('token') ?? $request->post('token', ''));
+        $token = $request->get('token', '') ?: $request->post('token', '');
         $stmt = $this->pdo->prepare(
             "SELECT * FROM customers WHERE password_reset_token = ? AND password_reset_expires_at > NOW() AND status = 'active'"
         );
-        $stmt->execute([$token]);
+        $stmt->execute([hash('sha256', $token)]);
         $customer = $stmt->fetch();
 
         return $this->render('auth/reset_password', [

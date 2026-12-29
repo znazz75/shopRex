@@ -5,6 +5,8 @@ namespace ShopRex\Services;
 use ShopRex\Models\Cart;
 use ShopRex\Models\Order;
 use ShopRex\Payment\CapturableGateway;
+use ShopRex\Payment\CaptureResult;
+use ShopRex\Payment\FreeOrderGateway;
 use ShopRex\Payment\PaymentGatewayFactory;
 use ShopRex\Payment\TestGateway;
 // InvoiceGenerator/Mailer are unqualified below - both already live in
@@ -52,11 +54,24 @@ final class CheckoutService
         // Cart::getItems() re-derives prices/stock from the database on every
         // read (see CLAUDE.md) rather than trusting whatever was last shown
         // to the browser - this is what keeps the eventual order total honest.
+        $this->cart->refresh();
+        // The cart can be days old: products may have been archived or their
+        // sale period may be over by now.
+        if ($gone = $this->cart->removeUnavailable()) {
+            throw new CheckoutException(__('cart.items_removed', ['names' => implode(', ', $gone)]), '/cart');
+        }
         $cart = $this->cart->getItems();
         $items = $cart['items'];
         if (empty($items)) {
             throw new CheckoutException(__('cart.empty'), '/cart');
         }
+        foreach ($items as $item) {
+            if ($item['max_order_quantity'] !== null && $item['quantity'] > $item['max_order_quantity']) {
+                throw new CheckoutException(__('cart.quantity_limited', ['name' => $item['name'], 'n' => $item['max_order_quantity']]), '/cart');
+            }
+        }
+        // Plain texts only - a field sent as a list counts as missing.
+        $post = array_filter($post, 'is_scalar');
 
         // filter_var(..., FILTER_VALIDATE_EMAIL) returns false for anything
         // that isn't a well-formed address, which is falsy - the `!$email`
@@ -85,6 +100,15 @@ final class CheckoutService
         $shippingCountry = trim($post['shipping_country'] ?? '');
         $customerNotes = trim($post['customer_notes'] ?? '');
 
+        // Column sizes of the orders table. Cutting an address off silently
+        // could send the parcel to the wrong place, so the customer is asked.
+        $tooLong = mb_strlen($shippingName) > 150 || mb_strlen($shippingAddress1) > 200 || mb_strlen($shippingAddress2) > 200
+            || mb_strlen($shippingCity) > 100 || mb_strlen($shippingPostal) > 20 || mb_strlen($shippingCountry) > 100
+            || mb_strlen($customerNotes) > 500 || strlen($email) > 190;
+        if ($tooLong) {
+            throw new CheckoutException(__('validation.input_too_long'));
+        }
+
         // shipping_address2 is optional (apartment/suite line); everything
         // else in the shipping address is required to fulfill an order.
         if ($shippingName === '' || $shippingAddress1 === '' || $shippingCity === '' || $shippingPostal === '' || $shippingCountry === '') {
@@ -99,7 +123,7 @@ final class CheckoutService
         // posted method id - never trust a client-submitted price.
         $shippingMethodId = (int)($post['shipping_method_id'] ?? 0);
         $cartWeightKg = $this->cart->getWeightKg();
-        $totalQuantity = $this->cart->count();
+        $totalQuantity = array_sum(array_column($items, 'quantity'));
         $shippingMethodName = null;
         $shippingCost = 0.0;
         if ($shippingMethodId) {
@@ -127,7 +151,7 @@ final class CheckoutService
         }
 
         $tax = $cart['tax_total'];
-        $total = $subtotal + $shippingCost + $tax;
+        $total = round($subtotal + $shippingCost + $tax, 2);
 
         // Trial orders placed by an Admin -> Customers -> Test Users
         // account: no real gateway call, no stock decrement, excluded from
@@ -180,8 +204,8 @@ final class CheckoutService
             $orderId = (int)$this->pdo->lastInsertId();
 
             $itemStmt = $this->pdo->prepare(
-                'INSERT INTO order_items (order_id, product_id, product_name, option_summary, product_variant_id, option_value_ids, quantity, unit_price, total_price, tax_rate_percent, tax_amount)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, quantity, unit_price, total_price, tax_rate_percent, tax_amount)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             foreach ($items as $item) {
                 // product_variant_id/option_value_ids record which stock
@@ -192,7 +216,7 @@ final class CheckoutService
                 // comma-separated list (same simplicity level as the
                 // existing option_summary column) - empty() means "none".
                 $itemStmt->execute([
-                    $orderId, $item['product_id'], $item['name'], $item['option_label'],
+                    $orderId, $item['product_id'], $item['name'], $item['sku'], $item['option_label'],
                     $item['variant_id'] ?: null,
                     !empty($item['option_value_ids']) ? implode(',', $item['option_value_ids']) : null,
                     $item['quantity'], $item['unit_price'], $item['line_total'],
@@ -239,7 +263,13 @@ final class CheckoutService
         // for a test order, the no-op TestGateway that never calls out
         // anywhere).
         $orderItems = $order->items();
-        $gateway = $isTestOrder ? new TestGateway() : $this->gateways->make($paymentMethod);
+        if ($isTestOrder) {
+            $gateway = new TestGateway();
+        } elseif ($total <= 0) {
+            $gateway = new FreeOrderGateway(); // PayPal and Stripe refuse 0.00
+        } else {
+            $gateway = $this->gateways->make($paymentMethod);
+        }
         // start() is what actually talks to PayPal/Stripe (creates their
         // hosted checkout session) or, for bank transfer, just returns
         // "pending" with no external call at all.
@@ -279,9 +309,99 @@ final class CheckoutService
         // "pending" and the customer is sent straight to the confirmation
         // page with instructions.
         $this->cart->clear();
-        Mailer::sendOrderConfirmation($order->toRow(), $orderItems);
+        try {
+            Mailer::sendOrderConfirmation($order->toRow(), $orderItems);
+        } catch (\Throwable $e) {
+            // The order exists and may be paid already - don't answer with an error page.
+            error_log('Order confirmation for ' . $orderNumber . ' failed: ' . $e);
+        }
 
-        return new PlaceOrderResult($order, $result['redirect_url'] ?? null);
+        return new PlaceOrderResult($order, $result['redirect_url'] ?? null, !empty($result['failed']));
+    }
+
+    /**
+     * "Pay now" on the order page, for an online payment that was cancelled,
+     * interrupted or couldn't be started. Asks the provider about the
+     * earlier attempt first, so nobody pays twice.
+     *
+     * @return ?string Address of the payment page, or null if there is
+     *                 nothing (more) to pay or the provider can't be reached.
+     */
+    public function payAgain(Order $order): ?string
+    {
+        if (!$order->canPayOnline()) {
+            return null;
+        }
+        $earlier = $this->checkPayment($order);
+        if ($earlier?->success) {
+            return null;
+        }
+        if ($earlier?->continueUrl) {
+            return $earlier->continueUrl;
+        }
+        if ($earlier?->needsReview) {
+            return null; // money has already moved
+        }
+        $result = $this->gateways->make($order->paymentMethod)->start($order->toRow(), $order->items());
+        if (empty($result['transaction_id']) || empty($result['redirect_url'])) {
+            return null;
+        }
+        $this->pdo->prepare('UPDATE payments SET transaction_id = ? WHERE order_id = ?')->execute([$result['transaction_id'], $order->id]);
+        return $result['redirect_url'];
+    }
+
+    /**
+     * Asks PayPal/Stripe whether this order's payment has arrived and, if
+     * so, records it. Null if the order has no online payment to ask about.
+     */
+    public function checkPayment(Order $order): ?CaptureResult
+    {
+        [$identifier, $currency] = $this->storedPayment($order);
+        $gateway = in_array($order->paymentMethod, ['paypal', 'credit_card'], true) ? $this->gateways->make($order->paymentMethod) : null;
+        if (!$gateway instanceof CapturableGateway || !$identifier || $order->isTestOrder || !in_array($order->paymentStatus, ['pending', 'failed'], true)) {
+            return null;
+        }
+        $result = $gateway->check($identifier, (float)$order->total, $currency);
+        if ($result->success) {
+            $order->markPaid($result->transactionId, $result->rawResponse, $this->pdo);
+        }
+        return $result;
+    }
+
+    /**
+     * Daily (or more frequent) job: a customer who closes the browser right
+     * after paying never comes back to /checkout/capture, so the shop has to
+     * ask by itself.
+     *
+     * @return array{checked: int, paid: string[], paid_but_cancelled: string[]}
+     */
+    public function checkOpenPayments(int $days = 7): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT o.order_number FROM orders o JOIN payments p ON p.order_id = o.id
+             WHERE o.payment_method IN ('paypal', 'credit_card') AND o.payment_status IN ('pending', 'failed')
+               AND o.is_test_order = 0 AND p.transaction_id IS NOT NULL AND o.created_at > NOW() - INTERVAL ? DAY
+             ORDER BY o.id"
+        );
+        $stmt->execute([$days]);
+        $result = ['checked' => 0, 'paid' => [], 'paid_but_cancelled' => []];
+        foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $orderNumber) {
+            $order = Order::findByNumber($orderNumber);
+            $result['checked']++;
+            if ($this->checkPayment($order)?->success) {
+                $result[$order->status === 'cancelled' ? 'paid_but_cancelled' : 'paid'][] = $orderNumber;
+            }
+        }
+        return $result;
+    }
+
+    /** @return array{0: ?string, 1: string} The provider's id of this order's payment and its currency, both as recorded by the shop. */
+    private function storedPayment(Order $order): array
+    {
+        $stmt = $this->pdo->prepare('SELECT transaction_id, currency FROM payments WHERE order_id = ? ORDER BY id DESC LIMIT 1');
+        $stmt->execute([$order->id]);
+        $payment = $stmt->fetch() ?: [];
+        return [($payment['transaction_id'] ?? '') ?: null, (string)($payment['currency'] ?? 'EUR')];
     }
 
     /**
@@ -307,18 +427,20 @@ final class CheckoutService
         // The gateway transaction/session ID that THIS order's own start()
         // call actually stored - the only value that gets passed to
         // capture() as the trusted "what to verify against" identifier.
-        $stmt = $this->pdo->prepare('SELECT transaction_id FROM payments WHERE order_id = ?');
-        $stmt->execute([$order->id]);
-        $storedIdentifier = $stmt->fetchColumn() ?: null;
+        [$storedIdentifier, $currency] = $this->storedPayment($order);
 
+        // The URL must name the method this order was placed with, and a
+        // reload of the return page must not capture anything again.
         $gateway = null;
         $submitted = null;
-        if ($gatewayName === 'paypal') {
-            $gateway = $this->gateways->make('paypal');
-            $submitted = $submittedToken;
-        } elseif ($gatewayName === 'credit_card' && $submittedSessionId) {
-            $gateway = $this->gateways->make('credit_card');
-            $submitted = $submittedSessionId;
+        if ($gatewayName === $order->paymentMethod && in_array($order->paymentStatus, ['pending', 'failed'], true)) {
+            if ($gatewayName === 'paypal') {
+                $gateway = $this->gateways->make('paypal');
+                $submitted = $submittedToken;
+            } elseif ($gatewayName === 'credit_card') {
+                $gateway = $this->gateways->make('credit_card');
+                $submitted = $submittedSessionId;
+            }
         }
 
         // Only PayPal/CreditCard implement CapturableGateway (bank
@@ -332,7 +454,7 @@ final class CheckoutService
             // value) AND that the captured amount matches $order->total,
             // before ever reporting success - see PayPalGateway::capture()/
             // CreditCardGateway::capture().
-            $captureResult = $gateway->capture($storedIdentifier, $submitted, (float)$order->total);
+            $captureResult = $gateway->capture($storedIdentifier, $submitted, (float)$order->total, $currency);
             if ($captureResult->success) {
                 $order->markPaid($captureResult->transactionId, $captureResult->rawResponse, $this->pdo);
             }

@@ -29,6 +29,9 @@ final class Cart
     // wrapper - kept as a single constant so it's only ever written in one place.
     private const SESSION_KEY = 'cart';
 
+    /** Result of the last getItems() call: ['key' => ..., 'cart' => ...]. */
+    private ?array $priced = null;
+
     public function __construct(
         private readonly Session $session,
         private readonly \PDO $pdo,
@@ -91,29 +94,19 @@ final class Cart
         // $groupCount means "this variant matched at least $groupCount of
         // the submitted values", which combined with the equal-group-count
         // check above rules out a partial match.
+        // The second condition rules out a variant with MORE values than
+        // were submitted.
         $placeholders = implode(',', array_fill(0, count($optionValueIds), '?'));
         $stmt = $this->pdo->prepare(
             "SELECT pv.* FROM product_variants pv
              JOIN product_variant_values pvv ON pvv.product_variant_id = pv.id
              WHERE pv.product_id = ? AND pvv.product_option_value_id IN ($placeholders)
              GROUP BY pv.id
-             HAVING COUNT(*) = ?"
+             HAVING COUNT(*) = ? AND (SELECT COUNT(*) FROM product_variant_values x WHERE x.product_variant_id = pv.id) = COUNT(*)
+             ORDER BY pv.id LIMIT 1"
         );
         $stmt->execute([$productId, ...$optionValueIds, $groupCount]);
-        $matches = $stmt->fetchAll();
-        // Belt-and-braces re-check: for each candidate variant, confirm its
-        // TOTAL number of option values (not just how many matched the
-        // submission) also equals $groupCount - this catches a variant that
-        // has MORE option values than were submitted, which the HAVING
-        // clause above alone wouldn't exclude.
-        foreach ($matches as $variant) {
-            $countStmt = $this->pdo->prepare('SELECT COUNT(*) FROM product_variant_values WHERE product_variant_id = ?');
-            $countStmt->execute([$variant['id']]);
-            if ((int)$countStmt->fetchColumn() === $groupCount) {
-                return $variant;
-            }
-        }
-        return null;
+        return $stmt->fetch() ?: null;
     }
 
     /** Adds a product (with an optional set of chosen option values) to the cart, or increases the quantity of a matching line that's already there. Note this only stores raw IDs/quantities - no pricing/stock validation happens here, that's all deferred to getItems() being called later (see its docblock). */
@@ -196,6 +189,31 @@ final class Cart
     }
 
     /**
+     * True if exactly one value was chosen from every option group. If the
+     * product has a list of combinations, the chosen one must be on it -
+     * otherwise a made-up mix (say, two sizes and no colour) would have no
+     * stock of its own and could be sold without limit.
+     */
+    public function isCompleteSelection(int $productId, array $optionValueIds, ?array $variant): bool
+    {
+        if ($variant !== null) {
+            return true; // findVariant() only returns complete matches
+        }
+        $marks = $optionValueIds ? implode(',', array_fill(0, count($optionValueIds), '?')) : 'NULL';
+        $stmt = $this->pdo->prepare(
+            "SELECT (SELECT COUNT(*) FROM product_options WHERE product_id = ?) AS option_groups,
+                    (SELECT COUNT(DISTINCT po.id) FROM product_option_values ov JOIN product_options po ON po.id = ov.product_option_id
+                     WHERE po.product_id = ? AND ov.id IN ($marks)) AS chosen_groups,
+                    EXISTS (SELECT 1 FROM product_variants WHERE product_id = ?) AS has_variants"
+        );
+        $stmt->execute([$productId, $productId, ...array_values($optionValueIds), $productId]);
+        $count = $stmt->fetch();
+        $groups = (int)$count['option_groups'];
+        return $groups === count($optionValueIds) && $groups === (int)$count['chosen_groups']
+            && ($groups === 0 || !$count['has_variants']);
+    }
+
+    /**
      * Prices one product+quantity+options combination, re-reading current
      * product/option data from the database - this is getItems()'s
      * per-line logic, extracted into its own public method so anything
@@ -213,7 +231,8 @@ final class Cart
     {
         $lang = $lang ?? I18n::current();
         $stmt = $this->pdo->prepare(
-            'SELECT p.id, p.name, p.slug, p.price, p.discount_type, p.discount_value, p.discount_starts_at, p.discount_ends_at, p.stock_quantity, p.weight_kg, p.max_order_quantity,
+            'SELECT p.id, p.sku, p.name, p.slug, p.price, p.discount_type, p.discount_value, p.discount_starts_at, p.discount_ends_at, p.stock_quantity, p.weight_kg, p.max_order_quantity,
+                    p.status, p.available_from, p.available_until,
                     (SELECT rate FROM tax_rates WHERE id = p.tax_rate_id) AS tax_rate_percent,
                     (SELECT image_path FROM product_images WHERE product_id = p.id ORDER BY is_primary DESC, sort_order ASC LIMIT 1) AS primary_image,
                     (SELECT cropped_path FROM product_images WHERE product_id = p.id ORDER BY is_primary DESC, sort_order ASC LIMIT 1) AS primary_cropped_image
@@ -250,28 +269,27 @@ final class Cart
                 $availableStock = PHP_INT_MAX;
             }
 
+            // SECURITY (docs/SECURITY_AUDIT.md finding #1): this query is
+            // deliberately scoped by "po.product_id = ?" - without that
+            // condition, an attacker could submit an option_value_id that
+            // belongs to a completely different, unrelated product and have
+            // ITS price_modifier/stock_quantity applied to THIS product's
+            // line (e.g. subtracting a large negative modifier to get this
+            // item almost free, or borrowing a higher stock_quantity to
+            // bypass a real low-stock limit). Do not remove it.
+            $optStmt = $this->pdo->prepare(
+                'SELECT ov.id, COALESCE(povt.value, ov.value) AS value, ov.price_modifier, ov.stock_quantity,
+                        COALESCE(pot.name, po.name) AS option_name
+                 FROM product_option_values ov
+                 JOIN product_options po ON po.id = ov.product_option_id
+                 LEFT JOIN product_option_translations pot ON pot.product_option_id = po.id AND pot.language = ?
+                 LEFT JOIN product_option_value_translations povt ON povt.product_option_value_id = ov.id AND povt.language = ?
+                 WHERE po.product_id = ? AND ov.id IN (' . implode(',', array_fill(0, count($optionValueIds), '?')) . ')'
+            );
+            $optStmt->execute([$lang, $lang, $productId, ...array_values($optionValueIds)]);
+            $chosen = array_column($optStmt->fetchAll(), null, 'id');
             foreach ($optionValueIds as $optionValueId) {
-                // SECURITY (docs/SECURITY_AUDIT.md finding #1): this
-                // query is deliberately scoped by "po.product_id = ?" -
-                // without that condition, an attacker could submit an
-                // option_value_id that belongs to a completely
-                // different, unrelated product and have ITS
-                // price_modifier/stock_quantity applied to THIS
-                // product's line (e.g. subtracting a large negative
-                // modifier to get this item almost free, or borrowing a
-                // higher stock_quantity to bypass a real low-stock
-                // limit). Do not remove "AND po.product_id = ?" here.
-                $optStmt = $this->pdo->prepare(
-                    'SELECT COALESCE(povt.value, ov.value) AS value, ov.price_modifier, ov.stock_quantity,
-                            COALESCE(pot.name, po.name) AS option_name
-                     FROM product_option_values ov
-                     JOIN product_options po ON po.id = ov.product_option_id
-                     LEFT JOIN product_option_translations pot ON pot.product_option_id = po.id AND pot.language = ?
-                     LEFT JOIN product_option_value_translations povt ON povt.product_option_value_id = ov.id AND povt.language = ?
-                     WHERE ov.id = ? AND po.product_id = ?'
-                );
-                $optStmt->execute([$lang, $lang, $optionValueId, $productId]);
-                $option = $optStmt->fetch();
+                $option = $chosen[(int)$optionValueId] ?? null;
                 // A crafted/stale option_value_id that doesn't belong to
                 // this product simply returns no row (thanks to the
                 // product_id scoping above) and is silently skipped
@@ -307,9 +325,15 @@ final class Cart
 
         return [
             'product_id'         => $product['id'],
+            // Whether a visitor may buy exactly this right now. The back
+            // office may also put e.g. an archived product into an order.
+            'purchasable'        => $product['status'] === 'active'
+                && Product::isRowCurrentlyAvailable($product)
+                && $this->isCompleteSelection($productId, $optionValueIds, $variant),
             'option_value_ids'   => $optionValueIds,
             'variant_id'         => $variantId,
             'name'               => $product['name'],
+            'sku'                => $product['sku'],
             'slug'               => $product['slug'],
             'image'              => getPrimaryImage($product),
             'option_label'       => $optionLabels ? implode(', ', $optionLabels) : null,
@@ -331,7 +355,15 @@ final class Cart
      */
     public function getItems(): array
     {
+        // One page asks for this several times (items, weight, shipping), so
+        // the result is kept until the cart changes or the request ends.
+        $cacheKey = md5(serialize($this->lines()) . I18n::current());
+        if (($this->priced['key'] ?? null) === $cacheKey) {
+            return $this->priced['cart'];
+        }
+
         $items = [];
+        $gone = [];
         $subtotal = 0.0;
         $taxTotal = 0.0;
         // Running totals of tax owed, grouped by tax RATE (e.g. "19% ->
@@ -355,7 +387,8 @@ final class Cart
             $optionValueIds = $entry['option_value_ids'] ?? (isset($entry['option_value_id']) && $entry['option_value_id'] ? [$entry['option_value_id']] : []);
             $priced = $this->priceLine((int)$entry['product_id'], (int)$entry['quantity'], $optionValueIds, $lang);
             if ($priced === null) {
-                continue; // product removed/deleted
+                $gone[] = $key; // product deleted - also drop it from the counter in the page header
+                continue;
             }
             $priced['key'] = $key;
             $items[] = $priced;
@@ -371,12 +404,43 @@ final class Cart
         // 19%) purely for a predictable, readable display order.
         ksort($taxBreakdown);
 
-        return [
+        if ($gone) {
+            $this->setLines(array_diff_key($this->lines(), array_flip($gone)));
+            $cacheKey = md5(serialize($this->lines()) . I18n::current());
+        }
+        $cart = [
             'items'         => $items,
             'subtotal'      => round($subtotal, 2),
             'tax_total'     => round($taxTotal, 2),
             'tax_breakdown' => $taxBreakdown,
         ];
+        $this->priced = ['key' => $cacheKey, 'cart' => $cart];
+        return $cart;
+    }
+
+    /** Makes the next getItems() read prices and stock from the database again. */
+    public function refresh(): void
+    {
+        $this->priced = null;
+    }
+
+    /**
+     * Takes everything out of the cart that can't be bought any more
+     * (archived, sale period over, options changed) and returns the names,
+     * so the page can say what happened.
+     *
+     * @return string[]
+     */
+    public function removeUnavailable(): array
+    {
+        $names = [];
+        foreach ($this->getItems()['items'] as $item) {
+            if (!$item['purchasable']) {
+                $this->remove($item['key']);
+                $names[] = $item['name'];
+            }
+        }
+        return $names;
     }
 
     /** Total shipping weight of everything currently in the cart, in kilograms - re-derives from getItems() (so it uses fresh product weights) rather than trusting any cached figure, then feeds into calculateShippingForMethod()'s weight-tier lookup. */
@@ -394,12 +458,13 @@ final class Cart
     {
         $methods = $this->pdo->query('SELECT * FROM shipping_methods WHERE is_active = 1 ORDER BY sort_order, id')->fetchAll();
         // Attaches each method's own weight tiers (e.g. "up to 2kg: €5, up
-        // to 5kg: €8, ...") as a nested array - one extra query per method,
-        // acceptable since the number of active shipping methods is small.
+        // to 5kg: €8, ...") as a nested array.
+        $tiers = [];
+        foreach ($this->pdo->query('SELECT * FROM shipping_weight_tiers ORDER BY up_to_weight_kg ASC')->fetchAll() as $tier) {
+            $tiers[$tier['shipping_method_id']][] = $tier;
+        }
         foreach ($methods as &$method) {
-            $stmt = $this->pdo->prepare('SELECT * FROM shipping_weight_tiers WHERE shipping_method_id = ? ORDER BY up_to_weight_kg ASC');
-            $stmt->execute([$method['id']]);
-            $method['weight_tiers'] = $stmt->fetchAll();
+            $method['weight_tiers'] = $tiers[$method['id']] ?? [];
         }
         unset($method);
         return $methods;

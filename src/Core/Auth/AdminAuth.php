@@ -107,10 +107,34 @@ final class AdminAuth
             // their session cookie is still valid.
             $stmt = \Database::getConnection()->prepare("SELECT * FROM admin_users WHERE id = ? AND status = 'active'");
             $stmt->execute([$_SESSION['admin_id']]);
-            self::$cachedAdmin = $stmt->fetch() ?: null;
+            $admin = $stmt->fetch() ?: null;
+            if ($admin && !hash_equals(self::fingerprint($admin), (string)($_SESSION['admin_key'] ?? ''))) {
+                $admin = null; // the password was changed since this sign-in
+            }
+            self::$cachedAdmin = $admin;
             self::$lookedUp = true;
         }
         return self::$cachedAdmin;
+    }
+
+    /** Signs an admin in (row from admin_users) - the only place that writes these session values. */
+    public static function login(array $admin): void
+    {
+        $_SESSION['admin_id'] = (int)$admin['id'];
+        $_SESSION['admin_key'] = self::fingerprint($admin);
+        self::forget();
+    }
+
+    public static function logout(): void
+    {
+        unset($_SESSION['admin_id'], $_SESSION['admin_key']);
+        self::forget();
+    }
+
+    /** Changes with the password, so a new password signs out every other device. */
+    private static function fingerprint(array $admin): string
+    {
+        return hash('sha256', 'admin|' . $admin['id'] . '|' . $admin['password_hash']);
     }
 
     /**

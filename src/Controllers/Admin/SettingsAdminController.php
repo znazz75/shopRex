@@ -118,7 +118,7 @@ final class SettingsAdminController extends AdminCrudController
         // Must look like an http(s) URL - an empty or malformed value here
         // would otherwise get baked into config/installed.php and break
         // every generated link/redirect on the site.
-        if ($newSiteUrl === '' || !preg_match('~^https?://~i', $newSiteUrl)) {
+        if ($newSiteUrl === '' || !preg_match('~^https?://~i', $newSiteUrl) || !filter_var($newSiteUrl, FILTER_VALIDATE_URL) || preg_match('~[?#\'"<>\\\\]~', $newSiteUrl)) {
             return $this->form(__('admin.settings.site_url_required'));
         }
         if (!Installer::writeInstalledConfigFile(DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASS, $newSiteUrl)) {

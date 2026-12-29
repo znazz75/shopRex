@@ -132,7 +132,7 @@ final class WithdrawalAdminController extends AdminCrudController
             'order_number'  => e($order['order_number']),
             'admin_notes'   => nl2br(e($adminNotes)),
         ]);
-        Mailer::send($order['customer_email'], $rendered['subject'], $rendered['html'], $templateKey, (int)$order['id']);
+        Mailer::send($order['customer_email'], $rendered['subject'], $rendered['html'], $templateKey, (int)$order['id']) || $this->flash('error', __('admin.mail_failed'));
     }
 
     /** Looks up one order (with customer/guest email + name) by ID - used both to build the show() page and to address the notification email. */

@@ -34,23 +34,46 @@ final class RateLimiter
         return ($_SERVER['REMOTE_ADDR'] ?? 'unknown') . '|' . strtolower(trim($account));
     }
 
-    /** True once $identifier has racked up $maxAttempts or more failures within the last $windowMinutes - this is the actual "are you locked out right now" check callers make before letting a login/submission through. */
-    public function tooManyAttempts(string $identifier, int $maxAttempts = 5, int $windowMinutes = 15): bool
+    /**
+     * Everything one address does, whatever account it tries: the limit per
+     * account alone doesn't notice one password being tried on thousands of
+     * accounts, or a form being sent with a new email address every time.
+     * Callers use a much higher limit here, since many people can share one
+     * address. The command line has no address and no such limit.
+     */
+    public function addressIdentifier(string $purpose): ?string
     {
+        return PHP_SAPI === 'cli' ? null : ($_SERVER['REMOTE_ADDR'] ?? 'unknown') . '|#' . $purpose;
+    }
+
+    /** True once $identifier has racked up $maxAttempts or more failures within the last $windowMinutes - this is the actual "are you locked out right now" check callers make before letting a login/submission through. */
+    public function tooManyAttempts(?string $identifier, int $maxAttempts = 5, int $windowMinutes = 15): bool
+    {
+        if ($identifier === null) {
+            return false;
+        }
         // Counts only recent rows (DATE_SUB(NOW(), INTERVAL ? MINUTE)) so the
         // lockout window slides forward automatically - old failures age out
         // without needing a separate cleanup job.
         $stmt = $this->pdo->prepare(
             "SELECT COUNT(*) FROM {$this->table} WHERE identifier = ? AND created_at > DATE_SUB(NOW(), INTERVAL ? MINUTE)"
         );
-        $stmt->execute([$identifier, $windowMinutes]);
+        $stmt->execute([mb_substr($identifier, 0, 191), $windowMinutes]);
         return (int)$stmt->fetchColumn() >= $maxAttempts;
     }
 
     /** Logs one failed attempt for $identifier - called after a bad password/login so it counts toward the tooManyAttempts() threshold. */
-    public function recordFailedAttempt(string $identifier): void
+    public function recordFailedAttempt(?string $identifier): void
     {
-        $this->pdo->prepare("INSERT INTO {$this->table} (identifier) VALUES (?)")->execute([$identifier]);
+        if ($identifier === null) {
+            return;
+        }
+        $this->pdo->prepare("INSERT INTO {$this->table} (identifier) VALUES (?)")->execute([mb_substr($identifier, 0, 191)]);
+        // The rows hold IP and email addresses and no window is longer than an
+        // hour, so old ones are removed along the way now and then.
+        if (random_int(1, 50) === 1) {
+            $this->pdo->exec("DELETE FROM {$this->table} WHERE created_at < NOW() - INTERVAL 1 DAY LIMIT 1000");
+        }
     }
 
     /** Wipes any recorded failures for $identifier - called after a successful login so a legitimate user isn't left partway toward a lockout from earlier typos. */

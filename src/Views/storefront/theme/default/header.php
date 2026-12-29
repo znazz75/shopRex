@@ -32,7 +32,7 @@ $mainMenu = getMenuTree('main'); // Nested tree of active 'main'-location menu i
 $customer = currentCustomer(); // Logged-in customer's row (id/first_name/is_test_account/...), or null if a guest.
 $theme = getActiveTheme(); // Color-accent theme (accent color + navbar background), independent of the layout-package theme this file itself belongs to - see CLAUDE.md's "Themes" section.
 $shopName = getSetting('shop_name', SITE_NAME);
-$searchQuery = $_GET['q'] ?? ''; // Re-read directly from the query string (not routed through Request) so the search box can redisplay whatever was just searched for, on the search-results page itself.
+$searchQuery = is_string($_GET['q'] ?? null) ? $_GET['q'] : ''; // Re-read directly from the query string (not routed through Request) so the search box can redisplay whatever was just searched for, on the search-results page itself.
 $currentLang = getCurrentLanguage();
 $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the language switcher must never offer a disabled one (see CLAUDE.md's i18n section).
 ?>

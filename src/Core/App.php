@@ -29,8 +29,22 @@ final class App
         // Request needs a Session instance to read/write session-backed
         // state (cart, language, csrf_token, ...), so it's pulled from the
         // container rather than constructed directly here.
-        $request = new Request($this->container->make(Session::class));
-        $response = $router->dispatch($request);
+        $bufferLevel = ob_get_level();
+        try {
+            $request = new Request($this->container->make(Session::class));
+            $response = $router->dispatch($request);
+        } catch (\Throwable $e) {
+            // Without this the visitor would get an empty page. Details only
+            // go to the log - they can contain SQL, paths or customer data.
+            error_log('shopRex: ' . $e);
+            while (ob_get_level() > $bufferLevel) {
+                ob_end_clean(); // half-rendered page
+            }
+            $response = Response::error('', 500);
+        }
+        if ($response->isError()) {
+            $response = ErrorPage::render($response);
+        }
         $response->send();
     }
 }

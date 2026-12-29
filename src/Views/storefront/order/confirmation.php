@@ -39,7 +39,21 @@
   <div class="alert alert-warning"><i class="bi bi-flask me-1"></i><strong><?= e(__('nav.test_mode_title')) ?></strong> &mdash; <?= e(__('order.test_banner')) ?></div>
 <?php endif; ?>
 
+<?php if (!$paymentCancelled): ?>
 <div class="alert alert-success"><i class="bi bi-check-circle me-1"></i> <?= e(__('order.thank_you')) ?></div>
+<?php endif; ?>
+
+<?php // PayPal/card orders whose payment was cancelled, interrupted or
+      // couldn't be started - nothing is shipped before it has arrived. ?>
+<?php if ($order->canPayOnline()): ?>
+  <div class="alert alert-warning">
+    <p><?= e(__($paymentCancelled ? 'order.payment_cancelled' : 'order.payment_open', ['amount' => formatPrice($order->total)])) ?></p>
+    <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order->orderNumber) ?>/pay">
+      <?= csrfField() ?>
+      <button class="btn btn-primary btn-sm" type="submit"><?= e(__('order.pay_now')) ?></button>
+    </form>
+  </div>
+<?php endif; ?>
 
 <p><?= e(__('order.number')) ?>: <strong><?= e($order->orderNumber) ?></strong></p>
 <p><?= e(__('order.status')) ?>: <span class="badge text-bg-secondary"><?= e(codeLabel($order->status)) ?></span>

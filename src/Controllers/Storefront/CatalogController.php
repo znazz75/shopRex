@@ -193,6 +193,7 @@ final class CatalogController extends Controller
         // Re-run each row through the translation overlay so the displayed
         // name/description matches the visitor's language, not just what
         // was matched/sorted against in SQL above.
+        $this->translations->preload(array_column($products, 'id'), $currentLang);
         foreach ($products as &$product) {
             $product = $this->translations->applyToProduct($product, $currentLang);
         }

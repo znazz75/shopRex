@@ -35,5 +35,8 @@ interface CapturableGateway
      * capture is just "not successful", not an exception the caller has to
      * catch.
      */
-    public function capture(?string $storedIdentifier, ?string $submitted, float $orderTotal): CaptureResult;
+    public function capture(?string $storedIdentifier, ?string $submitted, float $orderTotal, string $currency): CaptureResult;
+
+    /** Same verification without a browser coming back: asks the provider about a payment this shop started earlier. $storedIdentifier must come from the payments table. */
+    public function check(string $storedIdentifier, float $orderTotal, string $currency): CaptureResult;
 }

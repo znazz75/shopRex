@@ -147,7 +147,7 @@ final class InvoiceGenerator
 
         $pdf->text($margin, $y, $t['invoice'] . ' ' . $invoiceNumber, 13, true);
         $y -= 16;
-        $pdf->text($margin, $y, $t['date'] . ': ' . formatLocalDate($order['created_at'] ?? date('Y-m-d H:i:s')), 10);
+        $pdf->text($margin, $y, $t['date'] . ': ' . I18n::formatLocalDate($order['created_at'] ?? date('Y-m-d H:i:s'), false, $language), 10);
         $y -= 13;
         $pdf->text($margin, $y, $t['order_number'] . ': ' . $order['order_number'], 10);
         $y -= 28;
@@ -156,15 +156,18 @@ final class InvoiceGenerator
         $y -= 14;
         // array_filter() drops any blank line (e.g. a customer with no
         // address_line2) so the address block never shows an empty gap.
+        $address = empty($order['billing_same_as_shipping']) && !empty($order['billing_name']) ? 'billing_' : 'shipping_';
         foreach (array_filter([
-            $order['shipping_name'] ?? '',
-            $order['shipping_address1'] ?? '',
-            $order['shipping_address2'] ?? '',
-            trim(($order['shipping_postal_code'] ?? '') . ' ' . ($order['shipping_city'] ?? '')),
-            $order['shipping_country'] ?? '',
+            $order[$address . 'name'] ?? '',
+            $order[$address . 'address1'] ?? '',
+            $order[$address . 'address2'] ?? '',
+            trim(($order[$address . 'postal_code'] ?? '') . ' ' . ($order[$address . 'city'] ?? '')),
+            $order[$address . 'country'] ?? '',
         ]) as $line) {
-            $pdf->text($margin, $y, $line, 10);
-            $y -= 13;
+            foreach ($pdf->wrapText($line, $width - 2 * $margin, 10) as $lineText) {
+                $pdf->text($margin, $y, $lineText, 10);
+                $y -= 13;
+            }
         }
         $y -= 15;
 
@@ -220,8 +223,10 @@ final class InvoiceGenerator
             // A chosen option combination (e.g. "Size: M, Color: Red") is
             // printed as a smaller, greyed-out line under the product name.
             if (!empty($item['option_summary'])) {
-                $pdf->text($colItem + 8, $y, $item['option_summary'], 8, false, [0.45, 0.45, 0.45]);
-                $y -= 12;
+                foreach ($pdf->wrapText($item['option_summary'], $colQty - $colItem - 18, 8) as $lineText) {
+                    $pdf->text($colItem + 8, $y, $lineText, 8, false, [0.45, 0.45, 0.45]);
+                    $y -= 12;
+                }
             }
 
             // Accumulate this line's tax into the running per-rate total,
@@ -247,27 +252,32 @@ final class InvoiceGenerator
             $y = $pdf->pageHeight() - $margin;
         }
 
-        $pdf->text($colTax, $y, $t['subtotal'] . ':', 10);
+        // Starts further left than the table's columns: "Shipping (name)" needs the room.
+        $colLabel = $colQty;
+        $pdf->text($colLabel, $y, $t['subtotal'] . ':', 10);
         $pdf->text($colTotal, $y, formatPrice((float)$order['subtotal']), 10);
         $y -= 15;
 
         // One line per distinct tax rate present in the order (e.g. an
         // order mixing 19% and 7% VAT items shows both separately).
         foreach ($taxBreakdown as $rate => $amount) {
-            $pdf->text($colTax, $y, $t['vat_on'] . ' ' . formatTaxRateNumber($rate) . '%:', 10);
+            $pdf->text($colLabel, $y, $t['vat_on'] . ' ' . formatTaxRateNumber($rate) . '%:', 10);
             $pdf->text($colTotal, $y, formatPrice($amount), 10);
             $y -= 15;
         }
 
         $shippingLabel = !empty($order['shipping_method_name']) ? $t['shipping'] . ' (' . $order['shipping_method_name'] . '):' : $t['shipping'] . ':';
-        $pdf->text($colTax, $y, $shippingLabel, 10);
         $pdf->text($colTotal, $y, formatPrice((float)$order['shipping_cost']), 10);
-        $y -= 20;
+        foreach ($pdf->wrapText($shippingLabel, $colTotal - $colLabel - 10, 10) as $lineText) {
+            $pdf->text($colLabel, $y, $lineText, 10);
+            $y -= 13;
+        }
+        $y -= 7;
 
         // Bold divider + grand total line, visually separated from the
         // subtotal/tax/shipping rows above it.
-        $pdf->line($colTax - 10, $y + 10, $width - $margin, $y + 10, 0.75, [0.3, 0.3, 0.3]);
-        $pdf->text($colTax, $y, $t['grand_total'] . ':', 12, true);
+        $pdf->line($colLabel, $y + 14, $width - $margin, $y + 14, 0.75, [0.3, 0.3, 0.3]);
+        $pdf->text($colLabel, $y, $t['grand_total'] . ':', 12, true);
         $pdf->text($colTotal, $y, formatPrice((float)$order['total']), 12, true);
         $y -= 30;
 
@@ -280,10 +290,13 @@ final class InvoiceGenerator
         if (!is_dir(INVOICE_DIR)) {
             @mkdir(INVOICE_DIR, 0755, true);
         }
-        $filePath = INVOICE_DIR . $invoiceNumber . '.pdf';
+        // The number's format is configurable and may contain a slash.
+        $filePath = INVOICE_DIR . preg_replace('/[^\p{L}\p{N}._-]+/u', '-', $invoiceNumber) . '.pdf';
         // Serialise every page's drawing operations into raw PDF bytes
         // (see SimplePdf::output()) and write them straight to disk.
-        file_put_contents($filePath, $pdf->output());
+        if (file_put_contents($filePath, $pdf->output(), LOCK_EX) === false) {
+            throw new \RuntimeException("Could not write $filePath");
+        }
 
         // $invoiceNumber above is the existing row's number on a retry (not
         // a freshly allocated one), so this INSERT still hits the UNIQUE
@@ -296,5 +309,16 @@ final class InvoiceGenerator
         $stmt->execute([$order['id'], $invoiceNumber, $language, $filePath]);
 
         return ['invoice_number' => $invoiceNumber, 'pdf_path' => $filePath];
+    }
+
+    /** The PDF of a row from the invoices table, or null if it's missing. The table holds the full path, which changes when a shop moves to another folder or server. */
+    public static function file(array $invoice): ?string
+    {
+        foreach ([$invoice['pdf_path'], INVOICE_DIR . basename($invoice['pdf_path'])] as $path) {
+            if (is_file($path)) {
+                return $path;
+            }
+        }
+        return null;
     }
 }

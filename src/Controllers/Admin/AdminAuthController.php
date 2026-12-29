@@ -3,6 +3,7 @@
 namespace ShopRex\Controllers\Admin;
 
 use ShopRex\Core\Auth\AdminAuth;
+use ShopRex\Core\Auth\Password;
 use ShopRex\Core\Container;
 use ShopRex\Core\Controller;
 use ShopRex\Core\Request;
@@ -67,7 +68,8 @@ final class AdminAuthController extends Controller
         $rateLimitId = $this->rateLimiter->identifierFor($username);
 
         $error = null;
-        if ($this->rateLimiter->tooManyAttempts($rateLimitId)) {
+        $addressId = $this->rateLimiter->addressIdentifier('admin-login');
+        if ($this->rateLimiter->tooManyAttempts($rateLimitId) || $this->rateLimiter->tooManyAttempts($addressId, 20)) {
             // Too many recent failed attempts for this identifier - refuse to even
             // check the password, to slow down brute-force/credential-stuffing
             // attempts.
@@ -81,7 +83,8 @@ final class AdminAuthController extends Controller
 
             // password_verify() compares the submitted password against the
             // stored bcrypt hash - never a plain-text comparison, and timing-safe.
-            if ($admin && password_verify($password, $admin['password_hash'])) {
+            // Password::verify() takes equally long when there is no such account.
+            if (Password::verify($password, $admin['password_hash'] ?? null)) {
                 $this->rateLimiter->clearAttempts($rateLimitId);
                 // Session-fixation defense: issue a brand new session id and CSRF
                 // token on every successful login, so a session id an attacker
@@ -90,16 +93,14 @@ final class AdminAuthController extends Controller
                 // session - see CLAUDE.md's Security posture section.
                 $this->request->session()->regenerate();
                 $this->csrf->rotate();
-                $this->request->session()->set('admin_id', (int)$admin['id']);
+                $admin['password_hash'] = Password::upgrade($this->pdo, 'admin_users', $admin, $password);
+                AdminAuth::login($admin);
                 $this->pdo->prepare('UPDATE admin_users SET last_login = NOW() WHERE id = ?')->execute([$admin['id']]);
-                // Clears AdminAuth's per-request memoized "current admin" cache so
-                // the very next AdminAuth::current() call re-reads from the DB
-                // instead of returning a stale "not logged in" result from earlier
-                // in this same request.
-                AdminAuth::forget();
+
                 return $this->redirect('/admin');
             }
             $this->rateLimiter->recordFailedAttempt($rateLimitId);
+            $this->rateLimiter->recordFailedAttempt($addressId);
             // Deliberately the same generic error whether the username didn't
             // exist, the account is inactive, or the password was wrong - avoids
             // telling an attacker which part was correct.
@@ -112,11 +113,13 @@ final class AdminAuthController extends Controller
     /** Ends the admin's session and sends them back to the login page. */
     public function logout(Request $request): Response
     {
-        $this->request->session()->remove('admin_id');
-        // Clears the memoized "current admin" cache so any later AdminAuth::current()
-        // call in this same request correctly reports "logged out" instead of
-        // returning the value it cached before the session was cleared.
-        AdminAuth::forget();
+        // A link on somebody else's website must not sign admins out.
+        if ($request->header('Sec-Fetch-Site') === 'cross-site') {
+            return $this->redirect('/admin');
+        }
+        AdminAuth::logout();
+        $this->request->session()->regenerate();
+        $this->csrf->rotate();
         return $this->redirect('/admin/login');
     }
 }

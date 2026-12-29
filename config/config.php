@@ -89,7 +89,7 @@ if (!defined('DB_PASS')) define('DB_PASS', getenv('SHOPREX_DB_PASS') ?: '');
 // "Versioning" section for the project's release/bump convention. Kept as
 // a literal string (not computed from the file) so it's available even in
 // contexts that would rather not touch the filesystem on every request.
-define('SHOPREX_VERSION', '3.12');
+define('SHOPREX_VERSION', '3.13');
 define('SITE_NAME', 'shopRex');
 if (!defined('SITE_URL')) define('SITE_URL', getenv('SHOPREX_SITE_URL') ?: detectSiteUrl());
 if (!defined('ADMIN_EMAIL')) define('ADMIN_EMAIL', getenv('SHOPREX_ADMIN_EMAIL') ?: 'admin@example.com');
@@ -101,7 +101,10 @@ if (!defined('ADMIN_EMAIL')) define('ADMIN_EMAIL', getenv('SHOPREX_ADMIN_EMAIL')
 // staging site. isHttpsRequest() already understands X-Forwarded-Proto, so
 // this is also safe behind a TLS-terminating reverse proxy/load balancer.
 if (str_starts_with(SITE_URL, 'https://') && !isHttpsRequest() && PHP_SAPI !== 'cli') {
-    $httpsUrl = 'https://' . ($_SERVER['HTTP_HOST'] ?? parse_url(SITE_URL, PHP_URL_HOST)) . ($_SERVER['REQUEST_URI'] ?? '/');
+    // Host and port come from the configured Site URL, never from the
+    // request's own Host header - that one is chosen by the client.
+    $sitePort = parse_url(SITE_URL, PHP_URL_PORT);
+    $httpsUrl = 'https://' . parse_url(SITE_URL, PHP_URL_HOST) . ($sitePort ? ':' . $sitePort : '') . '/' . ltrim($_SERVER['REQUEST_URI'] ?? '/', '/');
     header('Location: ' . $httpsUrl, true, 301);
     exit;
 }
@@ -178,6 +181,11 @@ date_default_timezone_set('Europe/Berlin');
 //     vector) while still allowing it on top-level GET navigation, which
 //     the PayPal/Stripe redirect-back flow (/checkout/capture) needs
 //   Secure - only sent over HTTPS, auto-detected so local HTTP dev still works
+//   strict mode - PHP refuses session ids it didn't issue itself
+//   own name + 'installation' marker - several shops (or other PHP programs)
+//     on one server usually share PHP's session storage. Without the marker,
+//     being signed in as admin number 1 of one shop would count as being
+//     signed in as admin number 1 of all the others.
 // ---------------------------------------------------------------
 // The command line (bin/shoprex, admin/cron/*) has no visitor and no cookie:
 // $_SESSION is just an array there, without leaving session files behind.
@@ -191,5 +199,18 @@ if (PHP_SAPI === 'cli') {
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
+    $installation = substr(hash('sha256', dirname(__DIR__)), 0, 12);
+    session_name('shoprex_' . $installation);
     session_start();
+    if (($_SESSION['installation'] ?? $installation) !== $installation || ($_SESSION && !isset($_SESSION['installation']))) {
+        // Somebody else's session: leave it alone and begin a new one.
+        session_abort();
+        session_id(session_create_id());
+
+        session_start();
+        $_SESSION = [];
+    }
+    $_SESSION['installation'] = $installation;
 }

@@ -6,6 +6,7 @@ use ShopRex\Cli\CliError;
 use ShopRex\Cli\Command;
 use ShopRex\Cli\Input;
 use ShopRex\Cli\Kernel;
+use ShopRex\Services\CheckoutService;
 
 /** Orders, invoices, payment reminders, finance, withdrawals and warranty tickets. */
 final class OrderCommands
@@ -51,10 +52,13 @@ final class OrderCommands
                 $order = self::order($k, $in->arg('order'));
                 $fields = $in->apply(['status' => $order['status'], 'payment_status' => $order['payment_status'], 'admin_notes' => (string)$order['admin_notes']], ['status' => 'status', 'payment-status' => 'payment_status', 'notes' => 'admin_notes', 'notify' => 'notify_customer']);
                 return $k->submit("/admin/orders/{$order['id']}", $fields)->report();
-            }, help: 'Setting "cancelled" here only changes the status. order:cancel also returns the stock and records the refund.'),
-            new Command('order:items', 'Add, change or remove items', ['order'], ['add=*' => 'New item: "SKU:2" or "SKU:2:S,Red"', 'quantity=*' => 'New quantity: "ITEM=3" (ids: order:show)', 'remove=*' => 'Remove an item id', 'shipping-method=' => 'Shipping method, id or name ("" = none)'], self::editItems(...), help: "Prices of all items are recalculated from the current product prices, like in the back office.\nAn existing invoice is regenerated under the same number."),
+            }, help: 'Setting "cancelled" does the same as order:cancel: the stock is returned and a refund is recorded.'),
+            new Command('order:items', 'Add, change or remove items', ['order'], ['add=*' => 'New item: "SKU:2" or "SKU:2:S,Red"', 'quantity=*' => 'New quantity: "ITEM=3" (ids: order:show)', 'remove=*' => 'Remove an item id', 'shipping-method=' => 'Shipping method, id or name ("" = none)'], self::editItems(...), help: "Prices of all items are recalculated from the current product prices, like in the back office\n(items whose product was deleted keep theirs).\nAn existing invoice is regenerated under the same number."),
             new Command('order:cancel', 'Cancel an order and return its stock', ['order'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/orders/' . self::order($k, $in->arg('order'))['id'] . '/cancel')->report(), 'Cancel this order'),
             new Command('order:remind', 'Email a payment reminder', ['order'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/orders/' . self::order($k, $in->arg('order'))['id'] . '/send-payment-reminder')->report()),
+            new Command('order:check-payments', 'Ask PayPal/Stripe about open online payments (run regularly)', [], ['days=' => 'Only orders of the last ... days (default: 7)'], function (Input $in, Kernel $k) {
+                return $k->container()->make(CheckoutService::class)->checkOpenPayments(max(1, (int)Input::number((string)$in->get('days', '7'), '--days', true)));
+            }, help: "A customer who closes the browser right after paying doesn't come back to the shop; this finds the payment.\n\"paid_but_cancelled\" lists orders that were cancelled in the meantime - refund these."),
             new Command('invoice:save', 'Save an invoice as a PDF file', ['order'], ['output=' => 'File name (default: the invoice number)'], function (Input $in, Kernel $k) {
                 $order = self::order($k, $in->arg('order'));
                 $invoice = $k->rows('SELECT invoice_number FROM invoices WHERE order_id = ?', [$order['id']])[0]['invoice_number'] ?? 'invoice';
@@ -263,11 +267,8 @@ final class OrderCommands
         }
         $fields = ['shipping_method_id' => (string)$order['shipping_method_id']];
         foreach ($rows as $row) {
-            if (!$row['product_id']) {
-                throw new CliError("The product \"{$row['product_name']}\" no longer exists, so these items can't be recalculated. Remove item {$row['id']} or leave the order as it is.");
-            }
             $fields['order_item_id'][] = $row['id'];
-            $fields['product_id'][] = $row['product_id'];
+            $fields['product_id'][] = (string)$row['product_id'];
             $fields['quantity'][] = $row['quantity'];
             $fields['option_value_ids'][] = (string)$row['option_value_ids'];
         }

@@ -109,7 +109,7 @@ final class AccountController extends Controller
         // what "delete" means here - CLAUDE.md notes orders are retained-
         // but-scrubbed, not hard-deleted, so financial/legal records survive.
         $this->gdpr->deleteCustomer($customer['id']);
-        $this->request->session()->remove('customer_id');
+        CustomerAuth::logout();
         $this->request->session()->regenerate();
         CustomerAuth::forget();
         $this->flash('success', __('account.delete_success'));

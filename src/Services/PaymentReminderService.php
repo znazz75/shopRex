@@ -25,12 +25,9 @@ final class PaymentReminderService
     }
 
     /**
-     * Sends the reminder email for one order and stamps
-     * payment_reminder_sent_at regardless of whether the send itself
-     * succeeded (a permanently-failing mailbox shouldn't make the
-     * automatic job retry the same order forever - the order page still
-     * shows the attempt happened, and a manager can always trigger
-     * another manual send).
+     * Sends the reminder email for one order and, if that worked, stamps
+     * payment_reminder_sent_at. After a failure the daily job tries again,
+     * but at most three times (see runAutomaticReminders()).
      */
     public function sendReminder(array $order): bool
     {
@@ -38,7 +35,9 @@ final class PaymentReminderService
         // email itself (the {{days_since_order}} token).
         $daysSinceOrder = (int)floor((time() - strtotime((string)$order['created_at'])) / 86400);
         $sent = Mailer::sendPaymentReminder($order, $daysSinceOrder);
-        $this->pdo->prepare('UPDATE orders SET payment_reminder_sent_at = NOW() WHERE id = ?')->execute([$order['id']]);
+        if ($sent) {
+            $this->pdo->prepare('UPDATE orders SET payment_reminder_sent_at = NOW() WHERE id = ?')->execute([$order['id']]);
+        }
         return $sent;
     }
 
@@ -67,10 +66,12 @@ final class PaymentReminderService
             "SELECT o.*, COALESCE(c.email, o.guest_email) AS customer_email
              FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
              WHERE o.payment_status = 'pending'
+               AND o.status NOT IN ('cancelled', 'refunded')
                AND o.payment_method IN ('bank_transfer', 'invoice')
                AND o.is_test_order = 0
                AND o.payment_reminder_sent_at IS NULL
-               AND o.created_at <= NOW() - INTERVAL ? DAY"
+               AND o.created_at <= NOW() - INTERVAL ? DAY
+               AND (SELECT COUNT(*) FROM email_log l WHERE l.order_id = o.id AND l.template = 'payment_reminder' AND l.status = 'failed') < 3"
         );
         $stmt->execute([$days]);
         $orders = $stmt->fetchAll();

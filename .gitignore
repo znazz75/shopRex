@@ -7,6 +7,7 @@ uploads/legal_documents/*
 !uploads/legal_documents/.gitkeep
 uploads/rma/*
 !uploads/rma/.gitkeep
+!uploads/rma/.htaccess
 config/config.local.php
 config/installed.php
 *.log

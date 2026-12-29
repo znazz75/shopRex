@@ -290,11 +290,11 @@
   // (json_encode) so this script has everything it needs without a
   // network round-trip - variantStockByValueIds mirrors this same file's
   // $variantStockByValueIds PHP variable (see the docblock at the top).
-  var variantStockByValueIds = <?= json_encode($variantStockByValueIds, JSON_FORCE_OBJECT) ?>;
+  var variantStockByValueIds = <?= json_encode($variantStockByValueIds, JSON_FORCE_OBJECT | JSON_HEX_TAG) ?>;
   var optionGroupCount = <?= count($options) ?>;
-  var productMaxOrderQty = <?= json_encode($product->maxOrderQuantity ? (int)$product->maxOrderQuantity : null) ?>;
-  var outOfStockLabel = <?= json_encode(__('shop.out_of_stock')) ?>;
-  var onlyLeftTpl = <?= json_encode(__('cart.only_left', ['n' => '%n%'])) ?>;
+  var productMaxOrderQty = <?= json_encode($product->maxOrderQuantity ? (int)$product->maxOrderQuantity : null, JSON_HEX_TAG) ?>;
+  var outOfStockLabel = <?= json_encode(__('shop.out_of_stock'), JSON_HEX_TAG) ?>;
+  var onlyLeftTpl = <?= json_encode(__('cart.only_left', ['n' => '%n%']), JSON_HEX_TAG) ?>;
 
   function updateVariantAvailability() {
     // Read whichever value is currently selected in each option <select>;

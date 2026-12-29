@@ -2,12 +2,14 @@
 
 namespace ShopRex\Controllers\Storefront;
 
+use ShopRex\Core\Auth\AdminAuth;
 use ShopRex\Core\Auth\CustomerAuth;
 use ShopRex\Core\Container;
 use ShopRex\Core\Controller;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Models\Cart;
+use ShopRex\Models\Order;
 use ShopRex\Services\CheckoutException;
 use ShopRex\Services\CheckoutService;
 use ShopRex\Services\SettingsRepository;
@@ -46,6 +48,10 @@ final class CheckoutController extends Controller
      */
     public function index(Request $request): Response
     {
+        if ($gone = $this->cart->removeUnavailable()) {
+            $this->flash('error', __('cart.items_removed', ['names' => implode(', ', $gone)]));
+            return $this->redirect('/cart');
+        }
         $cart = $this->cart->getItems();
         $items = $cart['items'];
         $subtotal = $cart['subtotal'];
@@ -56,7 +62,7 @@ final class CheckoutController extends Controller
         }
 
         $cartWeightKg = $this->cart->getWeightKg();
-        $totalQuantity = $this->cart->count();
+        $totalQuantity = array_sum(array_column($items, 'quantity'));
         // Each shipping method's cost can depend on cart weight/subtotal/
         // quantity (e.g. free shipping over a threshold, per-kg rates), so
         // it's computed per method here rather than being a flat stored price.
@@ -155,6 +161,9 @@ final class CheckoutController extends Controller
         if ($result->gatewayRedirectUrl) {
             return Response::redirect($result->gatewayRedirectUrl);
         }
+        if ($result->paymentNotStarted) {
+            $this->flash('error', __('order.payment_not_started'));
+        }
         return $this->redirect('/order/' . urlencode($result->order->orderNumber));
     }
 
@@ -182,14 +191,14 @@ final class CheckoutController extends Controller
     {
         $gateway = (string)$request->get('gateway', '');
         $orderNumber = (string)$request->get('order', '');
-        $sessionId = $request->get('session_id');
+        $sessionId = $request->get('session_id', '') ?: null;
 
         try {
-            $order = $this->checkout->handleCapture($gateway, $orderNumber, $request->get('token'), $sessionId);
+            $order = $this->checkout->handleCapture($gateway, $orderNumber, $request->get('token', '') ?: null, $sessionId);
         } catch (\RuntimeException $e) {
             // Order number in the URL doesn't resolve to a real order at
             // all - nothing to capture against.
-            return Response::html('Order not found.', 404);
+            return Response::error(__('order.not_found_text'), 404);
         }
 
         // Whether or not the capture actually succeeded, send the shopper
@@ -197,6 +206,30 @@ final class CheckoutController extends Controller
         // order's real, server-verified payment_status ended up being
         // (handleCapture() only marks it paid when verification passed),
         // rather than this response claiming success/failure itself.
+        return $this->redirect('/order/' . urlencode($order->orderNumber));
+    }
+
+    /**
+     * "Pay now" on the order page: continues an online payment that was
+     * cancelled or interrupted. Same access rule as the page itself.
+     * POST /order/{orderNumber}/pay
+     */
+    public function pay(Request $request): Response
+    {
+        if ($csrfFailure = $this->requireCsrf()) {
+            return $csrfFailure;
+        }
+        $order = Order::findByNumber((string)$request->routeParam('orderNumber', ''));
+        $isJustPlaced = $order && (int)$request->session()->get('last_order_id', 0) === $order->id;
+        if (!$order || !$order->isAccessibleBy(CustomerAuth::current(), AdminAuth::current() !== null, $isJustPlaced)) {
+            return Response::error(__('order.not_found_text'), 404);
+        }
+        if ($url = $this->checkout->payAgain($order)) {
+            return Response::redirect($url);
+        }
+        if ($order->paymentStatus !== 'paid') {
+            $this->flash('error', __('order.payment_not_started'));
+        }
         return $this->redirect('/order/' . urlencode($order->orderNumber));
     }
 }

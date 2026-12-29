@@ -34,30 +34,11 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway
      */
     private function getAccessToken(): ?string
     {
-        // CURLOPT_USERPWD sends the client ID/secret as HTTP Basic Auth,
-        // which is how PayPal's OAuth2 token endpoint expects app
-        // credentials to be presented.
-        $ch = curl_init($this->settings->paypalApiBase() . '/v1/oauth2/token');
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST           => true,
-            CURLOPT_USERPWD        => $this->settings->paypalClientId() . ':' . $this->settings->paypalClientSecret(),
-            CURLOPT_POSTFIELDS     => 'grant_type=client_credentials',
-            CURLOPT_HTTPHEADER     => ['Accept: application/json'],
-            CURLOPT_TIMEOUT        => 15,
-        ]);
-        $response = curl_exec($ch);
-        $error = curl_error($ch);
-
-        // curl_exec() returns false (not an exception) on a transport-level
-        // failure (timeout, DNS, connection refused) - log it for
-        // diagnosis and let the caller treat "no token" as "PayPal
-        // unavailable right now".
-        if ($response === false) {
-            error_log('PayPal OAuth request failed: ' . $error);
-            return null;
-        }
-        $data = json_decode($response, true);
+        $data = HttpClient::json(
+            $this->settings->paypalApiBase() . '/v1/oauth2/token',
+            basicAuth: $this->settings->paypalClientId() . ':' . $this->settings->paypalClientSecret(),
+            body: 'grant_type=client_credentials'
+        );
         return $data['access_token'] ?? null;
     }
 
@@ -73,9 +54,9 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway
     {
         $token = $this->getAccessToken();
         if (!$token) {
-            // Credentials not configured / PayPal unreachable - fall back to a
-            // pending order so the demo flow still completes end-to-end.
-            return ['redirect_url' => null, 'transaction_id' => null, 'status' => 'pending'];
+            // Credentials not configured / PayPal unreachable - the order
+            // stays open and the customer can try again on its page.
+            return ['redirect_url' => null, 'transaction_id' => null, 'status' => 'pending', 'failed' => true];
         }
 
         $payload = [
@@ -100,39 +81,34 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway
                 // carries the order number as a plain query parameter - see
                 // capture()'s docblock for why that alone is never trusted.
                 'return_url' => rtrim(SITE_URL, '/') . '/checkout/capture?gateway=paypal&order=' . $order['order_number'] . '&action=capture',
-                'cancel_url' => rtrim(SITE_URL, '/') . '/checkout?cancelled=1',
+                'cancel_url' => rtrim(SITE_URL, '/') . '/order/' . $order['order_number'] . '?payment=cancelled',
             ],
         ];
 
-        $ch = curl_init($this->settings->paypalApiBase() . '/v2/checkout/orders');
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST           => true,
-            CURLOPT_HTTPHEADER     => [
-                'Content-Type: application/json',
-                'Authorization: Bearer ' . $token,
-            ],
-            CURLOPT_POSTFIELDS => json_encode($payload),
-            CURLOPT_TIMEOUT    => 15,
-        ]);
-        $response = curl_exec($ch);
-
-        $data = json_decode((string)$response, true);
-        // PayPal's response includes a set of HATEOAS-style links for
-        // different actions; the one with rel "approve" is the URL the
-        // shopper needs to visit to actually approve the payment.
-        $approveUrl = null;
-        foreach ($data['links'] ?? [] as $link) {
-            if ($link['rel'] === 'approve') {
-                $approveUrl = $link['href'];
-            }
-        }
+        $data = HttpClient::json(
+            $this->settings->paypalApiBase() . '/v2/checkout/orders',
+            ['Content-Type: application/json', 'Authorization: Bearer ' . $token],
+            body: (string)json_encode($payload)
+        );
+        $approveUrl = $this->approveUrl($data ?? []);
 
         return [
             'redirect_url'   => $approveUrl,
             'transaction_id' => $data['id'] ?? null,
-            'status'         => $approveUrl ? 'pending' : 'pending',
+            'status'         => 'pending',
+            'failed'         => $approveUrl === null,
         ];
+    }
+
+    /** PayPal's response includes a set of links for different actions; the one with rel "approve" is the page where the shopper approves the payment. */
+    private function approveUrl(array $data): ?string
+    {
+        foreach ($data['links'] ?? [] as $link) {
+            if (in_array($link['rel'] ?? '', ['approve', 'payer-action'], true)) {
+                return $link['href'];
+            }
+        }
+        return null;
     }
 
     /**
@@ -156,7 +132,7 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway
      * CaptureResult::failure() - it never falls back to trusting
      * $submitted.
      */
-    public function capture(?string $storedIdentifier, ?string $submitted, float $orderTotal): CaptureResult
+    public function capture(?string $storedIdentifier, ?string $submitted, float $orderTotal, string $currency): CaptureResult
     {
         // SECURITY (docs/SECURITY_AUDIT.md finding #2): only ever capture
         // using the PayPal order id THIS order's payment was created for -
@@ -166,66 +142,71 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway
             return CaptureResult::failure();
         }
 
-        $captureResponse = $this->capturePayPalOrder($storedIdentifier);
-        // Drill into PayPal's nested capture response for the amount they
-        // actually captured - this is what gets compared against the
-        // order's expected total below, independent of whatever the shop
-        // itself believes the total should be.
-        $capturedAmount = $captureResponse['purchase_units'][0]['payments']['captures'][0]['amount']['value'] ?? null;
+        return $this->check($storedIdentifier, $orderTotal, $currency);
+    }
 
-        // Success requires ALL three: PayPal reports the capture as fully
-        // completed, an amount was actually returned, and that amount
-        // matches the order total to within a cent (floating-point-safe
-        // comparison rather than exact equality) - a partial or short
-        // payment must never be treated as a full payment.
-        $success = ($captureResponse['status'] ?? '') === 'COMPLETED'
-            && is_numeric($capturedAmount)
-            && abs((float)$capturedAmount - $orderTotal) < 0.01;
+    /**
+     * Asks PayPal how far this payment has got, and captures it if the
+     * customer has approved it. Used on the customer's return as well as
+     * later (payment page left open, browser closed too early).
+     */
+    public function check(string $storedIdentifier, float $orderTotal, string $currency): CaptureResult
+    {
+        $token = $this->getAccessToken();
+        if (!$token) {
+            return CaptureResult::failure();
+        }
+        $data = HttpClient::json(
+            $this->settings->paypalApiBase() . '/v2/checkout/orders/' . urlencode($storedIdentifier),
+            ['Authorization: Bearer ' . $token]
+        ) ?? [];
+        $status = $data['status'] ?? '';
+        // The order was edited after this attempt began: it asks for the
+        // wrong amount, so it is neither continued nor captured.
+        $asked = $data['purchase_units'][0]['amount']['value'] ?? null;
+        if ($status !== 'COMPLETED' && (!is_numeric($asked) || abs((float)$asked - $orderTotal) >= 0.01)) {
+            return new CaptureResult(false, $storedIdentifier, (string)json_encode($data));
+        }
+        if (in_array($status, ['CREATED', 'PAYER_ACTION_REQUIRED'], true)) {
+            return new CaptureResult(false, $storedIdentifier, (string)json_encode($data), $this->approveUrl($data));
+        }
+        if ($status === 'APPROVED') {
+            $data = $this->capturePayPalOrder($storedIdentifier, $token);
+        }
+        if (($data['status'] ?? '') !== 'COMPLETED') {
+            return new CaptureResult(false, $storedIdentifier, (string)json_encode($data));
+        }
 
-        return new CaptureResult($success, $storedIdentifier, (string)json_encode($captureResponse));
+        // PayPal says the order is completed. It only counts as paid if the
+        // money itself has arrived (a capture can still be "PENDING", e.g.
+        // while PayPal reviews it) and amount and currency are exactly the
+        // ones of this order - a partial or foreign-currency payment must
+        // never be treated as a full payment.
+        $capture = $data['purchase_units'][0]['payments']['captures'][0] ?? [];
+        $amount = $capture['amount']['value'] ?? null;
+        $matches = is_numeric($amount)
+            && abs((float)$amount - $orderTotal) < 0.01
+            && strcasecmp((string)($capture['amount']['currency_code'] ?? ''), $currency) === 0;
+        $success = $matches && ($capture['status'] ?? '') === 'COMPLETED';
+        if (!$success) {
+            error_log("PayPal payment $storedIdentifier needs a look: " . ($capture['status'] ?? '?') . ' ' . json_encode($capture['amount'] ?? null) . ", expected $orderTotal $currency");
+        }
+        return new CaptureResult($success, $storedIdentifier, (string)json_encode($data), needsReview: !$success);
     }
 
     /**
      * The actual PayPal API call that finalizes ("captures") a
      * previously-approved order and moves the money. Kept private/internal
-     * because capture() above is the only safe entry point - it's what
-     * enforces that $paypalOrderId came from this order's own stored
-     * identifier, never from unchecked user input.
+     * because it must only ever get the identifier stored for this
+     * order (see capture()), never unchecked user input.
      */
-    private function capturePayPalOrder(string $paypalOrderId): array
+    private function capturePayPalOrder(string $paypalOrderId, string $token): array
     {
-        // Re-authenticate with a fresh OAuth token for the capture call
-        // (tokens are short-lived and start()'s token isn't reused across
-        // requests since start() and capture() happen in separate HTTP
-        // requests, minutes or longer apart).
-        $ch = curl_init($this->settings->paypalApiBase() . '/v1/oauth2/token');
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST           => true,
-            CURLOPT_USERPWD        => $this->settings->paypalClientId() . ':' . $this->settings->paypalClientSecret(),
-            CURLOPT_POSTFIELDS     => 'grant_type=client_credentials',
-            CURLOPT_TIMEOUT        => 15,
-        ]);
-        $tokenResponse = json_decode((string)curl_exec($ch), true);
-        $token = $tokenResponse['access_token'] ?? null;
-        if (!$token) {
-            return [];
-        }
-
-        // POST .../orders/{id}/capture is PayPal's endpoint for actually
-        // pulling the approved funds - urlencode() guards against the id
-        // containing characters that would break the URL path.
-        $ch = curl_init($this->settings->paypalApiBase() . '/v2/checkout/orders/' . urlencode($paypalOrderId) . '/capture');
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST           => true,
-            CURLOPT_HTTPHEADER     => ['Content-Type: application/json', 'Authorization: Bearer ' . $token],
-            CURLOPT_POSTFIELDS     => '{}',
-            CURLOPT_TIMEOUT        => 15,
-        ]);
-        $response = json_decode((string)curl_exec($ch), true);
-        // ?: [] turns a failed/empty decode into an empty array so callers
-        // can safely use ?? on its keys instead of checking for null first.
-        return $response ?: [];
+        return HttpClient::json(
+            $this->settings->paypalApiBase() . '/v2/checkout/orders/' . urlencode($paypalOrderId) . '/capture',
+            // The request id makes PayPal treat a repeated call as the same one.
+            ['Content-Type: application/json', 'Authorization: Bearer ' . $token, 'PayPal-Request-Id: capture-' . $paypalOrderId],
+            body: '{}'
+        ) ?? [];
     }
 }

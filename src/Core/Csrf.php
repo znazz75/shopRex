@@ -59,7 +59,7 @@ final class Csrf
      * (missing, empty, or mismatched token) rather than throwing, so callers
      * decide how to respond (usually reject the request).
      */
-    public function verify(?string $submitted): bool
+    public function verify(mixed $submitted): bool
     {
         $sessionToken = (string)$this->session->get('csrf_token', '');
         // Both sides must be a non-empty string before comparing -

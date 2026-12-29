@@ -58,6 +58,9 @@ final class OrderStockService
             // docs/SECURITY_AUDIT.md finding #1 for why that fallback path
             // must stay carefully scoped elsewhere - already handled by
             // Cart::priceLine() before this method ever sees the item).
+            if (empty($item['product_id'])) {
+                throw new \RuntimeException(__('checkout.sold_out', ['name' => $item['name']])); // deleted since
+            }
             if (empty($item['option_value_ids'])) {
                 if (!$isTestOrder) {
                     $stockStmt->execute([$item['quantity'], $item['product_id'], $item['quantity']]);
@@ -108,6 +111,9 @@ final class OrderStockService
         );
 
         foreach ($items as $item) {
+            if (empty($item['product_id'])) {
+                continue; // the product was deleted since - there is no stock to return it to
+            }
             if (empty($item['option_value_ids'])) {
                 if (!$isTestOrder) {
                     $stockStmt->execute([$item['quantity'], $item['product_id']]);

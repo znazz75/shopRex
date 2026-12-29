@@ -68,7 +68,7 @@ final class InventoryAdminController extends AdminCrudController
                      WHERE pvv.product_variant_id = il.product_variant_id) AS variant_label
              FROM inventory_log il
              JOIN products p ON p.id = il.product_id
-             ORDER BY il.created_at DESC LIMIT 20"
+             ORDER BY il.created_at DESC, il.id DESC LIMIT 20"
         )->fetchAll();
 
         return $this->render('inventory/index', compact('products', 'variants', 'recentLog') + ['pageTitle' => __('admin.inventory')]);
@@ -103,23 +103,23 @@ final class InventoryAdminController extends AdminCrudController
             try {
                 // Two different tables get the stock update depending on
                 // whether this product has variants (see index()'s
-                // comment on the same split) - a variant ID means adjust
-                // that specific combination's stock, otherwise adjust the
-                // product's own stock_quantity column.
-                if ($variantId) {
-                    // "AND product_id = ?" makes sure the variant being
-                    // adjusted actually belongs to the product ID that was
-                    // posted, not just any variant ID - stops a crafted
-                    // variant_id from touching another product's stock.
-                    $this->pdo->prepare('UPDATE product_variants SET stock_quantity = GREATEST(0, stock_quantity + ?) WHERE id = ? AND product_id = ?')
-                        ->execute([$changeQty, $variantId, $productId]);
-                    $this->pdo->prepare('INSERT INTO inventory_log (product_id, product_variant_id, change_qty, reason, reference, created_by) VALUES (?, ?, ?, ?, "manual adjustment", ?)')
-                        ->execute([$productId, $variantId, $changeQty, $reason, $adminId]);
-                } else {
-                    $this->pdo->prepare('UPDATE products SET stock_quantity = GREATEST(0, stock_quantity + ?) WHERE id = ?')->execute([$changeQty, $productId]);
-                    $this->pdo->prepare('INSERT INTO inventory_log (product_id, change_qty, reason, reference, created_by) VALUES (?, ?, ?, "manual adjustment", ?)')
-                        ->execute([$productId, $changeQty, $reason, $adminId]);
+                // comment on the same split). "AND product_id = ?" makes
+                // sure the variant belongs to the posted product - stops a
+                // crafted variant_id from touching another product's stock.
+                [$table, $where, $ids] = $variantId
+                    ? ['product_variants', 'id = ? AND product_id = ?', [$variantId, $productId]]
+                    : ['products', 'id = ?', [$productId]];
+                $stockStmt = $this->pdo->prepare("SELECT stock_quantity FROM $table WHERE $where FOR UPDATE");
+                $stockStmt->execute($ids);
+                $stock = $stockStmt->fetchColumn();
+                if ($stock === false) {
+                    throw new \RuntimeException(__('admin.inventory.not_found'));
                 }
+                // Stock never drops below zero, and the log shows what really changed.
+                $changeQty = max(-(int)$stock, $changeQty);
+                $this->pdo->prepare("UPDATE $table SET stock_quantity = stock_quantity + ? WHERE $where")->execute([$changeQty, ...$ids]);
+                $this->pdo->prepare('INSERT INTO inventory_log (product_id, product_variant_id, change_qty, reason, reference, created_by) VALUES (?, ?, ?, ?, "manual adjustment", ?)')
+                    ->execute([$productId, $variantId ?: null, $changeQty, $reason, $adminId]);
                 $this->pdo->commit();
                 $this->flash('success', __('admin.inventory.flash_updated'));
             } catch (\Throwable $e) {

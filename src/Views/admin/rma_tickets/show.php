@@ -38,9 +38,10 @@ $base = rtrim(SITE_URL, '/') . '/admin/rma-tickets/' . (int)$ticket->id;
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.rma_view.attachments')) ?></h2>
   <div style="display:flex;gap:10px;flex-wrap:wrap;">
-    <?php foreach ($attachments as $a): ?>
-      <a href="<?= rtrim(SITE_URL, '/') ?>/uploads/<?= e($a['file_path']) ?>" target="_blank">
-        <img src="<?= rtrim(SITE_URL, '/') ?>/uploads/<?= e($a['file_path']) ?>" alt="" style="width:120px;height:120px;object-fit:cover;border-radius:6px;border:1px solid var(--color-border);">
+    <?php /* Customers' photos aren't public files - see RmaAdminController::attachment(). */ ?>
+    <?php foreach ($attachments as $a): $photoUrl = rtrim(SITE_URL, '/') . '/admin/rma-tickets/' . (int)$ticket->id . '/attachments/' . (int)$a['id']; ?>
+      <a href="<?= e($photoUrl) ?>" target="_blank">
+        <img src="<?= e($photoUrl) ?>" alt="" style="width:120px;height:120px;object-fit:cover;border-radius:6px;border:1px solid var(--color-border);">
       </a>
     <?php endforeach; ?>
   </div>

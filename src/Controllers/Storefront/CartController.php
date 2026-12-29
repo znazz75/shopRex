@@ -32,6 +32,9 @@ final class CartController extends Controller
     /** Shows the cart page: line items, tax, and the cheapest available shipping cost shown as a preview (the shopper picks the actual method at checkout). Ported from cart.php. */
     public function index(Request $request): Response
     {
+        if ($gone = $this->cart->removeUnavailable()) {
+            $this->flash('error', __('cart.items_removed', ['names' => implode(', ', $gone)]));
+        }
         $cart = $this->cart->getItems();
         $items = $cart['items'];
         $subtotal = $cart['subtotal'];
@@ -39,7 +42,7 @@ final class CartController extends Controller
         $taxBreakdown = $cart['tax_breakdown'];
 
         $cartWeightKg = $this->cart->getWeightKg();
-        $totalQuantity = $this->cart->count();
+        $totalQuantity = array_sum(array_column($items, 'quantity'));
         // Show the cheapest of the active shipping methods as a preview
         // figure on the cart page - the shopper doesn't choose a specific
         // method until checkout, so this is just "shipping starts at ...".
@@ -152,10 +155,10 @@ final class CartController extends Controller
 
         // status = 'active' means a disabled/hidden product can't be added
         // even if its id is guessed directly.
-        $stmt = $this->pdo->prepare("SELECT id, name, stock_quantity, max_order_quantity FROM products WHERE id = ? AND status = 'active'");
-        $stmt->execute([$productId]);
-        $product = $stmt->fetch();
-        if (!$product) {
+        // Neither can one outside its sale period, nor a combination of
+        // options that doesn't exist.
+        $product = $this->cart->priceLine($productId, $quantity, $optionValueIds);
+        if (!$product || !$product['purchasable']) {
             $this->flash('error', __('cart.product_unavailable'));
             return $this->redirect('/');
         }
@@ -181,26 +184,16 @@ final class CartController extends Controller
             }
         }
 
-        // For a product with options, stock is tracked per exact variant
-        // combination (product_variants), not per single option value -
-        // findVariant() only returns a row when every one of the product's
-        // option groups is represented in $optionValueIds (see its
-        // docblock in Models\Cart). No matching variant just means no
-        // stock limit is enforced here (the product doesn't use variant-
-        // level stock tracking).
-        if ($optionValueIds) {
-            $variant = $this->cart->findVariant($productId, $optionValueIds);
-            if ($variant) {
-                $available = (int)$variant['stock_quantity'] - $existingQty;
-                if ($quantity > $available) {
-                    $quantity = max(0, $available);
-                    $this->flash('error', $quantity > 0
-                        ? __('cart.only_left', ['n' => $available])
-                        : __('shop.out_of_stock'));
-                    if ($quantity <= 0) {
-                        return $this->redirectBackOrHome($request);
-                    }
-                }
+        // The stock of the chosen variant, or of the product itself if it has
+        // no options.
+        $available = $product['available_stock'] - $existingQty;
+        if ($quantity > $available) {
+            $quantity = max(0, $available);
+            $this->flash('error', $quantity > 0
+                ? __('cart.only_left', ['n' => $product['available_stock']])
+                : __('shop.out_of_stock'));
+            if ($quantity <= 0) {
+                return $this->redirectBackOrHome($request);
             }
         }
 
@@ -218,20 +211,22 @@ final class CartController extends Controller
         // call (see Models\Cart's docblock) - called once here, up front,
         // rather than once per posted line below, so a cart with N lines
         // costs one rehydration instead of N.
-        $productIdsByKey = array_column($this->cart->getItems()['items'], 'product_id', 'key');
+        $items = array_column($this->cart->getItems()['items'], null, 'key');
         foreach ((array)$quantities as $key => $qty) {
-            $qty = (int)$qty;
-            if ($qty > 0 && $this->cart->has($key)) {
-                $productId = $productIdsByKey[$key] ?? null;
-                if ($productId !== null) {
-                    $stmt = $this->pdo->prepare('SELECT name, max_order_quantity FROM products WHERE id = ?');
-                    $stmt->execute([$productId]);
-                    $p = $stmt->fetch();
-                    if ($p && $p['max_order_quantity'] !== null && $qty > (int)$p['max_order_quantity']) {
-                        $qty = (int)$p['max_order_quantity'];
-                        $limitedNames[] = __('cart.quantity_limited', ['name' => $p['name'], 'n' => $p['max_order_quantity']]);
-                    }
-                }
+            $qty = is_scalar($qty) ? (int)$qty : 0;
+            $item = $items[$key] ?? null;
+            if ($item === null) {
+                continue;
+            }
+            if ($item['max_order_quantity'] !== null && $qty > $item['max_order_quantity']) {
+                $qty = $item['max_order_quantity'];
+                $limitedNames[] = __('cart.quantity_limited', ['name' => $item['name'], 'n' => $qty]);
+            }
+            // Never raise it above the stock. Sold-out lines keep their
+            // quantity and are marked on the page; checkout refuses them.
+            if ($qty > $item['available_stock'] && $item['available_stock'] > 0) {
+                $qty = $item['available_stock'];
+                $limitedNames[] = __('checkout.only_left', ['name' => $item['name'], 'n' => $qty]);
             }
             $this->cart->updateQuantity((string)$key, $qty);
         }
@@ -253,7 +248,8 @@ final class CartController extends Controller
     /** Sends the shopper back to whichever page they came from (e.g. the product page they added from) when a cart action can't proceed, falling back to the storefront home page if there's no usable referer. */
     private function redirectBackOrHome(Request $request): Response
     {
-        $referer = $request->referer();
-        return $referer ? Response::redirect($referer) : $this->redirect('/');
+        // The browser reports this address; only pages of this shop count.
+        $referer = (string)$request->referer();
+        return str_starts_with($referer, rtrim(SITE_URL, '/') . '/') ? Response::redirect($referer) : $this->redirect('/');
     }
 }

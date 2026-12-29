@@ -26,88 +26,146 @@ final class Mailer
      * Raw send + log. Prefer the send*() convenience methods below, which
      * render a template first; this is also used directly by anything
      * that already has a fully-built subject/HTML body.
+     *
+     * Never throws: an email that can't be sent must not undo or hide what
+     * it is about (an order, a registration, a warranty ticket). Callers
+     * get false, and the reason is in email_log.
      */
-    public static function send(string $to, string $subject, string $htmlBody, string $template, ?int $orderId = null, ?string $attachmentPath = null, ?string $attachmentName = null, ?string $replyTo = null): bool
+    public static function send(?string $to, string $subject, string $htmlBody, string $template, ?int $orderId = null, ?string $attachmentPath = null, ?string $attachmentName = null, ?string $replyTo = null): bool
     {
-        [$success, $error] = self::deliver($to, $subject, $htmlBody, $attachmentPath, $attachmentName, $replyTo);
+        try {
+            [$success, $error] = self::deliver((string)$to, $subject, $htmlBody, $attachmentPath, $attachmentName, $replyTo);
+        } catch (\Throwable $e) {
+            [$success, $error] = [false, $e->getMessage()];
+        }
+        if (!$success) {
+            error_log("shopRex: email \"$template\" was not sent: $error");
+        }
 
         // Every attempt is logged, success or failure - $template/$orderId
-        // are just metadata for the admin's email log screen, not part of
-        // the message itself.
-        $stmt = db()->prepare(
-            'INSERT INTO email_log (recipient, subject, template, order_id, status, error_message)
-             VALUES (?, ?, ?, ?, ?, ?)'
-        );
-        $stmt->execute([$to, $subject, $template, $orderId, $success ? 'sent' : 'failed', $error]);
+        // are just metadata for the admin's email log, not part of the
+        // message itself.
+        try {
+            $stmt = db()->prepare(
+                'INSERT INTO email_log (recipient, subject, template, order_id, status, error_message)
+                 VALUES (?, ?, ?, ?, ?, ?)'
+            );
+            $stmt->execute([mb_substr((string)$to, 0, 190), mb_substr($subject, 0, 255), $template, $orderId, $success ? 'sent' : 'failed', $error === null ? null : mb_substr($error, 0, 500)]);
+        } catch (\Throwable $e) {
+            error_log('shopRex: could not write to email_log: ' . $e->getMessage());
+        }
 
         return $success;
     }
 
     /**
-     * The actual transport call - wraps PHP's built-in mail() and returns
-     * [success, error message or null]. Kept separate from send() so
-     * send() only has to worry about logging, not the mechanics of
-     * building a plain vs. multipart message.
+     * Who the emails come from. MAIL_FROM wins if it was configured (config
+     * or environment); otherwise the address from Admin -> Settings is used
+     * instead of the example address nobody can reply to.
+     */
+    private static function sender(): string
+    {
+        $shopEmail = trim((string)getSetting('shop_email', ''));
+        return MAIL_FROM === 'shop@example.com' && filter_var($shopEmail, FILTER_VALIDATE_EMAIL) ? $shopEmail : MAIL_FROM;
+    }
+
+    /**
+     * The actual transport call - builds the message, hands it to PHP's
+     * built-in mail() and returns [success, error message or null].
+     *
+     * Every message has a plain-text and an HTML version (spam filters and
+     * text-only mail programs expect both). All bodies are encoded as
+     * quoted-printable: mail servers may cut lines longer than 998
+     * characters, and an order table easily is one.
      */
     private static function deliver(string $to, string $subject, string $htmlBody, ?string $attachmentPath, ?string $attachmentName, ?string $replyTo = null): array
     {
-        // Mail headers are ASCII only - umlauts etc. need encoding.
-        $subject = mb_encode_mimeheader($subject, 'UTF-8', 'B', "\r\n", 9);
-        $from = 'From: ' . mb_encode_mimeheader(MAIL_FROM_NAME, 'UTF-8', 'B', "\r\n", 6) . ' <' . MAIL_FROM . '>';
-        // Notifications to the shop carry the customer's address here, so
-        // "reply" reaches the customer. Re-validated because it ends up in a
-        // raw mail header.
-        if ($replyTo !== null && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) {
-            $from .= "\r\nReply-To: " . $replyTo;
+        if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            return [false, 'No valid recipient address.'];
         }
-
-        try {
-            if ($attachmentPath && is_file($attachmentPath)) {
-                // Build a minimal multipart/mixed message by hand (no
-                // Composer dependency) so the invoice PDF can ride along.
-                // A random boundary string separates the HTML body part
-                // from the attachment part - it must not appear anywhere
-                // inside either part's own content, which is why it's
-                // randomly generated rather than a fixed string.
-                $boundary = 'shopRex-' . bin2hex(random_bytes(12));
-                $headers = [
-                    'MIME-Version: 1.0',
-                    'Content-Type: multipart/mixed; boundary="' . $boundary . '"',
-                    $from,
-                ];
-                // First part: the HTML email body. Second part: the PDF
-                // attachment, base64-encoded (chunk_split wraps it at the
-                // standard 76-character line length MIME expects) and
-                // marked as a downloadable attachment with its filename.
-                $body = "--$boundary\r\n"
-                    . "Content-Type: text/html; charset=UTF-8\r\n"
-                    . "Content-Transfer-Encoding: 8bit\r\n\r\n"
-                    . $htmlBody . "\r\n\r\n"
-                    . "--$boundary\r\n"
-                    . 'Content-Type: application/pdf; name="' . ($attachmentName ?: 'invoice.pdf') . "\"\r\n"
-                    . "Content-Transfer-Encoding: base64\r\n"
-                    . 'Content-Disposition: attachment; filename="' . ($attachmentName ?: 'invoice.pdf') . "\"\r\n\r\n"
-                    . chunk_split(base64_encode(file_get_contents($attachmentPath)))
-                    . "--$boundary--";
-                // @ suppresses PHP's own warning on failure - the return
-                // value (false) is checked explicitly right below instead,
-                // and every outcome is already logged by send() regardless.
-                $success = @mail($to, $subject, $body, implode("\r\n", $headers));
-            } else {
-                // No attachment - a plain single-part HTML email.
-                $headers = ['MIME-Version: 1.0', 'Content-Type: text/html; charset=UTF-8', $from];
-                $success = @mail($to, $subject, $htmlBody, implode("\r\n", $headers));
+        $attachment = null;
+        if ($attachmentPath !== null) {
+            $attachment = is_file($attachmentPath) ? file_get_contents($attachmentPath) : false;
+            if ($attachment === false) {
+                return [false, 'The attachment could not be read: ' . basename($attachmentPath)];
             }
-            $error = $success ? null : 'mail() returned false (no local MTA configured?)';
-        } catch (\Throwable $e) {
-            // mail() itself doesn't normally throw, but file_get_contents()
-            // on a missing/unreadable attachment could - catch broadly so a
-            // bad attachment never turns into an uncaught fatal error.
-            $success = false;
-            $error = $e->getMessage();
         }
 
-        return [$success, $error];
+        $from = self::sender();
+        $shopName = trim((string)preg_replace('/[\r\n]+/', ' ', (string)getSetting('shop_name', MAIL_FROM_NAME)));
+        // Mail headers are ASCII only - umlauts etc. need encoding.
+        $headers = [
+            'From: ' . self::encodeName($shopName, 6) . ' <' . $from . '>',
+            'Date: ' . date('r'),
+            'Message-ID: <' . bin2hex(random_bytes(16)) . '@' . (substr((string)strrchr($from, '@'), 1) ?: 'localhost') . '>',
+            // Asks holiday replies and the like not to answer.
+            'Auto-Submitted: auto-generated',
+            'MIME-Version: 1.0',
+        ];
+        // Notifications to the shop carry the customer's address here, so
+        // "reply" reaches the customer; everything else can be answered to
+        // the shop. Validated because it ends up in a raw mail header.
+        $replyTo ??= (string)getSetting('shop_email', '');
+        if ($replyTo !== $from && $replyTo !== 'shop@example.com' && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) {
+            $headers[] = 'Reply-To: ' . $replyTo;
+        }
+
+        $part = fn (string $type, string $content) => "Content-Type: $type; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n"
+            . quoted_printable_encode((string)preg_replace('/\r\n|\r|\n/', "\r\n", $content)) . "\r\n";
+        // Random, so a boundary can't occur inside the parts themselves.
+        $boundary = 'shopRex-' . bin2hex(random_bytes(12));
+        $type = 'multipart/alternative; boundary="' . $boundary . '"';
+        $body = "--$boundary\r\n" . $part('text/plain', self::plainText($htmlBody))
+            . "--$boundary\r\n" . $part('text/html', $htmlBody)
+            . "--$boundary--\r\n";
+
+        if ($attachment !== null) {
+            $name = preg_replace('/[^A-Za-z0-9._-]+/', '-', $attachmentName ?: 'invoice.pdf');
+            $outer = 'shopRex-' . bin2hex(random_bytes(12));
+            $body = "--$outer\r\nContent-Type: $type\r\n\r\n$body"
+                . "--$outer\r\n"
+                . "Content-Type: application/pdf; name=\"$name\"\r\n"
+                . "Content-Transfer-Encoding: base64\r\n"
+                . "Content-Disposition: attachment; filename=\"$name\"\r\n\r\n"
+                . chunk_split(base64_encode($attachment))
+                . "--$outer--\r\n";
+            $type = 'multipart/mixed; boundary="' . $outer . '"';
+        }
+        $headers[] = 'Content-Type: ' . $type;
+
+        $subject = mb_encode_mimeheader((string)preg_replace('/[\r\n]+/', ' ', $subject), 'UTF-8', 'B', "\r\n", 9);
+        // @ suppresses PHP's own warning - the reason ends up in email_log instead.
+        error_clear_last();
+        if (@mail($to, $subject, $body, implode("\r\n", $headers))) {
+            return [true, null];
+        }
+        return [false, error_get_last()['message'] ?? 'mail() returned false (no local MTA configured?)'];
+    }
+
+    /** A display name for a mail header: encoded if it isn't ASCII, otherwise quoted, since e.g. a comma would start a second address. */
+    private static function encodeName(string $name, int $indent): string
+    {
+        return preg_match('/[^\x20-\x7e]/', $name)
+            ? mb_encode_mimeheader($name, 'UTF-8', 'B', "\r\n", $indent)
+            : '"' . addcslashes($name, '"\\') . '"';
+    }
+
+    /** The plain-text version of an HTML email: same words, links written out, table rows on lines of their own. */
+    public static function plainText(string $html): string
+    {
+        $text = (string)preg_replace('~<(style|script|head)\b.*?</\1>~is', '', $html);
+        $text = (string)preg_replace('/\s+/', ' ', $text);
+        $text = (string)preg_replace_callback('~<a\b[^>]*?href=(["\'])(.*?)\1[^>]*>(.*?)</a>~i', function ($m) {
+            $label = trim(strip_tags($m[3]));
+            return $label === '' || $label === $m[2] ? $m[2] : "$label: $m[2]";
+        }, $text);
+        $text = (string)preg_replace('~<li\b[^>]*>~i', "\n- ", $text);
+        $text = (string)preg_replace('~</t[dh]>\s*<t[dh]\b[^>]*>~i', '  |  ', $text);
+        $text = (string)preg_replace('~</(p|h[1-6]|table|ul|ol|div)>~i', "\n\n", $text);
+        $text = (string)preg_replace('~<br\b[^>]*>|</tr>~i', "\n", $text);
+        $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = (string)preg_replace('/[ \t]*\n[ \t]*/', "\n", $text);
+        return trim((string)preg_replace('/\n{3,}/', "\n\n", $text)) . "\n";
     }
 
     /**
@@ -139,13 +197,15 @@ final class Mailer
         return ['subject' => '', 'body_html' => ''];
     }
 
-    /** Replaces every {{name}} placeholder in $text with its matching value from $vars, leaving unmatched placeholders untouched (render() strips those afterwards). */
+    /**
+     * Replaces every {{name}} placeholder in $text with its value from
+     * $vars; one that nobody filled (e.g. an admin's typo) is removed. All
+     * in a single pass, so a value that happens to contain "{{...}}" - a
+     * customer may write that in the contact form - is left as it is.
+     */
     private static function applyTokens(string $text, array $vars): string
     {
-        foreach ($vars as $name => $value) {
-            $text = str_replace('{{' . $name . '}}', (string)$value, $text);
-        }
-        return $text;
+        return (string)preg_replace_callback('/\{\{([a-z0-9_]+)\}\}/i', fn ($m) => (string)($vars[$m[1]] ?? ''), $text);
     }
 
     /**
@@ -159,7 +219,7 @@ final class Mailer
         // having to remember to pass it in - merged in first so an
         // explicit entry in $vars (if any) would still win via array_merge's
         // "later array wins" rule, though no caller currently overrides it.
-        $vars = array_merge(['shop_name' => getSetting('shop_name', SITE_NAME)], $vars);
+        $vars = array_merge(['shop_name' => e((string)getSetting('shop_name', SITE_NAME))], $vars);
 
         $template = self::getTemplate($key, $language);
         // '_header'/'_footer' are special template_key rows (not a real
@@ -179,16 +239,10 @@ final class Mailer
             . self::applyTokens($template['body_html'] ?? '', $vars)
             . self::applyTokens($footer, $vars);
 
-        // Strip any placeholder no $vars entry covered (e.g. an admin typo
-        // like {{customr_name}}) - shows nothing rather than leaking the
-        // raw "{{...}}" syntax into the sent email.
-        $body = preg_replace('/\{\{[a-z0-9_]+\}\}/i', '', $body);
-        $subject = preg_replace('/\{\{[a-z0-9_]+\}\}/i', '', $subject);
-
         // Wrap the assembled body in a minimal, inline-styled HTML shell -
         // inline CSS is used throughout because most email clients strip
         // <style> blocks / external stylesheets.
-        $html = '<!doctype html><html><body style="font-family: Arial, sans-serif; color:#222; background:#f5f5f5; padding:24px;">'
+        $html = '<!doctype html><html lang="' . e($language) . '"><head><meta charset="utf-8"><title>' . e($subject) . '</title></head><body style="font-family: Arial, sans-serif; color:#222; background:#f5f5f5; padding:24px;">'
             . '<div style="max-width:600px;margin:0 auto;background:#fff;border-radius:8px;overflow:hidden;">' . $body . '</div>'
             . '</body></html>';
 
@@ -202,12 +256,8 @@ final class Mailer
      * storefront order confirmation page (src/Views/storefront/order/
      * confirmation.php), via the global __() helper, so the wording a
      * customer sees on-screen right after checkout matches what lands in
-     * their inbox a moment later. __() renders in Services\I18n::current()'s
-     * language rather than $order['language'] explicitly - safe here only
-     * because sendOrderConfirmation() is exclusively called synchronously
-     * from CheckoutService, mid-checkout-request, when the two are always
-     * the same value; a future "resend this email" admin action would need
-     * to switch the active language first rather than assuming that.
+     * their inbox a moment later. __() renders in the current language, so
+     * callers wrap this in I18n::withLanguage() with the order's own.
      */
     private static function renderOrderItemsTable(array $order, array $items): string
     {
@@ -248,15 +298,18 @@ final class Mailer
     public static function sendOrderConfirmation(array $order, array $items): bool
     {
         $lang = $order['language'] ?? 'en';
+        return I18n::withLanguage($lang, fn () => self::orderConfirmation($order, $items, $lang));
+    }
+
+    private static function orderConfirmation(array $order, array $items, string $lang): bool
+    {
         // Reuses the existing {{bank_transfer_details}} template token for
         // both payment methods that get no gateway redirect (bank transfer
         // and invoice) - avoids needing a second token in every language's
         // order_confirmation template row (see sql/schema.sql email_templates seed).
         // Same translation keys (and the same {amount}-token phrasing) as
         // the equivalent block on the storefront order confirmation page
-        // (src/Views/storefront/order/confirmation.php) - see
-        // renderOrderItemsTable()'s docblock for why __() is safe to use
-        // here despite not being passed $order['language'] explicitly.
+        // (src/Views/storefront/order/confirmation.php).
         $bankDetails = '';
         if ($order['payment_method'] === 'bank_transfer') {
             $bankDetails = '<div style="background:#f3f4f6;border-radius:6px;padding:16px;margin-top:12px;">'
@@ -289,8 +342,8 @@ final class Mailer
         // already error_log()'d by CheckoutService) or the file's gone
         // missing from disk - either way, a missing invoice shouldn't
         // block the order confirmation itself from going out.
-        if ($invoice && is_file($invoice['pdf_path'])) {
-            $invoicePath = $invoice['pdf_path'];
+        if ($invoice && ($path = InvoiceGenerator::file($invoice))) {
+            $invoicePath = $path;
             $invoiceName = $invoice['invoice_number'] . '.pdf';
         }
 
@@ -302,15 +355,6 @@ final class Mailer
      * an explicit admin action (Admin -> Orders -> [order] -> "Resend
      * Invoice Email"), distinct from the automatic copy
      * sendOrderConfirmation() attaches right after checkout.
-     *
-     * Deliberately does NOT call renderOrderItemsTable() or any other
-     * __()-based helper - see that method's own docblock for why: __()
-     * reads Services\I18n::current(), which on an admin-triggered request
-     * is the ADMIN's own browsing language (session-based), not the
-     * order's language. Every value passed into render() below is a
-     * plain, already-known string (name/number), so this path never makes
-     * that mistake - only render()'s own $language parameter (which IS
-     * $order['language'], not the admin's) decides which template text is used.
      */
     public static function sendInvoiceEmail(array $order, array $invoice): bool
     {
@@ -327,7 +371,7 @@ final class Mailer
             $rendered['html'],
             'invoice_resend',
             (int)$order['id'],
-            $invoice['pdf_path'],
+            InvoiceGenerator::file($invoice) ?? $invoice['pdf_path'],
             $invoice['invoice_number'] . '.pdf'
         );
     }
@@ -337,11 +381,7 @@ final class Mailer
      * is the only caller (both the automatic cron path and the manual
      * "Send Reminder Now" admin action go through it, never this method
      * directly), which is also what stamps orders.payment_reminder_sent_at
-     * afterwards. Deliberately avoids renderOrderItemsTable()/any other
-     * __()-based helper - see sendInvoiceEmail()'s docblock for why: __()
-     * reads the ADMIN's own browsing language on an admin-triggered
-     * manual send, not the order's language. Every value passed into
-     * render() below is a plain, already-known string/number.
+     * afterwards.
      */
     public static function sendPaymentReminder(array $order, int $daysSinceOrder): bool
     {
@@ -411,5 +451,17 @@ final class Mailer
             'login_url'     => rtrim(SITE_URL, '/') . '/login',
         ]);
         return self::send($customer['email'], $rendered['subject'], $rendered['html'], 'account_deletion_warning');
+    }
+
+    /** Notifies the shop itself (new contact message, withdrawal, warranty ticket) - in the shop's language, not in the one the customer happens to browse in. "Reply" goes to the customer. */
+    public static function notifyShop(string $template, array $vars, ?string $replyTo, ?int $orderId = null): bool
+    {
+        $rendered = self::render($template, self::shopLanguage(), $vars);
+        return self::send((string)getSetting('shop_email', ADMIN_EMAIL), $rendered['subject'], $rendered['html'], $template, $orderId, replyTo: $replyTo);
+    }
+
+    public static function shopLanguage(): string
+    {
+        return (string)getSetting('default_language', 'en');
     }
 }

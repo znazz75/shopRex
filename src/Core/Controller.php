@@ -100,6 +100,6 @@ abstract class Controller
         if ($this->csrf->verify($this->request->post('csrf_token'))) {
             return null;
         }
-        return Response::html('Invalid or expired form submission (CSRF check failed). Please go back and try again.', 403);
+        return Response::error(__('error.csrf'), 403);
     }
 }

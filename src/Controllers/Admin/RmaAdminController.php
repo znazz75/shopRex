@@ -150,7 +150,7 @@ final class RmaAdminController extends AdminCrudController
             // paragraph structure.
             'resolution_notes'  => $resolutionNotes !== '' ? '<p>' . nl2br(e($resolutionNotes)) . '</p>' : '',
         ]);
-        Mailer::send($order['customer_email'], $rendered['subject'], $rendered['html'], 'rma_ticket_status_update', (int)$order['id']);
+        Mailer::send($order['customer_email'], $rendered['subject'], $rendered['html'], 'rma_ticket_status_update', (int)$order['id']) || $this->flash('error', __('admin.mail_failed'));
     }
 
     /** Looks up one order by id, with its customer's (or guest's) email/name attached - shared by show() and notifyCustomer(). */
@@ -171,5 +171,27 @@ final class RmaAdminController extends AdminCrudController
         $stmt = $this->pdo->prepare('SELECT * FROM order_items WHERE id = ?');
         $stmt->execute([$id]);
         return $stmt->fetch() ?: null;
+    }
+
+    /**
+     * GET /admin/rma-tickets/{id}/attachments/{attachmentId} - shows one of
+     * the customer's photos. They may show private things, so uploads/rma/
+     * itself is closed and this route (behind the admin login) is the only
+     * way to them.
+     */
+    public function attachment(Request $request): Response
+    {
+        $stmt = $this->pdo->prepare('SELECT file_path FROM rma_ticket_attachments WHERE id = ? AND rma_ticket_id = ?');
+        $stmt->execute([(int)$request->routeParam('attachmentId', 0), (int)$request->routeParam('id', 0)]);
+        $path = $stmt->fetchColumn();
+        $file = $path ? dirname(__DIR__, 3) . '/uploads/rma/' . basename($path) : '';
+        $info = $file !== '' && is_file($file) ? @getimagesize($file) : false;
+        if (!$info) {
+            return Response::notFound();
+        }
+        return Response::html((string)file_get_contents($file))
+            ->withHeader('Content-Type', $info['mime'])
+            ->withHeader('Cache-Control', 'private, max-age=3600')
+            ->withHeader('X-Content-Type-Options', 'nosniff');
     }
 }

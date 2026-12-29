@@ -156,6 +156,7 @@ return function (Router $router, Container $container): void {
 
     $router->get('/admin/rma-tickets', [RmaAdminController::class, 'index'])->capability('rma_tickets');
     $router->get('/admin/rma-tickets/{id}', [RmaAdminController::class, 'show'])->capability('rma_tickets');
+    $router->get('/admin/rma-tickets/{id}/attachments/{attachmentId}', [RmaAdminController::class, 'attachment'])->capability('rma_tickets');
     $router->post('/admin/rma-tickets/{id}', [RmaAdminController::class, 'save'])->capability('rma_tickets');
 
     $router->get('/admin/legal-documents', [LegalDocumentAdminController::class, 'index'])->capability('legal_documents');

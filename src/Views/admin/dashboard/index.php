@@ -28,6 +28,9 @@
  */
 ?>
 <div class="page-header"><h1><?= e(__('admin.dashboard')) ?></h1></div>
+<?php if ($failedEmails): ?>
+  <div class="flash flash-error"><?= e(__('admin.dashboard.failed_emails', ['n' => $failedEmails])) ?></div>
+<?php endif; ?>
 
 <div class="stat-grid">
   <?php /* Money and order-volume figures are hidden from 'manager' accounts entirely - they only see product/stock cards below. */ ?>

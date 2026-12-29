@@ -177,12 +177,10 @@ final class RmaController extends Controller
             ]);
             Mailer::send($customer['email'] ?? $order->customerEmail, $received['subject'], $received['html'], 'rma_ticket_received', $order->id);
 
-            $shopEmail = $this->settings->get('shop_email', ADMIN_EMAIL);
-            $notifyShop = Mailer::render('rma_ticket_notify_shop', $lang, [
+            Mailer::notifyShop('rma_ticket_notify_shop', [
                 'order_number' => e($order->orderNumber), 'product_name' => e($item['product_name']),
-                'warranty_claim_type' => e(I18n::label($claimType, $lang)), 'defect_description' => nl2br(e($description)),
-            ]);
-            Mailer::send((string)$shopEmail, $notifyShop['subject'], $notifyShop['html'], 'rma_ticket_notify_shop', $order->id, replyTo: $customer['email'] ?? null);
+                'warranty_claim_type' => e(I18n::label($claimType, Mailer::shopLanguage())), 'defect_description' => nl2br(e($description)),
+            ], $customer['email'] ?? null, $order->id);
         } catch (\Throwable $e) {
             error_log('RMA ticket #' . $ticket->id . ' created, but attachment/notification step failed: ' . $e->getMessage());
         }
@@ -204,7 +202,7 @@ final class RmaController extends Controller
         $orderNumber = (string)$request->routeParam('orderNumber', '');
         $order = Order::findByNumber($orderNumber);
         if (!$order) {
-            return [null, Response::html(__('order.not_found_text'), 404)];
+            return [null, Response::error(__('order.not_found_text'), 404)];
         }
         $customer = CustomerAuth::current();
         $isOwner = $customer && $order->customerId !== null && (int)$order->customerId === (int)$customer['id'];
@@ -212,7 +210,7 @@ final class RmaController extends Controller
         // an RMA ticket against any order just by knowing/guessing its
         // order number in the URL.
         if (!$isOwner) {
-            return [null, Response::html(__('order.not_found_text'), 403)];
+            return [null, Response::error(__('order.not_found_text'), 403)];
         }
         return [$order, null];
     }

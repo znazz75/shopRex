@@ -78,6 +78,9 @@ final class Router
     public function dispatch(Request $request): Response
     {
         $path = $request->path();
+        // HEAD is "GET, but only the headers" (link checkers, monitoring);
+        // the web server drops the body by itself.
+        $method = $request->method() === 'HEAD' ? 'GET' : $request->method();
         // Tracks whether *any* route's URL pattern matched, even if the
         // HTTP method didn't - lets us tell "no such page" (404) apart from
         // "that page exists but not for this method" (405) below.
@@ -96,7 +99,7 @@ final class Router
             // The path matched, but this route doesn't accept the request's
             // HTTP method (e.g. a GET-only route hit with POST) - keep
             // looking in case another registered route matches both.
-            if (!in_array($request->method(), $route->methods, true)) {
+            if (!in_array($method, $route->methods, true)) {
                 continue;
             }
 

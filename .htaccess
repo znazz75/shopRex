@@ -41,7 +41,11 @@
     # object sources, which is the more likely exfiltration path. Update
     # the two CDN hosts below if you self-host the External libraries
     # listed in README.md instead.
-    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://code.jquery.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://code.jquery.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://checkout.stripe.com https://www.paypal.com https://www.sandbox.paypal.com; frame-ancestors 'self'"
+
+    # Once the shop runs on https:// permanently, remove the # below: browsers
+    # then refuse to open it unencrypted for a year.
+    # Header always set Strict-Transport-Security "max-age=31536000"
 </IfModule>
 
 # ---------------------------------------------------------------
@@ -52,7 +56,8 @@ Options -Indexes
 # ---------------------------------------------------------------
 # Block direct access to dotfiles (.env, .git, .htaccess itself, etc.)
 # ---------------------------------------------------------------
-<FilesMatch "^\.">
+# Dotfiles, and documentation that tells visitors which version runs here.
+<FilesMatch "^\.|\.md$|^VERSION$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>
@@ -73,6 +78,9 @@ Options -Indexes
 # ---------------------------------------------------------------
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # Invoices and customers' photos only come through the shop, which checks
+    # who is asking. (Both folders also have an .htaccess of their own.)
+    RewriteRule ^uploads/(invoices|rma)/ - [F]
     RewriteCond %{REQUEST_FILENAME} -f [OR]
     RewriteCond %{REQUEST_FILENAME} -d
     RewriteRule ^ - [L]
