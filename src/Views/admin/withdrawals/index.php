@@ -2,7 +2,7 @@
 /**
  * Admin -> Withdrawals: list of customer right-of-withdrawal requests (an
  * order-level request to return/cancel an order within the legal
- * cooling-off window - see Models\WithdrawalRequest and CLAUDE.md's "New
+ * cooling-off window - see Models\WithdrawalRequest and claude_architecture.md's "New
  * legal/compliance domain" section; the sibling item-level RMA/warranty
  * flow lives under Admin -> RMA Tickets instead).
  *

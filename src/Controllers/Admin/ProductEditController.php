@@ -22,7 +22,7 @@ use ShopRex\Support\Slugger;
  * variant matrix tracking stock per exact option combination (e.g.
  * "M||Red" has its own stock count, separate from "M||Blue"). Every save
  * deletes and fully rebuilds a product's options/values/variants rather
- * than diffing them - see CLAUDE.md's Architecture section ("Because
+ * than diffing them - see claude_architecture.md's Architecture section ("Because
  * product_options/product_option_values are fully deleted and recreated
  * on every product save...") for why that's the deliberate design here,
  * not an oversight: it's simpler and safer than trying to diff an
@@ -47,7 +47,7 @@ final class ProductEditController extends AdminCrudController
     // Builds the category dropdown's tree/flattened list for the form.
     private readonly CategoryTreeService $categories;
     // Loads/overlays this product's (and its options'/values') per-language
-    // translated text - see CLAUDE.md's Product/option translation section.
+    // translated text - see claude_architecture.md's Product/option translation section.
     private readonly TranslationOverlay $translations;
     // Supplies the list of tax rates and whether VAT/tax is enabled at all,
     // used for the price-entry (net vs gross) and tax-rate-dropdown logic.
@@ -174,7 +174,7 @@ final class ProductEditController extends AdminCrudController
         // Every enabled language except the default one - the default
         // language's text lives directly on the product/option rows
         // themselves, so only the "other" languages need translation fields
-        // in the form (see CLAUDE.md's Product/option translation section).
+        // in the form (see claude_architecture.md's Product/option translation section).
         $otherLanguages = array_diff(array_keys($availableLangs), [$defaultLang]);
         $productTranslations = $id ? $this->translations->translationsForProduct($id) : [];
         $optionTranslationsForForm = $this->translations->optionTranslationsForForm($options);

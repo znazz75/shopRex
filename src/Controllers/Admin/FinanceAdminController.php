@@ -33,7 +33,7 @@ final class FinanceAdminController extends AdminCrudController
         $this->settings = $container->make(SettingsRepository::class);
     }
 
-    /** GET /admin/finance - computes every figure/table on the finance dashboard in one request; every query below excludes `is_test_account`/`is_test_order` data (see CLAUDE.md's "Test accounts" section) so demo/test orders never inflate real revenue figures. */
+    /** GET /admin/finance - computes every figure/table on the finance dashboard in one request; every query below excludes `is_test_account`/`is_test_order` data (see claude_architecture.md's "Test accounts" section) so demo/test orders never inflate real revenue figures. */
     public function index(Request $request): Response
     {
         // Only orders that actually got paid, and never a test order -

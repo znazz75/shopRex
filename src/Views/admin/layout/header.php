@@ -28,7 +28,7 @@ $admin = currentAdmin();
 // to decide whether the currently logged-in admin's role is allowed to
 // see that link at all - a 'manager' role only has a handful of these
 // capabilities, so most of this list is invisible to them (see the
-// adminCan() check in the foreach further down, and CLAUDE.md's "two
+// adminCan() check in the foreach further down, and claude_architecture.md's "two
 // roles" section for the full capability list).
 $navItems = [
     '/admin'               => ['label' => __('admin.dashboard'), 'capability' => 'dashboard'],
@@ -81,7 +81,7 @@ foreach (array_keys($navItems) as $navPath) {
 }
 // Current UI language (for the <html lang="..."> attribute) and the list
 // of languages an admin has turned on in Settings -> Languages (used just
-// below to build the language-switcher links; see CLAUDE.md's i18n
+// below to build the language-switcher links; see claude_architecture.md's i18n
 // section for why this is enabledLanguages() and not availableLanguages()
 // - only languages the shop owner actually enabled should be switchable).
 $currentLang = getCurrentLanguage();

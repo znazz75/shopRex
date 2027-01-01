@@ -1,7 +1,7 @@
 <?php
 /**
  * Admin -> Customers: search/list page, plus a form to create a special
- * "test" customer account. See CLAUDE.md's "Test accounts" section: any
+ * "test" customer account. See claude_architecture.md's "Test accounts" section: any
  * order placed while logged in as an `is_test_account` customer uses
  * TestGateway (no real payment network calls), is logged but never
  * decrements real stock, and is excluded from every financial figure -

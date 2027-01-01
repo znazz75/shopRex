@@ -6,12 +6,12 @@
  *
  * Note: like Withdrawals' detail page, $ticket is a real hydrated
  * Models\RmaTicket object (property access, e.g. $ticket->status), not a
- * plain array - see CLAUDE.md's Core\Model section.
+ * plain array - see claude_architecture.md's Core\Model section.
  *
  * @var \ShopRex\Models\RmaTicket $ticket      The ticket being viewed - id, status, warrantyClaimType, defectDescription, resolutionNotes, adminNotes.
  * @var array|null                $order       The order the claimed item was purchased on (customer_email, order_number, id), or null if it couldn't be loaded.
  * @var array|null                $item        The specific order line item being claimed against (product_name), or null if it couldn't be loaded.
- * @var array                     $attachments Customer-submitted photo evidence for this claim (up to 5, per CLAUDE.md) - file_path relative to /uploads/.
+ * @var array                     $attachments Customer-submitted photo evidence for this claim (up to 5, per claude_architecture.md) - file_path relative to /uploads/.
  * @var array                     $statuses    Every possible ticket status, for the status dropdown.
  */
 $base = rtrim(SITE_URL, '/') . '/admin/rma-tickets/' . (int)$ticket->id;
@@ -62,7 +62,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/rma-tickets/' . (int)$ticket->id;
         </select>
       </div>
     </div>
-    <?php /* Separate from admin_notes below: resolution_notes is meant to describe the OUTCOME (e.g. "replacement shipped 5/1") and may be shown to the customer, whereas admin_notes is internal-only - see the hint text and CLAUDE.md's CustomerRequest note on subtype-specific fields. */ ?>
+    <?php /* Separate from admin_notes below: resolution_notes is meant to describe the OUTCOME (e.g. "replacement shipped 5/1") and may be shown to the customer, whereas admin_notes is internal-only - see the hint text and claude_architecture.md's CustomerRequest note on subtype-specific fields. */ ?>
     <div class="form-group">
       <label for="resolution_notes"><?= e(__('admin.rma_view.resolution_notes')) ?></label>
       <textarea id="resolution_notes" name="resolution_notes" rows="3"><?= e($ticket->resolutionNotes ?? '') ?></textarea>

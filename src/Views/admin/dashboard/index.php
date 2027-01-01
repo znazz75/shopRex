@@ -3,7 +3,7 @@
  * Admin -> Dashboard (the landing page after login). Shows a grid of
  * summary stat cards plus two small tables (recent orders, low-stock
  * products). Financial/order figures below are only ever computed for
- * real (non-test) orders - see CLAUDE.md's "Test accounts" section: any
+ * real (non-test) orders - see claude_architecture.md's "Test accounts" section: any
  * order placed by an `is_test_account` customer is tagged
  * `is_test_order = 1` and excluded from every financial figure, including
  * these dashboard numbers.
@@ -12,7 +12,7 @@
  *                             'manager'. Gates the money/order stats and the
  *                             recent-orders table below, since 'finance' is
  *                             a capability managers don't have (see
- *                             CLAUDE.md's Core\Auth\AdminAuth section) -
+ *                             claude_architecture.md's Core\Auth\AdminAuth section) -
  *                             a manager only ever sees the
  *                             products/low-stock cards.
  * @var int   $productCount   Total number of products in the catalog.

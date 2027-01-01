@@ -60,7 +60,7 @@ final class EmailTemplateAdminController extends AdminCrudController
     public function index(Request $request): Response
     {
         // Only languages the shop currently has enabled are offered here (see
-        // CLAUDE.md's i18n section on enabledLanguages() vs availableLanguages())
+        // claude_architecture.md's i18n section on enabledLanguages() vs availableLanguages())
         // - editing a template for a disabled language wouldn't be useful.
         $availableLangs = I18n::enabledLanguages();
         $lang = (string)$request->get('lang', getSetting('default_language', 'en'));

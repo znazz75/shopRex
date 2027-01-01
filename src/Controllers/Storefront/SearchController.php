@@ -23,8 +23,8 @@ use ShopRex\Services\TranslationOverlay;
 final class SearchController extends Controller
 {
     private readonly \PDO $pdo; // Raw DB handle for the hand-written search queries below.
-    private readonly CategoryTreeService $categories; // Overlays per-language category name onto matched category rows below (see CLAUDE.md's "Product/option translation").
-    private readonly TranslationOverlay $translations; // Overlays per-language product name/description onto the default-language row (see CLAUDE.md's "Product/option translation").
+    private readonly CategoryTreeService $categories; // Overlays per-language category name onto matched category rows below (see claude_architecture.md's "Product/option translation").
+    private readonly TranslationOverlay $translations; // Overlays per-language product name/description onto the default-language row (see claude_architecture.md's "Product/option translation").
     private readonly PerPageResolver $perPage; // Resolves how many results to show per page (visitor override vs. site default).
     private readonly SettingsRepository $settings; // Used here to read the site's default language for the translation-join decision below.
 

@@ -127,7 +127,7 @@ final class MenuTreeService
         return in_array($candidateParentId, $this->descendantIds($itemId), true);
     }
 
-    /** Works out the actual URL a menu item should link to, based on its link_type - this is the single place that keeps menu links in sync with the app's clean-URL scheme (see CLAUDE.md: no .php or ?query links anywhere). */
+    /** Works out the actual URL a menu item should link to, based on its link_type - this is the single place that keeps menu links in sync with the app's clean-URL scheme (see claude_architecture.md: no .php or ?query links anywhere). */
     public function resolveUrl(array $item): string
     {
         $base = rtrim(SITE_URL, '/');

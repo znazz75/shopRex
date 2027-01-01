@@ -32,7 +32,7 @@ final class InventoryAdminController extends AdminCrudController
         // stock_quantity directly) - the "id NOT IN (subquery)" excludes
         // any product that has at least one row in product_variants,
         // since those products' stock is tracked per-variant instead (see
-        // the $variants query below and CLAUDE.md's Cart section on why
+        // the $variants query below and claude_architecture.md's Cart section on why
         // stock is per-exact-combination, not per option value).
         $products = $this->pdo->query(
             "SELECT id, name, sku, stock_quantity, stock_threshold FROM products

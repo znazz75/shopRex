@@ -38,7 +38,7 @@ final class OrderEditingService
      * as the real storefront checkout (Cart::priceLine()/
      * OrderStockService), just without a cart, a live payment gateway
      * call, or an automatic confirmation email/invoice (an admin-entered
-     * order isn't the customer-facing checkout flow - CLAUDE.md's "never
+     * order isn't the customer-facing checkout flow - claude_architecture.md's "never
      * trust client input for anything security/pricing-load-bearing"
      * posture still applies: every price/tax/stock figure here is
      * re-derived server-side, never taken from $post directly).

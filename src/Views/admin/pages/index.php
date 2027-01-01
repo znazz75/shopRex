@@ -5,10 +5,10 @@
  * default-language row plus translation overlays; each language is a
  * fully separate, independently-editable row, so a page can simply not
  * exist yet in some language (see $missingTranslations below and
- * CLAUDE.md's "Product/option translation" section, which calls out pages
+ * claude_architecture.md's "Product/option translation" section, which calls out pages
  * as using a third, different translation pattern). Page content is
  * rendered as trusted, unescaped HTML on the storefront by design (same
- * model as WordPress page content, see CLAUDE.md's Security posture
+ * model as WordPress page content, see claude_architecture.md's Security posture
  * section) - anyone who can reach this screen can inject markup/scripts
  * into the storefront, which is why Pages is a capability, not open to
  * every admin.

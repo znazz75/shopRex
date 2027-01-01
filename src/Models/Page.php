@@ -21,7 +21,7 @@ class Page extends Model
     public string $slug = '';
     // Which language this specific row's content is written in - CMS pages
     // use "one whole row per (slug, language)" rather than the
-    // TranslationOverlay pattern other content uses (see CLAUDE.md).
+    // TranslationOverlay pattern other content uses (see claude_architecture.md).
     public string $language = '';
     public string $title = '';
     // Raw HTML, rendered unescaped/trusted by design - see class docblock.

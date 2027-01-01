@@ -22,7 +22,7 @@ final class OrderStockService
      * Models\Cart::priceLine()'s return shape - each entry needs
      * product_id, name, quantity, variant_id, option_value_ids). Skipped
      * entirely for test orders (matching every other stock path's
-     * test-account exemption - CLAUDE.md's "Test accounts" section), but
+     * test-account exemption - claude_architecture.md's "Test accounts" section), but
      * an inventory_log row is still written either way so a trial run
      * stays visible/auditable.
      *

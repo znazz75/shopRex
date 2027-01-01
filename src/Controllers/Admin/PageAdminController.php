@@ -15,11 +15,11 @@ use ShopRex\Support\Slugger;
  * directly) and free-form pages an admin creates. Direct port of
  * admin/pages.php. Note that a page's content field is stored and later
  * rendered as trusted, unescaped HTML by design (same trust model as
- * WordPress page content) - see CLAUDE.md's Security posture section;
+ * WordPress page content) - see claude_architecture.md's Security posture section;
  * anyone with access to this controller (Super Admin or Manager, via the
  * 'pages' capability) can inject arbitrary markup/scripts into the
  * storefront through it. Unlike product translations (an overlay table),
- * each language of a page is its own separate row here - see CLAUDE.md's
+ * each language of a page is its own separate row here - see claude_architecture.md's
  * "CMS pages ... use a third pattern again" note.
  */
 final class PageAdminController extends AdminCrudController
@@ -40,7 +40,7 @@ final class PageAdminController extends AdminCrudController
     public function index(Request $request): Response
     {
         $errors = [];
-        // Only actually-enabled languages are offered here (see CLAUDE.md's
+        // Only actually-enabled languages are offered here (see claude_architecture.md's
         // i18n section) - editing a page for a disabled language wouldn't be reachable.
         $availableLangs = I18n::enabledLanguages();
         $lang = $request->get('lang', $this->settings->get('default_language', 'en'));

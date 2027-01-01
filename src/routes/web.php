@@ -47,7 +47,7 @@ return function (Router $router, Container $container): void {
     $router->get('/search', [SearchController::class, 'index']);
 
     // CMS pages (Admin -> Pages) - content is rendered as trusted, unescaped
-    // HTML, see CLAUDE.md's security posture section.
+    // HTML, see claude_architecture.md's security posture section.
     $router->get('/page/{slug}', [PageController::class, 'show']);
 
     $router->get('/cart', [CartController::class, 'index']);

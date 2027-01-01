@@ -27,7 +27,7 @@ final class SettingsAdminController extends AdminCrudController
 {
     /** Raw PDO handle - used here to read the settings table directly for display, bypassing SettingsRepository's cache (see its constructor comment below for why that distinction matters on this page). */
     private readonly \PDO $pdo;
-    /** The write path for every setting saved on this page - a shared, cache-invalidating-on-write instance (see CLAUDE.md's "Settings" section and this class's docblock for the staleness gotcha it fixes). */
+    /** The write path for every setting saved on this page - a shared, cache-invalidating-on-write instance (see claude_architecture.md's "Settings" section and this class's docblock for the staleness gotcha it fixes). */
     private readonly SettingsRepository $settings;
     /** Enumerates/validates the storefront's available theme *packages* (layout structure, not color) for the theme picker - see the constructor comment on why this must be the storefront-flavored instance. */
     private readonly ThemeManager $themes;

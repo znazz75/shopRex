@@ -30,11 +30,11 @@ use ShopRex\Support\StorefrontMenuRenderer;
 // byte across every page.
 $mainMenu = getMenuTree('main'); // Nested tree of active 'main'-location menu items - StorefrontMenuRenderer walks it recursively below.
 $customer = currentCustomer(); // Logged-in customer's row (id/first_name/is_test_account/...), or null if a guest.
-$theme = getActiveTheme(); // Color-accent theme (accent color + navbar background), independent of the layout-package theme this file itself belongs to - see CLAUDE.md's "Themes" section.
+$theme = getActiveTheme(); // Color-accent theme (accent color + navbar background), independent of the layout-package theme this file itself belongs to - see claude_architecture.md's "Themes" section.
 $shopName = getSetting('shop_name', SITE_NAME);
 $searchQuery = is_string($_GET['q'] ?? null) ? $_GET['q'] : ''; // Re-read directly from the query string (not routed through Request) so the search box can redisplay whatever was just searched for, on the search-results page itself.
 $currentLang = getCurrentLanguage();
-$availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the language switcher must never offer a disabled one (see CLAUDE.md's i18n section).
+$availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the language switcher must never offer a disabled one (see claude_architecture.md's i18n section).
 ?>
 <!doctype html>
 <html lang="<?= e($currentLang) ?>" data-bs-theme="<?= e($theme['bs_theme']) ?>">
@@ -125,7 +125,7 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
     </div>
   </nav>
   <?php // Site-wide reminder banner: shown on every page while a
-        // "is_test_account" customer (see CLAUDE.md's "Test accounts"
+        // "is_test_account" customer (see claude_architecture.md's "Test accounts"
         // section) is logged in, so they can't forget they're in a mode
         // where orders don't decrement real stock or count in reports. ?>
   <?php if ($customer && !empty($customer['is_test_account'])): ?>

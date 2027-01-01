@@ -52,7 +52,7 @@ final class CheckoutService
     public function placeOrder(array $post, ?array $customer): PlaceOrderResult
     {
         // Cart::getItems() re-derives prices/stock from the database on every
-        // read (see CLAUDE.md) rather than trusting whatever was last shown
+        // read (see claude_architecture.md) rather than trusting whatever was last shown
         // to the browser - this is what keeps the eventual order total honest.
         $this->cart->refresh();
         // The cart can be days old: products may have been archived or their

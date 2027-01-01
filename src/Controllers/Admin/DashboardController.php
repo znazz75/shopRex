@@ -70,7 +70,7 @@ final class DashboardController extends AdminCrudController
 
         if ($isSuperAdmin) {
             // is_test_order = 0 / is_test_account = 0 excludes orders/customers created
-            // via "is_test_account" test logins (see CLAUDE.md's Test accounts section) -
+            // via "is_test_account" test logins (see claude_architecture.md's Test accounts section) -
             // those are sandbox activity, not real sales, and must never appear in
             // financial totals.
             $revenueToday = (float)$this->pdo->query(

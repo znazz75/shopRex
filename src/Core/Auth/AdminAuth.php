@@ -53,7 +53,7 @@ final class AdminAuth
         // v3.06 - managers can view/create/edit orders (including line
         // items); cancelling one (the one irreversible action - stock
         // restore, order marked cancelled) is gated separately below,
-        // Super Admin only. See CLAUDE.md's order create/edit/cancel notes.
+        // Super Admin only. See claude_architecture.md's order create/edit/cancel notes.
         'orders'           => ['super_admin', 'manager'],
         'orders_delete'    => ['super_admin'],
         'finance'          => ['super_admin'],

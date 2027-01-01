@@ -7,13 +7,13 @@
  * Note: unlike most admin list/detail pages (which pass plain arrays from
  * fetchAll()), $withdrawal here is a real hydrated Models\WithdrawalRequest
  * object (property access like $withdrawal->status, not
- * $withdrawal['status']) - see CLAUDE.md's Core\Model section: this is one
+ * $withdrawal['status']) - see claude_architecture.md's Core\Model section: this is one
  * of the few places "a real object's behavior earns its keep" (deadline
  * calculation, approve()/reject()/transitionTo() state transitions).
  *
  * @var \ShopRex\Models\WithdrawalRequest $withdrawal The request being viewed - id, status, deadlineAt, reason, adminNotes, plus behavior like isPastDeadline().
  * @var array|null                        $order      The order this withdrawal is against (customer_email, order_number, id), or null if it couldn't be loaded.
- * @var array                             $items      The specific order line items this withdrawal request covers (not necessarily every item on the order - a withdrawal can be partial, and hygiene items may be excluded per-item, see CLAUDE.md).
+ * @var array                             $items      The specific order line items this withdrawal request covers (not necessarily every item on the order - a withdrawal can be partial, and hygiene items may be excluded per-item, see claude_architecture.md).
  * @var array                             $statuses   Every possible request status, for the status dropdown.
  */
 $base = rtrim(SITE_URL, '/') . '/admin/withdrawals/' . (int)$withdrawal->id;

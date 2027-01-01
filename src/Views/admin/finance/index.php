@@ -2,10 +2,10 @@
 /**
  * Admin -> Finance: read-only revenue/payments dashboard. Reachable only
  * by admins with the 'finance' capability (super_admin only - a manager
- * never sees this in the nav, see CLAUDE.md's Core\Auth\AdminAuth
+ * never sees this in the nav, see claude_architecture.md's Core\Auth\AdminAuth
  * section). Every figure on this page (revenue, refunds, transactions,
  * etc.) is computed from real orders only - test orders (placed by
- * `is_test_account` customers, see CLAUDE.md's "Test accounts" section)
+ * `is_test_account` customers, see claude_architecture.md's "Test accounts" section)
  * are deliberately excluded everywhere here, with just a small
  * informational banner noting how many were left out.
  *

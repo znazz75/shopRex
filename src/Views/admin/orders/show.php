@@ -39,7 +39,7 @@
   <?php endif; ?>
 </div>
 
-<?php /* Extra, more prominent warning banner (beyond the small badge in the heading) reminding the admin this order used TestGateway and never touched real stock/finance figures - see CLAUDE.md's "Test accounts" section. */ ?>
+<?php /* Extra, more prominent warning banner (beyond the small badge in the heading) reminding the admin this order used TestGateway and never touched real stock/finance figures - see claude_architecture.md's "Test accounts" section. */ ?>
 <?php if ($order['is_test_order']): ?>
   <div class="flash flash-info"><i class="bi-flask" style="font-style:normal;">&#9888;</i> <?= e(__('admin.order_view.test_order_notice')) ?></div>
 <?php endif; ?>

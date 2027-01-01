@@ -2,7 +2,7 @@
 /**
  * Admin -> Inventory: stock levels and manual adjustments, split into two
  * separate tables because stock is tracked differently depending on
- * whether a product has options - see CLAUDE.md's Cart section: "Stock
+ * whether a product has options - see claude_architecture.md's Cart section: "Stock
  * for a product with options is tracked per exact combination
  * (product_variants/product_variant_values), not per single option
  * value." Both tables' adjustment forms post to the same
@@ -100,7 +100,7 @@ $adjustUrl = rtrim(SITE_URL, '/') . '/admin/inventory/adjust';
         <td style="color: <?= $log['change_qty'] < 0 ? 'var(--color-error)' : 'var(--color-success)' ?>;"><?= $log['change_qty'] > 0 ? '+' : '' ?><?= (int)$log['change_qty'] ?></td>
         <td>
           <?= e($log['reason']) ?>
-          <?php /* Test orders are logged here too (for a complete audit trail) but never actually decrement real stock - see CLAUDE.md's "Test accounts" section - this badge flags which log rows came from a test order rather than a real stock change. */ ?>
+          <?php /* Test orders are logged here too (for a complete audit trail) but never actually decrement real stock - see claude_architecture.md's "Test accounts" section - this badge flags which log rows came from a test order rather than a real stock change. */ ?>
           <?php if ($log['is_test']): ?> <span class="badge badge-pending" title="<?= e(__('admin.inventory.test_order_title')) ?>"><?= e(__('admin.dashboard.test_badge')) ?></span><?php endif; ?>
         </td>
         <td><?= e($log['reference']) ?></td>

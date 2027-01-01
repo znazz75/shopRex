@@ -4,7 +4,7 @@
  * privacy policy, imprint) plus a combined add/edit form. A document is
  * either an uploaded PDF, or generated from typed plain text via
  * Services\PdfDocumentGenerator (a thin wrapper around the SimplePdf
- * writer) - see CLAUDE.md's "New legal/compliance domain" section.
+ * writer) - see claude_architecture.md's "New legal/compliance domain" section.
  * Whichever way a document was produced, it's downloadable by anyone at
  * the public /legal/{type} URL. Document *type* (e.g. "terms") plus
  * *language* together identify one document - the same type can have a

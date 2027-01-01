@@ -8,7 +8,7 @@
  * separate, standalone forms with their own POST targets, because those
  * two are one-off actions rather than persisted key/value settings.
  *
- * Theme-package picker note (see CLAUDE.md's "Themes" section): a
+ * Theme-package picker note (see claude_architecture.md's "Themes" section): a
  * *storefront* layout package concept, being configured from an *admin*
  * screen - $availableThemePackages/$activeThemePackageKey come from the
  * always-storefront-flavored 'ThemeManager.storefront' container binding,
@@ -90,7 +90,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
     <p style="color:var(--color-muted);font-size:13px;margin:10px 0 0;"><?= e(__('admin.settings.layout_add_hint')) ?></p>
   </div>
 
-  <?php /* COLOR ACCENT picker - a completely separate mechanism from the layout package above (see CLAUDE.md's "Themes" section): this only swaps CSS variables (accent/navbar colors) within whichever layout package is active, it can't change page structure. Each swatch pair previews the accent color and navbar background so the admin doesn't have to guess from the name alone. */ ?>
+  <?php /* COLOR ACCENT picker - a completely separate mechanism from the layout package above (see claude_architecture.md's "Themes" section): this only swaps CSS variables (accent/navbar colors) within whichever layout package is active, it can't change page structure. Each swatch pair previews the accent color and navbar background so the admin doesn't have to guess from the name alone. */ ?>
   <div class="card">
     <h2 style="margin-top:0;"><?= e(__('admin.settings.frontend_layout')) ?></h2>
     <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.settings.frontend_layout_hint')) ?></p>

@@ -7,7 +7,7 @@
  * @var array  $orders       The (already filtered) order rows to display - customer_email, status, payment_status, total, is_test_order, etc.
  * @var array  $statuses     Every possible order status value (e.g. 'pending', 'processing', 'completed'), for the status filter dropdown - looked up via 'admin.orders.status_'.$s translation keys.
  * @var string $statusFilter Which status is currently filtered to ('' = all statuses).
- * @var string $typeFilter   Which order "type" is currently filtered to: 'all', 'real' (excludes test orders), or 'test' (test orders only) - see CLAUDE.md's "Test accounts" section for what a test order is.
+ * @var string $typeFilter   Which order "type" is currently filtered to: 'all', 'real' (excludes test orders), or 'test' (test orders only) - see claude_architecture.md's "Test accounts" section for what a test order is.
  */
 ?>
 <div class="page-header">

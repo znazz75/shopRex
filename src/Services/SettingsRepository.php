@@ -8,7 +8,7 @@ namespace ShopRex\Services;
  * table in a function-local `static $cache`, which meant a setting written
  * earlier in the same request was NOT visible to a later getSetting() call
  * in that same request unless the caller threaded the new value through
- * explicitly (documented gotcha - see CLAUDE.md). Because this class is a
+ * explicitly (documented gotcha - see claude_architecture.md). Because this class is a
  * single shared instance (registered once in the Container) instead of a
  * function-local static, set() invalidates its own cache immediately, so
  * a write is visible to the very next get() in the same request.

@@ -33,7 +33,7 @@ class Product extends Model
     // Base price in the default language/currency - always the DEFAULT
     // language's content (product name/description translations live in a
     // separate table via TranslationOverlay, but price is never translated,
-    // just currency-formatted - see CLAUDE.md).
+    // just currency-formatted - see claude_architecture.md).
     public float $price = 0.0;
     // 'none' | 'percent' | 'amount' - see Services\DiscountCalculator for
     // how this combines with discountValue/discountStartsAt/discountEndsAt.

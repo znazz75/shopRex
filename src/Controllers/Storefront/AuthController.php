@@ -51,7 +51,7 @@ final class AuthController extends Controller
      * blunt brute-force password guessing, and takes the usual
      * session-fixation defenses (regenerating the session id and rotating
      * the CSRF token) right at the moment of privilege escalation - see
-     * CLAUDE.md's "Security posture" section.
+     * claude_architecture.md's "Security posture" section.
      */
     public function login(Request $request): Response
     {

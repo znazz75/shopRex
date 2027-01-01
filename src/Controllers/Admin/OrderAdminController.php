@@ -195,7 +195,7 @@ final class OrderAdminController extends AdminCrudController
                 // Only the actual change is booked (not every save of an
                 // already paid order), and only if money came or went. Test
                 // orders (is_test_account customers) are excluded from every
-                // financial figure by design - see CLAUDE.md's "Test
+                // financial figure by design - see claude_architecture.md's "Test
                 // accounts" section. Amounts going out are negative, so
                 // FinanceAdminController's SUM() nets them against sales.
                 $wasPaid = $before['payment_status'] === 'paid';

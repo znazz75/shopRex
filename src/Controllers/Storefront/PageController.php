@@ -13,7 +13,7 @@ use ShopRex\Services\SettingsRepository;
 /**
  * Renders an admin-authored CMS page (e.g. "About Us", "Terms of Service")
  * by its URL slug. CMS page content is rendered as trusted, unescaped
- * HTML by design - see CLAUDE.md's "Security posture" section: any admin
+ * HTML by design - see claude_architecture.md's "Security posture" section: any admin
  * who can edit Pages (Super Admin or Manager) can inject markup/scripts
  * here, and that's an accepted, documented trust boundary, not a bug.
  * Direct port of page.php.

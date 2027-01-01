@@ -15,7 +15,7 @@
  * deleted outright once its one call site (a controller) is ported to the
  * class that replaces it. When adding a new helper here, prefer delegating
  * to a real Services/Models class rather than putting actual logic in this
- * file - see CLAUDE.md's "Tier-2 compatibility shim" section.
+ * file - see claude_architecture.md's "Tier-2 compatibility shim" section.
  *
  * Every function below is wrapped in `if (!function_exists('name'))` so
  * this file can safely be required more than once (or alongside a
@@ -135,7 +135,7 @@ if (!function_exists('getSetting')) {
 }
 
 if (!function_exists('getEnabledLanguages')) {
-    /** Returns the languages an admin has actually enabled (not every language file that merely exists on disk) - see CLAUDE.md's i18n section for why this distinction matters for anything user-facing. */
+    /** Returns the languages an admin has actually enabled (not every language file that merely exists on disk) - see claude_architecture.md's i18n section for why this distinction matters for anything user-facing. */
     function getEnabledLanguages(): array
     {
         return I18n::enabledLanguages();
@@ -233,7 +233,7 @@ if (!function_exists('getCategoryUrl')) {
 }
 
 if (!function_exists('getCategoryIntroText')) {
-    /** Returns the per-language intro/description text for one category, or null if none is set for that language - see CLAUDE.md's note that category *names* aren't translated this way, only intro_text is. */
+    /** Returns the per-language intro/description text for one category, or null if none is set for that language - see claude_architecture.md's note that category *names* aren't translated this way, only intro_text is. */
     function getCategoryIntroText(int $categoryId, string $lang): ?string
     {
         return Registry::container()->make(CategoryTreeService::class)->introText($categoryId, $lang);

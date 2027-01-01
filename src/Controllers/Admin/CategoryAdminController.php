@@ -11,7 +11,7 @@ use ShopRex\Services\SettingsRepository;
 /**
  * Direct port of admin/categories.php. Manages the product category tree
  * (parent/child nesting, one row per category) plus each category's
- * per-language `name`/`intro_text` (see CLAUDE.md's "Product/option
+ * per-language `name`/`intro_text` (see claude_architecture.md's "Product/option
  * translation" section - the default-language name always lives on
  * `categories.name`/`slug`, exactly like products; every other language's
  * name lives in the sibling `category_translations` table, same table

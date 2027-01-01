@@ -7,7 +7,7 @@
  * that file's docblock for the route table and the clean-URL/legacy-alias
  * pattern used throughout.
  *
- * Why this file is so short: per CLAUDE.md's architecture, shopRex routes
+ * Why this file is so short: per claude_architecture.md's architecture, shopRex routes
  * requests through a router rather than mapping URLs to physical .php
  * files, so this is the *only* storefront entry point web requests ever
  * hit directly (see the root .htaccess's rewrite block, which sends

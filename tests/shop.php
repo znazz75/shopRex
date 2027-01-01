@@ -17,6 +17,10 @@ if ($db['user'] === '') {
     exit(2);
 }
 
+// Left over from installing a shop in the same terminal
+putenv('SHOPREX_INSTALL_DB_PASS');
+putenv('SHOPREX_INSTALL_ADMIN_PASS');
+
 $source = dirname(__DIR__);
 $tmp = sys_get_temp_dir() . '/' . $db['name'];
 $shop = $tmp . '/shop';

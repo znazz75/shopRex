@@ -51,7 +51,7 @@ final class CustomerAdminController extends AdminCrudController
         // they've actually paid (only 'paid' orders count), and how many test
         // orders (from is_test_account logins) - all excluding/isolating
         // is_test_order so test activity never inflates real figures, per
-        // CLAUDE.md's Test accounts section.
+        // claude_architecture.md's Test accounts section.
         $sql = "SELECT c.*,
                        (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id AND o.is_test_order = 0) AS order_count,
                        (SELECT COALESCE(SUM(total),0) FROM orders o WHERE o.customer_id = c.id AND o.payment_status = 'paid' AND o.is_test_order = 0) AS lifetime_value,
@@ -72,7 +72,7 @@ final class CustomerAdminController extends AdminCrudController
         return $this->render('customers/index', compact('errors', 'search', 'customers') + ['pageTitle' => __('admin.customers')]);
     }
 
-    /** Creates a new "test account" customer (is_test_account = 1) an admin can use to place orders that never touch real stock/revenue - see CLAUDE.md's Test accounts section. */
+    /** Creates a new "test account" customer (is_test_account = 1) an admin can use to place orders that never touch real stock/revenue - see claude_architecture.md's Test accounts section. */
     public function createTestUser(Request $request): Response
     {
         // Blocks a forged account-creation submission (CSRF) - see Controller::requireCsrf().

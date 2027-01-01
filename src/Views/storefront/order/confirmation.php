@@ -34,7 +34,7 @@
 
 <?php // A same site-wide reminder as the header's test-mode banner, but
       // specific to this order - shown when the order itself was placed by
-      // a test account (see CLAUDE.md's "Test accounts" section). ?>
+      // a test account (see claude_architecture.md's "Test accounts" section). ?>
 <?php if ($order->isTestOrder): ?>
   <div class="alert alert-warning"><i class="bi bi-flask me-1"></i><strong><?= e(__('nav.test_mode_title')) ?></strong> &mdash; <?= e(__('order.test_banner')) ?></div>
 <?php endif; ?>

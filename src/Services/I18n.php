@@ -43,7 +43,7 @@ final class I18n
         }
         $languages = [];
         // Every *.php file under includes/lang/ counts as an available
-        // language - this is the auto-discovery mechanism CLAUDE.md
+        // language - this is the auto-discovery mechanism claude_architecture.md
         // describes (same pattern as theme packages).
         foreach (glob(self::$langDir . '*.php') ?: [] as $file) {
             $code = basename($file, '.php');
@@ -194,7 +194,7 @@ final class I18n
 
         if ($lang === 'fr') {
             // Hand-spelled French month names, since PHP's date() only knows
-            // English month names regardless of server locale (see CLAUDE.md).
+            // English month names regardless of server locale (see claude_architecture.md).
             static $frenchMonths = [
                 'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
                 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',

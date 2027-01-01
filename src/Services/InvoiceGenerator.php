@@ -137,7 +137,7 @@ final class InvoiceGenerator
 
         // Stamp a red "TEST ORDER" warning near the top of test-account
         // invoices, so nobody mistakes a demo/trial order's PDF for a real
-        // one (see CLAUDE.md's "Test accounts" section).
+        // one (see claude_architecture.md's "Test accounts" section).
         if (!empty($order['is_test_order'])) {
             $pdf->text($margin, $y - 14, $t['test_notice'], 9, true, [0.7, 0, 0]);
             $y -= 28;

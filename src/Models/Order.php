@@ -37,7 +37,7 @@ class Order extends Model
     // to 'paid' via markPaid() once a gateway confirms/captures it.
     public string $paymentStatus = 'pending';
     // True for an order placed by an Admin -> Customers -> Test User account
-    // - see CLAUDE.md: never decrements real stock, excluded from finance reports.
+    // - see claude_architecture.md: never decrements real stock, excluded from finance reports.
     public bool $isTestOrder = false;
     // The language the customer was browsing in when they checked out -
     // used so the invoice/confirmation email are generated in that language

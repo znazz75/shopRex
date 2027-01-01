@@ -17,7 +17,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/customers/' . $id;
   <h1><?= e($customer['first_name'] . ' ' . $customer['last_name']) ?> <?php if ($customer['is_test_account']): ?><span class="badge badge-processing"><?= e(__('admin.customers.test_user_badge')) ?></span><?php endif; ?></h1>
 </div>
 
-<?php /* Extra prominent reminder banner (beyond the small heading badge) that this account never places real orders - see CLAUDE.md's "Test accounts" section. */ ?>
+<?php /* Extra prominent reminder banner (beyond the small heading badge) that this account never places real orders - see claude_architecture.md's "Test accounts" section. */ ?>
 <?php if ($customer['is_test_account']): ?>
   <div class="flash flash-info">
     <?= e(__('admin.customer_view.test_account_notice')) ?>

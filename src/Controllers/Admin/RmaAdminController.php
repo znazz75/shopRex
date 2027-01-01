@@ -70,7 +70,7 @@ final class RmaAdminController extends AdminCrudController
         $order = $this->fetchOrder((int)$ticket->orderId);
         $item = $this->fetchOrderItem((int)$ticket->orderItemId);
         // Up to 5 customer-uploaded photos documenting the defect - see
-        // Models\RmaTicket::attachments() / CLAUDE.md's legal/compliance domain notes.
+        // Models\RmaTicket::attachments() / claude_architecture.md's legal/compliance domain notes.
         $attachments = $ticket->attachments();
 
         $pageTitle = __('admin.rma_view.title', ['number' => $order['order_number'] ?? '']);
@@ -103,7 +103,7 @@ final class RmaAdminController extends AdminCrudController
 
         // transitionTo() is the shared CustomerRequest behavior (also used by
         // WithdrawalRequest) that records the status change plus which admin
-        // made it and any notes - see CLAUDE.md's legal/compliance domain
+        // made it and any notes - see claude_architecture.md's legal/compliance domain
         // notes. Wrapped together with the resolution_notes UPDATE in one
         // transaction so a failure between the two can't leave the ticket's
         // status changed without its resolution notes actually saved.

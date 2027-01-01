@@ -107,7 +107,7 @@ return function (Router $router, Container $container): void {
     $router->post('/admin/inventory/adjust', [InventoryAdminController::class, 'adjust'])->capability('inventory');
 
     // Customer management, including the test-account tooling used to place
-    // orders that never touch real stock/finance figures - see CLAUDE.md's
+    // orders that never touch real stock/finance figures - see claude_architecture.md's
     // "Test accounts" section.
     $router->get('/admin/customers', [CustomerAdminController::class, 'index'])->capability('customers');
     $router->post('/admin/customers/create-test-user', [CustomerAdminController::class, 'createTestUser'])->capability('customers');

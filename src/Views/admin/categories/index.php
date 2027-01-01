@@ -4,7 +4,7 @@
  * existing category and creating a new one share this same form; which
  * mode it's in is decided purely by whether $editCategory is set (see the
  * "id" hidden field and the page-title ternary below). Both the name and
- * `intro_text` are per-language (see CLAUDE.md's "Product/option
+ * `intro_text` are per-language (see claude_architecture.md's "Product/option
  * translation" section) - the default-language name lives on the
  * category's own row (categories.name/slug, required, drives the URL);
  * every other language's name is an optional translation, same as

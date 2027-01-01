@@ -3,7 +3,7 @@
  * Admin -> Admin Accounts: one combined list+edit-form page for managing
  * other admin logins. Only reachable by the 'super_admin' role (the
  * 'admins' capability in Core\Auth\AdminAuth::CAPABILITIES belongs to
- * super_admin only - see CLAUDE.md's "two roles" section) - a manager
+ * super_admin only - see claude_architecture.md's "two roles" section) - a manager
  * never sees this nav link at all. Same create-vs-edit-share-one-form
  * pattern as Categories/Tax Rates.
  *

@@ -4,7 +4,7 @@
  *
  * This is the src/ tree's entry point, required once by index.php and
  * admin/index.php (the new front controllers - see docs/OOP_ARCHITECTURE.md
- * and CLAUDE.md for the overall shape). It intentionally does NOT replace
+ * and claude_architecture.md for the overall shape). It intentionally does NOT replace
  * config/config.php or config/database.php - both already do exactly one
  * job each (define constants + start the hardened session; PDO singleton)
  * and are left untouched, including the installer redirect and the
@@ -12,7 +12,7 @@
  *
  * No Composer, no framework - just a hand-rolled PSR-4-ish autoloader
  * mapping the ShopRex\ namespace onto src/, matching the project's
- * "zero dependencies to run" constraint (see CLAUDE.md).
+ * "zero dependencies to run" constraint (see claude_architecture.md).
  */
 
 // config/config.php defines constants (SITE_URL, IS_INSTALLED, SHOPREX_VERSION,

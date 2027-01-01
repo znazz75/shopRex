@@ -17,6 +17,8 @@ and WebKit (the engine behind Safari), at desktop and phone size.
 - The back office adapts to phones: the menu becomes a strip at the top,
   forms use one column, and wide tables scroll on their own. Before, every
   page was wider than the screen.
+- `claude_takeover.md`: how someone new to the project continues it with
+  their own Claude - test shop, working steps, traps and open ideas.
 
 ### Fixed
 - Product page: no longer slightly wider than a phone's screen.
@@ -29,6 +31,8 @@ and WebKit (the engine behind Safari), at desktop and phone size.
   since 3.13 unchanged combinations keep their stock.
 
 ### Changed
+- The architecture notes moved from `CLAUDE.md` to `claude_architecture.md`.
+  `CLAUDE.md` is a short entry point that loads it and `claude_takeover.md`.
 - The storefront no longer loads jQuery. The back office loads jQuery and
   jQuery UI from cdn.jsdelivr.net like all other libraries, so
   `code.jquery.com` is no longer contacted or allowed.
@@ -813,7 +817,7 @@ versioning convention below - see
 ## [1.01] - 2026-08-14
 
 ### Added
-- [CLAUDE.md](CLAUDE.md) - guidance for Claude Code (and similar coding
+- [claude_architecture.md](claude_architecture.md) - guidance for Claude Code (and similar coding
   agents) working in this repository: common commands, the versioning
   convention, and the cross-file architecture notes (bootstrap/page model,
   `getSetting()` caching gotcha, theme resolution, admin RBAC, the i18n

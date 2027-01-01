@@ -2,7 +2,7 @@
 /**
  * Storefront shopping cart page - lists everything currently in the
  * session-based cart (Models\Cart, rehydrated from the DB on every load so
- * prices/stock shown here are always current, never stale - see CLAUDE.md's
+ * prices/stock shown here are always current, never stale - see claude_architecture.md's
  * "Cart" section) with editable quantities, a remove button per line, and
  * an order summary. Rendered by Controllers\Storefront\CartController::index()
  * at /cart. Just the body; Core\Renderer::render() wraps it with the

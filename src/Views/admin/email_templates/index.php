@@ -51,7 +51,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/email-templates';
           <input type="text" id="subject" name="subject" value="<?= e($current['subject'] ?? '') ?>">
         </div>
       <?php endif; ?>
-      <?php /* Deliberately UNescaped (no e()) - $current['body_html'] is trusted rich-text HTML an admin authored via the Quill editor, meant to be rendered as real markup both here (to re-populate the editor) and in the actual sent email, the same "trusted content" model CMS pages use (see CLAUDE.md's Security posture section). The hidden textarea below is what actually gets submitted - synced from Quill's live content right before submit, see the script below. */ ?>
+      <?php /* Deliberately UNescaped (no e()) - $current['body_html'] is trusted rich-text HTML an admin authored via the Quill editor, meant to be rendered as real markup both here (to re-populate the editor) and in the actual sent email, the same "trusted content" model CMS pages use (see claude_architecture.md's Security posture section). The hidden textarea below is what actually gets submitted - synced from Quill's live content right before submit, see the script below. */ ?>
       <div class="form-group">
         <label><?= e(__('admin.email_templates.body')) ?></label>
         <?php /* _header/_footer are HTML fragments (the header opens a <div> the footer closes) - a rich-text editor "repairs" them and loses the content, so those two are edited as source. */ ?>

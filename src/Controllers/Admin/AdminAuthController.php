@@ -90,7 +90,7 @@ final class AdminAuthController extends Controller
                 // token on every successful login, so a session id an attacker
                 // knew about beforehand (e.g. planted via a shared/public
                 // computer) can't be reused to hijack this now-authenticated
-                // session - see CLAUDE.md's Security posture section.
+                // session - see claude_architecture.md's Security posture section.
                 $this->request->session()->regenerate();
                 $this->csrf->rotate();
                 $admin['password_hash'] = Password::upgrade($this->pdo, 'admin_users', $admin, $password);

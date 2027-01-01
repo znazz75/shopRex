@@ -8,7 +8,7 @@ namespace ShopRex\Payment;
  * the flow can be reviewed end-to-end without moving real money. Kept as a
  * separate class (rather than a flag on the other gateways) so "this is a
  * test order" is a clean swap at the factory level - see
- * CLAUDE.md's "Test accounts" section for how these orders are then
+ * claude_architecture.md's "Test accounts" section for how these orders are then
  * excluded from real financial figures.
  */
 final class TestGateway implements PaymentGateway

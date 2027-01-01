@@ -298,7 +298,7 @@ nur `home.php` sowie sein eigenes `style.css` (geladen nach
 eines Pakets liegen unter `src/Views/storefront/theme/<key>/` (vom
 direkten Web-Zugriff gesperrt), während *Manifest und statisches Asset*
 (`theme.json`, `style.css`) weiterhin in `themes/<key>/` liegen
-(Web-zugänglich) - siehe [CLAUDE.md](CLAUDE.md). Der Resolver ist
+(Web-zugänglich) - siehe [claude_architecture.md](claude_architecture.md). Der Resolver ist
 `Core\ThemeManager::resolve()`, aufgerufen von `Core\Renderer::render()`/
 `renderSlot()`; jeder Shop-Controller rendert über eine der beiden Methoden,
 statt eine Header-Datei direkt einzubinden. Bewusst **nicht** enthalten ist ein
@@ -699,7 +699,7 @@ anpassen.
 Router-basiert, nicht eine physische Datei pro Seite - die vollständige
 Aufschlüsselung (Namespaces, Klassenverantwortlichkeiten, warum
 `install.php` die einzige Datei ist, die nicht über `src/` läuft) steht im
-Abschnitt "Architecture" von [CLAUDE.md](CLAUDE.md).
+Abschnitt "Architecture" von [claude_architecture.md](claude_architecture.md).
 
 ```
 install.php           Ersteinrichtungsassistent (siehe Installation oben) - läuft eigenständig,
@@ -820,6 +820,9 @@ Fehlermeldungen, Feature-Wünsche und Pull Requests sind willkommen - siehe
 [CONTRIBUTING.md](CONTRIBUTING.md) für die Entwicklungsumgebung,
 Coding-Richtlinien und wie ein Sicherheitsproblem vertraulich gemeldet
 wird.
+
+Sie möchten shopRex mit Ihrem eigenen Claude weiterentwickeln?
+[claude_takeover.md](claude_takeover.md) (Englisch) hilft beim Einstieg.
 
 ## Haftungsausschluss
 

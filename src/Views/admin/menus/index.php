@@ -129,7 +129,7 @@
   <p style="color:var(--color-muted);font-size:13px;">
     <?= str_replace('%icon%', '<i class="bi-arrows-move" style="font-style:normal;">&#10021;</i>', e(__('admin.menus.drag_hint'))) ?>
   </p>
-  <?php /* Renders the nested <ul>/<li> drag-and-drop item list (with the ↕ drag handle, edit/delete links per item, etc.) - this Support class is a presentation-only static renderer, not a service; it just turns $menuTree into the matching HTML. See CLAUDE.md's Support/ section. */ ?>
+  <?php /* Renders the nested <ul>/<li> drag-and-drop item list (with the ↕ drag handle, edit/delete links per item, etc.) - this Support class is a presentation-only static renderer, not a service; it just turns $menuTree into the matching HTML. See claude_architecture.md's Support/ section. */ ?>
   <?php \ShopRex\Support\MenuAdminTreeRenderer::render($menuTree, $activeLocation); ?>
 </div>
 

@@ -890,7 +890,7 @@ CREATE TABLE menu_item_translations (
 
 -- ================================================================
 -- v2.00 additions - OOP rewrite + legal/compliance features. See
--- CHANGELOG.md and CLAUDE.md for the full architecture writeup.
+-- CHANGELOG.md and claude_architecture.md for the full architecture writeup.
 -- ================================================================
 
 -- ------------------------------------------------------------

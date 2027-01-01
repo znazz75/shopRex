@@ -1,7 +1,7 @@
 <?php
 /**
  * Admin -> RMA Tickets: list of item-level warranty/defect claims (see
- * Models\RmaTicket and CLAUDE.md's "New legal/compliance domain" section -
+ * Models\RmaTicket and claude_architecture.md's "New legal/compliance domain" section -
  * eligibility is based on a product's configured warranty length via
  * RmaTicket::isEligible(); the sibling order-level right-of-withdrawal
  * flow lives under Admin -> Withdrawals instead).

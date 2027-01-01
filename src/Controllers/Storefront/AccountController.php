@@ -106,7 +106,7 @@ final class AccountController extends Controller
         }
 
         // See GdprService::deleteCustomer()'s own docblock for exactly
-        // what "delete" means here - CLAUDE.md notes orders are retained-
+        // what "delete" means here - claude_architecture.md notes orders are retained-
         // but-scrubbed, not hard-deleted, so financial/legal records survive.
         $this->gdpr->deleteCustomer($customer['id']);
         CustomerAuth::logout();

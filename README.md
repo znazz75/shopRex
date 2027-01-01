@@ -276,7 +276,7 @@ or override further without touching the core stylesheet). Note that a
 package's *templates* live under `src/Views/storefront/theme/<key>/`
 (blocked from direct web access), while its *manifest and static asset*
 (`theme.json`, `style.css`) stay in `themes/<key>/` (web-servable) - see
-[CLAUDE.md](CLAUDE.md). The resolver is `Core\ThemeManager::resolve()`,
+[claude_architecture.md](claude_architecture.md). The resolver is `Core\ThemeManager::resolve()`,
 called from `Core\Renderer::render()`/`renderSlot()`; every storefront
 controller renders through one of those instead of requiring a header
 file directly. This intentionally does **not** include an in-browser
@@ -623,7 +623,7 @@ header/footer, Admin → Pages/Menus/Product Images/Image Crop views).
 
 ## Project structure
 
-Router-based, not one-physical-file-per-page — see [CLAUDE.md](CLAUDE.md)'s
+Router-based, not one-physical-file-per-page — see [claude_architecture.md](claude_architecture.md)'s
 "Architecture" section for the full breakdown (namespaces, class
 responsibilities, why `install.php` is the one file that can't go
 through `src/`).
@@ -733,6 +733,9 @@ sql/seed_demo.sql      Optional demo categories/products/menu links (installer c
 Bug reports, feature requests, and PRs are welcome - see
 [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, coding
 guidelines, and how to report a security issue privately.
+
+Want to develop shopRex further with your own Claude?
+[claude_takeover.md](claude_takeover.md) gets you and Claude started.
 
 ## Disclaimer
 

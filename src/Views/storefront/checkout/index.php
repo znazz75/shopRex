@@ -10,7 +10,7 @@
  * is a *display* convenience only. The actual order-placing POST handler
  * (CheckoutController::process(), not in this file) re-derives shipping
  * cost, tax, and totals from the cart/settings server-side rather than
- * trusting any of the values this form submits - see CLAUDE.md's Security
+ * trusting any of the values this form submits - see claude_architecture.md's Security
  * posture section ("don't reintroduce trusting the URL/client directly").
  * The little inline <script> at the bottom that live-updates the on-page
  * total when the shopper changes shipping method is purely cosmetic for
