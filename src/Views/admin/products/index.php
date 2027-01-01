@@ -33,7 +33,7 @@
     <?php $discount = getActiveDiscount($p); ?>
     <tr>
       <?php /* getPrimaryImage() prefers an admin-cropped image over the raw upload, and falls back to a placeholder graphic if the product has no image at all - see src/view-helpers.php. */ ?>
-      <td><img src="<?= e(getPrimaryImage($p)) ?>" alt=""></td>
+      <td><img loading="lazy" <?= primaryImageAttributes($p, '60px') ?> alt=""></td>
       <td><a href="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$p['id'] ?>/edit"><?= e($p['name']) ?></a></td>
       <td><?= e($p['sku']) ?></td>
       <td><?= e($p['category_name'] ?? '-') ?></td>

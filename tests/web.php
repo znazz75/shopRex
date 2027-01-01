@@ -834,6 +834,7 @@ $pdo->exec("UPDATE products SET stock_quantity = 0 WHERE id = $book");
 $ruth->get('/order/' . $free['order_number'])->post('/order/' . $free['order_number'] . '/again')->follow();
 check('order again: in the cart', $ruth->has('value="3"'));
 $ruth->get('/order/' . $nothing['order_number'])->post('/order/' . $nothing['order_number'] . '/again')->follow();
+$pdo->exec("UPDATE products SET stock_quantity = 50 WHERE id = $book");
 check('order again: says what is sold out', $ruth->has('verfügbar: Buch') || $ruth->has('in part: Buch'), substr($ruth->body, (int)strpos($ruth->body, 'flash'), 300));
 same('order again: only your own', 404, $anna->get('/contact')->post('/order/' . $free['order_number'] . '/again')->status);
 
@@ -843,6 +844,45 @@ check('export: wishlist and review', str_contains($data, 'Doch nicht') && str_co
 $ruth->get('/account/delete')->post('/account/delete', ['password' => 'customer-password', 'confirm' => '1']);
 same('deleted with the customer: review, stars, wishlist', [0, 0, 0], array_map(intval(...), array_values(row("SELECT (SELECT COUNT(*) FROM product_reviews), (SELECT rating_count FROM products WHERE id = $book), (SELECT COUNT(*) FROM wishlist_items)"))));
 mails();
+
+// ------------------------------- search engines and smaller images
+$meta = function (string $page, string $pattern): array {
+    preg_match_all($pattern, browser()->get($page)->body, $m);
+    return $m[1];
+};
+$canonical = '~<link rel="canonical" href="([^"]*)">~';
+$big = imagecreatetruecolor(1000, 500);
+imagejpeg($big, "$tmp/gross.jpg");
+$imageId = ok('image:add', 'BUCH', "$tmp/gross.jpg")['id'];
+ok('product:update', $book, '--short=Ein "gutes" Buch & mehr </script><b>');
+same('canonical address, also of pages and languages', ["$base/product/buch", "$base/product/buch?lang=en", "$base/"], [
+    $meta('/product/buch?x=1', $canonical)[0] ?? '', $meta('/product/buch?lang=en', $canonical)[0] ?? '', $meta('/?sort=price_asc', $canonical)[0] ?? '',
+]);
+same('description', ['Ein &quot;gutes&quot; Buch &amp; mehr'], $meta('/product/buch', '~<meta name="description" content="([^"]*)">~'));
+same('every language is linked', ['de', 'en', 'fr'], $meta('/product/buch', '~hreflang="(..)"~'));
+$data = array_map(fn ($json) => json_decode($json, true), $meta('/product/buch', '~<script type="application/ld\+json">(.*?)</script>~s'));
+same('structured data: product and price', ['Product', 'BreadcrumbList', 'BUCH', '10.70', 'https://schema.org/InStock'], [$data[0]['@type'] ?? '', $data[1]['@type'] ?? '', $data[0]['sku'] ?? '', $data[0]['offers']['price'] ?? '', $data[0]['offers']['availability'] ?? '']);
+foreach (['/cart', '/login', '/search?q=Buch', '/?q=Buch', '/product/gibt-es-nicht', '/withdrawal'] as $page) {
+    check("not for search engines: $page", $meta($page, '~(<meta name="robots" content="noindex">)~') !== [] && $meta($page, $canonical) === []);
+}
+$map = simplexml_load_string($visitor->get('/sitemap.xml')->body);
+$locations = [];
+foreach ($map->url ?? [] as $url) {
+    $locations[] = (string)$url->loc;
+}
+check('sitemap: home page, products, pages', in_array("$base/", $locations, true) && in_array("$base/product/buch", $locations, true) && in_array("$base/page/legal-notice", $locations, true), $locations);
+same('sitemap: every address works', [], array_values(array_filter($locations, fn ($url) => $visitor->get(substr($url, strlen($base)))->status !== 200)));
+same('sitemap: nothing that is not for sale', (int)row("SELECT COUNT(*) n FROM products WHERE status = 'active' AND (available_from IS NULL OR available_from <= NOW()) AND (available_until IS NULL OR available_until >= NOW())")['n'], count(preg_grep('~/product/~', $locations)));
+check('robots.txt', $visitor->get('/robots.txt')->has("Sitemap: $base/sitemap.xml"));
+preg_match('~/uploads/products/thumbs/400/([^" ]+)~', $visitor->get('/search?q=Buch')->body, $m);
+$thumb = $m[0] ?? '/none';
+$size = @getimagesizefromstring($visitor->get($thumb)->body) ?: [0, 0, 'mime' => ''];
+same('smaller image: 400 wide, in proportion', [400, 200, 'image/jpeg'], [$size[0], $size[1], $size['mime']]);
+check('smaller image: kept as a file', is_file("$shop$thumb"));
+same('smaller image: only the sizes offered', 302, $visitor->get(str_replace('/400/', '/401/', $thumb))->status);
+same('smaller image: nothing else', [404, 404], [$visitor->get('/uploads/products/thumbs/400/..%2f..%2f..%2fconfig%2fconfig.php')->status, $visitor->get('/uploads/products/thumbs/400/.htaccess')->status]);
+ok('image:delete', $imageId, '--yes');
+check('smaller image: deleted with the image', !is_file("$shop$thumb"));
 
 // ------------------------------- customer service, two-factor, own account
 require_once "$shop/src/Support/Totp.php";
@@ -1081,7 +1121,7 @@ check('no links to closed pages', !preg_match('~href="[^"]*/(cart|register|searc
 check('other languages keep their standard text', $visitor->get('/?lang=fr')->has('Nous revenons bientôt'));
 same('only these pages stay open', [
     'GET /account', 'GET /account/address', 'GET /account/email/confirm', 'GET /account/export', 'GET /account/orders/{orderNumber}/rma', 'GET /account/profile', 'GET /checkout/capture', 'GET /contact', 'GET /forgot-password',
-    'GET /legal/{type}', 'GET /login', 'GET /logout', 'GET /order/{orderNumber}', 'GET /order/{orderNumber}/invoice', 'GET /page/{slug}', 'GET /reset-password', 'GET /withdrawal', 'GET /withdrawal/{orderNumber}',
+    'GET /legal/{type}', 'GET /login', 'GET /logout', 'GET /order/{orderNumber}', 'GET /order/{orderNumber}/invoice', 'GET /page/{slug}', 'GET /reset-password', 'GET /uploads/products/thumbs/{width:\d+}/{file}', 'GET /withdrawal', 'GET /withdrawal/{orderNumber}',
     'POST /account/address', 'POST /account/address/delete', 'POST /account/email', 'POST /account/email/confirm', 'POST /account/orders/{orderNumber}/rma', 'POST /account/password', 'POST /account/profile', 'POST /contact', 'POST /forgot-password', 'POST /login', 'POST /order/{orderNumber}/pay', 'POST /reset-password', 'POST /webhooks/paypal', 'POST /webhooks/stripe', 'POST /withdrawal', 'POST /withdrawal/{orderNumber}',
 ], $openPages($visitor));
 same('unknown address stays unknown', 404, $visitor->get('/nowhere')->status);

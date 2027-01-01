@@ -5,6 +5,7 @@ namespace ShopRex\Controllers\Admin;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
+use ShopRex\Support\Thumbnails;
 
 /**
  * Handles the product list screen (search + delete) in the admin back
@@ -89,6 +90,7 @@ final class ProductAdminController extends AdminCrudController
                 // either way.
                 if (is_file($path)) {
                     @unlink($path);
+                    Thumbnails::forget(basename($path));
                 }
             }
         }

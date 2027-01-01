@@ -6,6 +6,7 @@ use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Services\ImageProcessor;
+use ShopRex\Support\Thumbnails;
 
 /**
  * Lets an admin crop one product
@@ -87,6 +88,7 @@ final class ImageCropController extends AdminCrudController
                     // something had failed mid-way.
                     if (!empty($image['cropped_path']) && is_file(UPLOAD_DIR . $image['cropped_path'])) {
                         @unlink(UPLOAD_DIR . $image['cropped_path']);
+                        Thumbnails::forget($image['cropped_path']);
                     }
 
                     // crop_width/crop_height stay the SELECTION rectangle's

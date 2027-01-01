@@ -16,6 +16,7 @@ use ShopRex\Controllers\Storefront\CartController;
 use ShopRex\Controllers\Storefront\CatalogController;
 use ShopRex\Controllers\Storefront\CheckoutController;
 use ShopRex\Controllers\Storefront\ContactController;
+use ShopRex\Controllers\Storefront\FileController;
 use ShopRex\Controllers\Storefront\LegalDocumentController;
 use ShopRex\Controllers\Storefront\OrderController;
 use ShopRex\Controllers\Storefront\PageController;
@@ -49,6 +50,10 @@ return function (Router $router, Container $container): void {
 
     $router->get('/product/{slug}', [ProductController::class, 'show']);
     $router->post('/product/{slug}/review', [ProductController::class, 'review']);
+
+    $router->get('/uploads/products/thumbs/{width:\d+}/{file}', [FileController::class, 'thumbnail'])->duringMaintenance(Maintenance::OPEN_ALWAYS);
+    $router->get('/sitemap.xml', [FileController::class, 'sitemap']);
+    $router->get('/robots.txt', [FileController::class, 'robots']);
 
     $router->get('/search', [SearchController::class, 'index']);
 

@@ -7,6 +7,7 @@ use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Support\Upload;
+use ShopRex\Support\Thumbnails;
 
 /**
  * Manages a single product's photo gallery: uploading new images, editing
@@ -142,6 +143,7 @@ final class ProductImageController extends AdminCrudController
                         // (e.g. manually removed) - deletion should still proceed
                         // either way.
                         @unlink($path);
+                        Thumbnails::forget(basename($path));
                     }
                 }
                 $this->pdo->prepare('DELETE FROM product_images WHERE id = ?')->execute([$imageId]);

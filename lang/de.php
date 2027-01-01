@@ -1291,4 +1291,6 @@ return [
     'admin.reviews.done' => 'Gespeichert.',
     'admin.reviews.not_found' => 'Bewertung nicht gefunden.',
     'admin.settings.reviews_enabled' => 'Kunden können erhaltene Artikel bewerten',
+    'admin.settings.shop_description' => 'Kurzbeschreibung für Suchmaschinen',
+    'nav.home' => 'Startseite',
 ];

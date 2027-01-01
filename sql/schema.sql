@@ -920,7 +920,9 @@ INSERT INTO settings (setting_key, setting_value) VALUES
     -- Usual delivery time in working days; a product can have its own.
     ('delivery_days_min', '2'),
     ('delivery_days_max', '4'),
-    ('reviews_enabled', '1');
+    ('reviews_enabled', '1'),
+    -- Shown by search engines for the home page (one or two sentences)
+    ('shop_description', '');
 
 -- ------------------------------------------------------------
 -- New CMS pages (placeholder-labeled the same way as legal-notice/

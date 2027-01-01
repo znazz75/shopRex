@@ -11,6 +11,7 @@ use ShopRex\Services\I18n;
 use ShopRex\Services\PerPageResolver;
 use ShopRex\Services\SettingsRepository;
 use ShopRex\Services\TranslationOverlay;
+use ShopRex\Support\PageMeta;
 
 /**
  * Product listing - home page, a category (with its subcategories, via
@@ -50,7 +51,7 @@ final class CatalogController extends Controller
         $slug = (string)$request->routeParam('slug', '');
         $category = $this->categories->findBySlug($slug);
         if (!$category) {
-            $html = $this->view->render('category/not_found', ['pageTitle' => __('page.not_found_title')]);
+            $html = $this->view->render('category/not_found', ['pageTitle' => __('page.not_found_title'), 'noIndex' => true]);
             return Response::html($html, 404);
         }
         return $this->listing($request, (int)$category['id']);
@@ -219,13 +220,19 @@ final class CatalogController extends Controller
         // "All products" title for the home page.
         $pageTitle = $categoryPath ? end($categoryPath)['name'] : __('shop.all_products');
 
+        $shopUrl = rtrim(SITE_URL, '/') . '/';
+        $metaDescription = $categoryPath ? (string)$this->categories->introText((int)$categoryId, $currentLang) : '';
+        $structuredData = $categoryPath
+            ? [PageMeta::breadcrumbs([[__('nav.home'), $shopUrl], ...array_map(fn ($c) => [$c['name'], $this->categories->urlFor($c)], $categoryPath)])]
+            : [['@type' => 'WebSite', 'name' => (string)getSetting('shop_name', SITE_NAME), 'url' => $shopUrl]];
+
         // renderSlot() (not render()) because the product grid is a
         // theme-package-swappable slot ('home.php') - see this class's
         // docblock and Core\ThemeManager.
         $html = $this->view->renderSlot('home', compact(
             'categoryPath', 'categoryId', 'subcategories', 'products', 'search',
             'sort', 'perPage', 'totalProducts', 'totalPages', 'page',
-            'paginationParams', 'pageTitle'
+            'paginationParams', 'pageTitle', 'metaDescription', 'structuredData'
         ));
         return Response::html($html);
     }

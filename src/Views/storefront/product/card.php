@@ -13,7 +13,7 @@ $grossCurrent = getGrossPrice($product);
 ?>
 <div class="col">
   <a class="card product-card text-decoration-none text-body" href="<?= rtrim(SITE_URL, '/') ?>/product/<?= e($product['slug']) ?>">
-    <img class="card-img-top" src="<?= e(getPrimaryImage($product)) ?>" alt="<?= e($product['name']) ?>">
+    <img class="card-img-top" loading="lazy" <?= primaryImageAttributes($product, '(min-width: 992px) 300px, 50vw') ?> alt="<?= e($product['name']) ?>">
     <div class="card-body d-flex flex-column">
       <h3 class="h6 mb-1"><?= e($product['name']) ?></h3>
       <?php if ((int)$product['rating_count'] > 0 && getSetting('reviews_enabled', '1') === '1'): ?><div class="small mb-1"><?= ratingStars((float)$product['rating_average']) ?> <span class="text-secondary">(<?= (int)$product['rating_count'] ?>)</span></div><?php endif; ?>

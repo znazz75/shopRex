@@ -1,0 +1,28 @@
+# Files of a running shop: images, invoices, customers' photos, documents, settings
+/uploads/*
+!/uploads/.htaccess
+!/uploads/products/
+/uploads/products/*
+!/uploads/products/.gitkeep
+/storage/*/*
+!/storage/*/.gitkeep
+/config/installed.php
+/config/config.local.php
+*.log
+.DS_Store
+Thumbs.db
+
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+
+# Claude Code project settings (local-only permissions, not project config)
+.claude/settings.local.json
+
+# Composer, if you add packages yourself (assets/vendor/ belongs to the shop)
+/vendor/
+composer.lock
+
+# Private planning doc - not for the repo
+claude_prompt.md

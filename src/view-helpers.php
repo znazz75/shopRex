@@ -242,6 +242,13 @@ function getPrimaryImage(array $product): string
     return rtrim(SITE_URL, '/') . '/assets/img/placeholder.svg';
 }
 
+/** The attributes of an <img> for a list of products, with smaller copies of the image (see Support\Thumbnails). */
+function primaryImageAttributes(array $product, string $sizes): string
+{
+    $file = $product['primary_cropped_image'] ?: $product['primary_image'];
+    return $file ? \ShopRex\Support\Thumbnails::attributes($file, $sizes) : 'src="' . e(getPrimaryImage($product)) . '"';
+}
+
 /** Formats a discount's start/end dates into a human-readable label (e.g. "Aug 1 - Aug 15"), or null if the discount has no date restriction. */
 function formatDiscountDateRange(array $discount): ?string
 {

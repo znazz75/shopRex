@@ -53,6 +53,7 @@ final class SettingsAdminController extends AdminCrudController
     {
         return [
             'shop_name'           => __('admin.settings.shop_name'),
+            'shop_description'    => __('admin.settings.shop_description'),
             'shop_email'          => __('admin.settings.shop_email'),
             'currency'            => __('admin.settings.currency'),
             'currency_symbol'     => __('admin.settings.currency_symbol'),

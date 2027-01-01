@@ -43,6 +43,7 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= isset($pageTitle) ? e($pageTitle) . ' - ' : '' ?><?= e($shopName) ?></title>
+  <?= \ShopRex\Support\PageMeta::tags(get_defined_vars(), $shopName) ?>
   <?php if ($favicon = faviconUrl()): ?><link rel="icon" href="<?= e($favicon) ?>"><?php endif; ?>
   <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/bootstrap/bootstrap.min.css">
   <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/bootstrap-icons/bootstrap-icons.min.css">

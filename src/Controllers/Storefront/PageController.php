@@ -29,11 +29,11 @@ final class PageController extends Controller
         $page = Page::findForSlugAndLanguage($slug, $lang, $settings);
 
         if (!$page) {
-            $html = $this->view->render('page/not_found', ['pageTitle' => __('page.not_found_title')]);
+            $html = $this->view->render('page/not_found', ['pageTitle' => __('page.not_found_title'), 'noIndex' => true]);
             return Response::html($html, 404);
         }
 
-        $html = $this->view->render('page/show', ['page' => $page, 'pageTitle' => $page->title]);
+        $html = $this->view->render('page/show', ['page' => $page, 'pageTitle' => $page->title, 'metaDescription' => (string)$page->content]);
         return Response::html($html);
     }
 }

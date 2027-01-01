@@ -96,7 +96,7 @@
                 // Bootstrap carousel slide. ?>
           <?php foreach ($images as $i => $img): ?>
             <div class="carousel-item <?= $i === 0 ? 'active' : '' ?>">
-              <img src="<?= e(\ShopRex\Models\Product::imageUrl($img)) ?>" alt="<?= e($img['description'] ?: $product->name) ?>">
+              <img <?= $i > 0 ? 'loading="lazy" ' : '' ?>src="<?= e(\ShopRex\Models\Product::imageUrl($img)) ?>" srcset="<?= e(UPLOAD_URL . 'thumbs/800/' . rawurlencode($img['cropped_path'] ?: $img['image_path'])) ?> 800w, <?= e(\ShopRex\Models\Product::imageUrl($img)) ?> 1600w" sizes="(min-width: 992px) 560px, 100vw" alt="<?= e($img['description'] ?: $product->name) ?>">
             </div>
           <?php endforeach; ?>
         </div>
@@ -130,7 +130,7 @@
           <?php foreach ($images as $i => $img): ?>
             <img class="gallery-thumb <?= $i === 0 ? 'active' : '' ?>" data-slide-index="<?= $i ?>"
                  data-caption="<?= e($img['description'] ?? '') ?>"
-                 src="<?= e(\ShopRex\Models\Product::imageUrl($img)) ?>" alt="">
+                 loading="lazy" src="<?= e(UPLOAD_URL . 'thumbs/200/' . rawurlencode($img['cropped_path'] ?: $img['image_path'])) ?>" alt="">
           <?php endforeach; ?>
         </div>
       <?php endif; ?>

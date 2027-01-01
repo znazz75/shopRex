@@ -1296,4 +1296,6 @@ return [
     'admin.reviews.done' => 'Saved.',
     'admin.reviews.not_found' => 'Review not found.',
     'admin.settings.reviews_enabled' => 'Customers can review products they have received',
+    'admin.settings.shop_description' => 'Short description for search engines',
+    'nav.home' => 'Home',
 ];

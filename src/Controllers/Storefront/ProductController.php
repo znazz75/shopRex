@@ -13,6 +13,7 @@ use ShopRex\Services\CategoryTreeService;
 use ShopRex\Services\DiscountCalculator;
 use ShopRex\Services\TaxCalculator;
 use ShopRex\Services\TranslationOverlay;
+use ShopRex\Support\PageMeta;
 
 /**
  * Single product page  Unlike the listing
@@ -59,7 +60,7 @@ final class ProductController extends Controller
         }
 
         if (!$product) {
-            $html = $this->view->render('product/not_found', ['pageTitle' => __('product.not_found_title')]);
+            $html = $this->view->render('product/not_found', ['pageTitle' => __('product.not_found_title'), 'noIndex' => true]);
             return Response::html($html, 404);
         }
 
@@ -125,12 +126,33 @@ final class ProductController extends Controller
             'discount'                => $discount,
             'categoryPath'            => $categoryPath,
             ...$this->extras($product),
+            ...$this->meta($product, $images, $options, $categoryPath, array_sum($variantStockByValueIds)),
             'pageTitle'               => $pageTitle,
             'taxRatePct'              => $product->taxRatePercentValue($this->tax),
             'grossCurrent'            => $product->grossPrice($this->tax),
             'vatEnabled'              => $this->tax->vatEnabled(),
         ]);
         return Response::html($html);
+    }
+
+    /** For search engines: what this is, what it costs and whether it can be had. */
+    private function meta(Product $product, array $images, array $options, array $categoryPath, int $variantStock): array
+    {
+        $shop = rtrim(SITE_URL, '/');
+        $url = $shop . '/product/' . urlencode($product->slug);
+        $description = PageMeta::shorten((string)($product->shortDescription ?: $product->description));
+        $pictures = array_map(fn ($image) => Product::imageUrl($image), $images);
+        $entry = ['@type' => 'Product', 'name' => $product->name, 'sku' => $product->sku, 'url' => $url] + array_filter(['description' => $description, 'image' => $pictures]) + [
+            'offers' => [
+                '@type' => 'Offer', 'url' => $url, 'price' => number_format($product->grossPrice($this->tax), 2, '.', ''), 'priceCurrency' => (string)getSetting('currency', 'EUR'),
+                'availability' => 'https://schema.org/' . (($options ? $variantStock : $product->stockQuantity) > 0 ? 'InStock' : 'OutOfStock'),
+            ],
+        ];
+        if ($product->ratingCount > 0 && $this->container->make(Reviews::class)->enabled()) {
+            $entry['aggregateRating'] = ['@type' => 'AggregateRating', 'ratingValue' => $product->ratingAverage, 'reviewCount' => $product->ratingCount];
+        }
+        $steps = [[__('nav.home'), $shop . '/'], ...array_map(fn ($c) => [$c['name'], $this->categories->urlFor($c)], $categoryPath), [$product->name, $url]];
+        return ['metaDescription' => $description, 'metaImage' => $pictures[0] ?? '', 'structuredData' => [$entry, PageMeta::breadcrumbs($steps)]];
     }
 
     /** Wishlist and reviews, as far as they concern this visitor. */

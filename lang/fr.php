@@ -1291,4 +1291,6 @@ return [
     'admin.reviews.done' => 'Enregistré.',
     'admin.reviews.not_found' => 'Avis introuvable.',
     'admin.settings.reviews_enabled' => 'Les clients peuvent évaluer les articles reçus',
+    'admin.settings.shop_description' => 'Description courte pour les moteurs de recherche',
+    'nav.home' => 'Accueil',
 ];
