@@ -32,7 +32,7 @@ a:hover { text-decoration: underline; }
 .flash-error { background: #fee2e2; color: #991b1b; }
 .flash-info { background: #dbeafe; color: #1e40af; }
 
-.page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+.page-header { display: flex; justify-content: flex-end; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
 .page-header h1 { margin: 0 auto 0 0; font-size: 24px; }
 
 .card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius); padding: 20px; margin-bottom: 20px; }
@@ -79,9 +79,12 @@ input, select, button { font-family: inherit; }
 
 /* Phones and small tablets: the menu moves to the top as a strip to swipe
    through, and wide tables scroll on their own instead of the whole page. */
-/* Wide lists scroll inside the page on smaller screens */
+/* Long lists: closer together first, then they scroll inside the page */
 @media (max-width: 1400px) {
-  table.data-table-wide { display: block; overflow-x: auto; }
+  table.data-table-wide th, table.data-table-wide td { padding: 10px 6px; }
+}
+@media (max-width: 1100px) {
+  table.data-table { display: block; overflow-x: auto; }
 }
 
 @media (max-width: 800px) {
@@ -94,7 +97,6 @@ input, select, button { font-family: inherit; }
   .admin-main { padding: 16px; width: 100%; min-width: 0; }
   .form-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
   fieldset { min-width: 0; }
-  table.data-table { display: block; overflow-x: auto; }
   .toolbar select, .toolbar input { max-width: 100%; }
   /* iOS zooms into fields with smaller text */
   input, select, textarea { font-size: 16px !important; }
