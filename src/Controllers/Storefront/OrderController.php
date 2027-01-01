@@ -14,12 +14,10 @@ use ShopRex\Services\InvoiceGenerator;
 /**
  * Order confirmation page and invoice PDF download - both are pages that
  * disclose a customer's personal order details, so both are access-
- * controlled (see isAccessible() and downloadInvoice() below). This closes
- * docs/SECURITY_AUDIT.md finding #4, where the original
- * order_confirmation.php had NO access control at all - anyone who could
- * see or guess an order number (and order numbers were shown to be
- * brute-forceable) could view another customer's full name, address,
- * email, and purchase details.  
+ * controlled (see isAccessible() and downloadInvoice() below). Without
+ * that, anyone who sees or guesses an order number could view another
+ * customer's name, address, email and purchases (docs/SECURITY_AUDIT.md
+ * finding #4).
  */
 final class OrderController extends Controller
 {

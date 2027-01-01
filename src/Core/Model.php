@@ -4,8 +4,7 @@ namespace ShopRex\Core;
 
 /**
  * Lightweight ActiveRecord base - not a query builder. Concrete models
- * keep bespoke, prepared-SQL finder methods (ported verbatim from today's
- * inline queries) rather than a generic query DSL; this base only carries
+ * keep bespoke, prepared-SQL finder methods rather than a generic query DSL; this base only carries
  * the handful of things every model needs: the PDO accessor, snake_case-
  * to-camelCase property filling, and a generic save()/delete() for the
  * simple single-table cases (admin CRUD entities). Anything with child

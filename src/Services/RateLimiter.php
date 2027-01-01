@@ -3,9 +3,8 @@
 namespace ShopRex\Services;
 
 /**
- * the
- * same class instantiated against a different table backs the Phase 6
- * contact-form rate limit (contact_message_attempts).
+ * Limits attempts per address. One instance guards the logins
+ * (login_attempts), a second one the contact form (contact_message_attempts).
  *
  * Backed by a DB table rather than the session, since a session resets the
  * moment an attacker starts a fresh one - the whole point is to survive that.

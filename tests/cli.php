@@ -240,6 +240,49 @@ same('test email', 1, count(mails()));
 fails('valid email', 'email:test', 'nobody');
 
 // -------------------------------------------------- database updates
+require_once "$source/src/Services/Installer.php";
+require_once "$source/src/Services/SettingsRepository.php";
+require_once "$source/src/Services/Migrator.php";
+/** A new database from this schema, updated with the files in $upgrades; returns its tables and the keys of its seeded rows. */
+$build = function (string $suffix, string $schema, ?string $upgrades = null) use ($db, $tmp): array {
+    $name = $db['name'] . $suffix;
+    $pdo = new PDO("mysql:host={$db['host']};port={$db['port']};charset=utf8mb4", $db['user'], $db['pass']);
+    $pdo->exec("DROP DATABASE IF EXISTS `$name`");
+    $pdo->exec("CREATE DATABASE `$name` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    $pdo->exec("USE `$name`");
+    file_put_contents("$tmp/schema.sql", $schema);
+    $errors = ShopRex\Services\Installer::runSqlFile($pdo, "$tmp/schema.sql");
+    if ($upgrades !== null) {
+        $errors = [...$errors, ...(new ShopRex\Services\Migrator($pdo, new ShopRex\Services\SettingsRepository($pdo), $upgrades))->run()['errors']];
+    }
+    $all = fn (string $sql) => $pdo->query($sql)->fetchAll(PDO::FETCH_COLUMN);
+    return [
+        'errors'  => $errors,
+        'columns' => $all("SELECT CONCAT_WS(' ', table_name, column_name, column_type, is_nullable, COALESCE(column_default, 'NULL'), extra) FROM information_schema.columns WHERE table_schema = '$name' ORDER BY 1"),
+        'indexes' => $all("SELECT CONCAT_WS(' ', table_name, MAX(non_unique), GROUP_CONCAT(column_name ORDER BY seq_in_index)) FROM information_schema.statistics WHERE table_schema = '$name' GROUP BY table_name, index_name ORDER BY 1"),
+        'keys'    => $all("SELECT CONCAT_WS(' ', k.table_name, k.column_name, k.referenced_table_name, k.referenced_column_name, r.delete_rule) FROM information_schema.key_column_usage k JOIN information_schema.referential_constraints r ON r.constraint_schema = k.constraint_schema AND r.constraint_name = k.constraint_name WHERE k.table_schema = '$name' ORDER BY 1"),
+        'rows'    => $all("SELECT CONCAT('setting ', setting_key) k FROM settings UNION SELECT CONCAT('template ', template_key, ' ', language) FROM email_templates UNION SELECT CONCAT('page ', slug, ' ', language) FROM pages UNION SELECT CONCAT('number ', type) FROM number_sequences ORDER BY 1"),
+    ];
+};
+/** What differs between an updated and a new database. */
+$differences = fn (array $a, array $b) => array_filter(array_map(fn ($key) => [...array_diff($a[$key], $b[$key]), ...array_diff($b[$key], $a[$key])], array_combine(array_keys($a), array_keys($a))));
+$schema = (string)file_get_contents("$source/sql/schema.sql");
+$new = $build('_new', $schema);
+same('a new database has no errors', [[], true], [$new['errors'], count($new['columns']) > 300]);
+// The check itself: a shop that lacks a column and a setting, with and without the update for it
+$older = str_replace('    contains_battery TINYINT(1) NOT NULL DEFAULT 0,', '', $schema);
+mkdir("$tmp/upgrades");
+same('a missing update is noticed', ['products contains_battery tinyint(1) NO 0 '], $differences($build('_old', $older, "$tmp/upgrades"), $new)['columns'] ?? []);
+file_put_contents("$tmp/upgrades/upgrade-99.01.sql", 'ALTER TABLE products ADD COLUMN contains_battery TINYINT(1) NOT NULL DEFAULT 0;');
+same('with the update both are the same', [], $differences($build('_old', $older, "$tmp/upgrades"), $new));
+// The real thing: a shop installed with 4.00, updated with the files in sql/
+$published = (string)shell_exec('git -C ' . escapeshellarg($source) . ' show v4.00:sql/schema.sql 2>/dev/null');
+if ($published !== '') {
+    same('an updated 4.00 equals a new shop', [], $differences($build('_old', $published, "$source/sql"), $new));
+} else {
+    echo "Skipped: updating a shop from 4.00 (needs git and the tag v4.00).\n";
+}
+
 same('a new shop is up to date', ['4.00', []], [ok('db:status')['database'], ok('db:status')['waiting']]);
 ok('db:update');
 file_put_contents("$shop/sql/upgrade-99.01.sql", "-- test\nALTER TABLE products ADD COLUMN test_a INT NULL;\nALTER TABLE products ADD COLUMN test_b INT NULL;");
@@ -508,7 +551,12 @@ preg_match_all('~/(assets/[a-z0-9_./-]+\.[a-z]+)~', implode(array_map(fn ($f) =>
 same('every style and script used exists', [], array_values(array_filter(array_unique($files[1]), fn ($f) => !is_file("$source/$f"))));
 $keys = array_map(fn ($l) => array_keys(require "$source/lang/$l.php"), ['en', 'de', 'fr']);
 same('languages have the same texts', [[], []], [array_merge(array_diff($keys[0], $keys[1]), array_diff($keys[1], $keys[0])), array_merge(array_diff($keys[0], $keys[2]), array_diff($keys[2], $keys[0]))]);
-same('VERSION matches config.php', 1, preg_match("/'SHOPREX_VERSION', '" . preg_quote(trim((string)file_get_contents("$source/VERSION")), '/') . "'/", (string)file_get_contents("$source/config/config.php")));
+$version = trim((string)file_get_contents("$source/VERSION"));
+$named = fn (string $file, string $pattern) => preg_match($pattern, (string)file_get_contents("$source/$file"), $m) ? $m[1] : null;
+same('the same version everywhere', [$version, $version, $version, $version], [
+    $named('config/config.php', "/'SHOPREX_VERSION', '([^']+)'/"), $named('CHANGELOG.md', '/^## \[([^]]+)\]/m'),
+    $named('README.md', '~badge/version-([0-9.]+)-~'), $named('README.de.md', '~badge/version-([0-9.]+)-~'),
+]);
 $log = is_file("$tmp/php.log") ? (string)file_get_contents("$tmp/php.log") : '';
 same('no PHP errors logged', '', $log);
 

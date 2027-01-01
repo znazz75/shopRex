@@ -149,7 +149,7 @@ final class RmaController extends Controller
                     continue;
                 }
                 // Content-sniff, not just the extension - matches the fix
-                // documented for admin/product_images.php (docs/SECURITY_AUDIT.md
+                // documented for product images (docs/SECURITY_AUDIT.md
                 // finding #6): an attacker-renamed non-image file fails this check.
                 if (@getimagesize($tmpPath) === false) {
                     continue;

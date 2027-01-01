@@ -12,7 +12,7 @@ namespace ShopRex\Payment;
  * their own real, paid Stripe session to get someone else's order marked
  * paid for free).
  *
- * Stripe Checkout Sessions (test mode by default). Direct port, capture() relocated from checkout_process.php's handleCapture() 'credit_card' branch + fetchStripeSession().
+ * Stripe Checkout Sessions (test mode by default).
  */
 final class CreditCardGateway implements PaymentGateway, CapturableGateway, RefundableGateway
 {

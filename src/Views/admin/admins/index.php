@@ -3,8 +3,8 @@
  * Admin -> Admin Accounts: one combined list+edit-form page for managing
  * other admin logins. Only reachable by the 'super_admin' role (the
  * 'admins' capability in Core\Auth\AdminAuth::CAPABILITIES belongs to
- * super_admin only - see claude_architecture.md's "two roles" section) - a manager
- * never sees this nav link at all. Same create-vs-edit-share-one-form
+ * super_admin only - see "Core\Auth\AdminAuth" in claude_architecture.md) - other roles
+ * never see this nav link at all. Same create-vs-edit-share-one-form
  * pattern as Categories/Tax Rates.
  *
  * @var array      $me        The currently logged-in admin's own row - used to stop an admin from deleting their own account (see the delete-button check below) and to label their own row "(you)" in the table.

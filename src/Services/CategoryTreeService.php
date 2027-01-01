@@ -3,12 +3,9 @@
 namespace ShopRex\Services;
 
 /**
- * Operates on plain arrays
- * (row shape: id/parent_id/name/slug/... plus a children[] key once
- * treed) rather than a hydrated Category object, because its main
- * consumer is the theme's home.php,
- * to preserve theme-package fidelity (see Core\Renderer's docblock) -
- * which reads exactly this array shape today and must keep doing so.
+ * The category tree. Operates on plain arrays (row shape:
+ * id/parent_id/name/slug/... plus a children[] key once treed) rather than
+ * Category objects, because the themes' home.php reads exactly this shape.
  */
 final class CategoryTreeService
 {

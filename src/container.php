@@ -5,13 +5,12 @@
  * Container directly, because the one thing that legitimately differs
  * between the storefront and admin front controllers is *which views
  * directory + slot resolution* Renderer uses (storefront is theme-package
- * aware via ThemeManager; admin has a single fixed layout, same as today -
- * there's no "admin/themes/" mechanism to preserve). Everything else
+ * aware via ThemeManager; admin has a single fixed layout). Everything else
  * (Session, Csrf, FlashBag, SettingsRepository, Mailer, ...) is identical
  * either way.
  *
  *   $makeContainer = require __DIR__ . '/src/bootstrap.php';
- *   $container = $makeContainer(isAdmin: false); // or true, from admin/index.php
+ *   $container = $makeContainer(isAdmin: false); // true for the back office (see index.php)
  *
  * In plain terms: this file is the app's "wiring diagram" - it's the one
  * place that says how every shared service (database connection, cart,
@@ -111,9 +110,8 @@ return function (bool $isAdmin = false): Container {
         $c->make(\ShopRex\Services\NumberSequenceService::class)
     ));
 
-    // Shared by login.php/register.php/forgot_password.php (this instance)
-    // and, from Phase 6, a second instance bound to contact_message_attempts
-    // for the contact form.
+    // This instance limits logins, registrations and password resets, the
+    // second one below the contact form.
     $container->singleton(\ShopRex\Services\RateLimiter::class, fn (Container $c) => new \ShopRex\Services\RateLimiter($c->make(\PDO::class), 'login_attempts'));
     // Second RateLimiter instance, same class, bound to a different table -
     // see Services\RateLimiter's docblock.

@@ -5,11 +5,9 @@ namespace ShopRex\Services;
 /**
  * Customer-data export/erasure (GDPR "right to access"/"right to
  * erasure") plus the inactivity-cleanup sweep that automatically erases
- * long-dormant accounts. Independent, from-scratch reimplementation of
- * what were originally two separate procedural files - not a thin
- * wrapper around anything else.
+ * long-dormant accounts.
  *
- * Deletion note (preserved from the original docblock): order rows are
+ * Deletion note: order rows are
  * NOT deleted - shipping_name/address/notes on them are scrubbed, but
  * totals/line items stay so accounting/tax records remain intact (a
  * common reading of GDPR Art. 17(3)(b)). The customers row itself, and
@@ -158,8 +156,8 @@ final class GdprService
     }
 
     /**
-     * Automated inactivity cleanup - see includes/GdprCleanup.php's
-     * original docblock for the full warn-then-delete rationale. Run from
+     * Automated inactivity cleanup: customers are warned first and deleted
+     * three months later, unless they sign in again. Run from
      * bin/shoprex cron:gdpr or on demand from Admin -> Settings.
      */
     public function runInactivityCleanup(): array

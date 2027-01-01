@@ -13,12 +13,9 @@ use ShopRex\Payment\TestGateway;
 // this same ShopRex\Services namespace, so no `use` import is needed.
 
 /**
- *
- * Every security-relevant comment from the original is preserved verbatim
- * at its exact call site below, not paraphrased - this is the highest-risk
- * phase of the whole rewrite (see docs/SECURITY_AUDIT.md findings #2/#3
- * and the architecture plan's risk list), so nothing here is "improved"
- * during the port, only relocated.
+ * Turns a cart into an order and books online payments. The most
+ * security-sensitive class of the shop: read docs/SECURITY_AUDIT.md,
+ * findings #2 and #3, before changing it.
  */
 final class CheckoutService
 {
@@ -427,10 +424,9 @@ final class CheckoutService
     }
 
     /**
-     * Ported from checkout_process.php:288-330 (handleCapture) - the
-     * per-gateway token/session-id binding check itself now lives inside
-     * each CapturableGateway::capture() implementation (relocated, not
-     * rewritten - see Payment\PayPalGateway/CreditCardGateway).
+     * The customer comes back from PayPal/Stripe. That the payment belongs to
+     * this order is checked by each CapturableGateway::capture()
+     * (Payment\PayPalGateway, Payment\CreditCardGateway).
      */
     public function handleCapture(string $gatewayName, string $orderNumber, ?string $submittedToken, ?string $submittedSessionId): Order
     {

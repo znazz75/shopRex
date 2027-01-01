@@ -19,11 +19,9 @@ use ShopRex\Services\TranslationOverlay;
 use ShopRex\Support\PageMeta;
 
 /**
- * Single product page  Unlike the listing
- * page (CatalogController), this page's body is NOT a theme-package slot
- * in the original app (only header/footer/home.php are), so it's
- * rewritten as a real view (src/Views/storefront/product/show.php)
- * instead of going through Renderer::slot().
+ * Single product page. Unlike the listing page (CatalogController), its body
+ * is not a theme-package slot (only header/footer/home.php are) but a normal
+ * view, src/Views/storefront/product/show.php.
  */
 final class ProductController extends Controller
 {

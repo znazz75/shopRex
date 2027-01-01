@@ -3,8 +3,8 @@
 namespace ShopRex\Services;
 
 /**
- * Thrown by CheckoutService for the same "flash an error, redirect back"
- * conditions checkout_process.php used to handle inline. $redirectPath is
+ * Thrown by CheckoutService when the order can't be placed: show the message
+ * and send the customer back. $redirectPath is
  * where the controller should send the customer back to.
  */
 final class CheckoutException extends \RuntimeException

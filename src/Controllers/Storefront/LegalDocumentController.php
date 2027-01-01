@@ -12,9 +12,7 @@ use ShopRex\Services\SettingsRepository;
 
 /**
  * Customer-facing download for a legal document (Admin -> Legal Documents
- * manages the upload-or-generate source; that admin UI lands in Phase 7/8
- * alongside the rest of the admin panel build-out - see the architecture
- * plan). Resolves current language -> default language -> any, same
+ * manages the upload-or-generate source). Resolves current language -> default language -> any, same
  * fallback chain as Models\Page::findForSlugAndLanguage().
  */
 final class LegalDocumentController extends Controller

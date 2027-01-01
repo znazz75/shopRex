@@ -3,9 +3,8 @@
 namespace ShopRex\Services;
 
 /**
- * Depends on DiscountCalculator for
- * getGrossPrice()'s "net = effective (discounted) price" step, matching
- * the original getGrossPrice() -> getEffectivePrice() call chain.
+ * VAT rates and gross prices. Depends on DiscountCalculator, because tax is
+ * calculated on the discounted price.
  */
 final class TaxCalculator
 {
@@ -52,8 +51,7 @@ final class TaxCalculator
     public function grossPrice(array $product): float
     {
         // Tax is calculated on top of the already-discounted price, not the
-        // original list price - matches the original getGrossPrice() ->
-        // getEffectivePrice() call chain (see class docblock).
+        // original list price.
         $net = $this->discounts->effectivePrice($product);
         $rate = $this->percentFor($product);
         return $rate > 0 ? round($net * (1 + $rate / 100), 2) : $net;

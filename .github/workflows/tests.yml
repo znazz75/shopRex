@@ -1,0 +1,66 @@
+# Runs both tests for every pull request and every push to main.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: PHP ${{ matrix.php }}, ${{ matrix.database }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest and the newest supported PHP, each with both databases
+        php: ['8.1', '8.5']
+        database: ['mysql:8.4', 'mariadb:10.11']
+    services:
+      database:
+        image: ${{ matrix.database }}
+        env:
+          # Only for this throwaway database
+          MYSQL_ROOT_PASSWORD: test
+          MARIADB_ROOT_PASSWORD: test
+        ports: ['3306:3306']
+    env:
+      SHOPREX_TEST_DB_USER: root
+      SHOPREX_TEST_DB_PASS: test
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the update test needs the tag v4.00
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_mysql, curl, gd, iconv, mbstring
+          coverage: none
+
+      - name: Install Mailpit
+        run: |
+          curl -fsSL -o /tmp/mailpit.tar.gz https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-linux-amd64.tar.gz
+          sudo tar -xzf /tmp/mailpit.tar.gz -C /usr/local/bin mailpit
+
+      - name: Check the syntax of every PHP file
+        run: git ls-files -z '*.php' bin/shoprex | xargs -0 -n 1 -P 4 php -l > /dev/null
+
+      - name: Wait for the database
+        run: |
+          for i in $(seq 60); do
+            php -r 'new PDO("mysql:host=127.0.0.1", "root", "test");' 2> /dev/null && exit 0
+            sleep 2
+          done
+          exit 1
+
+      - name: Command line
+        run: php tests/cli.php
+
+      - name: Website and emails
+        if: always()
+        run: php tests/web.php

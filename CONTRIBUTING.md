@@ -22,7 +22,7 @@ docs corrections, and translations don't need this step.
 - **No new required dependencies.** The project intentionally runs with zero
   Composer/npm packages. Optional integrations (PHPMailer, dompdf, etc.) are
   fine as documented opt-ins, not defaults.
-- **Match the existing style**: procedural/light-OOP PHP, prepared
+- **Match the existing style**: small classes without a framework, prepared
   statements for all queries, `__()` for any user-facing string (see
   [Languages](README.md#languages) - `en.php`, `de.php`, and `fr.php` all
   need the new keys), CSRF protection on every state-changing form
@@ -44,11 +44,13 @@ SHOPREX_TEST_DB_USER=root SHOPREX_TEST_DB_PASS=secret php tests/cli.php
 SHOPREX_TEST_DB_USER=root SHOPREX_TEST_DB_PASS=secret php tests/web.php
 ```
 
-This copies the project to a temporary folder, installs it into a new
-database (`shoprex_test_<random>`), runs every command and removes both
+`tests/cli.php` copies the project to a temporary folder, installs it into a
+new database (`shoprex_test_<random>`), runs every command and removes both
 again. Your own shop is not touched and no email is sent. The database user
 must be allowed to create databases. The test also fails when a command is
-not covered or the language files have different keys.
+not covered, the language files have different keys, the version numbers
+differ or a database update doesn't lead to the same tables as a new
+installation.
 
 `tests/web.php` does the same over HTTP, the way visitors use the shop. It
 starts [Mailpit](https://mailpit.axllent.org) and a stand-in for PayPal and
@@ -62,23 +64,22 @@ same keys as `en.php`, no code changes required. These are always welcome.
 
 ## Versioning
 
-shopRex uses a simple, non-semver decimal scheme rather than semantic
-versioning: **every release bumps the version by exactly `0.01`** (`1.00`
-→ `1.01` → `1.02` → … → `1.10` → `1.11` → …). The current version lives in
-[VERSION](VERSION) (a single plain-text line) and is mirrored in the
-`SHOPREX_VERSION` constant in `config/config.php` (shown in the admin
-sidebar footer). When a change lands on `main`:
+shopRex counts in steps of `0.01` instead of using semantic versioning:
+**every release raises the version by `0.01`** (`3.18` → `3.19`), a
+whole-number jump (2.00, 3.00, 4.00) marks a new architecture. Single changes
+and pull requests don't raise it: they are collected under the next version in
+the [changelog](CHANGELOG.md) until that version is published.
 
-1. Bump [VERSION](VERSION) and `SHOPREX_VERSION` by `0.01`.
-2. Add an entry to [CHANGELOG.md](CHANGELOG.md) under a new heading for
-   that version, dated the day of the change.
-3. Tag the commit `vX.XX` (matching the new VERSION) and push the tag -
-   pushing a tag is what puts a downloadable source archive on the repo's
-   [Releases](../../releases) page; consider also filling in a GitHub
-   Release with notes for anything more than a trivial bump.
+The number is in four places, and `tests/cli.php` fails if they differ:
+[VERSION](VERSION), `SHOPREX_VERSION` in `config/config.php`, the newest
+heading of the changelog, and the badge at the top of both READMEs.
 
-**Exceptions:** 2.00, 3.00 and 4.00 were whole-number jumps for a new
-architecture.
+To publish a release:
+
+1. Set the version in those places and date the changelog entry.
+2. Both tests pass.
+3. Tag the commit `vX.XX` and push the tag, then create a
+   [release](../../releases) from it with the notes.
 
 **Databases:** from 4.00 on, a release that changes the tables ships
 `sql/upgrade-X.XX.sql`, applied under Admin → Database update, and is otherwise
@@ -87,17 +88,13 @@ their folder structure is supported.
 
 ## Reporting security issues
 
-Please don't open a public issue for a security vulnerability. Email the
-maintainer instead (see the repo's GitHub profile) with details and, if
-possible, a reproduction. This project has not had a full professional
-security audit - see [Security](README.md#security) - so reports are
-genuinely appreciated.
+Please don't open a public issue for a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Pull requests
 
 - Keep PRs focused - one feature/fix per PR.
 - Describe what changed and why in the PR description; link the issue if
   there is one.
-- Make sure `php -l` passes on every changed file and the relevant flow
-  still works end-to-end in a browser, and that both tests pass
-  (there's no CI yet).
+- Make sure `php -l` passes on every changed file, both tests pass and the
+  relevant flow still works end-to-end in a browser. GitHub runs the tests on
+  every pull request, with the oldest and the newest supported PHP version.

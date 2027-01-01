@@ -68,8 +68,8 @@ final class SettingsAdminController extends AdminCrudController
     }
 
     /**
-     * Admin -> Settings -> Company / Legal (Phase 6's
-     * vat_id/company_registration_number/company_legal_name). Kept as a
+     * Admin -> Settings -> Company / Legal
+     * (vat_id/company_registration_number/company_legal_name). Kept as a
      * separate array from fieldMeta() because these three settings don't
      * have seeded rows in sql/schema.sql, so they're saved with
      * SettingsRepository::upsert() rather than ::update() (see save()

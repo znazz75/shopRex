@@ -3,8 +3,7 @@
 namespace ShopRex\Support;
 
 /**
- * Presentation-
- * only (echoes Bootstrap pagination markup directly, same as the original)
+ * Presentation-only (echoes Bootstrap pagination markup directly),
  * so it lives under Support rather than Services.
  *
  * In plain terms: this class draws the "« 1 2 3 ... 10 »" page-number

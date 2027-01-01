@@ -5,8 +5,8 @@
  * description. Rendered by Controllers\Storefront\ProductController::show()
  * at /product/{slug}. Just the body; Core\Renderer::render() wraps it with
  * the theme's header.php/footer.php. Unlike the home/category/search
- * listing page, this page's body is NOT a swappable theme-package slot in
- * the original app - only header/footer/home.php are - so it's a plain
+ * listing page, this page's body is NOT a swappable theme-package slot
+ * (only header/footer/home.php are), so it's a plain
  * view rather than going through Renderer::slot().
  *
  * A product outside its configured available_from/available_until window

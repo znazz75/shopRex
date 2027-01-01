@@ -202,12 +202,9 @@ CREATE TABLE product_option_values (
 ) ENGINE=InnoDB;
 
 -- Per-language override for an option group's name (e.g. "Size" -> "Größe").
--- product_options/product_option_values are fully deleted and recreated on
--- every product save (admin/product_edit.php) - these translation rows are
--- always re-inserted alongside the fresh option/value rows in that same
--- request (the admin form resubmits every language's fields every save,
--- not just the active tab), so they survive a save even when the admin
--- only touched price/stock and never looked at the translations tab.
+-- Rewritten on every product save (Services\ProductOptionsWriter): the form
+-- submits the fields of every language each time, not just the active tab, so
+-- translations survive a save that only changed the price.
 CREATE TABLE product_option_translations (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     product_option_id INT UNSIGNED NOT NULL,
@@ -337,7 +334,7 @@ CREATE TABLE admin_users (
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
--- Brute-force throttle for login.php / admin/login.php / forgot_password.php.
+-- Brute-force throttle for logins, registrations and password resets.
 -- One row per failed attempt; see isRateLimited()/recordFailedLoginAttempt()/
 -- clearLoginAttempts() in src/Services/. Rows aren't pruned
 -- automatically - they age out of every check's time window on their own,
@@ -391,9 +388,7 @@ CREATE TABLE shipping_weight_tiers (
     INDEX idx_shipping_weight_tiers_method (shipping_method_id)
 ) ENGINE=InnoDB;
 
--- Default method equivalent to the old flat_shipping_cost/free_shipping_threshold
--- settings (see README/admin/settings.php history) - one tier covering any
--- realistic parcel weight, so a fresh install behaves the same out of the box.
+-- Shipping method of a new shop: one tier covering any realistic weight.
 INSERT INTO shipping_methods (id, name, is_active, sort_order, free_shipping_min_order_value) VALUES
     (1, 'Standard Shipping', 1, 1, 50.00);
 INSERT INTO shipping_weight_tiers (shipping_method_id, up_to_weight_kg, price, sort_order) VALUES
@@ -416,7 +411,7 @@ CREATE TABLE orders (
     payment_status ENUM('pending','paid','failed','refunded') NOT NULL DEFAULT 'pending',
     -- Placed by an is_test_account customer: no real gateway call was made,
     -- stock was not decremented, and this order is excluded from every
-    -- financial report (see admin/finance.php, admin/index.php).
+    -- financial report (Admin -> Finance and the dashboard).
     is_test_order TINYINT(1) NOT NULL DEFAULT 0,
     language VARCHAR(5) NOT NULL DEFAULT 'en',
     subtotal DECIMAL(10,2) NOT NULL DEFAULT 0.00,
@@ -650,8 +645,8 @@ CREATE TABLE email_log (
 -- password_reset, account_deletion_warning) are the per-email body text.
 -- Each exists once per language; Mailer::renderTemplate() falls back to
 -- English if the visitor's language has no override for a given key.
--- Body text supports {{token}} placeholders, documented per-template in
--- admin/email_templates.php.
+-- Body text supports {{token}} placeholders, documented per template
+-- under Admin -> Email Templates.
 -- ------------------------------------------------------------
 CREATE TABLE email_templates (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -666,7 +661,7 @@ CREATE TABLE email_templates (
 -- ------------------------------------------------------------
 -- Generated PDF invoices (one per order, created at checkout - see
 -- src/Services/InvoiceGenerator.php). Accessible to the owning customer
--- (account.php) and any admin (admin/order_view.php) via invoice_download.php.
+-- and to admins through /order/{orderNumber}/invoice.
 -- ------------------------------------------------------------
 CREATE TABLE invoices (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -723,7 +718,7 @@ INSERT INTO settings (setting_key, setting_value) VALUES
 -- since the footer and legal requirements depend on those slugs existing.
 -- ------------------------------------------------------------
 -- Each slug can have one row per language (e.g. 'legal-notice'/'en' and
--- 'legal-notice'/'de') - page.php looks up by slug+visitor language, falling
+-- 'legal-notice'/'de') - Models\Page looks up by slug+visitor language, falling
 -- back to the site default language, then to any row for that slug, so a
 -- missing translation degrades gracefully instead of 404ing.
 CREATE TABLE pages (
@@ -801,8 +796,8 @@ INSERT INTO pages (slug, language, title, content, is_system) VALUES
 -- ------------------------------------------------------------
 -- Default email templates (Admin -> Email Templates). '_header'/'_footer'
 -- wrap every email; the rest are per-email body text. {{tokens}} are
--- replaced by Mailer::renderTemplate() - see admin/email_templates.php for
--- the documented token list per template.
+-- replaced by Mailer::renderTemplate() - the same page lists
+-- the tokens of each template.
 -- ------------------------------------------------------------
 INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
     ('_header', 'en', NULL, '<div style="background:#1f2937;color:#fff;padding:20px 24px;"><h1 style="margin:0;font-size:20px;">{{shop_name}}</h1></div><div style="padding:24px;">'),
@@ -1251,7 +1246,7 @@ CREATE TABLE rma_tickets (
 -- Defect photo evidence - up to 5 per ticket (enforced in
 -- Controllers\Storefront\RmaController), validated the same
 -- extension-whitelist-plus-real-content-check way as
--- admin/product_images.php (see docs/SECURITY_AUDIT.md finding #6).
+-- product images (see docs/SECURITY_AUDIT.md finding #6).
 CREATE TABLE rma_ticket_attachments (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     rma_ticket_id INT UNSIGNED NOT NULL,

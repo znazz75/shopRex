@@ -6,9 +6,8 @@ use ShopRex\Services\SettingsRepository;
 
 /**
  * Theme *package* resolution (a structurally different storefront layout,
- * not just colors). The color-accent theme is a separate, much
- * smaller concern (see getActiveTheme()'s static lookup array in
- * src/view-helpers.php) - not worth its own class.
+ * not just colors). The colour schemes are a separate, much smaller concern,
+ * see Support\ColorThemes.
  *
  * A theme package's *manifest* (theme.json, discovered by glob) and its
  * *static asset* (style.css, linked directly from HTML) have to stay

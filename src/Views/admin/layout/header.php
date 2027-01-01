@@ -124,7 +124,7 @@ $availableLangs = getEnabledLanguages();
       </div>
     <?php endif; ?>
     <div class="admin-user">
-      <?php /* adminRoleLabel() turns the raw role value ('super_admin'/'manager') into its human-readable display label. */ ?>
+      <?php /* adminRoleLabel() turns the raw role value ('super_admin', 'manager', 'support') into its human-readable display label. */ ?>
       <div><?= e($admin['username'] ?? '') ?> <span style="opacity:.7;">(<?= e(adminRoleLabel($admin['role'] ?? '')) ?>)</span></div>
       <a href="<?= rtrim(SITE_URL, '/') ?>/admin/account"><?= e(__('admin.account')) ?></a> &middot;
       <a href="<?= rtrim(SITE_URL, '/') ?>/admin/logout"><?= e(__('nav.logout')) ?></a>

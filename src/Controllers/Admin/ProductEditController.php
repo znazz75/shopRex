@@ -22,23 +22,9 @@ use ShopRex\Support\Slugger;
  * option group/value's translation), option groups with a free-typed
  * comma-separated value list (e.g. "Size" -> "S, M, L"), and a full
  * variant matrix tracking stock per exact option combination (e.g.
- * "M||Red" has its own stock count, separate from "M||Blue"). Every save
- * deletes and fully rebuilds a product's options/values/variants rather
- * than diffing them - see claude_architecture.md's Architecture section ("Because
- * product_options/product_option_values are fully deleted and recreated
- * on every product save...") for why that's the deliberate design here,
- * not an oversight: it's simpler and safer than trying to diff an
- * arbitrary add/remove/rename of option rows against existing ids, at the
- * cost of every option/value getting a brand new database id on every
- * save (which is exactly why the "combo signature" matching described
- * below exists, instead of matching by id).
- *
- * the largest and
- * most complex file in the app (delete-and-recreate options/variants
- * every save, combo-signature stock carry-forward, positional translation
- * matching). See the architecture plan's risk list: ported method-for-
- * method against the original's exact line ranges rather than rewritten
- * from memory.
+ * "M||Red" has its own stock count, separate from "M||Blue"). Options,
+ * values and variants are saved by Services\ProductOptionsWriter, which
+ * keeps the ids of unchanged ones, because carts refer to them.
  */
 final class ProductEditController extends AdminCrudController
 {

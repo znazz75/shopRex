@@ -25,8 +25,7 @@ Open a terminal in this folder, start `claude` and send this:
 > need from me. Don't change any code yet.
 
 Afterwards just describe what you want, one thing at a time, for example:
-"Customers should be able to enter a voucher code at the checkout. Show me
-your plan first."
+"Customers should be able to buy gift cards. Show me your plan first."
 
 **What only you can decide or provide:** a database user for development,
 PayPal/Stripe *sandbox* keys if you touch online payments, your own GitHub
@@ -53,7 +52,7 @@ build step: edit a file, reload the page.
 | Which security holes existed? | [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md), [docs/AUDIT-3.13.de.md](docs/AUDIT-3.13.de.md) (German) |
 | Style, versions, releases | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
-Condition at 3.14: both automatic tests pass (PHP 8.5, MySQL 8.4, Linux).
+Condition at 4.00: both automatic tests pass (PHP 8.5, MySQL 8.4, Linux).
 Storefront and back office were checked in Edge, Chrome, Brave, Opera,
 Vivaldi, Firefox and WebKit at desktop and phone size.
 
@@ -120,9 +119,9 @@ shop. They are independent and can run at the same time.
 3. `php -l` on every PHP file you touched, then both tests.
 4. **Look at it in a browser**, on desktop and at about 375 px width. The
    tests do not see layout or JavaScript.
-5. Bump the version in `VERSION` and `config/config.php`, add a
-   `CHANGELOG.md` entry, and update README.md *and* README.de.md if behavior
-   changed.
+5. Add a `CHANGELOG.md` entry under the version that isn't published yet, and
+   update README.md *and* README.de.md if behavior changed. The version number
+   is only raised for a release, see [CONTRIBUTING.md](CONTRIBUTING.md#versioning).
 
 `bin/shoprex` is the fastest way to inspect and prepare things: `help` lists
 all commands, `--json` prints data, `route:list` shows every page and
@@ -138,6 +137,7 @@ treat access to it like access to the database.
 | a new form field | form, controller, `sql/schema.sql`, **and** the matching command (see traps) |
 | a text | `lang/en.php`, `de.php` and `fr.php`, always all three |
 | a language | a new `lang/xx.php` with the same keys |
+| another colour scheme | one line in `src/Support/ColorThemes.php` |
 | another look | a theme, see [README, Frontend theme](README.md#frontend-theme) |
 | a payment method | a class in `src/Payment/`, registered in `PaymentGatewayFactory` |
 | prices, cart | `src/Models/Cart.php`; discounts also exist in SQL, see traps |
@@ -150,8 +150,9 @@ Change `sql/schema.sql` for new shops **and** add `sql/upgrade-X.XX.sql` with
 the same change for existing ones; raise `db_version` in `schema.sql` to that
 number. `Services\Migrator` runs the files (Admin → Database update,
 `db:update`). They must be repeatable: one change per `ALTER TABLE`,
-`INSERT IGNORE` for rows. Try the upgrade on a copy of an older database, not
-only on a fresh installation.
+`INSERT IGNORE` for rows. `tests/cli.php` takes the schema of the published
+4.00 from git, applies all upgrades and fails if the result differs from a new
+installation. Without git or the tag `v4.00` it skips that check and says so.
 
 ## Traps
 
@@ -219,9 +220,8 @@ orders, logins or uploads.
 
 ## Ideas that are open
 
-Known gaps, no promises and no particular order: automatic tests on GitHub
-(CI), category names in several languages,
-invoice corrections as separate credit notes (today an invoice is
+Known gaps, no promises and no particular order: category names in several
+languages, invoice corrections as separate credit notes (today an invoice is
 regenerated under the same number), and scripts other than Western European in
 PDFs.
 

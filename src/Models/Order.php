@@ -99,7 +99,7 @@ class Order extends Model
     // Internal notes an admin can add - never shown to the customer.
     public ?string $adminNotes = null;
     // Stamped the first time an admin transitions this order to
-    // 'shipped' (Phase 8); used by WithdrawalRequest::calculateDeadline().
+    // 'shipped'; used by WithdrawalRequest::calculateDeadline().
     public ?string $shippedAt = null;
     public ?string $trackingCarrier = null;
     public ?string $trackingNumber = null;
@@ -168,8 +168,8 @@ class Order extends Model
     }
 
     /**
-     * Idempotent: books nothing if the order is already paid;
-     * verbatim (see docs/SECURITY_AUDIT.md finding #3): a gateway return
+     * Idempotent: books nothing if the order is already paid
+     * (see docs/SECURITY_AUDIT.md finding #3): a gateway return
      * URL can legitimately be hit more than once (browser back/forward, a
      * retried request), so without this guard every extra hit would
      * insert another "sale" row into the transactions ledger for the same

@@ -45,7 +45,7 @@ use ShopRex\Controllers\Admin\WithdrawalAdminController;
 use ShopRex\Core\Router;
 use ShopRex\Core\Container;
 
-// Same "returns a closure, called by admin/index.php with its own
+// Same "returns a closure, called by index.php with its own
 // $router/$container" pattern as src/routes/web.php - see that file's
 // comment on the signature for why $container is accepted even though it's
 // unused by any route registered below.
@@ -88,8 +88,8 @@ return function (Router $router, Container $container): void {
     $router->get('/admin/menus', [MenuAdminController::class, 'index'])->capability('menus');
     $router->post('/admin/menus', [MenuAdminController::class, 'save'])->capability('menus');
     // Not capability-gated at the route level - see MenuAdminController::reorder()'s
-    // docblock (it does its own inline check, matching the original AJAX
-    // endpoint's JSON-403 behavior instead of the router's redirect-based denial).
+    // docblock (it does its own inline check, answering AJAX
+    // with a JSON 403 instead of the router's redirect-based denial).
     $router->post('/admin/menus/reorder', [MenuAdminController::class, 'reorder']);
 
     $router->get('/admin/pages', [PageAdminController::class, 'index'])->capability('pages');
@@ -153,8 +153,8 @@ return function (Router $router, Container $container): void {
     $router->get('/admin/products/{id}/images', [ProductImageController::class, 'index'])->capability('products');
     $router->post('/admin/products/{id}/images', [ProductImageController::class, 'action'])->capability('products');
     // Not capability-gated at the route level - ProductImageController::reorder()
-    // does its own inline check, matching the original AJAX endpoint's
-    // JSON-403 behavior (same pattern as MenuAdminController::reorder()).
+    // does its own inline check and answers with a JSON 403, like
+    // MenuAdminController::reorder().
     $router->post('/admin/products/{id}/images/reorder', [ProductImageController::class, 'reorder']);
 
     $router->get('/admin/images/{id}/crop', [ImageCropController::class, 'edit'])->capability('products');
@@ -174,7 +174,7 @@ return function (Router $router, Container $container): void {
     $router->get('/admin/email-templates', [EmailTemplateAdminController::class, 'index'])->capability('settings');
     $router->post('/admin/email-templates', [EmailTemplateAdminController::class, 'save'])->capability('settings');
 
-    // Admin side of the legal/compliance domain (Phase 6).
+    // Admin side of the legal/compliance domain.
     $router->get('/admin/contact-messages', [ContactAdminController::class, 'index'])->capability('contact_messages');
     $router->get('/admin/contact-messages/{id}', [ContactAdminController::class, 'show'])->capability('contact_messages');
     $router->post('/admin/contact-messages/{id}', [ContactAdminController::class, 'save'])->capability('contact_messages');

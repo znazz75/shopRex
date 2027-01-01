@@ -4,9 +4,7 @@ All notable changes to shopRex are recorded here, newest first.
 
 Versioning follows this project's own convention (see
 [CONTRIBUTING.md](CONTRIBUTING.md#versioning), not semver): each release
-bumps the version by exactly `0.01` (`1.00` → `1.01` → `1.02` → … → `1.10`
-→ `1.11` → …), tracked in the [VERSION](VERSION) file and mirrored in the
-`SHOPREX_VERSION` constant in `config/config.php`.
+raises the version by `0.01`, a whole number marks a new architecture.
 
 ## [4.00] - 2027-01-01
 
@@ -73,7 +71,27 @@ All of it also works on the command line.
 
 - `admin/cron/*.php`; use `bin/shoprex cron:gdpr` and `cron:reminders`.
 - Special cases for records, carts and paths of earlier versions, unused
-  tables, and access rules for Apache 2.2.
+  tables, functions and texts, and access rules for Apache 2.2.
+
+### Fixed
+
+- **Battery notice and warranty are shown:** both could be entered for every
+  product, but customers never saw them. The product page now names the
+  statutory and the manufacturer's warranty with its notes, and that a product
+  contains a battery, with a link to the page about returning it. The battery
+  notice also appears in the cart and at the checkout.
+
+### For developers
+
+- Both tests run on GitHub for every pull request, with the oldest and the
+  newest supported PHP version and with MySQL and MariaDB.
+- A test compares an updated database with a new one, another one the version
+  numbers in all places.
+- [SECURITY.md](SECURITY.md) says how to report a vulnerability in private.
+- The version number is raised per release, no longer per change; all documents
+  now say the same.
+- Placing an order, creating an invoice and saving a product are split into
+  smaller steps. Color schemes are in one place, `src/Support/ColorThemes.php`.
 
 ## [3.18] - 2027-01-01
 

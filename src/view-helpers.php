@@ -139,10 +139,8 @@ function currentCustomer(): ?array
 }
 
 /**
- * Color-accent theme - a much smaller, storefront-only concern than
- * ThemeManager's *layout package* resolution, not worth its own
- * service class; the lookup table lives as a static local array right
- * below, co-located with this, its only remaining caller.
+ * The chosen colour scheme (Support\ColorThemes) - not to be confused with
+ * ThemeManager's *layout packages*.
  */
 function getActiveTheme(): array
 {

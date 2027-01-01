@@ -175,7 +175,7 @@ final class ProductImageController extends AdminCrudController
         return $this->render('products/images', compact('product', 'productId', 'images', 'errors', 'pageTitle'));
     }
 
-    /** AJAX endpoint - JSON 403 on failure, matching the original's inline-check pattern (see MenuAdminController::reorder()). */
+    /** AJAX endpoint - JSON 403 on failure, like MenuAdminController::reorder(). */
     public function reorder(Request $request): Response
     {
         // This route isn't declared with ->capability() in the route table (it's

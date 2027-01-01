@@ -4,9 +4,7 @@ namespace ShopRex\Core;
 
 /**
  * Wraps $_GET/$_POST/$_SERVER/$_COOKIE/$_FILES for one request, plus the
- * route parameters the Router extracted from the URL path. Replaces the
- * ad hoc `$_POST['field'] ?? default` + manual trim()/(int) casts that
- * used to be repeated inline on every page.
+ * route parameters the Router extracted from the URL path.
  *
  * In plain terms: this object represents "everything about the HTTP request
  * currently being handled" - what URL was visited, what method (GET/POST),

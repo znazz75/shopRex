@@ -7,10 +7,7 @@ namespace ShopRex\Core;
  * in config/config.php (hardened cookie params - HttpOnly/SameSite=Lax/
  * Secure - are session-wide and only need setting once, before the session
  * opens) - this class never starts or configures the session, only reads
- * and writes keys within it. Replaces the ad hoc $_SESSION[...] access
- * that used to be scattered across ~10 files (cart, csrf_token, flash,
- * language, per_page, customer_id, admin_id, last_product_url,
- * last_order_id - see the exploration notes in the architecture plan).
+ * and writes keys within it.
  *
  * In plain terms: this class exists so the rest of the app doesn't reach
  * into the global $_SESSION array directly - every place that needs to

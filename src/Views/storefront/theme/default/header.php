@@ -6,7 +6,7 @@
  * test-mode banner, and any queued flash messages - then leaves <main>
  * open for the page body that follows (footer.php closes it).
  *
- * This file is deliberately NOT rewritten/ported to a class-based view -
+ * This file is deliberately a plain template -
  * it's required directly by every one of Core\Renderer::render()/slot()/
  * renderSlot() so that every storefront page (and the homepage's slot-only
  * render) shares byte-for-byte identical chrome. Every variable it uses

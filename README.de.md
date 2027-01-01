@@ -2,7 +2,7 @@
 
 [English](README.md) | **Deutsch**
 
-[![Version](https://img.shields.io/badge/version-2.00-blue.svg)](https://github.com/znazz75/shopRex/releases)
+[![Version](https://img.shields.io/badge/version-4.00-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
@@ -330,7 +330,7 @@ auszuführen; das später hinzuzufügen wäre eine eigene, sicherheitsgeprüfte
 
 Färbt Buttons, Links, Badges und die Navigationsleiste innerhalb des
 jeweils aktiven Layouts ein. Drei sind ab Werk dabei
-(`getActiveTheme()` in `src/view-helpers.php`): **Default** (hell),
+(`src/Support/ColorThemes.php`): **Default** (hell),
 **Midnight** (dunkel, mit Bootstrap 5.3s nativem
 `data-bs-theme="dark"`-Farbmodus) und **Ocean** (hell, Türkis-Akzent).
 Bootstrap liegt fertig bei statt aus Sass gebaut zu werden, daher sind die
@@ -338,8 +338,8 @@ Komponentenfarben in feste Werte kompiliert statt als Laufzeit-CSS-Variablen
 verfügbar — jedes Theme setzt eine benutzerdefinierte Eigenschaft
 `--shop-accent`, die `assets/css/style.css` nutzt, um genau die
 Bootstrap-Klassen einzufärben, die dieses Projekt tatsächlich verwendet
-(Buttons, Links, Badges, Formular-Checkboxen usw.). Zum Hinzufügen: einen
-Eintrag zum Lookup-Array dieser Funktion mit `bs_theme` (`light`/`dark`),
+(Buttons, Links, Badges, Formular-Checkboxen usw.). Zum Hinzufügen: eine
+Zeile in dieser Datei mit `bs_theme` (`light`/`dark`),
 einer `accent`-Hexfarbe und einer `navbar_bg`-Hexfarbe hinzufügen — keine
 CSS-Änderungen nötig, außer Sie möchten etwas über die bereits in
 `style.css` gelisteten Elemente hinaus einfärben.

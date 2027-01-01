@@ -30,11 +30,11 @@ There is no build step or package manager.
 - **Lint a file after editing it**: `php -l path/to/file.php` — do this on
   every PHP file you touch.
 - **Test**: `SHOPREX_TEST_DB_USER=... SHOPREX_TEST_DB_PASS=... php tests/cli.php`
-  (about 20 seconds). Installs a temporary copy with its own database, runs
+  (about 30 seconds). Installs a temporary copy with its own database, runs
   every CLI command against the real controllers and renders the pages. It
   fails if a command isn't covered or the language files differ, so extend it
   with every change.
-- **Test over HTTP**: `php tests/web.php` with the same variables (about 20
+- **Test over HTTP**: `php tests/web.php` with the same variables (about 30
   seconds, needs `mailpit` in the PATH): sessions, permissions, cart,
   checkout, mocked PayPal/Stripe and every email. Shared setup is in
   `tests/shop.php`; run both next to each other.
@@ -49,17 +49,12 @@ There is no build step or package manager.
   browser end-to-end (storefront and/or `/admin`) — the test above does not
   cover layout, JavaScript or the real PayPal/Stripe calls.
 
-## Versioning (do this on every change)
+## Versioning
 
-This project uses a non-semver decimal scheme: **every change bumps the
-version by exactly `0.01`** (`1.00` → `1.01` → `1.02` → …). On any change:
-1. Bump the version string in both `VERSION` (repo root) and the
-   `SHOPREX_VERSION` constant in `config/config.php`.
-2. Add a dated entry to `CHANGELOG.md`.
-3. Tag the commit `vX.XX` and push the tag (`git tag -a vX.XX -m "..." && git push origin vX.XX`) — this is what puts a downloadable source archive on GitHub Releases. Consider also `gh release create vX.XX` with notes for anything beyond a trivial bump.
-
-Full detail in `CONTRIBUTING.md`'s "Versioning" section, including the
-sanctioned one-time exception for v2.00 (the OOP rewrite below).
+Every change gets an entry in `CHANGELOG.md` under the version that isn't
+published yet. The version number is raised by `0.01` per **release**, not per
+change; where it is kept and how a release is made: `CONTRIBUTING.md`,
+"Versioning".
 
 ## Architecture
 
@@ -110,8 +105,7 @@ SettingsRepository, I18n, PdfDocumentGenerator, PerPageResolver, ...),
 interface, `CapturableGateway` interface, PayPal/CreditCard/BankTransfer/
 Invoice/Test implementations, `PaymentGatewayFactory`), `Controllers/
 Storefront/` + `Controllers/Admin/`, `Views/storefront/` + `Views/admin/`
-(one `.php` per page, `extract()`-into-scope templates — same authoring
-style as before, via the global helpers in `view-helpers.php`),
+(one `.php` per page, `extract()`-into-scope templates, via the global helpers in `view-helpers.php`),
 `Support/` (presentation-only static renderers: `Pagination`,
 `StorefrontMenuRenderer`, `MenuAdminTreeRenderer`, `Slugger`), `routes/`
 (`web.php`, `admin.php`). A hand-rolled PSR-4-ish autoloader
@@ -158,9 +152,7 @@ Settings' theme-package picker still needs the *storefront's*
 second, always-storefront-flavored instance as `'ThemeManager.storefront'`
 (don't resolve `ThemeManager::class` for that picker on an admin
 controller — it's the fixed-layout, no-packages instance there). This is
-independent of the `THEMES` color-accent array (a plain array baked into
-`view-helpers.php`'s `getActiveTheme()` and
-`SettingsAdminController::colorThemes()` — just recolors CSS variables
+independent of the color schemes in `Support\ColorThemes` (just recolors CSS variables
 within whichever layout is active). Same auto-discovery pattern is used
 for languages (`lang/*.php`, see below).
 
@@ -274,7 +266,7 @@ construction*). Not every setting has a seeded row in
 check `Controllers\Admin\SettingsAdminController` for which pattern an
 existing setting uses before copying it.
 
-**Sequential numbering** (Admin → Numbering, v3.05): `Services\NumberSequenceService::next($type)`
+**Sequential numbering** (Admin → Numbering): `Services\NumberSequenceService::next($type)`
 allocates admin-configurable, formatted numbers for `customer`,
 `invoice`, `rma_ticket`, and `withdrawal_request` — one row per type in
 the `number_sequences` table (prefix/suffix/optional PHP `date()`-format
@@ -299,7 +291,7 @@ invoice numbers are no longer purely deterministic from the order id: it
 checks for an already-issued number for that `order_id` first and only
 calls `next('invoice')` when there isn't one yet.
 
-**Admin order create/edit/cancel** (v3.06): `Services\OrderEditingService`
+**Admin order create/edit/cancel**: `Services\OrderEditingService`
 lets a manager or Super Admin manually create an order, edit an existing
 order's line items, or cancel one — `orders` capability now includes
 `manager` (was Super Admin only); cancelling is gated by a separate
@@ -330,7 +322,7 @@ right one; `NULL` on pre-existing orders, which degrades to the plain
 product stock pool). Order numbers are untouched by any of this — see the
 Sequential numbering paragraph above for why they stay out of scope.
 
-**Invoice resend / annual report / VAT ID** (v3.07): `Services\Mailer::sendInvoiceEmail()`
+**Invoice resend / annual report / VAT ID**: `Services\Mailer::sendInvoiceEmail()`
 re-sends an order's already-generated invoice PDF (new `invoice_resend`
 email template) — deliberately avoids `renderOrderItemsTable()`/any other
 `__()`-based helper, since `__()` reads `Services\I18n::current()` (the
@@ -345,12 +337,11 @@ unlike an invoice, it's never saved to disk/a DB row, just regenerated
 fresh per request, and unlike invoice/email text it's fine to use `__()`
 directly since it's always generated live inside an admin's own request.
 `InvoiceGenerator` finally prints the Company/Legal settings
-(`company_legal_name`/`vat_id`/`company_registration_number` — configurable
-since v2.00 but never displayed anywhere until now) under the shop name,
+(`company_legal_name`/`vat_id`/`company_registration_number`) under the shop name,
 skipping the block entirely when all three are blank rather than printing
 empty lines.
 
-**New legal/compliance domain** (v2.00): `Models\CustomerRequest`
+**Legal/compliance domain**: `Models\CustomerRequest`
 (abstract) is the shared base for `WithdrawalRequest` (order-level, fixed
 window from `Models\WithdrawalRequest::calculateDeadline()`, hygiene
 items excluded per-item via `withdrawal_request_items`) and `RmaTicket`
@@ -418,9 +409,7 @@ place — see README.md's "Security" section for specifics.
 `docs/SECURITY_AUDIT.md` has the full audit and what it fixed; treat that
 file as required reading before touching cart pricing, payment capture,
 order confirmation access control, or file uploads, since those are
-exactly the areas that have already had real bugs found and fixed once —
-and every one of those fixes was carried forward verbatim (with citation
-comments) during the v2.00 rewrite, not just "generally" reproduced.
+exactly the areas that have already had real bugs found and fixed once.
 
 CMS page content (`Controllers\Storefront\PageController`) is rendered as
 **trusted, unescaped HTML** by design (same model as WordPress page

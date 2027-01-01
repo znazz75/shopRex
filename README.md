@@ -2,7 +2,7 @@
 
 **English** | [Deutsch](README.de.md)
 
-[![Version](https://img.shields.io/badge/version-2.00-blue.svg)](https://github.com/znazz75/shopRex/releases)
+[![Version](https://img.shields.io/badge/version-4.00-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
@@ -307,15 +307,14 @@ security-reviewed change.
 ### Color accent
 
 Recolors buttons, links, badges, and the navbar within whichever Layout is
-active. Three ship out of the box (`getActiveTheme()` in
-`src/view-helpers.php`): **Default** (light), **Midnight** (dark, using
+active. Three ship out of the box (`src/Support/ColorThemes.php`): **Default** (light), **Midnight** (dark, using
 Bootstrap 5.3's native `data-bs-theme="dark"` color mode), and **Ocean**
 (light, teal accent). Bootstrap is included ready-made rather than built
 from Sass, so component colors are compiled into fixed values instead of
 runtime CSS variables — each theme sets a `--shop-accent` custom property
 that `assets/css/style.css` uses to recolor the specific Bootstrap classes
 this project actually renders (buttons, links, badges, form checks, etc.).
-To add one: add an entry to that function's lookup array with a
+To add one: add a line to that file with a
 `bs_theme` (`light`/`dark`), an `accent` hex color, and a `navbar_bg` hex
 color — no CSS changes needed unless you want to recolor something beyond
 what's already listed in `style.css`.

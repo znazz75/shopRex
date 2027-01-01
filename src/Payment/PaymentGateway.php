@@ -19,7 +19,7 @@ namespace ShopRex\Payment;
  * the point it calls this (freshly fetched via Order::findByNumber()/
  * items()) and because PayPalGateway/CreditCardGateway only ever read a
  * handful of scalar fields out of them - no benefit to a heavier object
- * here, matching the original function-based signature 1:1.
+ * here.
  */
 interface PaymentGateway
 {

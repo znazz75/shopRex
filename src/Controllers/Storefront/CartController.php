@@ -13,9 +13,8 @@ use ShopRex\Core\Response;
 use ShopRex\Models\Cart;
 
 /**
- * Every mutation goes through Models\Cart's API only -
- * no $_SESSION['cart'] access here at all, closing the two encapsulation
- * breaks the original cart_action.php had (see Models\Cart's docblock).
+ * Every mutation goes through Models\Cart's API only - no $_SESSION['cart']
+ * access here at all (see Models\Cart's docblock).
  */
 final class CartController extends Controller
 {

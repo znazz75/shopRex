@@ -474,8 +474,7 @@ final class OrderEditingService
 
     /**
      * Takes the goods of a cancelled order out of stock again when its
-     * status is set back. Nothing happens if cancelling never returned them
-     * (orders cancelled before version 3.13 by changing only the status).
+     * status is set back. Nothing happens if they were never returned.
      *
      * @throws \RuntimeException if something is sold out by now
      */

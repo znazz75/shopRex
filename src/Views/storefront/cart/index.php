@@ -10,8 +10,7 @@
  *
  * Both forms on this page (quantity update, remove) post to
  * Controllers\Storefront\CartController::handleAction() - a single POST
- * endpoint dispatched by an 'action' hidden field (add|update|remove),
- * matching the original single-endpoint cart_action.php shape. All actual
+ * endpoint dispatched by an 'action' hidden field (add|update|remove). All actual
  * cart mutation happens through Models\Cart's API server-side; this view
  * never touches $_SESSION directly.
  *

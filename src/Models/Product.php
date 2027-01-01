@@ -7,12 +7,10 @@ use ShopRex\Services\DiscountCalculator;
 use ShopRex\Services\TaxCalculator;
 
 /**
- * A real, typed product object - used by the newly-written product page
- * (Controllers\Storefront\ProductController) and, later, cart/checkout/
- * admin. Listing pages (index.php's home.php slot, search.php) instead
- * keep working on plain arrays through DiscountCalculator/TaxCalculator/
- * the view-helpers shim, because their templates are deliberately NOT
- * rewritten (theme-package fidelity) - see those services' docblocks.
+ * A typed product object, used by the product page
+ * (Controllers\Storefront\ProductController). Listing pages (home, category,
+ * search), the cart and the back office work on plain arrays through
+ * DiscountCalculator/TaxCalculator and the view helpers.
  * toArray() bridges the two: it produces the exact same associative-array
  * shape those services already expect, so a Product's price/tax/discount
  * can be computed with the identical, single implementation either way.
@@ -71,7 +69,7 @@ class Product extends Model
     // 'active' | other statuses (e.g. draft/archived) - only 'active'
     // products are ever shown/purchasable on the storefront.
     public string $status = 'active';
-    // Warranty/battery/hygiene disclosure fields, see Phase 6.
+    // Warranty/battery/hygiene disclosure fields.
     // Legally-required minimum warranty length in months (see RmaTicket::isEligible()).
     public int $statutoryWarrantyMonths = 24;
     // Optional longer warranty the seller/manufacturer voluntarily offers on
@@ -175,7 +173,7 @@ class Product extends Model
         return $tax->grossPrice($this->toArray());
     }
 
-    /** Same associative-array shape the pre-OOP code (and its still-untouched templates) expect - lets this typed Product object be handed to DiscountCalculator/TaxCalculator (which only know how to work with plain arrays) without those services needing a second, object-aware code path. */
+    /** Same associative-array shape the services and templates expect - lets this typed Product object be handed to DiscountCalculator/TaxCalculator (which only know how to work with plain arrays) without those services needing a second, object-aware code path. */
     public function toArray(): array
     {
         return $this->toRow();

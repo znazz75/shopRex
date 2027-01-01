@@ -3,14 +3,9 @@
 namespace ShopRex\Services;
 
 /**
- * Because this class is a
- * single shared instance (registered once in the Container) instead of a
- * function-local static, set() invalidates its own cache immediately, so
+ * The `settings` table. One shared instance (registered in the Container):
+ * writing invalidates its own cache immediately, so
  * a write is visible to the very next get() in the same request.
- *
- * Flagged in the architecture plan's risk list as needing its own
- * regression pass in admin/settings.php's port (Phase 8) - some existing
- * save-handler code may have been written assuming the old staleness.
  */
 final class SettingsRepository
 {

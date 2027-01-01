@@ -5,8 +5,9 @@
 ## Checklist
 
 - [ ] `php -l` passes on every changed file
-- [ ] `php tests/cli.php` passes (see [CONTRIBUTING.md](../CONTRIBUTING.md#tests))
+- [ ] `php tests/cli.php` and `php tests/web.php` pass (see [CONTRIBUTING.md](../CONTRIBUTING.md#tests))
 - [ ] Tested the relevant flow end-to-end in a browser
-- [ ] README updated if this changes documented behavior
-- [ ] New user-facing strings added to both `lang/en.php` and `lang/de.php` (or all languages you're touching)
+- [ ] README.md and README.de.md updated if this changes documented behavior
+- [ ] New user-facing strings added to `lang/en.php`, `lang/de.php` and `lang/fr.php`
+- [ ] Change described in CHANGELOG.md under the version that isn't published yet
 - [ ] No new required Composer/npm dependency (see [CONTRIBUTING.md](../CONTRIBUTING.md))

@@ -4,8 +4,8 @@ namespace ShopRex\Core;
 
 /**
  * The only place headers get sent / body gets echoed at the top level.
- * Controllers return a Response instead of echoing directly; index.php /
- * admin/index.php just call ->send() once, at the very end.
+ * Controllers return a Response instead of echoing directly; Core\App calls
+ * ->send() once, at the very end.
  *
  * In plain terms: this is an envelope for "what to send back to the
  * browser" - a body (HTML/JSON/nothing), an HTTP status code (200 OK, 404
@@ -102,7 +102,7 @@ final class Response
         return $this->status;
     }
 
-    /** Actually writes the response to the browser: sets the HTTP status line, emits every header, then echoes the body. Must only be called once, at the very end of the request (see index.php / admin/index.php). */
+    /** Actually writes the response to the browser: sets the HTTP status line, emits every header, then echoes the body. Must only be called once, at the very end of the request (see Core\App). */
     public function send(): void
     {
         http_response_code($this->status);

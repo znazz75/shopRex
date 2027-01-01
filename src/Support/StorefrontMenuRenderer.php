@@ -5,10 +5,8 @@ namespace ShopRex\Support;
 /**
  * Recursive HTML renderer for the storefront's main nav (Bootstrap dropdowns)
  * and footer link list, used by the default and sidebar theme packages'
- * header.php/footer.php. Replaces the renderMainMenu()/renderMenuDropdownItems()/
- * renderFooterMenu() bare functions that used to be defined inline inside
- * the theme's header.php/footer.php - same static-render-class convention as
- * Support\MenuAdminTreeRenderer on the admin side.
+ * header.php/footer.php. Same static-render-class convention
+ * as Support\MenuAdminTreeRenderer on the admin side.
  *
  * In plain terms: this class draws the actual <nav>/<footer> menu HTML that
  * visitors see on the storefront, built from whatever an admin configured
