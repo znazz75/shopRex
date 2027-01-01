@@ -265,7 +265,7 @@ CREATE TABLE product_variant_values (
 -- language is the customer's preferred language at signup (their session
 -- language then) - used to pick which language emails/invoices are sent in.
 -- password_reset_*/last_login_at back the forgot-password flow and the
--- GDPR inactivity automation (see admin/cron/gdpr_cleanup.php).
+-- GDPR inactivity automation (see bin/shoprex cron:gdpr).
 CREATE TABLE customers (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     -- Format: Admin -> Numbering (Services\NumberSequenceService).
@@ -410,7 +410,7 @@ CREATE TABLE orders (
     status ENUM('pending','processing','paid','shipped','completed','cancelled','refunded') NOT NULL DEFAULT 'pending',
     -- 'invoice' (Admin -> Settings -> Payment) is only ever offered to a
     -- customer whose account has customers.can_pay_on_invoice = 1 - see
-    -- checkout.php/checkout_process.php, which re-check that server-side
+    -- Services\CheckoutService, which re-check that server-side
     -- rather than trusting the submitted payment_method.
     payment_method ENUM('paypal','credit_card','bank_transfer','invoice') NOT NULL,
     payment_status ENUM('pending','paid','failed','refunded') NOT NULL DEFAULT 'pending',
@@ -452,7 +452,7 @@ CREATE TABLE orders (
     admin_notes VARCHAR(500) NULL,
     -- Stamped the first time an admin transitions this order to
     -- 'shipped' (Admin -> Orders). Models\WithdrawalRequest::calculateDeadline()
-    -- uses this (falling back to created_at if never shipped) as a proxy
+    -- uses this (no deadline before the goods were sent) as a proxy
     -- for delivery date, since the app doesn't track real carrier
     -- delivery confirmation.
     shipped_at DATETIME NULL,
@@ -511,7 +511,7 @@ CREATE TABLE payments (
     order_id INT UNSIGNED NOT NULL,
     -- 'invoice' (Admin -> Settings -> Payment) is only ever offered to a
     -- customer whose account has customers.can_pay_on_invoice = 1 - see
-    -- checkout.php/checkout_process.php, which re-check that server-side
+    -- Services\CheckoutService, which re-check that server-side
     -- rather than trusting the submitted payment_method.
     payment_method ENUM('paypal','credit_card','bank_transfer','invoice') NOT NULL,
     transaction_id VARCHAR(190) NULL,
@@ -710,7 +710,7 @@ INSERT INTO settings (setting_key, setting_value) VALUES
     -- button on an order regardless of this setting).
     ('payment_reminder_days', '7'),
     ('payment_reminder_auto_send', '0'),
-    -- Which payment methods checkout.php offers at all (Admin -> Settings
+    -- Which payment methods the checkout offers at all (Admin -> Settings
     -- -> Payment). 'invoice' has no on/off switch here - it's controlled
     -- entirely per-customer instead (customers.can_pay_on_invoice).
     ('payment_method_paypal_enabled', '1'),

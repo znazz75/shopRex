@@ -46,7 +46,6 @@ final class CheckoutController extends Controller
      * selected (or default) shipping method, tax breakdown, and which
      * payment methods are actually available to this customer. Redirects
      * back to the cart if it's empty, since there's nothing to check out.
-     * Ported from checkout.php.
      */
     public function index(Request $request): Response
     {
@@ -135,8 +134,6 @@ final class CheckoutController extends Controller
      * creation. All of the "is this actually valid/affordable" logic lives
      * in that service, not here - this method's job is purely translating
      * the HTTP request into that call and the result into a redirect.
-     * POST /checkout_process.php - place the order. Ported from
-     * checkout_process.php:16-223.
      */
     public function process(Request $request): Response
     {
@@ -199,8 +196,7 @@ final class CheckoutController extends Controller
      * amount?" before marking anything paid. See
      * Payment\PayPalGateway::capture() / Payment\CreditCardGateway::capture()
      * for exactly how that binding works and what attack it prevents.
-     * GET /checkout/capture - gateway return URL. Ported from
-     * checkout_process.php:8-11 + handleCapture().
+     * GET /checkout/capture - gateway return URL.
      */
     public function capture(Request $request): Response
     {

@@ -46,12 +46,15 @@ unten.
 - Sitzungsbasierter Warenkorb (hinzufügen/ändern/entfernen, Live-Bestandsprüfung) mit einem **„Weiter einkaufen"-Button**, der zum zuletzt angesehenen Produkt zurückführt
 - Kasse mit **PayPal**, **Kreditkarte** (Stripe Checkout) oder **Vorkasse per Überweisung**
 - Eine **PDF-Rechnung** wird an der Kasse erzeugt, in der Sprache des Kunden, mit MwSt.-Aufschlüsselung, als E-Mail-Anhang versendet und im Kundenkonto gespeichert — siehe [Rechnungen](#rechnungen)
+- **Gutscheincodes**, ein **Merkzettel**, **Bewertungen** von Kunden, die den Artikel erhalten haben (sichtbar nach Freigabe), und **„Nochmal bestellen“** — siehe [Gutscheine und Bewertungen](#gutscheine-und-bewertungen)
+- **Lieferzeit** und **Grundpreis** (je kg, Liter, Meter ...) bei Artikel, Warenkorb und Kasse; die **Sendungsnummer** führt zum Versender
+- **Für Suchmaschinen vorbereitet** — Beschreibungen, eindeutige Adressen, Verweise zwischen den Sprachen, strukturierte Daten, `sitemap.xml`; verkleinerte Artikelbilder mit `srcset`
 - Bestellbestätigungsseite + editierbare HTML-E-Mails für Registrierung, Passwort-Reset und jedes Bestellereignis — siehe [E-Mail-Vorlagen](#e-mail-vorlagen)
-- Kundenkonten (Registrierung/Login/Bestellhistorie) mit **Selbstbedienungs-Datenexport und Kontolöschung** — siehe [Datenschutz (DSGVO)](#datenschutz-dsgvo)
+- Kundenkonten (Registrierung/Login/Bestellhistorie, eigene Daten, Passwort, E-Mail-Adresse, mehrere Anschriften) mit **Selbstbedienungs-Datenexport und Kontolöschung** — siehe [Datenschutz (DSGVO)](#datenschutz-dsgvo)
 - **Editierbare CMS-Seiten** — Impressum, Datenschutzerklärung, Über uns, Copyright kommen als editierbare Startinhalte mit, plus eigene Seiten lassen sich ergänzen (`/page/{slug}`)
 - **Editierbares Hauptmenü und Footer-Untermenü**, beide verschachtelbar, beide im Backend verwaltbar ([Menüs](#menüs))
 - **Kontaktformular** (ratenbegrenzt, Honeypot-Feld) mit Admin-Posteingang
-- **Funktionierendes Widerrufsrecht** — ein Kunde kann eine berechtigte Bestellung öffnen und einen Widerruf mit Selbstbedienung einreichen (welche Artikel, optionaler Grund), der im Backend geprüft/genehmigt wird; Hygieneartikel werden automatisch ausgeschlossen
+- **Funktionierendes Widerrufsrecht** — ein Kunde kann eine berechtigte Bestellung öffnen, oder ohne Konto Bestellnummer und E-Mail-Adresse angeben, und einen Widerruf mit Selbstbedienung einreichen (welche Artikel, optionaler Grund), der im Backend geprüft/genehmigt wird; Hygieneartikel werden automatisch ausgeschlossen
 - **RMA-/Mängel-Tickets** — ein Problem mit einem bestimmten Bestellartikel unter gesetzlicher oder Herstellergarantie melden, mit Fotoanhängen; die Berechtigung wird aus der konfigurierten Garantiedauer des Produkts berechnet und serverseitig durchgesetzt
 - **Rechtsdokumente** pro Typ/Sprache herunterladbar (`/legal/{type}`) — Widerrufsbelehrung, Garantiebedingungen usw. — jeweils entweder als PDF hochgeladen oder im Backend aus eingegebenem Text generiert
 
@@ -60,9 +63,10 @@ unten.
 
 **Backend** (`/admin`)
 - **Installationsgeführte Einrichtung** — kein manueller SQL-Import nötig, siehe unten
-- **Mehrere Admin-Konten mit Rollen** — Super Admin (voller Zugriff) und Manager (nur Produkte/Kategorien/Lager/Inhalt); siehe [Admin-Rollen](#admin-rollen)
+- **Mehrere Admin-Konten mit Rollen** — Super Admin (voller Zugriff), Manager (Artikel, Bestellungen, Inhalte) und Kundendienst (Anfragen und Bewertungen), auf Wunsch mit **Zwei-Faktor-Anmeldung**; siehe [Admin-Rollen](#admin-rollen)
 - **Testbenutzerkonten** für Testläufe — Bestellungen unter einem Testkonto nutzen eine simulierte Zahlung, rühren nie den echten Lagerbestand an und sind aus jedem Finanzbericht ausgeschlossen; siehe [Testbenutzer](#testbenutzer)
 - Produktverwaltung (Anlegen/Bearbeiten/Löschen, Optionen/Varianten, **Rabatt + Verfügbarkeitsplanung je Artikel**, **Netto-/Brutto-Preiseingabe mit Live-Umrechnung**, gesetzliche/Herstellergarantiedauer je Produkt + Batterie-/Hygiene-Kennzeichnung) plus ein eigener **Bildmanager**: mehrere Bilder je Produkt hochladen, jedes beschriften, per Drag & Drop neu anordnen, das Hauptbild festlegen, und **mit Cropper.js zuschneiden** (Zuschneidebereich und Ausgabebreite/-höhe festlegen; ein zugeschnittenes Derivat wird serverseitig mit GD erzeugt)
+- **CSV-Export** von Artikeln, Bestellungen und Buchungen sowie **Artikelimport** mit Vorschau — siehe [CSV-Dateien](#csv-dateien)
 - Kategorieverwaltung (unbegrenzte Verschachtelung, eingerückte Auswahl der übergeordneten Kategorie, Zyklus-Vermeidung)
 - Lagerverwaltung (Bestandsmengen, manuelle Anpassungen, Bewegungsprotokoll mit klarer Kennzeichnung von Testbestellungen, Niedrigbestandswarnungen)
 - **Steuersätze** — mehrere MwSt.-Sätze mit einem als Standard markiert; MwSt. komplett ein-/ausschaltbar — siehe [MwSt.](#mwst)
@@ -72,10 +76,10 @@ unten.
 - **Einstellungen** — Shop-Daten, Bankdaten für Überweisungen, Standardanzahl Artikel pro Seite, Standardsprache, MwSt.-Umschalter, Datenaufbewahrungsdauer und Frontend-Theme-Umschalter
 - Finanzverwaltung (Umsatz-Dashboard, Umsatz nach Monat/Zahlungsart, Transaktionsjournal, ein **druckbarer Jahresbericht** aller bezahlten Bestellungen eines gewählten Jahres — nur echte Bestellungen) — nur Super Admin
 - Kundenverwaltung (Liste, Bestellhistorie, sperren/entsperren, Testbenutzer anlegen, **DSGVO-Datenexport/-löschung**) — nur Super Admin
-- **Bestellverwaltung** — Status- und Zahlungsstatus-Updates, Kundenbenachrichtigungen, Rechnungsdownload/**erneuter E-Mail-Versand**, Testbestellungs-Badges/Filter, **eine Bestellung manuell anlegen** (bestehender Kunde oder Gast, mit serverseitig neu berechnetem Preis/Steuer/Versand/Bestand) und **die Artikel einer bestehenden Bestellung bearbeiten** (auch bei einer bereits bezahlten/in Rechnung gestellten Bestellung — Buchhaltungsjournal und Rechnung bleiben dabei konsistent, und jede Änderung wird protokolliert) — alles für Manager und Super Admin verfügbar. Das **Stornieren einer Bestellung** (niemals ein echtes Löschen — Bestand wird zurückgebucht, eine erfasste Zahlung storniert, die Bestellzeile bleibt aus buchhalterischen Gründen erhalten) ist die einzige Bestellaktion, die ausschließlich dem Super Admin vorbehalten ist.
-- **Kontaktnachrichten** — Posteingang für das Kontaktformular im Shop, mit Statusverfolgung — nur Super Admin
-- **Widerrufe** — Widerrufe mit Selbstbedienung prüfen/genehmigen/ablehnen, optional mit Kundenbenachrichtigung per E-Mail — nur Super Admin
-- **RMA-Tickets** — Mängelmeldungen prüfen, Lösungshinweise erfassen, optional mit Kundenbenachrichtigung per E-Mail — nur Super Admin
+- **Bestellverwaltung** — Status- und Zahlungsstatus-Updates, Kundenbenachrichtigungen, Rechnungsdownload/**erneuter E-Mail-Versand**, Testbestellungs-Badges/Filter, **eine Bestellung manuell anlegen** (bestehender Kunde oder Gast, mit serverseitig neu berechnetem Preis/Steuer/Versand/Bestand) und **die Artikel einer bestehenden Bestellung bearbeiten** (auch bei einer bereits bezahlten/in Rechnung gestellten Bestellung — Buchhaltungsjournal und Rechnung bleiben dabei konsistent, und jede Änderung wird protokolliert) — alles für Manager und Super Admin verfügbar. Für mehrere Bestellungen auf einmal: Status setzen, **Lieferscheine** oder eine **Packliste** drucken. Das **Stornieren einer Bestellung** (niemals ein echtes Löschen — der Bestand wird zurückgebucht, die Bestellzeile bleibt aus buchhalterischen Gründen erhalten) und das **Erstatten** über PayPal/Stripe sind dem Super Admin vorbehalten.
+- **Kontaktnachrichten** — Posteingang für das Kontaktformular im Shop, mit Statusverfolgung — Super Admin und Kundendienst
+- **Widerrufe** — Widerrufe mit Selbstbedienung prüfen/genehmigen/ablehnen, optional mit Kundenbenachrichtigung per E-Mail — Super Admin und Kundendienst
+- **RMA-Tickets** — Mängelmeldungen prüfen, Lösungshinweise erfassen, optional mit Kundenbenachrichtigung per E-Mail — Super Admin und Kundendienst
 - **Rechtsdokumente** — die oben verlinkten Dokumente pro Typ/Sprache verwalten, PDF hochladen oder aus eingegebenem Text generieren — nur Super Admin
 
 ## Voraussetzungen
@@ -256,13 +260,20 @@ Definiert in `Core\Auth\AdminAuth`:
 | Rolle | Zugriff |
 |---|---|
 | **Super Admin** | Alles: Produkte, Kategorien, Lager, Seiten, Menüs, Bestellungen (einschließlich Stornieren), Finanzen, Kunden, Einstellungen, Versand, und Verwaltung anderer Admin-Konten |
-| **Manager** | Produkte, Kategorien, Lager, Seiten und Menüs, plus **Bestellungen** (ansehen, Status ändern, manuell anlegen und Artikel einer Bestellung bearbeiten — aber nicht stornieren) — weiterhin kein Zugriff auf Finanzen, Kunden, Einstellungen, Versand oder Admin-Konten |
+| **Manager** | Produkte, Gutscheine, Bewertungen, Kategorien, Lager, Seiten und Menüs, plus **Bestellungen** (ansehen, Status ändern, manuell anlegen und Artikel einer Bestellung bearbeiten — aber nicht stornieren oder erstatten) — kein Zugriff auf Finanzen, Kunden, Einstellungen, Versand oder Admin-Konten |
+| **Kundendienst** | Sieht Bestellungen, ohne sie zu ändern, und bearbeitet Widerrufe, Garantiefälle, Kontaktnachrichten und Bewertungen |
 
 Admin-Konten verwalten unter **Admin → Admin-Konten** (nur Super Admin,
 Admin → Admin-Konten): zusätzliche Konten anlegen, Rolle
 zuweisen, deaktivieren/reaktivieren, Passwörter zurücksetzen oder löschen.
 Das System behält immer mindestens einen aktiven Super Admin - der letzte
 kann nicht gelöscht, herabgestuft oder deaktiviert werden.
+
+Die **Zwei-Faktor-Anmeldung** und das eigene Passwort stellt jeder selbst über
+den eigenen Namen unten im Menü ein. Zum Anmelden gehört dann auch ein Code aus
+einer Authenticator-App oder einer von zehn Ersatzcodes. Ist beides verloren,
+schaltet ein Super Admin sie in den Admin-Konten aus, oder auf dem Server
+`bin/shoprex admin:update <name> --reset-two-factor`.
 
 Um eine neue Rolle hinzuzufügen: eine Bezeichnung zu `AdminAuth::ROLES`
 hinzufügen und in `AdminAuth::CAPABILITIES` in derselben Datei auflisten,
@@ -505,6 +516,31 @@ Verfügbarkeitszeitraum**) kann unabhängig voneinander haben:
   bestimmten Datum live schalten oder ablaufen lassen, ohne dessen
   `status` anzufassen.
 
+## Gutscheine und Bewertungen
+
+**Admin → Gutscheine**: Prozent, ein Betrag inkl. Steuer oder versandkostenfrei,
+auf Wunsch mit Zeitraum, Mindestwert, Gesamtzahl der Einlösungen und nur einmal
+pro Kunde. Der Rabatt wird anteilig auf die Positionen verteilt und die Steuer
+jeder Position aus dem Rest berechnet. So stimmen Rechnung und Buchungen auch
+bei mehreren Steuersätzen. Stornierte Bestellungen geben die Einlösung zurück.
+
+**Admin → Bewertungen**: Kunden können einen Artikel bewerten, sobald eine
+Bestellung davon versandt wurde, und die Bewertung später ändern. Nichts
+erscheint vor der Freigabe, und die Artikelseite erklärt, wie geprüft wird.
+Bewertungen lassen sich in den Einstellungen ausschalten.
+
+## CSV-Dateien
+
+Artikel, Bestellungen (eine Zeile pro Position) und Buchungen (**Finanzen**)
+lassen sich als CSV speichern. Auf Deutsch und Französisch haben die Dateien
+Strichpunkte und Dezimalkommas, auf Englisch Kommas und Punkte;
+Tabellenprogramme öffnen beides direkt.
+
+**Admin → Produkte → CSV-Import** liest dieses Format wieder ein. Artikel
+werden an der `sku` erkannt. Fehlende Spalten bleiben unverändert, Zeilen mit
+Fehlern werden ausgelassen. Die Vorschau zeigt jede Änderung, bevor etwas
+geschrieben wird. Der Bestand von Artikeln mit Varianten gehört nicht dazu.
+
 ## MwSt.
 
 **Admin → Einstellungen → MwSt.** schaltet die Steuer für den gesamten
@@ -562,11 +598,17 @@ Die Anbindungspunkte der Zahlungsanbieter liegen in `src/Payment/`
   Bestellung unter **Admin → Bestellungen** als „bezahlt", sobald die
   Überweisung eingeht.
 
-Vor dem Livegang: PayPal-Webhook-/Stripe-Webhook-Verarbeitung für
-asynchrone Bestätigung ergänzen (der aktuelle Ablauf verlässt sich auf die
-Browser-Weiterleitung zurück zu `/checkout/capture`, was für ein
-einfaches Framework ausreicht, aber nicht wasserdicht gegen abgebrochene
-Weiterleitungen ist).
+**Benachrichtigungen (Webhooks):** Tragen Sie die unter **Admin →
+Einstellungen → Zahlung** angezeigten Adressen bei PayPal und Stripe ein. Dann
+gilt eine Zahlung sofort, auch wenn der Kunde den Browser vor der Rückkehr
+schließt. Der Shop glaubt dabei nichts aus der Nachricht, sondern fragt
+daraufhin selbst beim Anbieter nach. Ohne Webhooks erledigt das
+`order:check-payments` nach Zeitplan.
+
+**Erstattungen:** auf der Bestellseite (Super Admin), ganz oder teilweise, oder
+beim Stornieren. Ging die Antwort des Anbieters verloren, gilt die Erstattung
+als offen und sperrt weitere, bis Sie dort nachgesehen und sie abgeschlossen
+haben.
 
 ## E-Mail-Vorlagen
 
@@ -797,8 +839,9 @@ Tests stehen in [docs/LOAD_TEST.md](docs/LOAD_TEST.md) (Englisch).
   Zuschneiden-Button zeigt einen Fehler an, statt ein zugeschnittenes
   Derivat zu erzeugen.
 - „Zuschneiden" erzeugt ein Derivat pro Bild (ersetzt beim erneuten
-  Zuschneiden das vorherige) — es gibt keine responsive
-  `srcset`-/Mehrgrößen-Erzeugung.
+  Zuschneiden das vorherige). Die kleineren Kopien in
+  `uploads/products/thumbs/` entstehen daraus beim ersten Abruf; der Ordner
+  darf jederzeit geleert werden.
 - Die Erkennung von Testbestellungen setzt voraus, dass man **als
   Testkonto angemeldet** ist - es gibt kein „Test-Gastbestellung"-Konzept
   (ein Konto ist das, was Admin → Kunden anlegt, und `is_test_account`

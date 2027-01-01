@@ -42,7 +42,7 @@ final class PaymentReminderService
     }
 
     /**
-     * Cron entry point (admin/cron/payment_reminders.php) - no-ops
+     * Cron entry point (bin/shoprex cron:reminders) - no-ops
      * immediately unless an admin has explicitly opted into automatic
      * sending, so the crontab line never needs editing when that setting
      * is later toggled on/off; the cron can just run daily regardless.

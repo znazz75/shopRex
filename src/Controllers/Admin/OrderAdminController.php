@@ -35,7 +35,7 @@ final class OrderAdminController extends AdminCrudController
     // so those rules live in one place a non-admin caller could reuse too.
     private readonly RefundService $refunds;
     private readonly OrderEditingService $orderEditing;
-    /** Sends a "your order is still unpaid" reminder for one order (see sendPaymentReminderNow() below) - the same service the daily cron job (admin/cron/payment_reminders.php) uses for automatic sends. */
+    /** Sends a "your order is still unpaid" reminder for one order (see sendPaymentReminderNow() below) - the same service the daily cron job (bin/shoprex cron:reminders) uses for automatic sends. */
     private readonly PaymentReminderService $paymentReminders;
 
     public function __construct(Request $request, Container $container)

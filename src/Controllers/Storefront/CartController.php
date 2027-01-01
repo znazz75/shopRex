@@ -29,7 +29,7 @@ final class CartController extends Controller
         $this->pdo = $container->make(\PDO::class);
     }
 
-    /** Shows the cart page: line items, tax, and the cheapest available shipping cost shown as a preview (the shopper picks the actual method at checkout). Ported from cart.php. */
+    /** Shows the cart page: line items, tax, and the cheapest available shipping cost shown as a preview (the shopper picks the actual method at checkout). */
     public function index(Request $request): Response
     {
         if ($gone = $this->cart->removeUnavailable()) {
@@ -71,8 +71,7 @@ final class CartController extends Controller
 
     /**
      * Single POST endpoint for every cart mutation (add/update/remove),
-     * dispatched by the action field - matches cart_action.php's original
-     * shape so every "add to cart"/quantity-update/remove form on the site
+     * dispatched by the action field, so every "add to cart"/quantity-update/remove form on the site
      * can post to the same URL. Falls back to just redirecting to the cart
      * page for a GET request or an unrecognized action, rather than erroring.
      *

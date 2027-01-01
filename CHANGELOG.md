@@ -20,6 +20,44 @@ are supported. From 4.00 on, databases are updated with one click.
   the update under "Database update", or runs `db:update`. Until then the shop
   shows the maintenance page. `db:status` lists what is waiting.
 
+For customers:
+
+- **My details:** change name, phone number, password and email address (the
+  new one has to be confirmed), and keep several addresses to choose from at
+  the checkout.
+- **Withdrawal without an account:** "Withdraw from contract" in the footer
+  asks for order number and email address.
+- **Coupon codes, a wishlist, reviews** by customers who received the product,
+  and **"Order again"**.
+- **Delivery time, base price** (per kg, litre, metre ...) and the **parcel
+  number** with a link to the carrier.
+
+For the back office:
+
+- **Refunds** through PayPal and Stripe, in full or in part, on their own or
+  while cancelling an order.
+- **Payment notifications (webhooks)** from PayPal and Stripe. The address is
+  shown in the settings.
+- **Two-factor sign-in** with an app and backup codes, a page for your own
+  password, and "Forgot password" for the back office.
+- **A third role, Customer service:** sees orders, handles withdrawals,
+  warranty claims, messages and reviews.
+- **For several orders at once:** set the status, print delivery notes or a
+  packing list.
+- **CSV files:** export orders, bookings and products; import products with a
+  preview of every change.
+- **Coupons** (per cent, amount, free shipping; period, minimum value, number
+  of uses) and **approval of reviews**.
+
+For search engines and speed:
+
+- Descriptions, canonical addresses, links between the languages, structured
+  data, `sitemap.xml` and `robots.txt`. Cart, account and search results are
+  kept out of search engines.
+- Lists load small copies of the product images, made when first needed.
+
+All of it also works on the command line.
+
 ### Changed
 
 - **No files from other servers:** Bootstrap, its icons, jQuery, Quill and

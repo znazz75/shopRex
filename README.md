@@ -41,12 +41,15 @@ list below.
 - Session-based shopping cart (add/update/remove, live stock checks) with a **"Continue Shopping" button** that returns to the last product you viewed
 - Checkout with **PayPal**, **credit card** (Stripe Checkout), or **online bank transfer**
 - A **PDF invoice** is generated at checkout, in the customer's language, with a VAT breakdown, emailed as an attachment, and stored in their account — see [Invoices](#invoices)
+- **Coupon codes**, a **wishlist**, **reviews** by customers who received the product (shown after approval), and **"Order again"** — see [Coupons and reviews](#coupons-and-reviews)
+- **Delivery time** and **base price** (per kg, litre, metre ...) on product, cart and checkout; the **parcel number** links to the carrier
+- **Ready for search engines** — descriptions, canonical addresses, language links, structured data, `sitemap.xml`; reduced product images with `srcset`
 - Order confirmation page + editable HTML emails for registration, password reset, and every order event — see [Email templates](#email-templates)
-- Customer accounts (register/login/order history) with **self-service data export and account deletion** — see [Data protection (GDPR)](#data-protection-gdpr)
+- Customer accounts (register/login/order history, own details, password, email address, several addresses) with **self-service data export and account deletion** — see [Data protection (GDPR)](#data-protection-gdpr)
 - **Editable CMS pages** — Legal Notice, Privacy Policy, About Us, Copyright ship as editable seed content, plus you can add your own (`/page/{slug}`)
 - **Editable main menu and footer submenu**, both nestable, both managed from the back office ([Menus](#menus))
 - **Contact form** (rate-limited, honeypot field) with an admin inbox
-- **Functional right of withdrawal (Widerrufsrecht)** — a customer can open an eligible order and submit a self-service withdrawal request (which items, an optional reason), reviewed/approved from the back office; hygiene-flagged items are excluded automatically
+- **Functional right of withdrawal (Widerrufsrecht)** — a customer can open an eligible order, or enter order number and email address without an account, and submit a self-service withdrawal request (which items, an optional reason), reviewed/approved from the back office; hygiene-flagged items are excluded automatically
 - **RMA / defect tickets** — report a problem with a specific order item under statutory or manufacturer warranty, with photo attachments; eligibility is computed from the product's configured warranty length and enforced server-side
 - **Legal documents** downloadable per type/language (`/legal/{type}`) — cancellation policy, warranty terms, etc. — each either uploaded as a PDF or generated on the fly from typed text in the back office
 
@@ -56,9 +59,10 @@ list below.
 **Back office** (`/admin`)
 - **Installer-driven setup** — no manual SQL import required, see below
 - **Maintenance mode in two variants** with editable texts: completely closed, or closed for shopping while customers can still look after their orders; see [Maintenance](#maintenance)
-- **Multiple admin accounts with roles** — Super Admin (full access) and Manager (product/category/inventory/content only); see [Admin roles](#admin-roles)
+- **Multiple admin accounts with roles** — Super Admin (full access), Manager (products, orders, content) and Customer service (requests and reviews), with optional **two-factor sign-in**; see [Admin roles](#admin-roles)
 - **Test user accounts** for trial runs — orders placed under a test account use a simulated payment, never touch real stock counts, and are excluded from every financial report; see [Test users](#test-users)
 - Product management (CRUD, options/variants, **per-item discount + availability scheduling**, **net/gross price entry with live conversion**, per-product statutory/manufacturer warranty length + battery/hygiene flags) plus a dedicated **image manager**: upload multiple images per product, caption each one, drag to reorder, pick the primary image, and **crop with Cropper.js** (set the crop box and output width/height; a cropped derivative is generated server-side with GD)
+- **CSV export** of products, orders and bookings, and **product import** with a preview — see [CSV files](#csv-files)
 - Category management (unlimited nesting, indented parent picker, cycle prevention)
 - Inventory management (stock levels, manual adjustments, movement log clearly flagging test-order entries, low-stock alerts)
 - **Tax Rates** — multiple VAT rates with one marked default; toggle VAT on/off entirely — see [VAT](#vat)
@@ -68,10 +72,10 @@ list below.
 - **Settings** — shop details, bank transfer details, default items-per-page, default language, VAT toggle, data-retention period, and the frontend theme switcher
 - Financial management (revenue dashboard, revenue by month/payment method, transaction ledger, a **printable annual report** of all paid orders in a chosen year — real orders only) — Super Admin only
 - Customer management (list, order history, block/unblock, create test users, **GDPR data export/erasure**) — Super Admin only
-- **Order management** — status + payment status updates, customer notifications, invoice download/**resend by email**, test-order badges/filter, **manually create an order** (existing customer or guest, with server-recalculated price/tax/shipping/stock), and **edit an existing order's line items** (even an already-paid/invoiced one — the ledger and invoice both stay in sync, and an audit trail records every change) — all available to Manager and Super Admin. **Cancelling an order** (never a real delete — it restocks every item, reverses any payment, and keeps the order row for accounting records) is the one order action reserved for Super Admin only.
-- **Contact Messages** — inbox for the storefront contact form, with status tracking — Super Admin only
-- **Withdrawals** — review/approve/reject self-service withdrawal requests, with an optional customer notification email — Super Admin only
-- **RMA Tickets** — review defect reports, record resolution notes, with an optional customer notification email — Super Admin only
+- **Order management** — status + payment status updates, customer notifications, invoice download/**resend by email**, test-order badges/filter, **manually create an order** (existing customer or guest, with server-recalculated price/tax/shipping/stock), and **edit an existing order's line items** (even an already-paid/invoiced one — the ledger and invoice both stay in sync, and an audit trail records every change) — all available to Manager and Super Admin. For several orders at once: set the status, print **delivery notes** or a **packing list**. **Cancelling an order** (never a real delete — it restocks every item and keeps the order row for accounting records) and **refunding** through PayPal/Stripe are reserved for Super Admin.
+- **Contact Messages** — inbox for the storefront contact form, with status tracking — Super Admin and Customer service
+- **Withdrawals** — review/approve/reject self-service withdrawal requests, with an optional customer notification email — Super Admin and Customer service
+- **RMA Tickets** — review defect reports, record resolution notes, with an optional customer notification email — Super Admin and Customer service
 - **Legal Documents** — manage the per-type/per-language documents linked above, upload a PDF or generate one from typed text — Super Admin only
 
 ## Requirements
@@ -238,13 +242,20 @@ Defined in `Core\Auth\AdminAuth`:
 | Role | Access |
 |---|---|
 | **Super Admin** | Everything: products, categories, inventory, pages, menus, orders (including cancelling one), finance, customers, settings, maintenance, shipping, and managing other admin accounts |
-| **Manager** | Products, categories, inventory, pages, and menus, plus **orders** (view, change status, manually create, and edit an order's line items — but not cancel one) — still no access to finance, customers, settings, shipping, or admin accounts |
+| **Manager** | Products, coupons, reviews, categories, inventory, pages, and menus, plus **orders** (view, change status, manually create, and edit an order's line items — but not cancel or refund one) — no access to finance, customers, settings, shipping, or admin accounts |
+| **Customer service** | Sees orders without changing them, and handles withdrawals, warranty claims, contact messages and reviews |
 
 Manage admin accounts under **Admin → Admin Accounts** (Super Admin only,
 Admin → Admin Accounts): create additional accounts, assign a
 role, disable/re-enable, reset passwords, or delete. The system always
 keeps at least one active Super Admin — you can't delete, demote, or
 disable the last one.
+
+Everybody sets up **two-factor sign-in** and changes their own password under
+their name at the bottom of the menu. Signing in then also takes a code from
+an authenticator app, or one of ten backup codes. If somebody loses both, a
+Super Admin switches it off in the admin accounts, or on the server
+`bin/shoprex admin:update <name> --reset-two-factor`.
 
 To add a new role, add a label to `AdminAuth::ROLES` and list which
 sections/capabilities it grants access to in `AdminAuth::CAPABILITIES` in
@@ -463,6 +474,30 @@ fieldsets) can independently have:
   (`isProductCurrentlyAvailable()`). Use this to schedule a product to go
   live or expire on a specific date without touching its `status`.
 
+## Coupons and reviews
+
+**Admin → Coupons**: per cent, an amount including tax, or free shipping,
+optionally with a period, a minimum value, a total number of uses, and once
+per customer. The discount is spread over the lines in proportion and each
+line's tax is worked out from what remains, so invoice and bookings add up
+also with several tax rates. Cancelled orders give the use back.
+
+**Admin → Reviews**: customers can review a product once an order of it has
+been shipped, and change their review later. Nothing appears before somebody
+has approved it, and the product page says how reviews are checked. Reviews
+can be switched off in the settings.
+
+## CSV files
+
+Products, orders (lists, one line per article) and bookings (**Finance**) can
+be saved as CSV. In German and French the files use semicolons and decimal
+commas, in English commas and points; spreadsheets open either directly.
+
+**Admin → Products → CSV import** reads the exported format again. Products
+are recognised by `sku`; columns missing in the file stay as they are, and
+lines with errors are left out. The preview lists every change before anything
+is written. The stock of products with variants isn't part of it.
+
 ## VAT
 
 **Admin → Settings → VAT** toggles tax on/off for the whole shop
@@ -509,10 +544,15 @@ Gateway integration points live in `src/Payment/` (`PayPalGateway.php`/`CreditCa
   Details**), and an admin marks the order "paid" in **Admin → Orders** once
   the transfer arrives.
 
-Before going live: add PayPal webhook / Stripe webhook handling for
-asynchronous confirmation (the current flow relies on the browser redirect
-back to `/checkout/capture`, which is enough for a basic framework but
-not bulletproof against abandoned redirects).
+**Notifications (webhooks):** enter the addresses shown under **Admin →
+Settings → Payment** at PayPal and Stripe. A payment then counts at once, even
+if the customer closes the browser before returning. The shop trusts nothing
+in the message: it only takes it as a reason to ask the provider. Without
+webhooks `order:check-payments` (see below) does the same on a schedule.
+
+**Refunds:** on the order page (Super Admin), in full or in part, or while
+cancelling. If a provider's answer got lost, the refund is marked as open and
+blocks further ones until you have looked it up there and settled it.
 
 ## Email templates
 
@@ -582,7 +622,7 @@ simple invoices, swap in a Composer package like `dompdf/dompdf` instead.
 ## Data protection (GDPR)
 
 - **Export**: any customer can download everything shopRex holds on them
-  (profile, addresses, full order history) as JSON from **My Account →
+  (profile, addresses, full order history, wishlist, reviews) as JSON from **My Account →
   Export My Data** (`/account/export`); an admin can
   do the same for any customer from **Admin → Customers → [customer] →
   Export Data** (Admin → Customers → Export Data).
@@ -591,7 +631,7 @@ simple invoices, swap in a Composer package like `dompdf/dompdf` instead.
   (password re-entry required, `/account/delete`);
   admins can delete any customer's from **Admin → Customers → [customer] →
   Delete Account (GDPR)**. Both call `Services\GdprService::deleteCustomer()`, which
-  hard-deletes the `customers` row (and cascades their addresses) but
+  hard-deletes the `customers` row (with their addresses, wishlist and reviews) but
   **keeps their orders** with `shipping_name`/address/notes scrubbed - a
   reading of GDPR Art. 17(3)(b), which exempts data needed for a legal
   retention obligation (accounting/tax records). Invoice PDFs already
@@ -689,7 +729,7 @@ themes/                 Installable layout packages (see Frontend theme below) -
                        PHP templates themselves live under src/Views/storefront/theme/<key>/)
 tests/cli.php          End-to-end test in a temporary copy with its own database
 tests/web.php          The same over HTTP: sessions, permissions, checkout, payment, all emails (needs Mailpit)
-uploads/products/      Uploaded product images (originals + generated cropped derivatives)
+uploads/products/      Uploaded product images (originals, cropped versions, and smaller copies in thumbs/)
 storage/invoices/      Generated invoice PDFs (never web-accessible, see Security)
 storage/legal_documents/   Uploaded/generated legal document PDFs
 storage/rma/            RMA ticket defect-photo attachments
@@ -722,7 +762,8 @@ the server settings and the limits of the test.
   extension; without it, uploads still work but the Crop button will show
   an error instead of generating a cropped derivative.
 - "Crop" produces one derivative per image (replacing the previous one on
-  re-crop) — there's no responsive `srcset`/multiple-size generation.
+  re-crop). The smaller copies in `uploads/products/thumbs/` are made from it
+  when first needed; the folder can be emptied at any time.
 - Test-order detection requires being **logged in** as the test account -
   there's no such thing as a "test guest checkout" (an account is what
   Admin → Customers creates, and `is_test_account` lives on that row).

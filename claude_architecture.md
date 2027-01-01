@@ -130,9 +130,10 @@ hydrated models (matches the original's own patterns; only where a real
 object's behavior earns its keep — Order, Cart, CustomerRequest — is one
 used).
 
-**`Core\Auth\AdminAuth`**: two roles, `super_admin` (everything) and
-`manager` (products/categories/inventory/pages/menus, and orders except
-cancelling them).
+**`Core\Auth\AdminAuth`**: three roles, `super_admin` (everything),
+`manager` (products/coupons/reviews/categories/inventory/pages/menus, and orders
+except cancelling and refunding) and `support` (sees orders; withdrawals, warranty
+claims, messages, reviews).
 `AdminAuth::CAPABILITIES` maps a capability string to which roles have
 it; a route's `->capability('x')` is the gate the `Router` checks before
 dispatch (redirects to `/admin/login` or "no access" otherwise) —
@@ -367,6 +368,29 @@ content-sniffed, same posture as product image uploads — see
 `docs/SECURITY_AUDIT.md` finding #6) or one generated from typed text via
 `Services\PdfDocumentGenerator` (a thin wrapper around the existing
 `SimplePdf` writer — no new dependency), downloadable at `/legal/{type}`.
+
+## Money: refunds, notifications, coupons
+
+- `Services\RefundService` is the only place that sends money back. It writes a
+  row in `refunds` **before** asking the provider; an unclear answer leaves it
+  `pending`, which blocks further refunds until somebody settles it.
+- `WebhookController` never believes a notification. Its content only says which
+  payment to look at; `CheckoutService::paymentReported()` then asks the provider.
+- `Services\Coupons::apply()` spreads a discount over the lines. Always true:
+  `total = subtotal - discount_total + shipping_cost + tax_total`, and
+  `order_items.tax_amount` is the tax **after** the discount. The order keeps the
+  coupon's type and value, so editing it works even after the coupon is gone.
+- `Services\TwoFactor`: between password and code nobody is signed in; the session
+  only remembers who is halfway.
+
+## Search engines and images
+
+`Support\PageMeta::tags()` runs in the storefront header. Everything that isn't in
+its `PUBLIC_PAGES` gets `noindex`; a new public page belongs there and in
+`FileController::sitemap()`. Pages pass `metaDescription`, `metaImage`,
+`structuredData` or `noIndex` as view data. Product images in lists use
+`primaryImageAttributes()`; the copies are made by `Support\Thumbnails` on first use.
+Whoever deletes or replaces an image calls `Thumbnails::forget()`.
 
 ## Maintenance
 

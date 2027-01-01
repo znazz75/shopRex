@@ -130,7 +130,7 @@ final class ProductEditController extends AdminCrudController
         // carry stock forward across an edit even though every
         // product_option_values row (and therefore every id) gets
         // recreated on save - matching is done by what the admin actually
-        // TYPED, not by id. Ported from product_edit.php:28-58.
+        // TYPED, not by id.
         $variantStockByCombo = [];
         if ($id) {
             // Build a lookup from option-value id -> {which group it belongs

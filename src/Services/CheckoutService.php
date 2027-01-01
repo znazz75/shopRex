@@ -34,7 +34,6 @@ final class CheckoutService
     }
 
     /**
-     * Ported from checkout_process.php:16-223.
      * @throws CheckoutException on any validation failure (mirrors the
      *         original's setFlash()+redirect() early exits).
      *

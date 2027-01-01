@@ -160,7 +160,7 @@ final class GdprService
     /**
      * Automated inactivity cleanup - see includes/GdprCleanup.php's
      * original docblock for the full warn-then-delete rationale. Run from
-     * admin/cron/gdpr_cleanup.php or on demand from Admin -> Settings.
+     * bin/shoprex cron:gdpr or on demand from Admin -> Settings.
      */
     public function runInactivityCleanup(): array
     {

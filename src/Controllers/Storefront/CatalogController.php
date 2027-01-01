@@ -39,7 +39,7 @@ final class CatalogController extends Controller
         $this->settings = $container->make(SettingsRepository::class);
     }
 
-    /** The storefront home page - just the product listing with no category filter. Ported from index.php. */
+    /** The storefront home page - just the product listing with no category filter. */
     public function home(Request $request): Response
     {
         return $this->listing($request, null);

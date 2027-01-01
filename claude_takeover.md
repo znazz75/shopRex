@@ -220,7 +220,7 @@ orders, logins or uploads.
 ## Ideas that are open
 
 Known gaps, no promises and no particular order: automatic tests on GitHub
-(CI), category names in several languages, several image sizes per product,
+(CI), category names in several languages,
 invoice corrections as separate credit notes (today an invoice is
 regenerated under the same number), and scripts other than Western European in
 PDFs.
