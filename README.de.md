@@ -751,6 +751,12 @@ sql/schema.sql         Datenbankstruktur + Standardwerte für Einstellungen/Seit
 sql/seed_demo.sql      Optionale Demo-Kategorien/-Produkte/-Menülinks (Checkbox im Installer)
 ```
 
+## Lasttest
+
+Bis zu 1.000 Besucher gleichzeitig, jeder zehnte Besuch mit Bestellung, auf
+einem Server mit zwei Kernen: Messwerte, Servereinstellungen und Grenzen des
+Tests stehen in [docs/LOAD_TEST.md](docs/LOAD_TEST.md) (Englisch).
+
 ## Hinweise / bekannte Vereinfachungen
 
 - CSRF-Schutz, Passwort-Hashing (`password_hash`/`password_verify`) und
