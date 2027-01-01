@@ -47,6 +47,11 @@ For the back office:
 - **Coupons** (per cent, amount, free shipping; period, minimum value, number
   of uses) and **approval of reviews**.
 
+- **Mail server (SMTP)** in the settings, with a test email. Until now, only
+  PHP's `mail()` was available.
+- **A better editor** for pages and email templates, with tables, images and an
+  HTML view. Existing HTML stays as it is.
+
 For search engines and speed:
 
 - Descriptions, canonical addresses, links between the languages, structured
@@ -58,10 +63,13 @@ All of it also works on the command line.
 
 ### Changed
 
-- **No files from other servers:** Bootstrap, its icons, jQuery, Quill and
-  Cropper.js are now in `assets/vendor/`. The shop works without internet
+- **No files from other servers:** all libraries are included, see
+  [docs/LIBRARIES.md](docs/LIBRARIES.md). The shop works without internet
   access, and visitors' addresses no longer reach a CDN. The
   Content-Security-Policy allows only the shop's own server.
+- **PDF files** with an embedded font: names in Polish, Greek, Cyrillic and so
+  on are printed correctly.
+- Menus and product images can also be sorted on a touch screen.
 - **New folder structure:** `index.php` also serves the back office, language
   files are in `lang/`, all styles and scripts in `assets/`. Invoices, legal
   documents and customers' photos are in `storage/`, which browsers can't
@@ -69,6 +77,7 @@ All of it also works on the command line.
 
 ### Removed
 
+- jQuery, jQuery UI and Quill, replaced by SortableJS and SunEditor.
 - `admin/cron/*.php`; use `bin/shoprex cron:gdpr` and `cron:reminders`.
 - Special cases for records, carts and paths of earlier versions, unused
   tables, functions and texts, and access rules for Apache 2.2.

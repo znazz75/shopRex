@@ -221,6 +221,28 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
   </div>
 
   <div class="card">
+    <h2 style="margin-top:0;"><?= e(__('admin.settings.email_heading')) ?></h2>
+    <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.settings.email_hint')) ?></p>
+    <div class="form-grid">
+      <div class="form-group"><label for="smtp_host"><?= e(__('admin.settings.smtp_host')) ?></label><input type="text" id="smtp_host" name="smtp_host" autocomplete="off" placeholder="smtp.example.com" value="<?= e($current['smtp_host'] ?? '') ?>"></div>
+      <div class="form-group"><label for="smtp_port"><?= e(__('admin.settings.smtp_port')) ?></label><input type="number" id="smtp_port" name="smtp_port" min="1" max="65535" value="<?= e($current['smtp_port'] ?? '587') ?>"></div>
+      <div class="form-group">
+        <label for="smtp_encryption"><?= e(__('admin.settings.smtp_encryption')) ?></label>
+        <select id="smtp_encryption" name="smtp_encryption">
+          <?php foreach (['tls' => 'STARTTLS (587)', 'ssl' => 'SSL/TLS (465)', 'none' => __('admin.settings.smtp_encryption_none')] as $value => $label): ?>
+            <option value="<?= $value ?>" <?= ($current['smtp_encryption'] ?? 'tls') === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="form-group"><label for="smtp_user"><?= e(__('admin.settings.smtp_user')) ?></label><input type="text" id="smtp_user" name="smtp_user" autocomplete="off" value="<?= e($current['smtp_user'] ?? '') ?>"></div>
+      <?php /* Like the payment secrets: never printed, empty means "keep". */ ?>
+      <div class="form-group"><label for="smtp_password"><?= e(__('admin.settings.smtp_password')) ?></label><input type="password" id="smtp_password" name="smtp_password" autocomplete="new-password" placeholder="<?= !empty($current['smtp_password']) ? e(__('admin.settings.secret_configured')) : '' ?>" value=""></div>
+    </div>
+    <button class="btn btn-secondary btn-sm" type="submit" form="testEmailForm"><?= e(__('admin.settings.email_test_button')) ?></button>
+    <small style="color:var(--color-muted);"><?= e(__('admin.settings.email_test_hint')) ?></small>
+  </div>
+
+  <div class="card">
     <h2 style="margin-top:0;"><?= e(__('admin.settings.product_listings')) ?></h2>
     <div class="form-group" style="max-width:280px;">
       <label for="items_per_page_default"><?= e(__('admin.settings.default_items_per_page')) ?></label>
@@ -277,6 +299,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
 
   <button class="btn" type="submit"><?= e(__('admin.settings.save_settings')) ?></button>
 </form>
+<form method="post" action="<?= e($base) ?>/test-email" id="testEmailForm"><?= csrfField() ?></form>
 
 <script>
   // Guard rail: unchecking every language checkbox would leave the shop

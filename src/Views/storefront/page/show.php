@@ -16,7 +16,7 @@
   <div class="col-lg-9">
     <h1 class="h3 mb-4"><?= e($page->title) ?></h1>
     <div class="cms-content">
-      <?php // Rendered as trusted HTML (from the Quill editor under
+      <?php // Rendered as trusted HTML (from the editor under
             // Admin -> Pages) - NOT escaped. See claude_architecture.md's "Security posture" section: this is a
             // documented, intentional trust boundary, not a bug. ?>
       <?= $page->content ?>

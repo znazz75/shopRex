@@ -17,8 +17,8 @@
 A PHP + MySQL online shop framework — plain PHP (PDO, no Composer
 dependencies required to run), OOP with a router/controller/view
 structure, meant as a starting point you extend rather than a finished
-product. The storefront runs on Bootstrap 5 (+ jQuery/jQuery UI for a
-couple of interactive admin tools, Quill.js for rich text, Cropper.js for
+product. The storefront runs on Bootstrap 5 (+ SortableJS for
+sorting, SunEditor for rich text, Cropper.js for
 image cropping — all included, see [External libraries](#external-libraries)).
 The whole site (storefront and back office) ships trilingual out of the
 box (English/German/French), lets you enable/disable individual languages
@@ -66,8 +66,8 @@ list below.
 - Category management (unlimited nesting, indented parent picker, cycle prevention)
 - Inventory management (stock levels, manual adjustments, movement log clearly flagging test-order entries, low-stock alerts)
 - **Tax Rates** — multiple VAT rates with one marked default; toggle VAT on/off entirely — see [VAT](#vat)
-- **Pages** — rich-text (Quill.js) editor for the CMS pages above
-- **Menus** — drag-to-reorder (jQuery UI Sortable) management of the main nav and footer submenu, with custom-URL/category/page link types and nesting for dropdowns
+- **Pages** — rich-text editor (SunEditor) with tables and an HTML view for the CMS pages above
+- **Menus** — drag-to-reorder (SortableJS) management of the main nav and footer submenu, with custom-URL/category/page link types and nesting for dropdowns
 - **Email Templates** — edit the shared header/footer and every email's subject/body, per language, with a token reference — see [Email templates](#email-templates)
 - **Settings** — shop details, bank transfer details, default items-per-page, default language, VAT toggle, data-retention period, and the frontend theme switcher
 - Financial management (revenue dashboard, revenue by month/payment method, transaction ledger, a **printable annual report** of all paid orders in a chosen year — real orders only) — Super Admin only
@@ -82,7 +82,7 @@ list below.
 
 - PHP 8.1+ with the `pdo_mysql`, `curl`, `gd` (image cropping), `iconv` and `mbstring` (PDF invoice text encoding) extensions - all bundled/enabled by default on most PHP installs
 - MySQL 5.7+ / MariaDB 10.3+
-- A local mail transport for `mail()` to actually deliver email (or swap in SMTP — see below)
+- For emails: the sign-in details of an email account (SMTP), or a server where PHP's `mail()` works
 - Apache with `mod_authz_core`/`mod_headers` for the `.htaccess` files this project ships with to take effect (see [Security](#security)) - on nginx, port their rules into your server block instead, since nginx doesn't read `.htaccess`
 
 ## Setup
@@ -389,8 +389,8 @@ changes to every page:
 
 Each item is a **Custom URL**, a **Category** (links to `/category/{slug}`,
 including that category's subcategory products), or a **Page** (links to
-`/page/{slug}`). Reorder items by dragging the &#10021; handle (jQuery UI
-Sortable, persisted via `POST /admin/menus/reorder`) — dragging only reorders
+`/page/{slug}`). Reorder items by dragging the &#10021; handle
+(saved right away via `POST /admin/menus/reorder`) — dragging only reorders
 siblings, it can never accidentally move an item under a different parent.
 Nesting depth is unlimited, same as categories.
 
@@ -555,17 +555,19 @@ blocks further ones until you have looked it up there and settled it.
 
 ## Email templates
 
-`Services\Mailer` uses PHP's built-in `mail()` by
-default so the framework has zero required dependencies. Every send attempt
-is logged to the `email_log` table, and the dashboard shows how many failed
-in the last 7 days. An email that can't be sent never stops an order or a
+Enter the SMTP server of your email provider under **Admin → Settings →
+Sending Email** (or `bin/shoprex setting:set smtp_host ...`) and send yourself
+a test email there. With another server, the password has to be entered again.
+Alternatively set `SHOPREX_SMTP_HOST`, `_PORT`, `_ENCRYPTION` (`tls`, `ssl` or
+`none`), `_USER` and `_PASS` in the environment. Without any server, PHP's
+`mail()` is used.
+
+`Services\Mailer` sends with the included PHPMailer. Every send attempt is
+logged to the `email_log` table, and the dashboard shows how many failed in the
+last 7 days. An email that can't be sent never stops an order or a
 registration. Emails have an HTML and a plain-text version; the sender is
 `SHOPREX_MAIL_FROM` or, if that isn't set, the shop email from **Admin →
-Settings**. For real-world delivery, install
-[PHPMailer](https://github.com/PHPMailer/PHPMailer) via Composer and swap
-the transport in `Mailer::deliver()` for an SMTP-based send using the
-`SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS` constants already defined in
-`config/config.php`.
+Settings**.
 
 Every email is `{{_header}}` + a template's body + `{{_footer}}`, all
 editable per-language in **Admin → Email Templates**
@@ -598,9 +600,7 @@ A PDF invoice is generated at checkout (`InvoiceGenerator::generateForOrder()`,
 called from `Services\CheckoutService::placeOrder()` right after the order
 is created) in the order's language, and:
 
-- **emailed** as an attachment on the order confirmation email (a
-  hand-built `multipart/mixed` MIME message in `Mailer::deliver()` - no
-  library needed);
+- **emailed** as an attachment on the order confirmation email;
 - **stored** under `storage/invoices/` (never web-accessible directly -
   see [Security](#security)) and recorded in the `invoices` table;
 - **downloadable** by the customer from their order history
@@ -611,12 +611,8 @@ is created) in the order's language, and:
 
 The invoice itself - shop name, invoice/order number, billing address, an
 itemized table, and a VAT breakdown grouped by rate when applicable - is
-rendered with `Services\SimplePdf`, a small,
-dependency-free PDF writer built for this project (core Helvetica fonts via
-WinAnsiEncoding, which covers German umlauts/ß and other Latin-1 text;
-no images, no custom fonts, multi-page support via a simple pagination
-check). It's not a general-purpose PDF library - if you need one beyond
-simple invoices, swap in a Composer package like `dompdf/dompdf` instead.
+rendered with `Services\SimplePdf`, a thin layer over the included tFPDF with an
+embedded font.
 
 ## Data protection (GDPR)
 
@@ -673,18 +669,11 @@ simple invoices, swap in a Composer package like `dompdf/dompdf` instead.
 
 ## External libraries
 
-All included in `assets/vendor/`, each with its license - no Composer/npm
-build step, and no requests to other servers. To update one, replace its
-files there.
-
-| Library | Used for | Where |
-|---|---|---|
-| Bootstrap 5.3 | Storefront layout/components | Theme header/footer views |
-| Bootstrap Icons 1.11 | Icons (cart, search, payment methods, ...) | Theme header view |
-| jQuery 3.7 | Required by jQuery UI (back office only) | Same views as jQuery UI |
-| jQuery UI 1.13 (Sortable) | Drag-to-reorder menus and product images | Admin → Menus, Admin → Products → Images views |
-| Quill.js 2.0 | Rich-text editor for CMS pages | Admin → Pages view |
-| Cropper.js 1.6 | Interactive image cropping | Admin → Image Crop view |
+All included in `assets/vendor/` and `src/vendor/`, each with its license - no
+Composer/npm build step, and no requests to other servers: Bootstrap, Bootstrap
+Icons, Cropper.js, SortableJS, SunEditor, PHPMailer, tFPDF and the DejaVu font.
+[docs/LIBRARIES.md](docs/LIBRARIES.md) lists versions, licenses and sources,
+and how to update one.
 
 ## Project structure
 
@@ -779,13 +768,9 @@ the server settings and the limits of the test.
   Category *names* remain single-language (only a category's `intro_text`
   is translatable) - see [Languages](#languages) for why and how to extend
   that if you need it.
-- **SimplePdf** (`Services\SimplePdf`) only supports the core Helvetica
-  fonts via WinAnsiEncoding (~Latin-1/Windows-1252) - it covers English and
-  German (and most Western European languages) but not, e.g., Cyrillic,
-  Greek, or CJK scripts; unsupported characters get transliterated or
-  dropped by the `iconv(...//TRANSLIT)` conversion. It also estimates text
-  width for line-wrapping rather than using exact glyph metrics. For
-  anything beyond simple invoices, swap in a Composer PDF library.
+- **PDF files** cover all European scripts including Greek and Cyrillic, but
+  not e.g. Arabic, Chinese or emojis; that takes another font in
+  `Services\SimplePdf`.
 - GDPR erasure keeps order/financial records (anonymized) rather than
   deleting them outright, and does not retroactively edit already-generated
   invoice PDFs - see [Data protection (GDPR)](#data-protection-gdpr) for
@@ -817,4 +802,5 @@ the [MIT license](LICENSE) apply as well.
 ## License
 
 [MIT](LICENSE) - do whatever you like with it, including commercially;
-just keep the copyright notice.
+just keep the copyright notice. The [included libraries](docs/LIBRARIES.md)
+have licenses of their own (MIT and LGPL), which also allow commercial use.

@@ -8,7 +8,7 @@
  * menu item can point at a custom URL, a category, or a CMS page - which
  * one is picked drives which of the three "link value" inputs further
  * down is actually used (see toggleLinkValueField() in the <script> at
- * the bottom). Item ordering is drag-and-drop (jQuery UI "sortable"),
+ * the bottom). Item ordering is drag-and-drop (SortableJS),
  * saved via a background AJAX POST to /admin/menus/reorder rather than a
  * form submit - see the `$('.menu-sortable').sortable(...)` block below.
  *
@@ -133,14 +133,9 @@
   <?php \ShopRex\Support\MenuAdminTreeRenderer::render($menuTree, $activeLocation); ?>
 </div>
 
-<script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/jquery/jquery.min.js"></script>
-<script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/jquery-ui/jquery-ui.min.js"></script>
+<?php /* Makes the lists with data-sort-url sortable, see assets/js/admin.js. */ ?>
+<script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/sortablejs/Sortable.min.js"></script>
 <script>
-  // csrfToken() (a PHP global helper, not a JS function) returns the same
-  // token csrfField() embeds in the form above - reused here so the
-  // background reorder request below can pass CSRF verification too.
-  var csrfToken = <?= json_encode(csrfToken(), JSON_HEX_TAG) ?>;
-
   // Shows only the one "link value" input matching the currently selected
   // link_type, hiding the other two (see the three linkValue* blocks above).
   function toggleLinkValueField() {
@@ -164,28 +159,6 @@
       : document.getElementById('link_value_page');
     document.getElementById('link_value').value = input.value;
   });
-
-  // Makes each menu-item list (rendered by MenuAdminTreeRenderer above)
-  // drag-and-drop sortable via jQuery UI. Dropping an item into a new
-  // position fires this "update" callback, which fires a background POST
-  // to /admin/menus/reorder with the new order of ids - no page reload,
-  // and no relation to the create/edit form above (this reorders existing
-  // items; the form above adds a new one or edits one item's own fields).
-  $(function () {
-    $('.menu-sortable').sortable({
-      handle: '.drag-handle',
-      items: '> li',
-      placeholder: 'menu-sortable-placeholder',
-      update: function () {
-        var ids = $(this).children('li').map(function () { return $(this).data('id'); }).get();
-        $.post('<?= rtrim(SITE_URL, '/') ?>/admin/menus/reorder', {
-          csrf_token: csrfToken,
-          location: $(this).data('location'),
-          ids: ids
-        });
-      }
-    });
-  });
 </script>
 
 <style>
@@ -194,5 +167,4 @@
   .menu-item-row { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--color-border); border-radius: 6px; padding: 8px 12px; margin-bottom: 6px; }
   .menu-item-row .drag-handle { cursor: grab; color: var(--color-muted); }
   .menu-item-row .label { flex: 1; }
-  .menu-sortable-placeholder { border: 2px dashed var(--color-border); border-radius: 6px; margin-bottom: 6px; height: 42px; }
 </style>

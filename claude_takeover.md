@@ -142,7 +142,7 @@ treat access to it like access to the database.
 | a payment method | a class in `src/Payment/`, registered in `PaymentGatewayFactory` |
 | prices, cart | `src/Models/Cart.php`; discounts also exist in SQL, see traps |
 | stock | `src/Services/OrderStockService.php`, never a second copy of the logic |
-| a browser library | its own folder with license in `assets/vendor/`; the Content-Security-Policy in `.htaccess` blocks other servers |
+| a library | its own folder with license in `assets/vendor/` (browser) or `src/vendor/` (PHP, plus a line in `src/bootstrap.php`), and a line in `docs/LIBRARIES.md`; the Content-Security-Policy in `.htaccess` blocks other servers |
 
 ### Database changes
 

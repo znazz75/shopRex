@@ -41,7 +41,8 @@ $base = rtrim(SITE_URL, '/') . '/admin/products/' . $productId . '/images';
     <?= str_replace('%icon%', '<i style="font-style:normal;">&#10021;</i>', e(__('admin.product_images.drag_hint'))) ?>
   </p>
 
-  <ul id="imageSortable" class="image-manager-list">
+  <ul class="image-manager-list" data-sort-url="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$productId ?>/images/reorder"
+      data-sort-fields="<?= e(json_encode(['csrf_token' => csrfToken(), 'product_id' => (int)$productId])) ?>">
     <?php foreach ($images as $img): ?>
       <li data-id="<?= (int)$img['id'] ?>" class="image-manager-row">
         <span class="drag-handle">&#10021;</span>
@@ -98,29 +99,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/products/' . $productId . '/images';
     .image-manager-fields { flex: 1 1 150px; min-width: 0; }
     .image-manager-actions { flex-wrap: wrap; }
   }
-  .image-sortable-placeholder { border: 2px dashed var(--color-border); border-radius: 8px; height: 84px; margin-bottom: 8px; }
 </style>
 
-<script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/jquery/jquery.min.js"></script>
-<script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/jquery-ui/jquery-ui.min.js"></script>
-<script>
-  // Same drag-and-drop-then-background-POST reordering pattern as the
-  // admin menus page (see menus/index.php) - dropping an image into a new
-  // position fires a silent POST with the new id order, no page reload,
-  // no relation to the "action"-field forms above (this only reorders,
-  // it doesn't upload/caption/delete anything).
-  $(function () {
-    $('#imageSortable').sortable({
-      handle: '.drag-handle',
-      placeholder: 'image-sortable-placeholder',
-      update: function () {
-        var ids = $(this).children('li').map(function () { return $(this).data('id'); }).get();
-        $.post('<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$productId ?>/images/reorder', {
-          csrf_token: <?= json_encode(csrfToken(), JSON_HEX_TAG) ?>,
-          product_id: <?= (int)$productId ?>,
-          ids: ids
-        });
-      }
-    });
-  });
-</script>
+<?php /* Makes the list with data-sort-url sortable, see assets/js/admin.js. */ ?>
+<script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/sortablejs/Sortable.min.js"></script>

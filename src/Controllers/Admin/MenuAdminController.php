@@ -214,7 +214,7 @@ final class MenuAdminController extends AdminCrudController
     }
 
     /**
-     * AJAX endpoint for the jQuery UI Sortable lists. Answers JSON (403 instead of a redirect); this route is deliberately NOT capability-gated at the
+     * AJAX endpoint for the sortable lists. Answers JSON (403 instead of a redirect); this route is deliberately NOT capability-gated at the
      * router level, see src/routes/admin.php.
      */
     public function reorder(Request $request): Response

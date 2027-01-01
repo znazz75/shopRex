@@ -35,8 +35,7 @@ final class AnnualReportGenerator
         $y = $pdf->pageHeight() - $margin;
 
         $shopName = getSetting('shop_name', SITE_NAME);
-        // Bold type is wider than wrapText() assumes, hence the 0.85
-        foreach ($pdf->wrapText($shopName, ($width - 2 * $margin) * 0.85, 16) as $line) {
+        foreach ($pdf->wrapText($shopName, $width - 2 * $margin, 16, true) as $line) {
             $pdf->text($margin, $y, $line, 16, true);
             $y -= 22;
         }

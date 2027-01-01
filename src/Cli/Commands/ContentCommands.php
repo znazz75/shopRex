@@ -93,10 +93,10 @@ final class ContentCommands
                 if (!filter_var($in->arg('address'), FILTER_VALIDATE_EMAIL)) {
                     throw CliError::usage('This is not a valid email address.');
                 }
-                if (!\ShopRex\Services\Mailer::send($in->arg('address'), SITE_NAME . ' test', '<p>This test email was sent with bin/shoprex email:test.</p>', 'test')) {
-                    throw new CliError('PHP could not hand over the email - see bin/shoprex email:log --failed.');
+                if (!\ShopRex\Services\Mailer::send($in->arg('address'), SITE_NAME . ' test', \ShopRex\Services\Mailer::page('<p>This test email was sent with bin/shoprex email:test.</p>'), 'test')) {
+                    throw new CliError('The email could not be sent - see bin/shoprex email:log --failed.');
                 }
-                return 'Handed over to the mail system. Whether it arrives depends on your server.';
+                return 'Handed over to the mail system. Whether it arrives is up to the mail servers.';
             }),
         ];
     }

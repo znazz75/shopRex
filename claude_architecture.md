@@ -330,8 +330,7 @@ email template) — deliberately avoids `renderOrderItemsTable()`/any other
 order's language; every token value passed into `Mailer::render()` here is
 a plain already-known string instead, so only `render()`'s own explicit
 `$language` argument decides the wording. `Services\AnnualReportGenerator`
-(same hand-built `SimplePdf` approach as `InvoiceGenerator`/
-`PdfDocumentGenerator`, no new dependency) builds a PDF of every paid,
+(with `SimplePdf`, like `InvoicePdf` and `PdfDocumentGenerator`) builds a PDF of every paid,
 non-test order in one year for `FinanceAdminController::annualReport()` —
 unlike an invoice, it's never saved to disk/a DB row, just regenerated
 fresh per request, and unlike invoice/email text it's fine to use `__()`
@@ -357,8 +356,7 @@ same class/table pattern as login throttling). `Models\LegalDocument`
 (Admin → Legal Documents) is either an uploaded PDF (extension +
 content-sniffed, same posture as product image uploads — see
 `docs/SECURITY_AUDIT.md` finding #6) or one generated from typed text via
-`Services\PdfDocumentGenerator` (a thin wrapper around the existing
-`SimplePdf` writer — no new dependency), downloadable at `/legal/{type}`.
+`Services\PdfDocumentGenerator` (with `SimplePdf`), downloadable at `/legal/{type}`.
 
 ## Money: refunds, notifications, coupons
 

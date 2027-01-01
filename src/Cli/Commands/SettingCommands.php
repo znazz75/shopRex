@@ -14,10 +14,10 @@ use ShopRex\Services\SettingsRepository;
 /** Shop settings, tax rates, shipping methods and number ranges. */
 final class SettingCommands
 {
-    private const SECRET = ['paypal_client_secret', 'stripe_secret_key'];
+    private const SECRET = ['paypal_client_secret', 'stripe_secret_key', 'smtp_password'];
     private const SWITCHES = ['vat_enabled', 'reviews_enabled', 'payment_method_paypal_enabled', 'payment_method_credit_card_enabled', 'payment_method_bank_transfer_enabled', 'payment_reminder_auto_send'];
     /** Smallest value the shop works with - see SettingsAdminController::save() for the first two. */
-    private const NUMBERS = ['delivery_days_min' => 0, 'delivery_days_max' => 0, 'gdpr_inactivity_months' => 4, 'payment_reminder_days' => 1, 'withdrawal_period_days' => 0, 'assumed_delivery_days_after_shipment' => 0];
+    private const NUMBERS = ['delivery_days_min' => 0, 'delivery_days_max' => 0, 'gdpr_inactivity_months' => 4, 'payment_reminder_days' => 1, 'smtp_port' => 1, 'withdrawal_period_days' => 0, 'assumed_delivery_days_after_shipment' => 0];
 
     /** @return Command[] */
     public static function all(): array
@@ -29,7 +29,7 @@ final class SettingCommands
         ];
         $tax = ['name=' => 'Name', 'rate=' => 'Per cent', 'default' => 'Use for new products'];
         return [
-            new Command('setting:list', 'List all settings', [], ['show-secrets' => 'Also print the PayPal/Stripe secrets'], function (Input $in, Kernel $k) {
+            new Command('setting:list', 'List all settings', [], ['show-secrets' => 'Also print the PayPal, Stripe and email passwords'], function (Input $in, Kernel $k) {
                 $rows = [['key' => 'site_url', 'value' => SITE_URL]];
                 foreach (self::current($k) as $key => $value) {
                     $rows[] = ['key' => $key, 'value' => in_array($key, self::SECRET, true) && $value !== '' && !$in->get('show-secrets') ? '********' : $value];
@@ -70,8 +70,8 @@ final class SettingCommands
     {
         return array_map(fn ($v) => (string)$v, array_column($k->rows('SELECT setting_key, setting_value FROM settings ORDER BY setting_key'), 'setting_value', 'setting_key'))
             // Settings that only get a row once they are saved for the first time
-            + ['enabled_languages' => implode(',', array_keys(I18n::enabledLanguages())), 'site_theme_package' => 'default', 'paypal_mode' => 'sandbox']
-            + array_fill_keys(['paypal_client_id', 'stripe_publishable_key', ...self::SECRET], '');
+            + ['enabled_languages' => implode(',', array_keys(I18n::enabledLanguages())), 'site_theme_package' => 'default', 'paypal_mode' => 'sandbox', 'smtp_port' => '587', 'smtp_encryption' => 'tls']
+            + array_fill_keys(['paypal_client_id', 'stripe_publishable_key', 'smtp_host', 'smtp_user', ...self::SECRET], '');
     }
 
     private static function set(Input $in, Kernel $k): array
@@ -98,7 +98,7 @@ final class SettingCommands
         $languages = array_keys($form['allAvailableLangsForForm']);
         $choices = [
             'site_theme' => array_keys($form['colorThemes']), 'site_theme_package' => array_keys($form['availableThemePackages']),
-            'items_per_page_default' => PerPageResolver::OPTIONS, 'paypal_mode' => ['sandbox', 'live'],
+            'items_per_page_default' => PerPageResolver::OPTIONS, 'paypal_mode' => ['sandbox', 'live'], 'smtp_encryption' => ['tls', 'ssl', 'none'],
             'default_language' => explode(',', $current['enabled_languages']), ...array_fill_keys(self::SWITCHES, ['0', '1']),
         ][$key] ?? null;
         if ($key === 'enabled_languages') {

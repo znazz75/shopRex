@@ -3,7 +3,7 @@
  * Admin -> Email Templates: one page serving two very different views
  * depending on whether a template is currently being edited - a list of
  * every template's customization status (default view), or a rich-text
- * (Quill.js) editor for one specific template+language combination (when
+ * (SunEditor) editor for one specific template+language combination (when
  * $editKey is set). Each template can be customized independently per
  * language; a language that hasn't been customized just falls back to the
  * shop's built-in default wording for that email.
@@ -18,7 +18,7 @@
  */
 $base = rtrim(SITE_URL, '/') . '/admin/email-templates';
 ?>
-<link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/quill/quill.snow.css">
+<link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/suneditor/suneditor.min.css">
 
 <div class="page-header"><h1><?= e(__('admin.email_templates')) ?></h1></div>
 <?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
@@ -51,33 +51,19 @@ $base = rtrim(SITE_URL, '/') . '/admin/email-templates';
           <input type="text" id="subject" name="subject" value="<?= e($current['subject'] ?? '') ?>">
         </div>
       <?php endif; ?>
-      <?php /* Deliberately UNescaped (no e()) - $current['body_html'] is trusted rich-text HTML an admin authored via the Quill editor, meant to be rendered as real markup both here (to re-populate the editor) and in the actual sent email, the same "trusted content" model CMS pages use (see claude_architecture.md's Security posture section). The hidden textarea below is what actually gets submitted - synced from Quill's live content right before submit, see the script below. */ ?>
+      <?php /* Real HTML and trusted, like the pages (see claude_architecture.md's Security posture section). _header/_footer are HTML fragments (the header opens a <div> the footer closes) - a rich-text editor "repairs" them and loses the content, so those two are edited as source. */ ?>
+      <?php $asSource = str_starts_with($editKey, '_'); ?>
       <div class="form-group">
-        <label><?= e(__('admin.email_templates.body')) ?></label>
-        <?php /* _header/_footer are HTML fragments (the header opens a <div> the footer closes) - a rich-text editor "repairs" them and loses the content, so those two are edited as source. */ ?>
-        <?php $asSource = str_starts_with($editKey, '_'); ?>
-        <?php if (!$asSource): ?><div id="quillEditor" style="background:#fff;min-height:280px;"><?= $current['body_html'] ?? '' ?></div><?php endif; ?>
-        <textarea name="body_html" id="contentField" rows="12" style="width:100%;font-family:monospace;<?= $asSource ? '' : 'display:none;' ?>"><?= e($current['body_html'] ?? '') ?></textarea>
+        <label for="contentField"><?= e(__('admin.email_templates.body')) ?></label>
+        <textarea name="body_html" id="contentField" rows="12" style="width:100%;font-family:monospace;" <?= $asSource ? '' : 'data-editor="' . e(\ShopRex\Services\I18n::current()) . '"' ?>><?= e($current['body_html'] ?? '') ?></textarea>
       </div>
       <button class="btn" type="submit"><?= e(__('admin.email_templates.save_template')) ?></button>
       <a class="btn btn-secondary" href="<?= e($base) ?>?lang=<?= e($lang) ?>"><?= e(__('common.cancel')) ?></a>
     </form>
   </div>
-  <script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/quill/quill.js"></script>
-  <script>
-    // Quill is a rich-text editor widget, not a plain <textarea> - its
-    // content lives in an in-memory editable <div>, not a form field, so
-    // right before the form submits its current HTML is copied into the
-    // real (hidden) "body_html" textarea that actually gets POSTed.
-    // Only copied after a real edit: Quill drops inline styles it doesn't
-    // know, so saving an untouched template must not rewrite its HTML.
-    var changed = false;
-    var quill = document.getElementById('quillEditor') && new Quill('#quillEditor', { theme: 'snow' });
-    if (quill) quill.on('text-change', function (delta, old, source) { changed = changed || source === 'user'; });
-    document.getElementById('templateForm').addEventListener('submit', function () {
-      if (changed) document.getElementById('contentField').value = quill.root.innerHTML;
-    });
-  </script>
+  <?php /* Turns the textarea with data-editor into a rich-text editor, see assets/js/admin.js. */ ?>
+  <script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/suneditor/suneditor.min.js"></script>
+  <?php if (is_file(__DIR__ . '/../../../../assets/vendor/suneditor/lang/' . basename($uiLang = \ShopRex\Services\I18n::current()) . '.js')): ?><script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/suneditor/lang/<?= e($uiLang) ?>.js"></script><?php endif; ?>
 <?php else: ?>
   <table class="data-table">
     <thead><tr><th><?= e(__('admin.email_templates.template')) ?></th><th><?= e(__('common.status')) ?></th><th></th></tr></thead>

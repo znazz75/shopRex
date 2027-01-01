@@ -21,6 +21,7 @@ if ($db['user'] === '') {
 putenv('SHOPREX_INSTALL_DB_PASS');
 putenv('SHOPREX_INSTALL_ADMIN_PASS');
 
+date_default_timezone_set('Europe/Berlin'); // like the shop
 $source = dirname(__DIR__);
 $tmp = sys_get_temp_dir() . '/' . $db['name'];
 $shop = $tmp . '/shop';

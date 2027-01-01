@@ -126,14 +126,14 @@ define('BRANDING_UPLOAD_URL', SITE_URL . '/uploads/branding/');
 
 // ---------------------------------------------------------------
 // Email (used by Services\Mailer)
-// PHP's built-in mail() is used by default. To send through a real SMTP
-// account (recommended, e.g. Gmail/SendGrid/Mailgun), fill in SMTP_*
-// and wire up PHPMailer per the README.
+// Used when Admin -> Settings -> Email has no mail server. Without a server
+// here either, PHP's mail() sends the emails.
 // ---------------------------------------------------------------
 if (!defined('MAIL_FROM')) define('MAIL_FROM', getenv('SHOPREX_MAIL_FROM') ?: 'shop@example.com');
 define('MAIL_FROM_NAME', SITE_NAME);
 define('SMTP_HOST', getenv('SHOPREX_SMTP_HOST') ?: '');
 define('SMTP_PORT', getenv('SHOPREX_SMTP_PORT') ?: 587);
+define('SMTP_ENCRYPTION', getenv('SHOPREX_SMTP_ENCRYPTION') ?: 'tls'); // 'tls' (STARTTLS), 'ssl' or 'none'
 define('SMTP_USER', getenv('SHOPREX_SMTP_USER') ?: '');
 define('SMTP_PASS', getenv('SHOPREX_SMTP_PASS') ?: '');
 

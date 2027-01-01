@@ -5,7 +5,7 @@ namespace ShopRex\Support;
 /**
  * recursive
  * HTML renderer for the sortable admin menu tree. Each nesting level gets
- * its own jQuery UI Sortable list (scoped to that parent's children only),
+ * its own sortable list (scoped to that parent's children only),
  * so dragging can only reorder siblings, never re-parent.
  *
  * In plain terms: this draws the nested, drag-to-reorder list of menu items
@@ -31,10 +31,9 @@ final class MenuAdminTreeRenderer
             echo '<p style="color:var(--color-muted);">' . e(__('admin.menus.no_items_yet')) . '</p>';
             return;
         }
-        // data-location lets the page's jQuery UI Sortable script know which
-        // menu location this list belongs to, so drag-reordering one
-        // location's items posts back with the right location.
-        echo '<ul class="menu-sortable" data-location="' . e($location) . '">';
+        // data-sort-*: where assets/js/admin.js sends the new order after dragging
+        echo '<ul class="menu-sortable" data-sort-url="' . rtrim(SITE_URL, '/') . '/admin/menus/reorder" data-sort-fields="'
+            . e(json_encode(['csrf_token' => csrfToken(), 'location' => $location])) . '">';
         foreach ($nodes as $node) {
             $children = $node['children'] ?? [];
             echo '<li data-id="' . (int)$node['id'] . '">';

@@ -44,7 +44,7 @@ function serve(array $command, int $port, array $env = []): void
 
 [$shopPort, $payPort, $smtpPort, $mailPort] = [freePort(), freePort(), freePort(), freePort()];
 $sendmail = "$mailpit sendmail -S 127.0.0.1:$smtpPort";
-serve([$mailpit, '--listen', "127.0.0.1:$mailPort", '--smtp', "127.0.0.1:$smtpPort", '--database', "$tmp/mailpit.db", '--disable-version-check'], $mailPort);
+serve([$mailpit, '--listen', "127.0.0.1:$mailPort", '--smtp', "127.0.0.1:$smtpPort", '--database', "$tmp/mailpit.db", '--disable-version-check', '--smtp-auth-accept-any', '--smtp-auth-allow-insecure'], $mailPort);
 
 // PayPal and Stripe: payments are kept in a file the test can change
 file_put_contents("$tmp/pay.php", <<<'PHP'
@@ -663,7 +663,12 @@ same('other changes keep the parcel number', ['dhl', '00 34"<b>'], array_values(
 
 // ------------------------------------------- bulk actions, papers, CSV
 /** Text of a PDF, roughly: everything in brackets. */
-$pdfText = fn (string $pdf) => mb_convert_encoding(preg_match_all('/\((.*?)(?<!\\\\)\) Tj/s', $pdf, $m) ? implode("\n", $m[1]) : '', 'UTF-8', 'Windows-1252');
+$pdfText = function (string $pdf): string { // pages are compressed, text is UTF-16
+    preg_match_all('/stream\n(.*?)\nendstream/s', $pdf, $streams);
+    $pages = implode("\n", array_filter(array_map(fn ($s) => (string)@gzuncompress($s), $streams[1]), fn ($s) => str_contains($s, ' Tj ET')));
+    preg_match_all('/Td \((.*?)\) Tj ET/s', $pages, $lines);
+    return implode("\n", array_map(fn ($line) => mb_convert_encoding(strtr($line, ['\\\\' => '\\', '\\(' => '(', '\\)' => ')', '\\r' => "\r"]), 'UTF-8', 'UTF-16BE'), $lines[1]));
+};
 $two = [$buy($payer, 'paypal'), $buy($payer, 'paypal')];
 $gone = row("SELECT id, order_number, status FROM orders WHERE status = 'cancelled' LIMIT 1");
 mails();
@@ -1258,6 +1263,55 @@ $late->get('/contact')->post('/contact', ['name' => 'Ohne', 'email' => 'ohne@exa
 check('without email server: contact message is kept', $late->status < 500 && row('SELECT id FROM contact_messages WHERE email = "ohne@example.com"'));
 $undelivered = row("SELECT COUNT(*) n, MAX(error_message) m FROM email_log WHERE status = 'failed'");
 check('failed emails are in the log with a reason', (int)$undelivered['n'] >= 4 && $undelivered['m'] !== '', $undelivered);
+
+// ------------------------------------------------- SMTP (mail() is still broken here)
+$boss = browser();
+$boss->get('/admin/login')->post('/admin/login', ['username' => 'boss', 'password' => 'second-password']);
+$setting = fn (string $key) => $pdo->query("SELECT setting_value FROM settings WHERE setting_key = '$key'")->fetchColumn();
+$test = fn () => $boss->get('/admin/settings')->post('/admin/settings/test-email')->get('/admin/settings');
+mails();
+check('test email without a server: says why not', $test()->has('flash-error') && mails() === []);
+foreach (['smtp_host' => '127.0.0.1', 'smtp_port' => (string)$smtpPort, 'smtp_encryption' => 'none', 'smtp_user' => 'laden', 'smtp_password' => 'geheim-smtp'] as $key => $value) {
+    ok('setting:set', $key, $value);
+}
+check('the password is never shown', !str_contains(json_encode(ok('setting:list')), 'geheim-smtp') && !$boss->get('/admin/settings')->has('geheim-smtp'));
+check('test email through SMTP', $test()->has('flash-success'), $boss->body);
+same('test email arrives at the admin', ['boss@example.com'], array_map(fn ($m) => $m['To'][0]['Address'], mails()));
+$add($late, $lamp);
+$late->get('/checkout')->post('/checkout', $address + ['email' => 'ohne@example.com', 'payment_method' => 'bank_transfer']);
+$mail = array_values(array_filter(mails(), fn ($m) => $m['To'][0]['Address'] === 'ohne@example.com'))[0] ?? [];
+same('SMTP: order confirmation with invoice and sender', ['Müller & Söhne, "Laden"', 1], [$mail['From']['Name'] ?? null, count($mail['Attachments'] ?? [])]);
+$raw = $mail['HeaderList'] ?? [];
+same('SMTP: no program name or version in the email', [false, 'auto-generated'], [isset($raw['X-Mailer']), $raw['Auto-Submitted'][0] ?? null]);
+ok('setting:set', 'shop_name', (string)$setting('shop_name'));
+same('SMTP: other settings keep the password', 'geheim-smtp', $setting('smtp_password'));
+ok('setting:set', 'smtp_encryption', 'tls');
+check('SMTP: no fallback to an unencrypted connection', $test()->has('flash-error') && mails() === []);
+ok('setting:set', 'smtp_host', 'localhost');
+same('SMTP: the password does not go to another server', '', $setting('smtp_password'));
+ok('setting:set', 'smtp_port', (string)freePort());
+$start = microtime(true);
+$add($late, $lamp);
+$late->get('/checkout')->post('/checkout', $address + ['email' => 'ohne@example.com', 'payment_method' => 'bank_transfer']);
+check('SMTP server is down: order works, and soon', $late->status === 302 && microtime(true) - $start < 12, microtime(true) - $start);
+$boss->post('/admin/settings/test-email', ['csrf_token' => 'x']);
+check('test email needs the token', $boss->status === 403 || $boss->status === 419 || $boss->status === 400, $boss->status);
+ok('setting:set', 'smtp_host', '');
+
+// ------------------------------------------------- texts and sorting
+$html = '<div class="box"><table style="width:100%"><tbody><tr><td>Art &amp; Frist</td></tr></tbody></table></div>';
+$boss->get('/admin/pages')->post('/admin/pages', ['id' => '', 'language' => 'de', 'title' => 'Tabelle', 'slug' => 'tabelle', 'content' => $html]);
+check('a page keeps its HTML, tables included', browser()->get('/page/tabelle')->has($html));
+$boss->get('/admin/pages?edit=' . row("SELECT id FROM pages WHERE slug = 'tabelle'")['id']);
+check('the editor gets it unchanged', $boss->has('data-editor="') && $boss->has(htmlspecialchars($html, ENT_QUOTES, 'UTF-8')), $boss->status);
+$boss->get('/admin/menus');
+preg_match('/data-sort-url="([^"]+)" data-sort-fields="([^"]+)"/', $boss->body, $sort);
+$fields = json_decode(html_entity_decode($sort[2] ?? '', ENT_QUOTES), true);
+$ids = array_column($pdo->query("SELECT id FROM menu_items WHERE location = 'main' AND parent_id IS NULL ORDER BY sort_order, id")->fetchAll(PDO::FETCH_ASSOC), 'id');
+$boss->post(substr($sort[1] ?? '', strlen($base)) ?: '/x', $fields + ['ids' => array_reverse($ids)]);
+same('menu: sorting with what the page sends', [200, array_reverse($ids)], [$boss->status, array_column($pdo->query("SELECT id FROM menu_items WHERE location = 'main' AND parent_id IS NULL ORDER BY sort_order, id")->fetchAll(PDO::FETCH_ASSOC), 'id')]);
+$pages = ['/', '/cart', '/admin/pages', '/admin/menus', '/admin/settings', '/admin/email-templates?key=order_confirmation&lang=de', '/admin/products/' . $lamp . '/images'];
+same('no page loads anything from other servers', [], array_values(array_filter($pages, fn ($path) => preg_match('~(?:src|href)="(?:https?:)?//(?!127\.0\.0\.1)[^"]*\.(?:js|css|woff2?|png|svg)~', $boss->get($path)->body) || $boss->status !== 200)));
 $base = "http://127.0.0.1:$shopPort";
 $boss = browser();
 $boss->get('/admin/login')->post('/admin/login', ['username' => 'boss', 'password' => 'second-password']);
@@ -1266,8 +1320,18 @@ check('the dashboard warns about them', $boss->get('/admin')->has('bin/shoprex e
 // ------------------------------------------------- shop name, installer
 $long = 'Gartenbedarf und Blumenhandel Sonnenblumenweg Nord Inhaberin Eva Mustermann und Tochter';
 require_once "$source/src/Services/SimplePdf.php";
+require_once "$source/src/vendor/tfpdf/tfpdf.php";
+require_once "$source/src/vendor/tfpdf/font/unifont/ttfonts.php";
 $pdf = new ShopRex\Services\SimplePdf();
-check('a long shop name fits on the invoice', count($lines = $pdf->wrapText($long, ($pdf->pageWidth() - 100) * 0.85, 18)) > 1 && implode(' ', $lines) === $long, $lines);
+check('a long shop name fits on the invoice', count($lines = $pdf->wrapText($long, $pdf->pageWidth() - 100, 18, true)) > 1 && implode(' ', $lines) === $long, $lines);
+$lines = $pdf->wrapText('kurz ' . str_repeat('x', 200) . ' Ende', 200, 10);
+check('PDF: a word that is too long is broken, nothing gets lost', count($lines) > 3 && str_replace(' ', '', implode('', $lines)) === 'kurz' . str_repeat('x', 200) . 'Ende', $lines);
+$words = ['Łukasz Żółć', 'Ελλάδα', 'Київ', 'Größe ½ €', 'a(b)\\c', 'Emoji ?'];
+foreach ($words as $i => $word) {
+    $pdf->text(50, 700 - 20 * $i, strtr($word, ['Emoji ?' => "Emoji \u{1F600}"]));
+}
+same('PDF: all European scripts', $words, explode("\n", $pdfText($pdf->output())));
+same('PDF: the program folder stays as it was', [], array_values(array_diff(scandir("$shop/src/vendor/tfpdf/font/unifont"), scandir("$source/src/vendor/tfpdf/font/unifont"))));
 $pdo->exec("UPDATE settings SET setting_value = 'Laden <Nord>' WHERE setting_key = 'shop_name'");
 check('back office shows the name of the shop', $boss->get('/admin')->has('<div class="admin-logo">Laden &lt;Nord&gt; ') && $boss->has('Admin - Laden &lt;Nord&gt;</title>'));
 check('so does its login page', browser()->get('/admin/login')->has('Laden &lt;Nord&gt; Admin</h2>'));

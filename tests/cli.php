@@ -544,6 +544,10 @@ $html = shell_exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=1 -r ' . esc
 check(count($pages) . ' pages render', trim((string)$html) === '', $html);
 
 preg_match_all('/^  ([a-z]+(?::[a-z-]+)?)  /m', run(['help'], json: false)[1], $commands);
+$listed = (string)file_get_contents("$source/docs/LIBRARIES.md");
+foreach (glob("$source/{assets,src}/vendor/*", GLOB_BRACE | GLOB_ONLYDIR) as $library) {
+    check('library has a license and is listed: ' . basename($library), is_file("$library/LICENSE") && str_contains($listed, '| `' . basename($library) . '` |'));
+}
 same('every command was used', [], array_values(array_diff($commands[1], array_keys($covered))));
 preg_match_all("/__\\('([a-z_]+\\.[a-z0-9_.]*[a-z0-9])'/", implode(array_map(fn ($f) => file_get_contents($f->getPathname()), array_filter(iterator_to_array(new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$source/src", FilesystemIterator::SKIP_DOTS))), fn ($f) => $f->getExtension() === 'php'))), $used);
 same('every text used exists', [], array_values(array_diff(array_unique($used[1]), array_keys(require "$source/lang/en.php"))));

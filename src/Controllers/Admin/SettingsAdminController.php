@@ -9,6 +9,7 @@ use ShopRex\Core\ThemeManager;
 use ShopRex\Services\GdprService;
 use ShopRex\Services\I18n;
 use ShopRex\Services\Installer;
+use ShopRex\Services\Mailer;
 use ShopRex\Services\SettingsRepository;
 use ShopRex\Support\ColorThemes;
 use ShopRex\Support\Upload;
@@ -99,6 +100,22 @@ final class SettingsAdminController extends AdminCrudController
         }
         $result = $this->gdpr->runInactivityCleanup();
         $this->flash('success', __('admin.settings.gdpr_cleanup_result', ['warned' => $result['warned'], 'deleted' => $result['deleted']]));
+        return $this->redirect('/admin/settings');
+    }
+
+    /** Sends a test email to whoever is signed in, with the saved settings. */
+    public function sendTestEmail(Request $request): Response
+    {
+        if ($csrfFailure = $this->requireCsrf()) {
+            return $csrfFailure;
+        }
+        $address = $this->admin['email'];
+        if (Mailer::send($address, __('admin.settings.email_test_subject', ['shop' => (string)getSetting('shop_name', SITE_NAME)]), Mailer::page('<p>' . e(__('admin.settings.email_test_text')) . '</p>'), 'test')) {
+            $this->flash('success', __('admin.settings.email_test_sent', ['email' => $address]));
+        } else {
+            $reason = $this->pdo->query("SELECT error_message FROM email_log WHERE template = 'test' ORDER BY id DESC LIMIT 1")->fetchColumn();
+            $this->flash('error', __('admin.settings.email_test_failed', ['reason' => (string)$reason]));
+        }
         return $this->redirect('/admin/settings');
     }
 
@@ -246,6 +263,20 @@ final class SettingsAdminController extends AdminCrudController
                 $this->settings->upsert($key, $val);
             }
         }
+
+        // Mail server. A password belongs to its server: with another one (or
+        // none), the saved password is dropped instead of being sent there.
+        $smtpHost = trim((string)$request->post('smtp_host', ''));
+        $smtpPassword = (string)$request->post('smtp_password', '');
+        if ($smtpPassword !== '' || $smtpHost !== (string)$this->settings->get('smtp_host', '')) {
+            $this->settings->upsert('smtp_password', $smtpHost === '' ? '' : $smtpPassword);
+        }
+        $smtpPort = (int)$request->post('smtp_port', 587);
+        $this->settings->upsert('smtp_host', $smtpHost);
+        $this->settings->upsert('smtp_port', (string)($smtpPort >= 1 && $smtpPort <= 65535 ? $smtpPort : 587));
+        $this->settings->upsert('smtp_encryption', in_array($request->post('smtp_encryption'), ['ssl', 'none'], true) ? $request->post('smtp_encryption') : 'tls');
+        $this->settings->upsert('smtp_user', trim((string)$request->post('smtp_user', '')));
+
         $paypalMode = $request->post('paypal_mode') === 'live' ? 'live' : 'sandbox';
         $this->settings->upsert('paypal_mode', $paypalMode);
 

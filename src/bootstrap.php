@@ -29,6 +29,19 @@ spl_autoload_register(function (string $class): void {
     // than anything this autoloader could add.
 });
 
+// Libraries for PHP, each in its original form in src/vendor/
+spl_autoload_register(function (string $class): void {
+    $file = match (true) {
+        str_starts_with($class, 'PHPMailer\\PHPMailer\\') => 'phpmailer/' . substr($class, 20) . '.php',
+        $class === 'tFPDF' => 'tfpdf/tfpdf.php',
+        $class === 'TTFontFile' => 'tfpdf/font/unifont/ttfonts.php',
+        default => null,
+    };
+    if ($file !== null && is_file(__DIR__ . "/vendor/$file")) {
+        require __DIR__ . "/vendor/$file";
+    }
+});
+
 // Global helpers for the views: e(), __(), formatPrice(), ...
 require_once __DIR__ . '/view-helpers.php';
 

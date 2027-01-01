@@ -19,9 +19,10 @@ docs corrections, and translations don't need this step.
 
 ## Guidelines
 
-- **No new required dependencies.** The project intentionally runs with zero
-  Composer/npm packages. Optional integrations (PHPMailer, dompdf, etc.) are
-  fine as documented opt-ins, not defaults.
+- **Libraries are the exception.** The project runs without Composer and npm.
+  A library needs a good reason, no dependencies of its own, a license that
+  allows commercial use, and is included in the repository, never loaded from
+  another server. See [docs/LIBRARIES.md](docs/LIBRARIES.md).
 - **Match the existing style**: small classes without a framework, prepared
   statements for all queries, `__()` for any user-facing string (see
   [Languages](README.md#languages) - `en.php`, `de.php`, and `fr.php` all

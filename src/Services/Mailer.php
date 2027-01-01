@@ -2,6 +2,9 @@
 
 namespace ShopRex\Services;
 
+use PHPMailer\PHPMailer\Exception as MailException;
+use PHPMailer\PHPMailer\PHPMailer;
+
 /**
  * Mailer with editable, multi-language templates.
  *
@@ -11,10 +14,9 @@ namespace ShopRex\Services;
  * per language, with English as the fallback whenever a language has no
  * override for a given key.
  *
- * Uses PHP's built-in mail() out of the box so the framework has zero
- * required dependencies. For real-world delivery (Gmail/SendGrid/Mailgun/
- * etc.) swap the transport in deliver() for SMTP - see README.md. Every
- * attempt (success or failure) is written to the email_log table.
+ * PHPMailer (src/vendor/phpmailer/) sends them, through the mail server from
+ * Admin -> Settings or, without one, PHP's mail(). Every attempt (success or
+ * failure) is written to the email_log table.
  *
  * Static-methods-only by design (no per-request state, same as
  * Support\Slugger/Pagination) - CheckoutService and every controller that
@@ -70,13 +72,12 @@ final class Mailer
     }
 
     /**
-     * The actual transport call - builds the message, hands it to PHP's
-     * built-in mail() and returns [success, error message or null].
+     * Builds the message with PHPMailer and hands it to the mail server from
+     * Admin -> Settings or, without one, to PHP's mail(). Returns
+     * [success, error message or null].
      *
      * Every message has a plain-text and an HTML version (spam filters and
-     * text-only mail programs expect both). All bodies are encoded as
-     * quoted-printable: mail servers may cut lines longer than 998
-     * characters, and an order table easily is one.
+     * text-only mail programs expect both).
      */
     private static function deliver(string $to, string $subject, string $htmlBody, ?string $attachmentPath, ?string $attachmentName, ?string $replyTo = null): array
     {
@@ -92,62 +93,74 @@ final class Mailer
         }
 
         $from = self::sender();
-        $shopName = trim((string)preg_replace('/[\r\n]+/', ' ', (string)getSetting('shop_name', MAIL_FROM_NAME)));
-        // Mail headers are ASCII only - umlauts etc. need encoding.
-        $headers = [
-            'From: ' . self::encodeName($shopName, 6) . ' <' . $from . '>',
-            'Date: ' . date('r'),
-            'Message-ID: <' . bin2hex(random_bytes(16)) . '@' . (substr((string)strrchr($from, '@'), 1) ?: 'localhost') . '>',
-            // Asks holiday replies and the like not to answer.
-            'Auto-Submitted: auto-generated',
-            'MIME-Version: 1.0',
-        ];
+        $mail = new PHPMailer(true); // true: problems are thrown, send() logs them
+        self::useServer($mail);
+        $mail->CharSet = PHPMailer::CHARSET_UTF8;
+        // Mail servers may cut lines longer than 998 characters, and an order
+        // table easily is one.
+        $mail->Encoding = PHPMailer::ENCODING_QUOTED_PRINTABLE;
+        $mail->XMailer = null; // nobody needs to know which version runs here
+        $mail->setFrom($from, (string)getSetting('shop_name', MAIL_FROM_NAME), false);
+        $mail->addAddress($to);
+        $mail->MessageID = '<' . bin2hex(random_bytes(16)) . '@' . (substr((string)strrchr($from, '@'), 1) ?: 'localhost') . '>';
+        // Asks holiday replies and the like not to answer.
+        $mail->addCustomHeader('Auto-Submitted', 'auto-generated');
         // Notifications to the shop carry the customer's address here, so
         // "reply" reaches the customer; everything else can be answered to
-        // the shop. Validated because it ends up in a raw mail header.
+        // the shop.
         $replyTo ??= (string)getSetting('shop_email', '');
         if ($replyTo !== $from && $replyTo !== 'shop@example.com' && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) {
-            $headers[] = 'Reply-To: ' . $replyTo;
+            $mail->addReplyTo($replyTo);
         }
-
-        $part = fn (string $type, string $content) => "Content-Type: $type; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n"
-            . quoted_printable_encode((string)preg_replace('/\r\n|\r|\n/', "\r\n", $content)) . "\r\n";
-        // Random, so a boundary can't occur inside the parts themselves.
-        $boundary = 'shopRex-' . bin2hex(random_bytes(12));
-        $type = 'multipart/alternative; boundary="' . $boundary . '"';
-        $body = "--$boundary\r\n" . $part('text/plain', self::plainText($htmlBody))
-            . "--$boundary\r\n" . $part('text/html', $htmlBody)
-            . "--$boundary--\r\n";
-
+        $mail->Subject = trim((string)preg_replace('/[\r\n]+/', ' ', $subject));
+        $mail->isHTML();
+        $mail->Body = $htmlBody;
+        $mail->AltBody = self::plainText($htmlBody);
         if ($attachment !== null) {
-            $name = preg_replace('/[^A-Za-z0-9._-]+/', '-', $attachmentName ?: 'invoice.pdf');
-            $outer = 'shopRex-' . bin2hex(random_bytes(12));
-            $body = "--$outer\r\nContent-Type: $type\r\n\r\n$body"
-                . "--$outer\r\n"
-                . "Content-Type: application/pdf; name=\"$name\"\r\n"
-                . "Content-Transfer-Encoding: base64\r\n"
-                . "Content-Disposition: attachment; filename=\"$name\"\r\n\r\n"
-                . chunk_split(base64_encode($attachment))
-                . "--$outer--\r\n";
-            $type = 'multipart/mixed; boundary="' . $outer . '"';
+            $mail->addStringAttachment($attachment, (string)preg_replace('/[^A-Za-z0-9._-]+/', '-', $attachmentName ?: 'invoice.pdf'), PHPMailer::ENCODING_BASE64, 'application/pdf');
         }
-        $headers[] = 'Content-Type: ' . $type;
 
-        $subject = mb_encode_mimeheader((string)preg_replace('/[\r\n]+/', ' ', $subject), 'UTF-8', 'B', "\r\n", 9);
-        // @ suppresses PHP's own warning - the reason ends up in email_log instead.
         error_clear_last();
-        if (@mail($to, $subject, $body, implode("\r\n", $headers))) {
+        try {
+            $mail->send();
             return [true, null];
+        } catch (MailException $e) {
+            // mail() itself only says "no"; PHP's own warning knows more.
+            return [false, $e->getMessage() . ($mail->Mailer === 'mail' ? ' ' . (error_get_last()['message'] ?? '(no local mail server?)') : '')];
         }
-        return [false, error_get_last()['message'] ?? 'mail() returned false (no local MTA configured?)'];
     }
 
-    /** A display name for a mail header: encoded if it isn't ASCII, otherwise quoted, since e.g. a comma would start a second address. */
-    private static function encodeName(string $name, int $indent): string
+    /**
+     * The mail server: Admin -> Settings first, then SMTP_* in the
+     * configuration. All values come from the same place, so a password never
+     * goes to a server it wasn't entered for.
+     */
+    private static function useServer(PHPMailer $mail): void
     {
-        return preg_match('/[^\x20-\x7e]/', $name)
-            ? mb_encode_mimeheader($name, 'UTF-8', 'B', "\r\n", $indent)
-            : '"' . addcslashes($name, '"\\') . '"';
+        $server = trim((string)getSetting('smtp_host', '')) !== ''
+            ? array_map(fn ($key) => (string)getSetting("smtp_$key", ''), ['host' => 'host', 'port' => 'port', 'encryption' => 'encryption', 'user' => 'user', 'password' => 'password'])
+            : ['host' => SMTP_HOST, 'port' => SMTP_PORT, 'encryption' => SMTP_ENCRYPTION, 'user' => SMTP_USER, 'password' => SMTP_PASS];
+        if ($server['host'] === '') {
+            return;
+        }
+        $mail->isSMTP();
+        $mail->Host = $server['host'];
+        $mail->Port = (int)$server['port'] ?: 587;
+        $mail->SMTPSecure = ['ssl' => PHPMailer::ENCRYPTION_SMTPS, 'none' => ''][$server['encryption']] ?? PHPMailer::ENCRYPTION_STARTTLS;
+        $mail->SMTPAutoTLS = $server['encryption'] !== 'none';
+        $mail->SMTPAuth = $server['user'] !== '';
+        $mail->Username = $server['user'];
+        $mail->Password = $server['password'];
+        $mail->Hostname = (string)parse_url(SITE_URL, PHP_URL_HOST);
+        // Customers wait for this: a dead server must not hold up an order for minutes.
+        $mail->Timeout = 10;
+        $mail->getSMTPInstance()->Timelimit = 20;
+    }
+
+    /** A complete HTML document around a short text that has no template. */
+    public static function page(string $html): string
+    {
+        return '<!doctype html><html lang="' . I18n::current() . '"><head><meta charset="utf-8"></head><body style="font-family: Arial, sans-serif;">' . $html . '</body></html>';
     }
 
     /** The plain-text version of an HTML email: same words, links written out, table rows on lines of their own. */

@@ -21,7 +21,7 @@ Ein PHP + MySQL Online-Shop-Framework — reines PHP (PDO, keine
 Composer-Abhängigkeiten zum Ausführen nötig), objektorientiert mit einer
 Router-/Controller-/View-Struktur, gedacht als Ausgangspunkt zum
 Weiterbauen, nicht als fertiges Produkt. Das Frontend läuft auf Bootstrap 5
-(+ jQuery/jQuery UI für ein paar interaktive Admin-Tools, Quill.js für
+(+ SortableJS zum Sortieren, SunEditor für
 Rich-Text, Cropper.js für den Bildzuschnitt — alle liegen bei,
 siehe [Externe Bibliotheken](#externe-bibliotheken)). Die gesamte
 Seite (Shop und Backend) ist von Haus aus dreisprachig (Englisch/Deutsch/
@@ -70,8 +70,8 @@ unten.
 - Kategorieverwaltung (unbegrenzte Verschachtelung, eingerückte Auswahl der übergeordneten Kategorie, Zyklus-Vermeidung)
 - Lagerverwaltung (Bestandsmengen, manuelle Anpassungen, Bewegungsprotokoll mit klarer Kennzeichnung von Testbestellungen, Niedrigbestandswarnungen)
 - **Steuersätze** — mehrere MwSt.-Sätze mit einem als Standard markiert; MwSt. komplett ein-/ausschaltbar — siehe [MwSt.](#mwst)
-- **Seiten** — Rich-Text-Editor (Quill.js) für die oben genannten CMS-Seiten
-- **Menüs** — Drag-&-Drop-Verwaltung (jQuery UI Sortable) des Hauptmenüs und des Footer-Untermenüs, mit Linktypen für benutzerdefinierte URL/Kategorie/Seite und Verschachtelung für Dropdowns
+- **Seiten** — Rich-Text-Editor (SunEditor) mit Tabellen und HTML-Ansicht für die oben genannten CMS-Seiten
+- **Menüs** — Drag-&-Drop-Verwaltung (SortableJS) des Hauptmenüs und des Footer-Untermenüs, mit Linktypen für benutzerdefinierte URL/Kategorie/Seite und Verschachtelung für Dropdowns
 - **E-Mail-Vorlagen** — gemeinsamen Header/Footer und Betreff/Text jeder E-Mail bearbeiten, pro Sprache, mit Referenz der verfügbaren Platzhalter — siehe [E-Mail-Vorlagen](#e-mail-vorlagen)
 - **Einstellungen** — Shop-Daten, Bankdaten für Überweisungen, Standardanzahl Artikel pro Seite, Standardsprache, MwSt.-Umschalter, Datenaufbewahrungsdauer und Frontend-Theme-Umschalter
 - Finanzverwaltung (Umsatz-Dashboard, Umsatz nach Monat/Zahlungsart, Transaktionsjournal, ein **druckbarer Jahresbericht** aller bezahlten Bestellungen eines gewählten Jahres — nur echte Bestellungen) — nur Super Admin
@@ -86,7 +86,7 @@ unten.
 
 - PHP 8.1+ mit den Erweiterungen `pdo_mysql`, `curl`, `gd` (Bildzuschnitt), `iconv` und `mbstring` (Zeichenkodierung für PDF-Rechnungen) - bei den meisten PHP-Installationen standardmäßig gebündelt/aktiviert
 - MySQL 5.7+ / MariaDB 10.3+
-- Ein lokaler Mail-Transport, damit `mail()` tatsächlich E-Mails zustellt (oder SMTP einsetzen — siehe unten)
+- Für E-Mails: die Zugangsdaten eines E-Mail-Kontos (SMTP) oder ein Server, auf dem PHPs `mail()` funktioniert
 - Apache mit `mod_authz_core`/`mod_headers`, damit die mitgelieferten `.htaccess`-Dateien wirksam werden (siehe [Sicherheit](#sicherheit)) - unter nginx die Regeln stattdessen in den Server-Block übertragen, da nginx keine `.htaccess` liest
 
 ## Installation
@@ -421,7 +421,7 @@ ohne Codeänderungen auf jeder Seite aufzunehmen:
 Jeder Eintrag ist eine **benutzerdefinierte URL**, eine **Kategorie**
 (verlinkt zu `/category/{slug}`, inklusive der Produkte aus deren
 Unterkategorien) oder eine **Seite** (verlinkt zu `/page/{slug}`).
-Einträge per Drag am &#10021;-Griff neu anordnen (jQuery UI Sortable,
+Einträge per Drag am &#10021;-Griff neu anordnen (sofort
 gespeichert über `POST /admin/menus/reorder`) — Ziehen ordnet nur innerhalb
 derselben Geschwisterebene neu, ein Eintrag kann dabei nie versehentlich
 unter ein anderes übergeordnetes Element verschoben werden.
@@ -612,19 +612,20 @@ haben.
 
 ## E-Mail-Vorlagen
 
-`Services\Mailer` nutzt standardmäßig PHPs
-eingebautes `mail()`, damit das Framework ohne Pflichtabhängigkeiten
-auskommt. Jeder Sendeversuch wird in der Tabelle `email_log` protokolliert,
-und die Übersicht zeigt, wie viele in den letzten 7 Tagen fehlgeschlagen
-sind. Eine E-Mail, die nicht gesendet werden kann, verhindert nie eine
-Bestellung oder Registrierung. E-Mails haben eine HTML- und eine Textversion;
-Absender ist `SHOPREX_MAIL_FROM` oder, wenn das nicht gesetzt ist, die
-Shop-E-Mail aus **Admin → Einstellungen**.
-Für den Produktivbetrieb [PHPMailer](https://github.com/PHPMailer/PHPMailer)
-per Composer installieren und den Transport in `Mailer::deliver()` gegen
-einen SMTP-basierten Versand austauschen, unter Nutzung der bereits in
-`config/config.php` definierten Konstanten
-`SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS`.
+Tragen Sie den SMTP-Server Ihres E-Mail-Anbieters unter **Admin →
+Einstellungen → E-Mail-Versand** ein (oder `bin/shoprex setting:set smtp_host
+...`) und schicken Sie sich dort eine Test-E-Mail. Bei einem anderen Server muss
+das Passwort neu eingegeben werden. Alternativ `SHOPREX_SMTP_HOST`, `_PORT`,
+`_ENCRYPTION` (`tls`, `ssl` oder `none`), `_USER` und `_PASS` in der Umgebung
+setzen. Ganz ohne Server wird PHPs `mail()` verwendet.
+
+`Services\Mailer` verschickt mit dem mitgelieferten PHPMailer. Jeder
+Sendeversuch wird in der Tabelle `email_log` protokolliert, und die Übersicht
+zeigt, wie viele in den letzten 7 Tagen fehlgeschlagen sind. Eine E-Mail, die
+nicht gesendet werden kann, verhindert nie eine Bestellung oder Registrierung.
+E-Mails haben eine HTML- und eine Textversion; Absender ist
+`SHOPREX_MAIL_FROM` oder, wenn das nicht gesetzt ist, die Shop-E-Mail aus
+**Admin → Einstellungen**.
 
 Jede E-Mail besteht aus `{{_header}}` + dem Textkörper einer Vorlage +
 `{{_footer}}`, alle pro Sprache editierbar unter **Admin →
@@ -674,13 +675,8 @@ Bestellung), in der Sprache der Bestellung, und:
 Die Rechnung selbst - Shop-Name, Rechnungs-/Bestellnummer, Rechnungsadresse,
 eine Artikeltabelle und eine nach Satz gruppierte MwSt.-Aufschlüsselung,
 sofern zutreffend - wird mit `Services\SimplePdf`
-gerendert, einem kleinen, abhängigkeitsfreien PDF-Writer, der eigens für
-dieses Projekt gebaut wurde (Kern-Helvetica-Schriften über
-WinAnsiEncoding, das deutsche Umlaute/ß und anderen Latin-1-Text abdeckt;
-keine Bilder, keine eigenen Schriften, mehrseitige Unterstützung über
-eine einfache Umbruchprüfung). Es ist keine allgemeine PDF-Bibliothek -
-wer über einfache Rechnungen hinaus etwas braucht, sollte stattdessen ein
-Composer-Paket wie `dompdf/dompdf` einsetzen.
+gerendert, einer dünnen Schicht über dem mitgelieferten tFPDF mit eingebetteter
+Schriftart.
 
 ## Datenschutz (DSGVO)
 
@@ -746,18 +742,11 @@ Composer-Paket wie `dompdf/dompdf` einsetzen.
 
 ## Externe Bibliotheken
 
-Alle liegen samt Lizenz in `assets/vendor/` - kein
-Composer-/npm-Build-Schritt und keine Abrufe von anderen Servern. Zum
-Aktualisieren die Dateien dort ersetzen.
-
-| Bibliothek | Verwendet für | Wo |
-|---|---|---|
-| Bootstrap 5.3 | Layout/Komponenten im Shop | Theme-Header-/Footer-Views |
-| Bootstrap Icons 1.11 | Icons (Warenkorb, Suche, Zahlungsarten, ...) | Theme-Header-View |
-| jQuery 3.7 | Von jQuery UI benötigt (nur Verwaltung) | Dieselben Views wie jQuery UI |
-| jQuery UI 1.13 (Sortable) | Drag-&-Drop-Neuordnung von Menüs und Produktbildern | Admin → Menüs, Admin → Produkte → Bilder |
-| Quill.js 2.0 | Rich-Text-Editor für CMS-Seiten | Admin → Seiten |
-| Cropper.js 1.6 | Interaktiver Bildzuschnitt | Admin → Bildzuschnitt |
+Alle liegen samt Lizenz in `assets/vendor/` und `src/vendor/` - kein
+Composer-/npm-Build-Schritt und keine Abrufe von anderen Servern: Bootstrap,
+Bootstrap Icons, Cropper.js, SortableJS, SunEditor, PHPMailer, tFPDF und die
+Schrift DejaVu. [docs/LIBRARIES.md](docs/LIBRARIES.md) nennt Versionen,
+Lizenzen und Quellen und beschreibt, wie man eine aktualisiert.
 
 ## Projektstruktur
 
@@ -862,15 +851,9 @@ Tests stehen in [docs/LOAD_TEST.md](docs/LOAD_TEST.md) (Englisch).
   `intro_text` einer Kategorie ist übersetzbar) - siehe
   [Sprachen](#sprachen) für die Gründe und wie sich das bei Bedarf
   erweitern lässt.
-- **SimplePdf** (`Services\SimplePdf`) unterstützt nur die
-  Kern-Helvetica-Schriften über WinAnsiEncoding (~Latin-1/Windows-1252) -
-  das deckt Englisch, Deutsch und Französisch (sowie die meisten
-  westeuropäischen Sprachen) ab, aber z. B. nicht Kyrillisch, Griechisch
-  oder CJK-Schriftzeichen; nicht unterstützte Zeichen werden durch die
-  `iconv(...//TRANSLIT)`-Umwandlung transliteriert oder verworfen. Zudem
-  wird die Textbreite für den Zeilenumbruch geschätzt statt exakter
-  Zeichenmetriken. Für alles über einfache Rechnungen hinaus eine
-  Composer-PDF-Bibliothek einsetzen.
+- **PDF-Dateien** decken alle europäischen Schriften samt Griechisch und
+  Kyrillisch ab, aber z. B. nicht Arabisch, Chinesisch oder Emojis; dafür
+  braucht es eine andere Schriftart in `Services\SimplePdf`.
 - Die DSGVO-Löschung behält Bestell-/Finanzdatensätze (anonymisiert), statt
   sie ganz zu löschen, und bearbeitet bereits erzeugte Rechnungs-PDFs nicht
   rückwirkend - siehe [Datenschutz (DSGVO)](#datenschutz-dsgvo) für die
@@ -905,4 +888,6 @@ außerdem die Bedingungen der [MIT-Lizenz](LICENSE).
 ## Lizenz
 
 [MIT](LICENSE) - nutzen Sie es, wie Sie möchten, auch kommerziell; behalten
-Sie nur den Copyright-Hinweis bei.
+Sie nur den Copyright-Hinweis bei. Die [mitgelieferten
+Bibliotheken](docs/LIBRARIES.md) haben eigene Lizenzen (MIT und LGPL), die
+ebenfalls die kommerzielle Nutzung erlauben.

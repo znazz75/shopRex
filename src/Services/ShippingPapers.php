@@ -75,7 +75,7 @@ final class ShippingPapers
     private function lines(array $texts, float $size, bool $bold = false): void
     {
         foreach ($texts as $text) {
-            foreach ($this->pdf->wrapText((string)$text, ($this->pdf->pageWidth() - 2 * self::MARGIN) * ($bold ? 0.85 : 1), $size) as $line) {
+            foreach ($this->pdf->wrapText((string)$text, $this->pdf->pageWidth() - 2 * self::MARGIN, $size, $bold) as $line) {
                 $this->room();
                 $this->pdf->text(self::MARGIN, $this->y, $line, $size, $bold);
                 $this->y -= $size * 1.35;

@@ -37,9 +37,6 @@ final class InvoicePdf
             'vat_id' => 'USt-IdNr.', 'company_reg' => 'Handelsregisternummer',
         ],
         // Accented characters here (é, è, à, ç, ...) are all within
-        // WinAnsiEncoding/Latin-1, same as German's umlauts - SimplePdf
-        // renders them natively, no transliteration needed (see
-        // SimplePdf's own docblock for the encoding this class relies on).
         'fr' => [
             'invoice' => 'Facture', 'date' => 'Date', 'order_number' => 'Numéro de commande',
             'billing_address' => 'Adresse de facturation', 'item' => 'Article', 'discount' => 'Remise', 'qty' => 'Qté',
@@ -112,8 +109,7 @@ final class InvoicePdf
     private function shop(): void
     {
         $shopName = getSetting('shop_name', SITE_NAME);
-        // Bold type is wider than wrapText() assumes, hence the 0.85
-        foreach ($this->pdf->wrapText($shopName, ($this->width - 2 * self::MARGIN) * 0.85, 18) as $i => $line) {
+        foreach ($this->pdf->wrapText($shopName, $this->width - 2 * self::MARGIN, 18, true) as $i => $line) {
             $this->y -= $i ? 22 : 0;
             $this->pdf->text(self::MARGIN, $this->y, $line, 18, true);
         }

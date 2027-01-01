@@ -2,14 +2,7 @@
 
 namespace ShopRex\Services;
 
-/**
- * Thin wrapper around the existing dependency-free SimplePdf writer
- * (already used by InvoiceGenerator - see src/container.php's docblock on
- * why that class stays as-is for now) - title + plain body text in, a
- * paginated PDF byte string out. Backs Admin -> Legal Documents' "generate
- * from typed text" option (Services\CheckoutService's InvoiceGenerator
- * call is the precedent this follows).
- */
+/** Turns a title and plain text into a PDF, for Admin -> Legal Documents. */
 final class PdfDocumentGenerator
 {
     /** Turns a plain-text title + body into a simple paginated PDF (bold title, then word-wrapped body paragraphs) and returns the raw PDF file bytes - used when an admin types a legal document's text directly instead of uploading a ready-made PDF. */

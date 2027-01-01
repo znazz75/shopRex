@@ -1,6 +1,6 @@
 <?php
 /**
- * Admin -> Pages: CMS page list + rich-text (Quill.js) editor, one page
+ * Admin -> Pages: CMS page list + rich-text (SunEditor) editor, one page
  * per (slug, language) row - unlike products, a CMS page is NOT a
  * default-language row plus translation overlays; each language is a
  * fully separate, independently-editable row, so a page can simply not
@@ -21,7 +21,7 @@
  * @var array      $missingTranslations  Pages that exist in another language but have no row yet for $lang - surfaced as a banner with quick "go create it" links, not silently hidden.
  */
 ?>
-<link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/quill/quill.snow.css">
+<link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/suneditor/suneditor.min.css">
 
 <div class="page-header"><h1><?= e(__('admin.pages')) ?></h1></div>
 <?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
@@ -59,11 +59,10 @@
         <?php if (!empty($editPage['is_system'])): ?><small style="color:var(--color-muted);"><?= e(__('admin.pages.system_page_hint')) ?></small><?php endif; ?>
       </div>
     </div>
-    <?php /* Same trusted-rich-text pattern as Email Templates' Quill editor: $editPage['content'] is intentionally NOT escaped (it's real HTML meant to be rendered, both here to re-populate the editor and later on the live storefront page) - see this file's top docblock about pages being a deliberate trusted-HTML exception. The hidden textarea is what actually submits, synced from Quill right before submit (see the script at the bottom). */ ?>
+    <?php /* $editPage['content'] is real HTML and trusted, see this file's docblock. */ ?>
     <div class="form-group">
-      <label><?= e(__('admin.pages.content')) ?></label>
-      <div id="quillEditor" style="background:#fff;min-height:280px;"><?= $editPage['content'] ?? '' ?></div>
-      <textarea name="content" id="contentField" style="display:none;"></textarea>
+      <label for="contentField"><?= e(__('admin.pages.content')) ?></label>
+      <textarea name="content" id="contentField" rows="16" style="width:100%;font-family:monospace;" data-editor="<?= e(\ShopRex\Services\I18n::current()) ?>"><?= e($editPage['content'] ?? '') ?></textarea>
     </div>
     <button class="btn" type="submit"><?= e(__('admin.pages.save')) ?></button>
     <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/pages?lang=<?= e($lang) ?>"><?= e(__('common.cancel')) ?></a>
@@ -96,14 +95,6 @@
   </tbody>
 </table>
 
-<script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/quill/quill.js"></script>
-<script>
-  // Same pattern as Email Templates' editor (see email_templates/index.php):
-  // Quill's content lives in an editable <div>, not a form field, so it's
-  // copied into the real hidden "content" textarea right before the form
-  // actually submits.
-  var quill = new Quill('#quillEditor', { theme: 'snow' });
-  document.getElementById('pageForm').addEventListener('submit', function () {
-    document.getElementById('contentField').value = quill.root.innerHTML;
-  });
-</script>
+<?php /* Turns the textarea with data-editor into a rich-text editor, see assets/js/admin.js. */ ?>
+<script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/suneditor/suneditor.min.js"></script>
+<?php if (is_file(__DIR__ . '/../../../../assets/vendor/suneditor/lang/' . basename($uiLang = \ShopRex\Services\I18n::current()) . '.js')): ?><script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/suneditor/lang/<?= e($uiLang) ?>.js"></script><?php endif; ?>

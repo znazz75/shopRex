@@ -164,6 +164,7 @@ return function (Router $router, Container $container): void {
     $router->post('/admin/settings', [SettingsAdminController::class, 'save'])->capability('settings');
     $router->post('/admin/settings/site-url', [SettingsAdminController::class, 'saveSiteUrl'])->capability('settings');
     $router->post('/admin/settings/favicon', [SettingsAdminController::class, 'saveFavicon'])->capability('settings');
+    $router->post('/admin/settings/test-email', [SettingsAdminController::class, 'sendTestEmail'])->capability('settings');
     $router->post('/admin/settings/gdpr-cleanup', [SettingsAdminController::class, 'runGdprCleanup'])->capability('settings');
 
     $router->get('/admin/update', [UpdateAdminController::class, 'index'])->capability('update');
