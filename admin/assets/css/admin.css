@@ -17,7 +17,7 @@ a:hover { text-decoration: underline; }
 
 .admin-layout { display: flex; min-height: 100vh; }
 .admin-sidebar { width: 220px; background: #111827; color: #d1d5db; display: flex; flex-direction: column; padding: 20px 0; flex-shrink: 0; }
-.admin-logo { padding: 0 20px 20px; font-size: 18px; font-weight: 700; color: #fff; border-bottom: 1px solid #1f2937; margin-bottom: 12px; }
+.admin-logo { padding: 0 20px 20px; overflow-wrap: anywhere; font-size: 18px; font-weight: 700; color: #fff; border-bottom: 1px solid #1f2937; margin-bottom: 12px; }
 .admin-logo span { font-weight: 400; color: #9ca3af; }
 .admin-sidebar nav { display: flex; flex-direction: column; flex: 1; }
 .admin-sidebar nav a { padding: 10px 20px; color: #d1d5db; }

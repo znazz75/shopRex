@@ -110,6 +110,15 @@ list below.
    Storefront: http://localhost:8000/index.php
    Admin: http://localhost:8000/admin/login
 
+   **Reinstalling and keeping the data:** enter the same database. The
+   installer stops, because there is already a shop in it, and offers
+   "I am reinstalling this shop: keep its data". Once ticked, only
+   `config/installed.php` is written; products, customers, orders, settings
+   and administrator accounts stay as they are. Copy the old `uploads/`
+   folder too (images, invoices, documents). Two different shops each need
+   a database of their own. On the command line: `bin/shoprex install
+   --keep-data`.
+
    Without a browser: `bin/shoprex install`, see [Command line](#command-line).
 
    *(Fully by hand: you can also skip the installer entirely by

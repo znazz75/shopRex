@@ -92,6 +92,11 @@ $root = $_SERVER['DOCUMENT_ROOT'];
 if (preg_match('~^/(assets|uploads)/~', $path) && is_file($root . $path)) {
     return false;
 }
+if ($path === '/install.php') {
+    chdir($root);
+    require "$root/install.php";
+    return;
+}
 $script = preg_match('~^/admin(/|$)~', $path) ? '/admin/index.php' : '/index.php';
 $_SERVER['SCRIPT_NAME'] = $_SERVER['PHP_SELF'] = $script;
 chdir(dirname($root . $script));
@@ -738,6 +743,26 @@ $base = "http://127.0.0.1:$shopPort";
 $boss = browser();
 $boss->get('/admin/login')->post('/admin/login', ['username' => 'boss', 'password' => 'second-password']);
 check('the dashboard warns about them', $boss->get('/admin')->has('bin/shoprex email:log --failed'), $boss->status);
+
+// ------------------------------------------------- shop name, installer
+$pdo->exec("UPDATE settings SET setting_value = 'Laden <Nord>' WHERE setting_key = 'shop_name'");
+check('back office shows the name of the shop', $boss->get('/admin')->has('<div class="admin-logo">Laden &lt;Nord&gt; ') && $boss->has('Admin - Laden &lt;Nord&gt;</title>'));
+check('so does its login page', browser()->get('/admin/login')->has('Laden &lt;Nord&gt; Admin</h2>'));
+$state = fn () => $pdo->query('CHECKSUM TABLE ' . implode(',', $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN)))->fetchAll(PDO::FETCH_ASSOC);
+$setup = ['site_url' => $base, 'db_host' => $db['host'], 'db_port' => $db['port'], 'db_name' => $db['name'], 'db_user' => $db['user'], 'db_pass' => $db['pass'], 'install_demo' => '1'];
+$new = browser();
+check('installer is locked', $new->get('/install.php?step=database')->has('already installed') && !$new->has('db_pass'));
+rename("$shop/config/installed.php", "$tmp/installed.php");
+$before = $state();
+check('installer does not offer to keep data at first', $new->get('/install.php?step=database')->has('db_pass') && !$new->has('keep_data'));
+$new->post('/install.php?step=database', $setup);
+check('installer stops at a database with a shop in it and asks', $new->status === 200 && $new->has('already contains') && $new->has('name="keep_data"') && !is_file("$shop/config/installed.php"), $new->status);
+$new->post('/install.php?step=database', ['db_name' => $db['name'] . '_x', 'keep_data' => '1'] + $setup);
+check('no empty shop after a typo', $new->has('no shop in the database') && !$pdo->query("SHOW DATABASES LIKE '{$db['name']}_x'")->fetchColumn());
+$new->post('/install.php?step=database', ['keep_data' => '1'] + $setup);
+check('installer keeps the data once confirmed', str_contains($new->location(), 'step=done&kept=1') && $new->get('/install.php?step=done&kept=1')->has('existing data'), [$new->status, $new->location()]);
+same('reinstalling leaves every table alone', $before, $state());
+check('the old administrator can still sign in', browser()->get('/admin/login')->post('/admin/login', ['username' => 'boss', 'password' => 'second-password'])->status === 302);
 
 $log = array_filter(explode("\n", (string)@file_get_contents("$tmp/php.log")), fn ($l) => $l !== '' && !preg_match('/needs a look|was not sent|sendmail|connect|dial tcp/i', $l));
 same('no PHP errors logged', [], array_values($log));

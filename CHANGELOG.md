@@ -8,6 +8,28 @@ bumps the version by exactly `0.01` (`1.00` → `1.01` → `1.02` → … → `1
 → `1.11` → …), tracked in the [VERSION](VERSION) file and mirrored in the
 `SHOPREX_VERSION` constant in `config/config.php`.
 
+## [3.17] - 2027-01-01
+
+### Added
+- Reinstalling without losing data: if the installer finds a shop in the
+  database, it asks whether you are reinstalling that shop. After you confirm,
+  only the configuration is written and the data stays untouched. On the
+  command line: `bin/shoprex install --keep-data`.
+
+### Fixed
+- The installer in the browser accepted a database that already belonged to
+  another shop. Both shops then shared everything, including the admin
+  accounts, and the demo content was added a second time. It now refuses
+  unless you confirm, as above.
+- Repeating an interrupted installation no longer adds demo content and
+  default data twice, and now also works with `bin/shoprex install`.
+
+### Changed
+- The back office and its login page show the name of the shop (Admin →
+  Settings) instead of "shopRex", so several shops can be told apart.
+
+No database change.
+
 ## [3.16] - 2027-01-01
 
 ### Added

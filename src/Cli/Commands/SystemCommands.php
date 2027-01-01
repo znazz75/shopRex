@@ -22,6 +22,7 @@ final class SystemCommands
                 'db-name=' => 'Database, created if it does not exist', 'db-user=' => 'Database user', 'db-pass=' => 'Database password; "-" reads it from standard input',
                 'db-host=' => 'Database server (default: 127.0.0.1)', 'db-port=' => 'Port (default: 3306)',
                 'url=' => 'Address of the shop, e.g. https://shop.example.com', 'demo' => 'Import sample products',
+                'keep-data' => 'Reinstall: use the shop already in this database, unchanged (without --demo and --admin-*)',
                 'admin-user=' => 'User name of the administrator', 'admin-email=' => 'Their email address', 'admin-pass=' => 'Their password (at least 8 characters)',
             ], self::install(...), standalone: true, help: "Afterwards the web server must be able to read config/installed.php and to write to uploads/.\nThe environment variables SHOPREX_INSTALL_DB_PASS and SHOPREX_INSTALL_ADMIN_PASS can be used\ninstead of --db-pass and --admin-pass, so no password shows up in the process list."),
             new Command('doctor', 'Check requirements, folders and database', [], [], self::doctor(...), standalone: true),
@@ -64,28 +65,24 @@ final class SystemCommands
                 throw new CliError($requirement['label'] . ': ' . $requirement['detail']);
             }
         }
+        $keep = (bool)$in->get('keep-data');
+        if ($keep && $in->anyOf('demo', 'admin-user', 'admin-email', 'admin-pass')) {
+            throw CliError::usage('--keep-data changes nothing in the database; leave out --demo and --admin-*.');
+        }
         $adminPass = (string)$in->get('admin-pass', getenv('SHOPREX_INSTALL_ADMIN_PASS') ?: '');
         // Checked first, so a typo here doesn't leave a half-finished installation behind
-        if (trim($in->need('admin-user')) === '' || !filter_var($in->need('admin-email'), FILTER_VALIDATE_EMAIL) || strlen($adminPass) < 8) {
+        if (!$keep && (trim($in->need('admin-user')) === '' || !filter_var($in->need('admin-email'), FILTER_VALIDATE_EMAIL) || strlen($adminPass) < 8)) {
             throw CliError::usage('--admin-user, a valid --admin-email and --admin-pass with at least 8 characters are required.');
         }
         [$host, $port] = [(string)$in->get('db-host', '127.0.0.1'), (string)$in->get('db-port', '3306')];
         [$name, $user, $pass] = [$in->need('db-name'), $in->need('db-user'), (string)$in->get('db-pass', getenv('SHOPREX_INSTALL_DB_PASS') ?: '')];
         $connect = fn () => new \PDO("mysql:host=$host;port=$port;dbname=$name;charset=utf8mb4", $user, $pass, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
-        try {
-            $exists = (bool)$connect()->query("SHOW TABLES LIKE 'admin_users'")->fetchColumn();
-        } catch (\PDOException) {
-            $exists = false; // No such database yet - or a real problem, which setUpDatabase() reports.
-        }
-        if ($exists) {
-            throw new CliError("The database \"$name\" already contains a shopRex installation. Choose another name, or restore its config/installed.php.");
-        }
-        $errors = Installer::setUpDatabase($host, $port, $name, $user, $pass, rtrim($in->need('url'), '/'), (bool)$in->get('demo'))
-            ?: Installer::createFirstAdmin($connect(), trim($in->need('admin-user')), $in->need('admin-email'), $adminPass);
+        $errors = Installer::setUpDatabase($host, $port, $name, $user, $pass, rtrim($in->need('url'), '/'), (bool)$in->get('demo'), $keep)
+            ?: ($keep ? [] : Installer::createFirstAdmin($connect(), trim($in->need('admin-user')), $in->need('admin-email'), $adminPass));
         if ($errors) {
-            throw new CliError(implode("\n", $errors));
+            throw new CliError(implode("\n", $errors) . (Installer::$foundShop ? "\nTo reinstall and keep the data: --keep-data" : ''));
         }
-        return ['messages' => ['shopRex is installed.'], 'shop' => rtrim($in->need('url'), '/') . '/', 'back_office' => rtrim($in->need('url'), '/') . '/admin'];
+        return ['messages' => [$keep ? 'shopRex is installed and uses the existing data. Copy the old uploads/ folder too if it is missing.' : 'shopRex is installed.'], 'shop' => rtrim($in->need('url'), '/') . '/', 'back_office' => rtrim($in->need('url'), '/') . '/admin'];
     }
 
     private static function doctor(Input $in, ?Kernel $k): array

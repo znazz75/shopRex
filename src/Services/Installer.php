@@ -12,6 +12,9 @@ namespace ShopRex\Services;
  */
 final class Installer
 {
+    /** True after setUpDatabase() refused a database because a shop is in it. */
+    public static bool $foundShop = false;
+
     /** @return array<int, array{label: string, ok: bool, detail: string}> */
     public static function requirements(): array
     {
@@ -30,9 +33,16 @@ final class Installer
      * Creates the database if needed, imports the schema (and demo data)
      * and writes config/installed.php.
      *
+     * A database that already holds a shop is refused, because two shops
+     * would share every order, customer and admin account. $keepData is the
+     * explicit "this is my shop, I'm reinstalling it": then only the
+     * configuration is written and the database isn't touched at all. An
+     * installation that was interrupted before its admin account existed can
+     * simply be repeated.
+     *
      * @return string[] Error messages; empty on success.
      */
-    public static function setUpDatabase(string $host, string $port, string $name, string $user, string $pass, string $siteUrl, bool $demo): array
+    public static function setUpDatabase(string $host, string $port, string $name, string $user, string $pass, string $siteUrl, bool $demo, bool $keepData = false): array
     {
         $errors = [];
         if ($host === '' || $name === '' || $user === '') {
@@ -58,11 +68,27 @@ final class Installer
                 $pass,
                 [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION, \PDO::ATTR_TIMEOUT => 5]
             );
+            if ($keepData) {
+                // Before CREATE DATABASE: a typo in the name must not end in a new, empty shop
+                $found = $pdo->prepare('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = "admin_users"');
+                $found->execute([$name]);
+                if (!$found->fetchColumn() || $pdo->exec("USE `$name`") === false || !self::hasRows($pdo, 'admin_users')) {
+                    return ["There is no shop in the database \"$name\" whose data could be kept."];
+                }
+                return self::writeConfig($host, $port, $name, $user, $pass, $siteUrl);
+            }
             $pdo->exec("CREATE DATABASE IF NOT EXISTS `$name` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
             $pdo->exec("USE `$name`");
+            if (self::hasRows($pdo, 'admin_users')) {
+                self::$foundShop = true;
+                return ["The database \"$name\" already contains a shopRex installation. Every shop needs a database of its own: choose another name, or confirm that you are reinstalling this shop and want to keep its data."];
+            }
             $sqlDir = dirname(__DIR__, 2) . '/sql/';
-            $sqlErrors = self::runSqlFile($pdo, $sqlDir . 'schema.sql');
-            if ($demo) {
+            // Both files are skipped if an interrupted attempt already got
+            // through them - not every row has a key that stops a second copy.
+            // number_sequences is the last table schema.sql fills.
+            $sqlErrors = self::hasRows($pdo, 'number_sequences') ? [] : self::runSqlFile($pdo, $sqlDir . 'schema.sql');
+            if ($demo && !self::hasRows($pdo, 'products')) {
                 $sqlErrors = array_merge($sqlErrors, self::runSqlFile($pdo, $sqlDir . 'seed_demo.sql'));
             }
             // A failed statement doesn't throw (see runSqlFile()), so check
@@ -73,9 +99,22 @@ final class Installer
         } catch (\PDOException $e) {
             return ['Could not connect: ' . $e->getMessage()];
         }
+        return self::writeConfig($host, $port, $name, $user, $pass, $siteUrl);
+    }
+
+    /** @return string[] Error messages; empty on success. */
+    private static function writeConfig(string $host, string $port, string $name, string $user, string $pass, string $siteUrl): array
+    {
         return self::writeInstalledConfigFile($host, $port, $name, $user, $pass, $siteUrl)
             ? []
             : ['Database is ready, but config/installed.php could not be written. Check that the config/ folder is writable and try again.'];
+    }
+
+    /** Whether the table exists and holds anything. $table is never user input. */
+    private static function hasRows(\PDO $pdo, string $table): bool
+    {
+        return $pdo->query("SHOW TABLES LIKE '$table'")->fetchColumn() !== false
+            && $pdo->query("SELECT 1 FROM `$table` LIMIT 1")->fetchColumn() !== false;
     }
 
     /**

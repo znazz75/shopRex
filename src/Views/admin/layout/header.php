@@ -86,6 +86,8 @@ foreach (array_keys($navItems) as $navPath) {
 // section for why this is enabledLanguages() and not availableLanguages()
 // - only languages the shop owner actually enabled should be switchable).
 $currentLang = getCurrentLanguage();
+// Whoever runs several shops has to see which one this is.
+$shopName = (string)getSetting('shop_name', SITE_NAME) ?: SITE_NAME;
 $availableLangs = getEnabledLanguages();
 ?>
 <!doctype html>
@@ -93,14 +95,14 @@ $availableLangs = getEnabledLanguages();
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><?= isset($pageTitle) ? e($pageTitle) . ' - ' : '' ?>Admin - <?= e(SITE_NAME) ?></title>
+  <title><?= isset($pageTitle) ? e($pageTitle) . ' - ' : '' ?>Admin - <?= e($shopName) ?></title>
   <?php if ($favicon = faviconUrl()): ?><link rel="icon" href="<?= e($favicon) ?>"><?php endif; ?>
   <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/admin/assets/css/admin.css">
 </head>
 <body>
 <div class="admin-layout">
   <aside class="admin-sidebar">
-    <div class="admin-logo"><?= e(SITE_NAME) ?> <span>Admin</span></div>
+    <div class="admin-logo"><?= e($shopName) ?> <span>Admin</span></div>
     <nav>
       <?php foreach ($navItems as $path => $item): ?>
         <?php /* Skip (don't render) any link the logged-in admin's role isn't allowed to use - e.g. a 'manager' never sees "Finance" or "Admin Accounts". */ ?>

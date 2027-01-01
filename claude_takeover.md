@@ -13,7 +13,7 @@ this folder.
 Claude Code loads [CLAUDE.md](CLAUDE.md) in every session, and that file brings
 both along. With another assistant, tell it to read them.
 
-Describes version 3.16 (January 2027). If the code disagrees with this
+Describes version 3.17 (January 2027). If the code disagrees with this
 file, the code is right: fix the file.
 
 ## Start here

@@ -116,6 +116,15 @@ unten.
    Shop: http://localhost:8000/index.php
    Admin: http://localhost:8000/admin/login
 
+   **Neu installieren und Daten behalten:** Geben Sie dieselbe Datenbank an.
+   Der Installer hält an, weil darin schon ein Shop liegt, und bietet „I am
+   reinstalling this shop: keep its data“ an. Mit diesem Haken schreibt er
+   nur `config/installed.php`; Artikel, Kunden, Bestellungen, Einstellungen
+   und Administratorkonten bleiben, wie sie sind. Kopieren Sie auch den alten
+   Ordner `uploads/` (Bilder, Rechnungen, Dokumente). Zwei verschiedene Shops
+   brauchen je eine eigene Datenbank. Auf der Kommandozeile:
+   `bin/shoprex install --keep-data`.
+
    Ohne Browser: `bin/shoprex install`, siehe [Kommandozeile](#kommandozeile).
 
    *(Ganz von Hand: Sie können den Installer auch

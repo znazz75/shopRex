@@ -44,6 +44,24 @@ fails('already installed', ...$install);
 rename("$shop/config/installed.php", "$tmp/installed.php");
 [$code, , $err] = run($install, env: $secrets);
 check('install refuses a database that is already in use', $code === 1 && str_contains($err, 'already contains'), $err);
+// Reinstalling with the data of the shop
+$state = fn () => $pdo->query('CHECKSUM TABLE ' . implode(',', $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN)))->fetchAll(PDO::FETCH_ASSOC);
+$before = $state();
+$keep = ['install', '--db-host=' . $db['host'], '--db-port=' . $db['port'], '--db-user=' . $db['user'], '--url=http://localhost/shop', '--keep-data'];
+[$code, , $err] = run([...$keep, '--db-name=' . $db['name'] . '_x'], env: $secrets);
+check('--keep-data does not start an empty shop after a typo', $code === 1 && str_contains($err, 'no shop') && !$pdo->query("SHOW DATABASES LIKE '{$db['name']}_x'")->fetchColumn(), $err);
+check('--keep-data and --demo exclude each other', run([...$keep, '--db-name=' . $db['name'], '--demo'], env: $secrets)[0] !== 0);
+$result = run([...$keep, '--db-name=' . $db['name']], env: $secrets);
+check('reinstall with --keep-data', $result[0] === 0 && is_file("$shop/config/installed.php"), $result);
+same('--keep-data leaves every table alone', $before, $state());
+// An installation interrupted before its first administrator can be repeated
+$rows = fn () => array_map(fn ($t) => (int)$pdo->query("SELECT COUNT(*) FROM $t")->fetchColumn(), ['product_variants', 'menu_items', 'shipping_weight_tiers', 'admin_users']);
+$counts = $rows();
+$pdo->exec('DELETE FROM admin_users');
+unlink("$shop/config/installed.php");
+$result = run($install, env: $secrets);
+check('an interrupted installation can be repeated', $result[0] === 0, $result);
+same('and nothing is there twice', $counts, $rows());
 rename("$tmp/installed.php", "$shop/config/installed.php");
 ok('doctor');
 check('help lists the commands', str_contains(run(['help'], json: false)[1], 'product:create'));

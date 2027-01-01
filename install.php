@@ -143,17 +143,19 @@ if ($step === 'database' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $pass = $_POST['db_pass'] ?? '';
     $siteUrl = rtrim(trim($_POST['site_url'] ?? ''), '/');
     $installDemo = !empty($_POST['install_demo']);
+    // Only offered after a shop was found in the database (see the form)
+    $keepData = !empty($_POST['keep_data']);
     // Remembered so the form below can re-fill these fields with what the
     // visitor typed if validation fails, instead of clearing the form.
     // Deliberately excludes $pass - never echo a submitted password back
     // into the page, even the visitor's own.
     $old = compact('host', 'port', 'name', 'user', 'siteUrl');
 
-    $errors = Installer::setUpDatabase($host, $port, $name, $user, $pass, $siteUrl, $installDemo);
+    $errors = Installer::setUpDatabase($host, $port, $name, $user, $pass, $siteUrl, $installDemo, $keepData);
     if (!$errors) {
         // A redirect (not just changing $step) so a page refresh on the next
         // step doesn't resubmit this database setup form.
-        redirect('install.php?step=admin');
+        redirect($keepData ? 'install.php?step=done&kept=1' : 'install.php?step=admin');
     }
 }
 
@@ -266,6 +268,17 @@ $requirementsOk = !in_array(false, array_column($requirements, 'ok'), true);
         <div class="form-group">
           <label><input type="checkbox" name="install_demo" value="1" style="width:auto;" checked> Install demo content (sample categories &amp; products)</label>
         </div>
+        <?php if (Installer::$foundShop || !empty($keepData)): ?>
+          <div class="form-group">
+            <label><input type="checkbox" name="keep_data" value="1" style="width:auto;"> I am reinstalling this shop: keep its data</label>
+            <small style="color:var(--color-muted);">
+              Products, customers, orders, settings and administrator accounts stay exactly as they are, no demo
+              content is added. Images, invoices and documents are not in the database: copy the old
+              <code>uploads/</code> folder as well. Don't tick this for a second shop - both would share everything.
+              Please enter the database password again.
+            </small>
+          </div>
+        <?php endif; ?>
         <p style="font-size:13px;color:var(--color-muted);">
           If the database doesn't exist yet, it will be created for you (the
           user above needs <code>CREATE DATABASE</code> privileges - or
@@ -292,7 +305,12 @@ $requirementsOk = !in_array(false, array_column($requirements, 'ok'), true);
     <?php elseif ($step === 'done'): ?>
 
       <div class="flash flash-success">Setup complete!</div>
-      <p>Your database is ready and your Super Admin account has been created.</p>
+      <?php if (isset($_GET['kept'])): ?>
+        <p>The shop uses your existing data. Sign in with the administrator account you already had.</p>
+        <p>Images missing? Copy the <code>uploads/</code> folder of the old installation.</p>
+      <?php else: ?>
+        <p>Your database is ready and your Super Admin account has been created.</p>
+      <?php endif; ?>
       <p style="margin-top:20px;">
         <a class="btn" href="admin/login">Go to Admin Login</a>
         <a class="btn btn-secondary" href="./">View Storefront</a>
