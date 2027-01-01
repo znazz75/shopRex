@@ -177,65 +177,61 @@ final class ProductEditController extends AdminCrudController
         ));
     }
 
-    /**
-     * Validates and persists the whole product form in one go: the
-     * product row itself, its per-language translations, its option
-     * groups/values (fully deleted and recreated - see class docblock),
-     * and its variant stock matrix. Everything happens inside a single
-     * database transaction so a mid-save failure can't leave the product
-     * half-updated (e.g. new option groups saved but the variant matrix
-     * missing).
-     */
+    /** Saves the whole product form: the product, its translations, options and variants, all or nothing. */
     public function save(Request $request): Response
     {
-        // Blocks a forged product-save submission (CSRF) - this form can write
-        // to half a dozen tables and upload no files itself, but still a
-        // sensitive admin action - see Controller::requireCsrf().
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
-        // Present (even numeric 0) only when editing an existing product via
-        // /admin/products/{id}/edit - absent entirely for the "create" route,
-        // which is how the rest of this method tells create and edit apart.
-        $id = $request->routeParam('id') !== null ? (int)$request->routeParam('id') : null;
+        $id = $request->routeParam('id') !== null ? (int)$request->routeParam('id') : null; // null: a new product
+        [$values, $enteredPrice] = $this->postedValues($request);
+        $errors = $this->problems($values, $enteredPrice);
 
-        $availableLangs = I18n::enabledLanguages();
-        $defaultLang = $this->settings->get('default_language', 'en');
-        $otherLanguages = array_diff(array_keys($availableLangs), [$defaultLang]);
+        if (!$errors) {
+            $this->pdo->beginTransaction();
+            try {
+                $defaultLang = $this->settings->get('default_language', 'en');
+                $otherLanguages = array_diff(array_keys(I18n::enabledLanguages()), [$defaultLang]);
+                $optionsWriter = new ProductOptionsWriter($this->pdo);
+                $productId = $id
+                    ? $this->updateProduct($id, $values, (string)$request->post('stock_quantity_was', ''), $optionsWriter)
+                    : $this->insertProduct($values, $optionsWriter);
+                $this->saveTranslations($productId, $request, $otherLanguages);
+                [$groups, $variants] = $this->postedOptions($request, $otherLanguages);
+                $optionsWriter->save($productId, $groups, $variants, $values['stock_quantity'], $this->admin['id']);
 
-        $name = trim((string)$request->post('name', ''));
-        $sku = trim((string)$request->post('sku', ''));
-        $categoryId = $request->post('category_id', '') !== '' ? (int)$request->post('category_id') : null;
-        $shortDescription = trim((string)$request->post('short_description', ''));
-        $description = trim((string)$request->post('description', ''));
-        $stockQuantity = max(0, (int)$request->post('stock_quantity', 0));
-        $stockThreshold = (int)$request->post('stock_threshold', 5);
-        // max(1, ...) - a max order quantity of 0 or negative would make the
-        // product impossible to buy at all, so 1 is the effective floor;
-        // null (not set) means "no per-order limit".
-        $maxOrderQuantity = $request->post('max_order_quantity', '') !== '' ? max(1, (int)$request->post('max_order_quantity')) : null;
-        $days = fn (string $key) => $request->post($key, '') !== '' ? min(365, max(0, (int)$request->post($key))) : null;
-        [$deliveryMin, $deliveryMax] = [$days('delivery_days_min'), $days('delivery_days_max')];
-        $contentAmount = (float)$request->post('content_amount', 0);
-        $contentUnit = isset(BasePrice::UNITS[(string)$request->post('content_unit', '')]) ? (string)$request->post('content_unit') : null;
-        if ($contentAmount <= 0 || !$contentUnit) {
-            $contentAmount = $contentUnit = null; // only both together make sense
+                $this->pdo->commit();
+                $this->flash('success', __('admin.product_edit.flash_saved'));
+                return $this->redirect('/admin/products/' . $productId . '/edit');
+            } catch (\Throwable $e) {
+                $this->pdo->rollBack();
+                if ($e instanceof \PDOException && ($e->errorInfo[1] ?? 0) === 1062) {
+                    $errors[] = __('admin.product_edit.sku_taken', ['sku' => $values['sku']]);
+                } else {
+                    error_log('shopRex product: ' . $e);
+                    $errors[] = __('admin.product_edit.save_error', ['message' => $e instanceof \PDOException ? __('error.text_500') : $e->getMessage()]);
+                }
+            }
         }
-        $weight = $request->post('weight_kg', '') !== '' ? (float)$request->post('weight_kg') : null;
-        // Whitelist check: unrecognized/tampered status values fall back to
-        // 'draft' (the safest option - never publishes something unintended).
-        $status = in_array($request->post('status', ''), ['active', 'draft', 'archived'], true) ? $request->post('status') : 'draft';
 
-        // Warranty/battery/hygiene fields. statutory_warranty_months
-        // defaults to 24 (the EU statutory minimum) if not submitted;
-        // manufacturer_warranty_months is optional (null = "manufacturer
-        // offers no extra warranty beyond the statutory one"). contains_battery/
-        // is_hygiene_product are simple checkboxes, coerced to 1/0 for storage.
-        $statutoryWarrantyMonths = max(0, (int)$request->post('statutory_warranty_months', 24));
-        $manufacturerWarrantyMonths = $request->post('manufacturer_warranty_months', '') !== '' ? max(0, (int)$request->post('manufacturer_warranty_months')) : null;
-        $manufacturerWarrantyNotes = trim((string)$request->post('manufacturer_warranty_notes', '')) ?: null;
-        $containsBattery = $request->post('contains_battery') ? 1 : 0;
-        $isHygieneProduct = $request->post('is_hygiene_product') ? 1 : 0;
+        // Show the form again with what was entered, not with the saved product.
+        return $this->form($id, $errors, ['id' => $id, 'price' => $enteredPrice] + $values);
+    }
+
+    /**
+     * The form's fields as values for the columns of `products`, and the price
+     * as it was typed (net or gross).
+     *
+     * @return array{0: array<string, mixed>, 1: float}
+     */
+    private function postedValues(Request $request): array
+    {
+        $text = fn (string $key): string => trim((string)$request->post($key, ''));
+        $given = fn (string $key): bool => $request->post($key, '') !== '';
+        $choice = fn (string $key, array $allowed, string $default): string => in_array($request->post($key, ''), $allowed, true) ? $request->post($key) : $default;
+        $days = fn (string $key): ?int => $given($key) ? min(365, max(0, (int)$request->post($key))) : null;
+        // A datetime-local field sends "YYYY-MM-DDTHH:MM"
+        $datetime = fn (string $key): ?string => $given($key) ? str_replace('T', ' ', $request->post($key)) . ':00' : null;
 
         // Price entry: admin can type either the net or the gross (tax-
         // included) amount - price is always STORED net, converted here
@@ -262,174 +258,115 @@ final class ProductEditController extends AdminCrudController
             ? round($enteredPrice / (1 + $taxRatePercent / 100), 2)
             : $enteredPrice;
 
-        // Whitelist check: unrecognized discount_type falls back to 'none'.
-        $discountType = in_array($request->post('discount_type', ''), ['none', 'percent', 'fixed'], true) ? $request->post('discount_type') : 'none';
-        $discountValue = $request->post('discount_value', '') !== '' ? (float)$request->post('discount_value') : null;
-        // Small helper closure to avoid repeating this conversion four times
-        // below: an HTML datetime-local input posts "YYYY-MM-DDTHH:MM" (a
-        // literal "T" separator, no seconds) - this swaps the "T" for a space
-        // and appends ":00" seconds to get a MySQL-compatible DATETIME string,
-        // or null if the field was left empty.
-        $toDatetime = fn (string $key): ?string => $request->post($key, '') !== '' ? str_replace('T', ' ', $request->post($key)) . ':00' : null;
-        $discountStartsAt = $toDatetime('discount_starts_at');
-        $discountEndsAt = $toDatetime('discount_ends_at');
-        $availableFrom = $toDatetime('available_from');
-        $availableUntil = $toDatetime('available_until');
+        $contentAmount = (float)$request->post('content_amount', 0);
+        $contentUnit = isset(BasePrice::UNITS[(string)$request->post('content_unit', '')]) ? (string)$request->post('content_unit') : null;
+        if ($contentAmount <= 0 || !$contentUnit) {
+            $contentAmount = $contentUnit = null; // only both together make sense
+        }
+        $discountType = $choice('discount_type', ['none', 'percent', 'fixed'], 'none');
+        $discounted = $discountType !== 'none'; // without a discount, leftover values are dropped
 
-        $errors = [];
-        if ($name === '') {
-            $errors[] = __('admin.product_edit.name_required');
-        }
-        if ($sku === '') {
-            $errors[] = __('admin.product_edit.sku_required');
-        }
-        if ($enteredPrice <= 0) {
-            $errors[] = __('admin.product_edit.price_required');
-        }
-        if ($discountType !== 'none' && !$discountValue) {
-            $errors[] = __('admin.product_edit.discount_value_required');
-        }
-        if ($discountStartsAt && $discountEndsAt && $discountStartsAt > $discountEndsAt) {
-            $errors[] = __('admin.product_edit.discount_date_order');
-        }
-        if ($availableFrom && $availableUntil && $availableFrom > $availableUntil) {
-            $errors[] = __('admin.product_edit.availability_date_order');
-        }
-        if ($discountType === 'none') {
-            // Belt-and-suspenders: even if the admin left stray values in the
-            // discount value/date fields while discount_type was set to
-            // 'none', explicitly null them out here so a "no discount" product
-            // never ends up with half a leftover discount configuration saved.
-            $discountValue = null;
-            $discountStartsAt = null;
-            $discountEndsAt = null;
-        }
+        return [[
+            'category_id'                  => $given('category_id') ? (int)$request->post('category_id') : null,
+            'sku'                          => $text('sku'),
+            'name'                         => $text('name'),
+            'short_description'            => $text('short_description'),
+            'description'                  => $text('description'),
+            'price'                        => $price,
+            'price_entry_mode'             => $priceEntryMode,
+            'tax_rate_id'                  => $taxRateId,
+            'discount_type'                => $discountType,
+            'discount_value'               => $discounted && $given('discount_value') ? (float)$request->post('discount_value') : null,
+            'discount_starts_at'           => $discounted ? $datetime('discount_starts_at') : null,
+            'discount_ends_at'             => $discounted ? $datetime('discount_ends_at') : null,
+            'available_from'               => $datetime('available_from'),
+            'available_until'              => $datetime('available_until'),
+            'stock_quantity'               => max(0, (int)$request->post('stock_quantity', 0)),
+            'stock_threshold'              => (int)$request->post('stock_threshold', 5),
+            // At least 1, or nobody could buy the product; null = no limit
+            'max_order_quantity'           => $given('max_order_quantity') ? max(1, (int)$request->post('max_order_quantity')) : null,
+            'weight_kg'                    => $given('weight_kg') ? (float)$request->post('weight_kg') : null,
+            'delivery_days_min'            => $days('delivery_days_min'),
+            'delivery_days_max'            => $days('delivery_days_max'),
+            'content_amount'               => $contentAmount,
+            'content_unit'                 => $contentUnit,
+            // Anything unknown becomes a draft, so nothing is published by accident
+            'status'                       => $choice('status', ['active', 'draft', 'archived'], 'draft'),
+            'statutory_warranty_months'    => max(0, (int)$request->post('statutory_warranty_months', 24)),
+            'manufacturer_warranty_months' => $given('manufacturer_warranty_months') ? max(0, (int)$request->post('manufacturer_warranty_months')) : null,
+            'manufacturer_warranty_notes'  => $text('manufacturer_warranty_notes') ?: null,
+            'contains_battery'             => $request->post('contains_battery') ? 1 : 0,
+            'is_hygiene_product'           => $request->post('is_hygiene_product') ? 1 : 0,
+        ], $enteredPrice];
+    }
 
-        // Slug is always derived from the name server-side (see
-        // Support\Slugger::slug()) rather than admin-editable - keeps every
-        // product's URL in sync with its name and guarantees it's URL-safe.
-        $slug = Slugger::slug($name);
+    /** @return string[] What keeps the product from being saved. */
+    private function problems(array $values, float $enteredPrice): array
+    {
+        $wrongOrder = fn (string $from, string $until): bool => $values[$from] && $values[$until] && $values[$from] > $values[$until];
+        return array_keys(array_filter([
+            __('admin.product_edit.name_required')           => $values['name'] === '',
+            __('admin.product_edit.sku_required')            => $values['sku'] === '',
+            __('admin.product_edit.price_required')          => $enteredPrice <= 0,
+            __('admin.product_edit.discount_value_required') => $values['discount_type'] !== 'none' && !$values['discount_value'],
+            __('admin.product_edit.discount_date_order')     => $wrongOrder('discount_starts_at', 'discount_ends_at'),
+            __('admin.product_edit.availability_date_order') => $wrongOrder('available_from', 'available_until'),
+        ]));
+    }
 
-        if (!$errors) {
-            // Everything below - the product row, its translations, its option
-            // groups/values, and its variant matrix - is wrapped in one
-            // transaction: if anything throws partway through (e.g. a
-            // duplicate SKU on the UPDATE/INSERT, or any other DB error), the
-            // catch block below rolls back ALL of it, so a save can never leave
-            // the product half-updated (e.g. new options saved but stale
-            // variants left pointing at deleted option values).
-            $optionsWriter = new ProductOptionsWriter($this->pdo);
-            $this->pdo->beginTransaction();
-            try {
-                if ($id) {
-                    // Full column-by-column UPDATE of the existing product row -
-                    // every field is rewritten each save (not just changed ones),
-                    // which is simple and safe since the whole form always
-                    // submits the complete set of fields anyway.
-                    $lock = $this->pdo->prepare('SELECT name, slug, stock_quantity FROM products WHERE id = ? FOR UPDATE');
-                    $lock->execute([$id]);
-                    $current = $lock->fetch();
-                    if (!$current) {
-                        throw new \RuntimeException(__('admin.orders.edit.product_not_found', ['id' => $id]));
-                    }
-                    // The address only changes with the name, so links keep working.
-                    $slug = $current['name'] === $name ? $current['slug'] : Product::freeSlug($slug, $id, $this->pdo);
-                    $stockWas = $request->post('stock_quantity_was', '');
-                    $stockChange = ProductOptionsWriter::stockChange($stockQuantity, $stockWas !== '' ? (int)$stockWas : null, (int)$current['stock_quantity']);
-                    $stmt = $this->pdo->prepare(
-                        'UPDATE products SET category_id=?, sku=?, name=?, slug=?, short_description=?, description=?,
-                         price=?, price_entry_mode=?, tax_rate_id=?, discount_type=?, discount_value=?, discount_starts_at=?, discount_ends_at=?,
-                         available_from=?, available_until=?, stock_quantity=stock_quantity+?, stock_threshold=?, max_order_quantity=?, weight_kg=?, delivery_days_min=?, delivery_days_max=?, content_amount=?, content_unit=?, status=?,
-                         statutory_warranty_months=?, manufacturer_warranty_months=?, manufacturer_warranty_notes=?, contains_battery=?, is_hygiene_product=?
-                         WHERE id=?'
-                    );
-                    $stmt->execute([
-                        $categoryId, $sku, $name, $slug, $shortDescription, $description,
-                        $price, $priceEntryMode, $taxRateId, $discountType, $discountValue, $discountStartsAt, $discountEndsAt,
-                        $availableFrom, $availableUntil, $stockChange, $stockThreshold, $maxOrderQuantity, $weight, $deliveryMin, $deliveryMax, $contentAmount, $contentUnit, $status,
-                        $statutoryWarrantyMonths, $manufacturerWarrantyMonths, $manufacturerWarrantyNotes, $containsBattery, $isHygieneProduct, $id,
-                    ]);
-                    $productId = $id;
-                    $optionsWriter->logStock($productId, null, $stockChange, $this->admin['id']);
-                } else {
-                    $slug = Product::freeSlug($slug, null, $this->pdo);
-                    $stmt = $this->pdo->prepare(
-                        'INSERT INTO products (category_id, sku, name, slug, short_description, description, price,
-                         price_entry_mode, tax_rate_id, discount_type, discount_value, discount_starts_at, discount_ends_at, available_from, available_until,
-                         stock_quantity, stock_threshold, max_order_quantity, weight_kg, delivery_days_min, delivery_days_max, content_amount, content_unit, status,
-                         statutory_warranty_months, manufacturer_warranty_months, manufacturer_warranty_notes, contains_battery, is_hygiene_product)
-                         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
-                    );
-                    $stmt->execute([
-                        $categoryId, $sku, $name, $slug, $shortDescription, $description, $price,
-                        $priceEntryMode, $taxRateId, $discountType, $discountValue, $discountStartsAt, $discountEndsAt, $availableFrom, $availableUntil,
-                        $stockQuantity, $stockThreshold, $maxOrderQuantity, $weight, $deliveryMin, $deliveryMax, $contentAmount, $contentUnit, $status,
-                        $statutoryWarrantyMonths, $manufacturerWarrantyMonths, $manufacturerWarrantyNotes, $containsBattery, $isHygieneProduct,
-                    ]);
-                    // lastInsertId() gets the auto-increment id MySQL just
-                    // assigned to the new row - needed below since every
-                    // following insert (translations, options, variants) has to
-                    // reference this product by id, and a brand-new product has
-                    // no id until right now.
-                    $productId = (int)$this->pdo->lastInsertId();
-                    $optionsWriter->logStock($productId, null, $stockQuantity, $this->admin['id']);
-                }
+    /** @param array<string, mixed> $values column => value, from postedValues() */
+    private function updateProduct(int $id, array $values, string $stockWas, ProductOptionsWriter $optionsWriter): int
+    {
+        $lock = $this->pdo->prepare('SELECT name, slug, stock_quantity FROM products WHERE id = ? FOR UPDATE');
+        $lock->execute([$id]);
+        $current = $lock->fetch();
+        if (!$current) {
+            throw new \RuntimeException(__('admin.orders.edit.product_not_found', ['id' => $id]));
+        }
+        // The address only changes with the name, so links keep working.
+        $values['slug'] = $current['name'] === $values['name'] ? $current['slug'] : Product::freeSlug(Slugger::slug($values['name']), $id, $this->pdo);
+        // Stock is changed by the difference: sales made while the form was open still count.
+        $stockChange = ProductOptionsWriter::stockChange($values['stock_quantity'], $stockWas !== '' ? (int)$stockWas : null, (int)$current['stock_quantity']);
+        unset($values['stock_quantity']);
 
-                // Translations for name/short_description/description - one
-                // upsert (delete-then-insert, same transaction) per non-
-                // default language, skipped entirely if the admin left all
-                // three of that language's fields blank. Deleting first (rather
-                // than an ON DUPLICATE KEY UPDATE) means "admin cleared out a
-                // translation" naturally results in no row for that language,
-                // instead of a leftover row with empty strings.
-                foreach ($otherLanguages as $langCode) {
-                    $tName = trim((string)($request->post('name_translations')[$langCode] ?? ''));
-                    $tShort = trim((string)($request->post('short_description_translations')[$langCode] ?? ''));
-                    $tDesc = trim((string)($request->post('description_translations')[$langCode] ?? ''));
-                    $this->pdo->prepare('DELETE FROM product_translations WHERE product_id = ? AND language = ?')->execute([$productId, $langCode]);
-                    if ($tName !== '' || $tShort !== '' || $tDesc !== '') {
-                        $this->pdo->prepare(
-                            'INSERT INTO product_translations (product_id, language, name, short_description, description) VALUES (?, ?, ?, ?, ?)'
-                        )->execute([$productId, $langCode, $tName !== '' ? $tName : null, $tShort !== '' ? $tShort : null, $tDesc !== '' ? $tDesc : null]);
-                    }
-                }
+        $this->pdo->prepare('UPDATE products SET ' . implode(' = ?, ', array_keys($values)) . ' = ?, stock_quantity = stock_quantity + ? WHERE id = ?')
+            ->execute([...array_values($values), $stockChange, $id]);
+        $optionsWriter->logStock($id, null, $stockChange, $this->admin['id']);
+        return $id;
+    }
 
-                [$groups, $variants] = $this->postedOptions($request, $otherLanguages);
-                $optionsWriter->save($productId, $groups, $variants, $stockQuantity, $this->admin['id']);
+    /** @param array<string, mixed> $values column => value, from postedValues() */
+    private function insertProduct(array $values, ProductOptionsWriter $optionsWriter): int
+    {
+        $values['slug'] = Product::freeSlug(Slugger::slug($values['name']), null, $this->pdo);
+        $this->pdo->prepare('INSERT INTO products (' . implode(', ', array_keys($values)) . ') VALUES (' . implode(', ', array_fill(0, count($values), '?')) . ')')
+            ->execute(array_values($values));
+        $productId = (int)$this->pdo->lastInsertId();
+        $optionsWriter->logStock($productId, null, $values['stock_quantity'], $this->admin['id']);
+        return $productId;
+    }
 
-                $this->pdo->commit();
-                $this->flash('success', __('admin.product_edit.flash_saved'));
-                return $this->redirect('/admin/products/' . $productId . '/edit');
-            } catch (\Throwable $e) {
-                // Anything thrown anywhere in the try block (a DB constraint
-                // violation, a logic error, etc.) undoes every change made
-                // since beginTransaction() - the product keeps whatever state
-                // it had before this save attempt.
-                $this->pdo->rollBack();
-                if ($e instanceof \PDOException && ($e->errorInfo[1] ?? 0) === 1062) {
-                    $errors[] = __('admin.product_edit.sku_taken', ['sku' => $sku]);
-                } else {
-                    error_log('shopRex product: ' . $e);
-                    $errors[] = __('admin.product_edit.save_error', ['message' => $e instanceof \PDOException ? __('error.text_500') : $e->getMessage()]);
-                }
+    /** @param string[] $otherLanguages */
+    private function saveTranslations(int $productId, Request $request, array $otherLanguages): void
+    {
+        // Translations for name/short_description/description - one
+        // upsert (delete-then-insert, same transaction) per non-
+        // default language, skipped entirely if the admin left all
+        // three of that language's fields blank. Deleting first (rather
+        // than an ON DUPLICATE KEY UPDATE) means "admin cleared out a
+        // translation" naturally results in no row for that language,
+        // instead of a leftover row with empty strings.
+        foreach ($otherLanguages as $langCode) {
+            $tName = trim((string)($request->post('name_translations')[$langCode] ?? ''));
+            $tShort = trim((string)($request->post('short_description_translations')[$langCode] ?? ''));
+            $tDesc = trim((string)($request->post('description_translations')[$langCode] ?? ''));
+            $this->pdo->prepare('DELETE FROM product_translations WHERE product_id = ? AND language = ?')->execute([$productId, $langCode]);
+            if ($tName !== '' || $tShort !== '' || $tDesc !== '') {
+                $this->pdo->prepare(
+                    'INSERT INTO product_translations (product_id, language, name, short_description, description) VALUES (?, ?, ?, ?, ?)'
+                )->execute([$productId, $langCode, $tName !== '' ? $tName : null, $tShort !== '' ? $tShort : null, $tDesc !== '' ? $tDesc : null]);
             }
         }
-
-        // Either validation failed before the transaction even started, or the
-        // save threw and was rolled back above - either way, re-render the form
-        // with what the admin submitted (see form()'s $postedProduct parameter)
-        // plus the error list, instead of losing their edits.
-        $postedProduct = [
-            'id' => $id, 'category_id' => $categoryId, 'sku' => $sku, 'name' => $name, 'short_description' => $shortDescription,
-            'description' => $description, 'price' => $enteredPrice, 'price_entry_mode' => $priceEntryMode, 'tax_rate_id' => $taxRateId,
-            'discount_type' => $discountType, 'discount_value' => $discountValue, 'discount_starts_at' => $discountStartsAt, 'discount_ends_at' => $discountEndsAt,
-            'available_from' => $availableFrom, 'available_until' => $availableUntil, 'stock_quantity' => $stockQuantity,
-            'stock_threshold' => $stockThreshold, 'max_order_quantity' => $maxOrderQuantity, 'weight_kg' => $weight, 'delivery_days_min' => $deliveryMin, 'delivery_days_max' => $deliveryMax,
-            'content_amount' => $contentAmount, 'content_unit' => $contentUnit, 'status' => $status,
-            'statutory_warranty_months' => $statutoryWarrantyMonths, 'manufacturer_warranty_months' => $manufacturerWarrantyMonths,
-            'manufacturer_warranty_notes' => $manufacturerWarrantyNotes, 'contains_battery' => $containsBattery, 'is_hygiene_product' => $isHygieneProduct,
-        ];
-        return $this->form($id, $errors, $postedProduct);
     }
 
     /** The form's option rows in the shape of ProductOptionsWriter::save(). Rows without a name or without values are left out. */

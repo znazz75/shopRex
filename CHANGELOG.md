@@ -80,6 +80,9 @@ All of it also works on the command line.
   statutory and the manufacturer's warranty with its notes, and that a product
   contains a battery, with a link to the page about returning it. The battery
   notice also appears in the cart and at the checkout.
+- **VAT rates with decimals:** a rate like 5.5 % appeared as 5 % in the sums of
+  cart, checkout and invoice, and was added to a real 5 %. The amounts charged
+  were right.
 
 ### For developers
 

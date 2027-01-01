@@ -739,6 +739,18 @@ $sums = function (array $o): array { // the order must add up, line by line and 
     $i = row("SELECT SUM(total_price) net, SUM(discount_amount) off, SUM(tax_amount) tax FROM order_items WHERE order_id = {$o['id']}");
     return [round($i['net'] - $o['subtotal'], 2), round($i['off'] - $o['discount_total'], 2), round($i['tax'] - $o['tax_total'], 2), round($o['subtotal'] - $o['discount_total'] + $o['shipping_cost'] + $o['tax_total'] - $o['total'], 2)];
 };
+// A VAT rate with decimals is neither cut off nor mixed up with its neighbour
+$rates = browser();
+foreach (['5.5' => 'Kaese', '5' => 'Brot'] as $rate => $name) {
+    $add($rates, (int)ok('product:create', "--name=$name", "--sku=$name", '--price=100', '--price-mode=net', '--stock=5', '--status=active', '--tax-rate=' . ok('tax:create', "--name=Satz $rate", "--rate=$rate")['id'])['id']);
+}
+$shown = fn (string $text) => [preg_match('/\b5% ?\S*:?[^%]*5,00/u', $text), preg_match('/\b5[.,]5% ?\S*:?[^%]*5,50/u', $text)];
+foreach (['/cart', '/checkout'] as $path) {
+    same("VAT of 5 % and 5.5 %: $path", [1, 1], $shown(strip_tags($rates->get($path)->body)));
+}
+$split = $place($rates, 'satz@example.com');
+same('VAT of 5 % and 5.5 %: invoice', [1, 1], $shown(substr($pdfText($rates->get('/order/' . $split['order_number'] . '/invoice')->body), -400)));
+mails();
 $add($ruth, $lamp);
 $add($ruth, $book);
 check('coupon: unknown and expired refused', !$code($ruth, 'GIBTSNICHT')->has('GIBTSNICHT') && !$code($ruth, 'ALT')->has('text-success'));

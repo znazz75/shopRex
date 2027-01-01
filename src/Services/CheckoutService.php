@@ -31,20 +31,32 @@ final class CheckoutService
     }
 
     /**
-     * @throws CheckoutException on any validation failure (mirrors the
-     *         original's setFlash()+redirect() early exits).
+     * Places the order for the current cart: checks everything again on the
+     * server (prices, methods and stock are never taken from the form),
+     * stores order, items and payment in one transaction, and only then
+     * contacts the payment provider and sends the confirmation. Keep that
+     * order of steps: nothing may be charged for goods that weren't reserved.
      *
-     * This is the entire "turn a cart into a real order" pipeline: re-validate
-     * everything server-side (never trust posted prices/methods), reserve
-     * stock, write the order + line items + payment row atomically, then kick
-     * off the payment gateway and send the confirmation email/invoice. Kept
-     * as one long method (rather than split into many tiny private ones)
-     * because the original checkout_process.php was one long procedural flow
-     * and splitting it up risked losing track of ordering-sensitive steps
-     * (e.g. stock must be locked before the gateway is contacted) during the
-     * port - see class docblock.
+     * @throws CheckoutException with a message for the customer
      */
     public function placeOrder(array $post, ?array $customer): PlaceOrderResult
+    {
+        $cart = $this->checkedCart();
+        $input = $this->checkedInput($post, $customer);
+        $shipping = $this->checkedShipping($input['shipping_method_id']);
+        if ($cart['coupon_problem']) {
+            $this->dropCoupon($cart['coupon_problem']);
+        }
+
+        $order = Order::findByNumber($this->store($cart, $input, $shipping, $customer));
+        [$order, $result] = $this->startPayment($order);
+        $this->finish($order);
+
+        return new PlaceOrderResult($order, $result['redirect_url'] ?? null, !empty($result['failed']));
+    }
+
+    /** The cart with current prices, after making sure that all of it may be ordered. */
+    private function checkedCart(): array
     {
         // Cart::getItems() re-derives prices/stock from the database on every
         // read (see claude_architecture.md) rather than trusting whatever was last shown
@@ -65,6 +77,17 @@ final class CheckoutService
                 throw new CheckoutException(__('cart.quantity_limited', ['name' => $item['name'], 'n' => $item['max_order_quantity']]), '/cart');
             }
         }
+        return $cart;
+    }
+
+    /**
+     * Email address, payment and shipping method, delivery address and notes
+     * from the form. The shipping method is checked by checkedShipping().
+     *
+     * @return array<string, string|int>
+     */
+    private function checkedInput(array $post, ?array $customer): array
+    {
         // Plain texts only - a field sent as a list counts as missing.
         $post = array_filter($post, 'is_scalar');
 
@@ -87,69 +110,71 @@ final class CheckoutService
             throw new CheckoutException(__('checkout.missing_fields'));
         }
 
-        $shippingName = trim($post['shipping_name'] ?? '');
-        $shippingAddress1 = trim($post['shipping_address1'] ?? '');
-        $shippingAddress2 = trim($post['shipping_address2'] ?? '');
-        $shippingCity = trim($post['shipping_city'] ?? '');
-        $shippingPostal = trim($post['shipping_postal_code'] ?? '');
-        $shippingCountry = trim($post['shipping_country'] ?? '');
-        $customerNotes = trim($post['customer_notes'] ?? '');
+        $input = ['email' => $email, 'payment_method' => $paymentMethod, 'shipping_method_id' => (int)($post['shipping_method_id'] ?? 0)];
+        foreach (['shipping_name', 'shipping_address1', 'shipping_address2', 'shipping_city', 'shipping_postal_code', 'shipping_country', 'customer_notes'] as $field) {
+            $input[$field] = trim($post[$field] ?? '');
+        }
 
         // Column sizes of the orders table. Cutting an address off silently
         // could send the parcel to the wrong place, so the customer is asked.
-        $tooLong = mb_strlen($shippingName) > 150 || mb_strlen($shippingAddress1) > 200 || mb_strlen($shippingAddress2) > 200
-            || mb_strlen($shippingCity) > 100 || mb_strlen($shippingPostal) > 20 || mb_strlen($shippingCountry) > 100
-            || mb_strlen($customerNotes) > 500 || strlen($email) > 190;
+        $tooLong = mb_strlen($input['shipping_name']) > 150 || mb_strlen($input['shipping_address1']) > 200 || mb_strlen($input['shipping_address2']) > 200
+            || mb_strlen($input['shipping_city']) > 100 || mb_strlen($input['shipping_postal_code']) > 20 || mb_strlen($input['shipping_country']) > 100
+            || mb_strlen($input['customer_notes']) > 500 || strlen($email) > 190;
         if ($tooLong) {
             throw new CheckoutException(__('validation.input_too_long'));
         }
 
         // shipping_address2 is optional (apartment/suite line); everything
         // else in the shipping address is required to fulfill an order.
-        if ($shippingName === '' || $shippingAddress1 === '' || $shippingCity === '' || $shippingPostal === '' || $shippingCountry === '') {
+        if ($input['shipping_name'] === '' || $input['shipping_address1'] === '' || $input['shipping_city'] === '' || $input['shipping_postal_code'] === '' || $input['shipping_country'] === '') {
             throw new CheckoutException(__('checkout.missing_address'));
         }
+        return $input;
+    }
 
-        // Subtotal/tax come straight from Cart::getItems()'s own
-        // server-side-recalculated totals, never from anything the client posted.
-        $subtotal = $cart['subtotal'];
-
+    /**
+     * The chosen shipping method and what it costs for this cart.
+     *
+     * @return array{id: ?int, name: ?string, cost: float}
+     */
+    private function checkedShipping(int $id): array
+    {
         // Shipping cost/method is always recomputed server-side from the
         // posted method id - never trust a client-submitted price.
-        $shippingMethodId = (int)($post['shipping_method_id'] ?? 0);
-        $shippingMethodName = null;
-        $shippingCost = 0.0;
-        if ($shippingMethodId) {
+        $name = null;
+        $cost = 0.0;
+        if ($id) {
             // Only an active shipping method may be used - a posted ID that
             // doesn't match one (or was deactivated meanwhile) counts as
             // "no shipping method chosen" and is handled below.
             $methodStmt = $this->pdo->prepare('SELECT name FROM shipping_methods WHERE id = ? AND is_active = 1');
-            $methodStmt->execute([$shippingMethodId]);
-            $shippingMethodName = $methodStmt->fetchColumn() ?: null;
-            if ($shippingMethodName === null) {
-                $shippingMethodId = null;
+            $methodStmt->execute([$id]);
+            $name = $methodStmt->fetchColumn() ?: null;
+            if ($name === null) {
+                $id = null;
             } else {
                 // The actual cost is computed server-side from the cart's
                 // real weight/subtotal/quantity, not accepted from the client.
-                $shippingCost = $this->cart->shippingCost($shippingMethodId);
+                $cost = $this->cart->shippingCost($id);
             }
         } else {
-            $shippingMethodId = null;
+            $id = null;
         }
         // Without a valid method the order would ship for free, so a missing
         // or invalid ID must be rejected. Only a shop that has no active
         // shipping method at all may take orders without one.
-        if ($shippingMethodId === null && $this->cart->getActiveShippingMethods() !== []) {
+        if ($id === null && $this->cart->getActiveShippingMethods() !== []) {
             throw new CheckoutException(__('checkout.shipping_method_required'));
         }
+        return ['id' => $id, 'name' => $name, 'cost' => $cost];
+    }
 
-        if ($cart['coupon_problem']) {
-            $this->dropCoupon($cart['coupon_problem']);
-        }
-        $tax = $cart['tax_total'];
+    /** Stores order, items, stock and payment together or not at all. Returns the order number. */
+    private function store(array $cart, array $input, array $shipping, ?array $customer): string
+    {
+        $items = $cart['items'];
         $coupon = $cart['coupon'];
-        $total = round($subtotal - $cart['discount'] + $shippingCost + $tax, 2);
-
+        $total = round($cart['subtotal'] - $cart['discount'] + $shipping['cost'] + $cart['tax_total'], 2);
         // Trial orders placed by an Admin -> Customers -> Test Users
         // account: no real gateway call, no stock decrement, excluded from
         // financial reports.
@@ -167,7 +192,7 @@ final class CheckoutService
                 // Locked, so that two customers can't both take the last one.
                 // First of all, as nothing may have been read before the wait.
                 $goods = array_sum(array_map(fn ($item) => round($item['line_total'] * (1 + $item['tax_rate'] / 100), 2), $items));
-                if ($problem = $this->coupons->problem($this->coupons->find($coupon['code'], lock: true), $goods, $customer ? (int)$customer['id'] : null, $email)) {
+                if ($problem = $this->coupons->problem($this->coupons->find($coupon['code'], lock: true), $goods, $customer ? (int)$customer['id'] : null, $input['email'])) {
                     $this->dropCoupon($problem);
                 }
             }
@@ -200,35 +225,16 @@ final class CheckoutService
                  VALUES (?, ?, ?, "pending", ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)'
             );
             $stmt->execute([
-                $orderNumber, $customer['id'] ?? null, $email, $paymentMethod, $isTestOrder ? 1 : 0, I18n::current(),
-                $subtotal, $coupon['code'] ?? null, $coupon['type'] ?? null, $coupon['value'] ?? 0, $cart['discount'], $shippingCost, $shippingMethodId, $shippingMethodName, $tax, $total,
-                $shippingName, $shippingAddress1, $shippingAddress2, $shippingCity, $shippingPostal, $shippingCountry,
-                $customerNotes,
+                $orderNumber, $customer['id'] ?? null, $input['email'], $input['payment_method'], $isTestOrder ? 1 : 0, I18n::current(),
+                $cart['subtotal'], $coupon['code'] ?? null, $coupon['type'] ?? null, $coupon['value'] ?? 0, $cart['discount'], $shipping['cost'], $shipping['id'], $shipping['name'], $cart['tax_total'], $total,
+                $input['shipping_name'], $input['shipping_address1'], $input['shipping_address2'], $input['shipping_city'], $input['shipping_postal_code'], $input['shipping_country'],
+                $input['customer_notes'],
             ]);
             // lastInsertId() reads back the auto-increment ID the order row
             // was just assigned, needed below to attach line items/payments to it.
             $orderId = (int)$this->pdo->lastInsertId();
 
-            $itemStmt = $this->pdo->prepare(
-                'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, quantity, unit_price, total_price, tax_rate_percent, discount_amount, tax_amount)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            );
-            foreach ($items as $item) {
-                // product_variant_id/option_value_ids record which stock
-                // pool this line was actually tracked against, so a later
-                // cancel/edit (Services\OrderEditingService) can restock
-                // the right one - see sql/schema.sql's comment on these
-                // columns. option_value_ids is stored as a plain
-                // comma-separated list (same simplicity level as the
-                // existing option_summary column) - empty() means "none".
-                $itemStmt->execute([
-                    $orderId, $item['product_id'], $item['name'], $item['sku'], $item['option_label'],
-                    $item['variant_id'] ?: null,
-                    !empty($item['option_value_ids']) ? implode(',', $item['option_value_ids']) : null,
-                    $item['quantity'], $item['unit_price'], $item['line_total'],
-                    $item['tax_rate'], $item['discount_amount'], $item['tax_amount'],
-                ]);
-            }
+            $this->insertItems($orderId, $items);
             // The actual stock decrement (oversell-safe guarded UPDATE +
             // rowCount() check, test-order exemption, inventory_log write)
             // lives in OrderStockService - shared with admin-created/edited
@@ -244,7 +250,7 @@ final class CheckoutService
             $paymentStmt = $this->pdo->prepare(
                 'INSERT INTO payments (order_id, payment_method, amount, currency, status) VALUES (?, ?, ?, ?, "pending")'
             );
-            $paymentStmt->execute([$orderId, $paymentMethod, $total, $this->settings->get('currency', 'EUR')]);
+            $paymentStmt->execute([$orderId, $input['payment_method'], $total, $this->settings->get('currency', 'EUR')]);
 
             $this->pdo->commit();
         } catch (\Throwable $e) {
@@ -265,31 +271,57 @@ final class CheckoutService
             }
             throw new CheckoutException(__('checkout.order_failed', ['reason' => $reason]), '/cart');
         }
+        return $orderNumber;
+    }
 
-        $order = Order::findByNumber($orderNumber);
+    private function insertItems(int $orderId, array $items): void
+    {
+        $itemStmt = $this->pdo->prepare(
+            'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, quantity, unit_price, total_price, tax_rate_percent, discount_amount, tax_amount)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        foreach ($items as $item) {
+            // product_variant_id/option_value_ids record which stock
+            // pool this line was actually tracked against, so a later
+            // cancel/edit (Services\OrderEditingService) can restock
+            // the right one - see sql/schema.sql's comment on these
+            // columns. option_value_ids is stored as a plain
+            // comma-separated list (same simplicity level as the
+            // existing option_summary column) - empty() means "none".
+            $itemStmt->execute([
+                $orderId, $item['product_id'], $item['name'], $item['sku'], $item['option_label'],
+                $item['variant_id'] ?: null,
+                !empty($item['option_value_ids']) ? implode(',', $item['option_value_ids']) : null,
+                $item['quantity'], $item['unit_price'], $item['line_total'],
+                $item['tax_rate'], $item['discount_amount'], $item['tax_amount'],
+            ]);
+        }
+    }
 
+    /** @return array{0: Order, 1: array} The order, paid already or not, and the gateway's answer (see PaymentGateway). */
+    private function startPayment(Order $order): array
+    {
         // Order + items are committed. Now kick off the payment gateway (or,
         // for a test order, the no-op TestGateway that never calls out
         // anywhere).
-        $orderItems = $order->items();
-        if ($isTestOrder) {
+        if ($order->isTestOrder) {
             $gateway = new TestGateway();
-        } elseif ($total <= 0) {
+        } elseif ($order->total <= 0) {
             $gateway = new FreeOrderGateway(); // PayPal and Stripe refuse 0.00
         } else {
-            $gateway = $this->gateways->make($paymentMethod);
+            $gateway = $this->gateways->make($order->paymentMethod);
         }
         // start() is what actually talks to PayPal/Stripe (creates their
         // hosted checkout session) or, for bank transfer, just returns
         // "pending" with no external call at all.
-        $result = $gateway->start($order->toRow(), $orderItems);
+        $result = $gateway->start($order->toRow(), $order->items());
 
         // Records the gateway's own transaction/session identifier on the
         // payments row - this is the value handleCapture() later trusts
         // instead of anything a return-URL query parameter claims (see
         // handleCapture()'s docblock and docs/SECURITY_AUDIT.md finding #2).
         if (!empty($result['transaction_id'])) {
-            $this->pdo->prepare('UPDATE payments SET transaction_id = ? WHERE order_id = ?')->execute([$result['transaction_id'], $orderId]);
+            $this->pdo->prepare('UPDATE payments SET transaction_id = ? WHERE order_id = ?')->execute([$result['transaction_id'], $order->id]);
         }
 
         // Some methods (bank transfer, TestGateway, or a gateway configured
@@ -298,20 +330,26 @@ final class CheckoutService
         if (($result['status'] ?? '') === 'completed') {
             $order->markPaid(
                 $result['transaction_id'] ?? null,
-                $isTestOrder ? 'Test order - simulated payment, no real transaction was processed.' : 'Captured immediately.',
+                $order->isTestOrder ? 'Test order - simulated payment, no real transaction was processed.' : 'Captured immediately.',
                 $this->pdo
             );
             // Re-fetches the order so the in-memory object reflects the
             // payment_status/status columns markPaid() just wrote.
-            $order = Order::findByNumber($orderNumber);
+            $order = Order::findByNumber($order->orderNumber);
         }
+        return [$order, $result];
+    }
 
+    /** Invoice, empty cart and confirmation. Nothing here may fail the order: it exists and may be paid. */
+    private function finish(Order $order): void
+    {
+        $orderItems = $order->items();
         // Generate the invoice PDF (in the order's language) before emailing
         // the confirmation, so it can go out as an attachment.
         try {
             InvoiceGenerator::generateForOrder($order->toRow(), $orderItems, $this->sequences);
         } catch (\Throwable $e) {
-            error_log('Invoice generation failed for order ' . $orderNumber . ': ' . $e->getMessage());
+            error_log('Invoice generation failed for order ' . $order->orderNumber . ': ' . $e->getMessage());
         }
 
         // Bank transfer (and any gateway that could not be reached) stays
@@ -322,10 +360,8 @@ final class CheckoutService
             Mailer::sendOrderConfirmation($order->toRow(), $orderItems);
         } catch (\Throwable $e) {
             // The order exists and may be paid already - don't answer with an error page.
-            error_log('Order confirmation for ' . $orderNumber . ' failed: ' . $e);
+            error_log('Order confirmation for ' . $order->orderNumber . ' failed: ' . $e);
         }
-
-        return new PlaceOrderResult($order, $result['redirect_url'] ?? null, !empty($result['failed']));
     }
 
     /**

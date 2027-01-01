@@ -396,13 +396,14 @@ final class Cart
             $subtotal += $item['line_total'];
             $taxTotal += $item['tax_amount'];
             if ($item['tax_rate'] > 0) {
-                $taxBreakdown[$item['tax_rate']] = ($taxBreakdown[$item['tax_rate']] ?? 0) + $item['tax_amount'];
+                $rate = (string)$item['tax_rate']; // as text: PHP cuts a float used as array key, 5.5 would become 5
+                $taxBreakdown[$rate] = ($taxBreakdown[$rate] ?? 0) + $item['tax_amount'];
             }
         }
 
         // Sorts the tax-rate breakdown by rate ascending (e.g. 7% before
         // 19%) purely for a predictable, readable display order.
-        ksort($taxBreakdown);
+        ksort($taxBreakdown, SORT_NUMERIC);
 
         if ($gone) {
             $this->setLines(array_diff_key($this->lines(), array_flip($gone)));

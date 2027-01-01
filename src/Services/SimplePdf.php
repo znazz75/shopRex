@@ -10,7 +10,7 @@ namespace ShopRex\Services;
  * more A4 pages. This is not a general-purpose PDF library - no images, no
  * custom fonts, no exact text-width metrics (wrapText() estimates).
  *
- * Two callers: Services\InvoiceGenerator (order invoices) and
+ * Two callers: Services\InvoicePdf (order invoices) and
  * Services\PdfDocumentGenerator (Admin -> Legal Documents' "generate from
  * typed text" option) - both lay out their own page content using this
  * class's text()/line()/rect() primitives.
