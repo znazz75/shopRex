@@ -24,6 +24,7 @@ $shopName = (string)getSetting('shop_name', SITE_NAME) ?: SITE_NAME;
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Admin Login - <?= e($shopName) ?></title>
+  <?php if ($favicon = faviconUrl()): ?><link rel="icon" href="<?= e($favicon) ?>"><?php endif; ?>
   <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/css/admin.css">
 </head>
 <body>
