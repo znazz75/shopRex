@@ -42,7 +42,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var holder = document.createElement('div');
     field.before(holder);
     field.style.display = 'none';
-    var changed = false;
+    var before = null;
     var editor = SUNEDITOR.create(holder, {
       value: field.value,
       lang: window.SUNEDITOR_LANG && window.SUNEDITOR_LANG[field.dataset.editor],
@@ -55,10 +55,13 @@ document.addEventListener('DOMContentLoaded', function () {
       strictMode: { tagFilter: false, formatFilter: false, classFilter: false, textStyleTagFilter: false, attrFilter: false, styleFilter: false },
       buttonList: [['undo', 'redo'], ['blockStyle'], ['bold', 'italic', 'underline', 'strike', 'removeFormat'], ['fontColor', 'align', 'list', 'hr'], ['link', 'image', 'table'], ['codeView', 'fullScreen']],
       image: { createFileInput: false, createUrlInput: true },
-      events: { onChange: function () { changed = true; } }
+      events: { onload: function (loaded) { before = loaded.$.html.get(); } }
     });
     field.form.addEventListener('submit', function () {
-      if (changed) field.value = editor.$.html.get();
+      if (before === null) return;
+      if (editor.$.frameContext.get('isCodeView')) editor.$.viewer.codeView(false); // takes over what was typed there
+      var after = editor.$.html.get();
+      if (after !== before) field.value = after;
     });
   });
 });

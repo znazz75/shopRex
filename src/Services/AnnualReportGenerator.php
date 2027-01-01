@@ -4,9 +4,8 @@ namespace ShopRex\Services;
 
 /**
  * Admin -> Finance -> Annual Report: a printable/downloadable PDF listing
- * every paid, non-test order in one calendar year, same hand-built
- * Services\SimplePdf approach InvoiceGenerator/PdfDocumentGenerator
- * already use (no new dependency).
+ * every paid, non-test order in one calendar year, drawn with
+ * Services\SimplePdf.
  *
  * Unlike InvoiceGenerator, this is never saved to disk/a DB row - it's a
  * point-in-time report regenerated fresh on every request

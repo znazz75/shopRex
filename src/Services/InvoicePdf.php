@@ -290,8 +290,8 @@ final class InvoicePdf
         // Bold divider + grand total line, visually separated from the
         // subtotal/tax/shipping rows above it.
         $this->pdf->line($colLabel, $this->y + 14, $this->width - self::MARGIN, $this->y + 14, 0.75, [0.3, 0.3, 0.3]);
-        $this->pdf->text($colLabel, $this->y, $this->labels['grand_total'] . ':', 12, true);
-        $this->pdf->text($this->colTotal, $this->y, formatPrice((float)$this->order['total']), 12, true);
+        $this->pdf->text($colLabel, $this->y, $this->labels['grand_total'] . ':', 11, true);
+        $this->pdf->text($this->colTotal, $this->y, formatPrice((float)$this->order['total']), 11, true);
         $this->y -= 30;
 
         $this->pdf->text(self::MARGIN, $this->y, $this->labels['thank_you'], 10);

@@ -89,5 +89,8 @@ a {
 /* CMS page content (rendered from admin/pages.php) */
 .cms-content img { max-width: 100%; height: auto; }
 .cms-content { line-height: 1.7; }
+.cms-content figure { margin: 0 0 1rem; overflow-x: auto; }
+.cms-content table { width: 100%; margin-bottom: 1rem; border-collapse: collapse; }
+.cms-content td, .cms-content th { padding: .4rem .6rem; border: 1px solid #dee2e6; vertical-align: top; }
 
 footer a.link-light:hover { color: var(--shop-accent) !important; }
