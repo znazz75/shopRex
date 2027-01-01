@@ -14,6 +14,14 @@ use ShopRex\Services\SettingsRepository;
  */
 class WithdrawalRequest extends CustomerRequest
 {
+    /**
+     * SQL: why an order item (oi, with its order o and product p) can't be
+     * withdrawn from: 'hygiene', 'digital' (the customer agreed to lose the
+     * right when the download begins, and it has) or NULL.
+     */
+    public const EXCLUSION = "CASE WHEN p.is_hygiene_product = 1 THEN 'hygiene'
+        WHEN oi.is_digital = 1 AND o.download_consent_at IS NOT NULL AND o.downloads_released_at IS NOT NULL THEN 'digital' END";
+
     protected static string $table = 'withdrawal_requests';
 
     // Admin-configurable via Admin -> Numbering (see Services\NumberSequenceService);

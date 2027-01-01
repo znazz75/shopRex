@@ -1168,6 +1168,180 @@ ok('order:settle-refund', $settle['order_number'], (string)row("SELECT MAX(id) n
 same('recorded as not refunded', ['paid', round((float)$settle['total'], 2)], [$status($settle), $ledger($settle)]);
 mails();
 
+// ------------------------------------------------------ digital products
+$book = (int)ok('product:create', '--name=Handbuch', '--sku=EBUCH', '--price=10', '--stock=0', '--weight=50', '--status=active', '--digital')['id'];
+$bookUrl = '/product/' . row("SELECT slug FROM products WHERE id = $book")['slug'];
+$reader = browser();
+check('a download without a file cannot be bought', $reader->get($bookUrl)->has('disabled') && !$add($reader, $book)->get('/cart')->has('Handbuch'));
+check('the product form warns about that', $boss->get("/admin/products/$book/edit")->has('name="is_digital" value="1" style="width:auto;" checked') && $boss->has("/admin/products/$book/files"));
+$content = random_bytes(1500000);
+file_put_contents("$tmp/book.bin", $content);
+$files = "/admin/products/$book/files";
+$boss->get($files)->post($files, ['action' => 'upload', 'file' => new CURLFile("$tmp/book.bin", 'application/pdf', 'Größe 1:2 <b>.pdf')])->follow();
+$file = row("SELECT * FROM product_files WHERE product_id = $book");
+same('file uploaded, name cleaned', ['Größe 1-2 -b-.pdf', 1500000], [$file['file_name'], (int)$file['file_size']]);
+check('stored under a name that says nothing', preg_match('/^[0-9a-f]{32}$/', $file['stored_name']) && md5_file("$shop/storage/downloads/{$file['stored_name']}") === md5($content));
+same('not reachable from outside', true, str_contains((string)file_get_contents("$shop/storage/.htaccess"), 'Require all denied'));
+foreach ([3000000 => 'upload_max_filesize', 9000000 => 'post_max_size'] as $size => $limit) {
+    file_put_contents("$tmp/big.bin", str_repeat('x', $size));
+    check("more than $limit: a clear message", $boss->get($files)->post($files, ['action' => 'upload', 'file' => new CURLFile("$tmp/big.bin", 'application/zip', 'big.zip')])->follow()->has('Die Datei ist zu groß'), $boss->status);
+}
+file_put_contents("$tmp/empty.bin", '');
+check('an empty file is refused', $boss->get($files)->post($files, ['action' => 'upload', 'file' => new CURLFile("$tmp/empty.bin", 'application/zip', 'e.zip')])->follow()->has('Die Datei ist leer'));
+file_put_contents("$shop/storage/incoming/Film.mp4", 'video');
+check('a file left by FTP is offered', $boss->get($files)->has('<option>Film.mp4</option>'));
+check('only files from that folder', $boss->post($files, ['action' => 'upload', 'incoming' => '../../config/installed.php'])->follow()->has('Bitte eine Datei auswählen') && is_file("$shop/config/installed.php"));
+$boss->post($files, ['action' => 'upload', 'incoming' => 'Film.mp4'])->follow();
+same('taken from there', [2, false], [(int)row("SELECT COUNT(*) n FROM product_files WHERE product_id = $book")['n'], is_file("$shop/storage/incoming/Film.mp4")]);
+same('support cannot manage files', 302, $service->get($files)->status);
+check('another product\'s file cannot be deleted', $boss->get("/admin/products/$lamp/files")->post("/admin/products/$lamp/files", ['action' => 'delete', 'file_id' => $file['id']])->follow()->has('gibt es nicht'));
+
+check('product page: files, size and terms, no stock', $reader->get($bookUrl)->has('Größe 1-2 -b-.pdf (1,4 MB)') && $reader->has('bis zu 10 Downloads je Datei · verfügbar für 365 Tage') && !$reader->has('Ausverkauft') && !$reader->has('bi-truck') && $reader->has('schema.org/InStock'));
+$add($reader, $book);
+check('cart: no shipping', $reader->get('/cart')->has('Handbuch') && !$reader->has('Versand</span>') && !$reader->has('Versandkosten</span>'));
+$reader->get('/checkout');
+check('checkout: consent, not ticked; billing address; no shipping method', preg_match('/<input[^>]*name="download_consent"[^>]*>/', $reader->body, $m) && !str_contains($m[0], 'checked') && $reader->has('Rechnungsadresse') && !$reader->has('name="shipping_method_id"'));
+$orders = (int)row('SELECT COUNT(*) n FROM orders')['n'];
+$digital = ['email' => 'leser@example.com', 'payment_method' => 'paypal'] + $address;
+check('no order without the consent', $reader->post('/checkout', $digital)->follow()->has('Bitte stimmen Sie') && (int)row('SELECT COUNT(*) n FROM orders')['n'] === $orders);
+mails();
+$reader->get('/checkout')->post('/checkout', $digital + ['download_consent' => '1']);
+$order = lastOrder();
+same('order: no shipping costs, no stock taken, consent noted', ['0.00', null, 0, true], [$order['shipping_cost'], $order['shipping_method_id'], stock($book), $order['download_consent_at'] !== null]);
+$paypal = basename($reader->location());
+$mail = mailTo('leser@example.com', 'eingegangen');
+check('confirmation: consent in writing, no shipping line, no link yet', str_contains($mail['HTML'], 'ausdrücklich zugestimmt') && !str_contains($mail['HTML'], '>Versand') && !str_contains($mail['HTML'], '/download/'));
+check('unpaid: no link on the page', $reader->get("/order/{$order['order_number']}")->has('sobald die Zahlung eingegangen ist') && !$reader->has('/download/'));
+check('unpaid: can still be withdrawn from', $reader->get("/withdrawal/{$order['order_number']}")->has('name="items[]"'));
+mails();
+payment($paypal, ['status' => 'APPROVED']);
+$reader->get("/checkout/capture?gateway=paypal&order={$order['order_number']}&action=capture&token=$paypal")->follow();
+$hook('paypal', ['resource' => ['id' => $paypal]]);
+$order = row("SELECT * FROM orders WHERE id = {$order['id']}");
+same('paid: released, completed, withdrawal period begun', ['paid', 'completed', true, true], [$order['payment_status'], $order['status'], $order['shipped_at'] !== null, $order['downloads_until'] > date('Y-m-d', time() + 360 * 86400)]);
+$mail = mailTo('leser@example.com', 'Downloads');
+$link = "/download/{$order['download_token']}";
+check('email with files and link, once', str_contains($mail['HTML'], $link) && str_contains($mail['HTML'], 'Film.mp4'));
+$any = browser()->get($link);
+check('link works for anybody who has it, without login', $any->status === 200 && $any->has('noindex') && $any->has('noch 10-mal') && str_contains($any->headers, 'no-store'));
+$itemId = (int)row("SELECT id FROM order_items WHERE order_id = {$order['id']}")['id'];
+$fileUrl = "$link/$itemId/{$file['id']}";
+check('the page of the order has it too', $reader->get("/order/{$order['order_number']}")->has($fileUrl));
+$any->get($fileUrl);
+same('the file arrives unchanged', [200, md5($content), 'application/octet-stream'], [$any->status, md5($any->body), preg_match('/^Content-Type: (\S+)/mi', $any->headers, $m) ? $m[1] : '']);
+check('as an attachment with its name', str_contains($any->headers, "filename*=UTF-8''Gr%C3%B6%C3%9Fe%201-2%20-b-.pdf") && str_contains($any->headers, 'nosniff'), $any->headers);
+$counted = fn () => (int)(row("SELECT SUM(download_count) n FROM order_downloads WHERE order_item_id = $itemId")['n'] ?? 0);
+$any->get($fileUrl, [CURLOPT_NOBODY => true, CURLOPT_CUSTOMREQUEST => 'HEAD']);
+same('counted once; asking for the headers only does not count', 1, $counted());
+foreach (['wrong token' => '/download/' . str_repeat('0', 32) . "/$itemId/{$file['id']}", 'no token' => "/download/x/$itemId/{$file['id']}"] as $what => $url) {
+    same($what, 404, $any->get($url)->status);
+}
+$foreign = (int)ok('product:create', '--name=Geheim', '--sku=GEHEIM', '--price=10', '--status=active', '--digital')['id'];
+file_put_contents("$tmp/secret.txt", 'geheim');
+$secret = ok('file:add', 'GEHEIM', "$tmp/secret.txt")['id'];
+$otherItem = (int)row("SELECT MIN(id) id FROM order_items WHERE order_id != {$order['id']}")['id'];
+foreach ([[$itemId, $secret], [$otherItem, $file['id']], [$otherItem, $secret]] as [$i, $f]) {
+    same('only what was bought', '/download/', preg_match('~/download/~', $any->get("$link/$i/$f")->location(), $m) ? $m[0] : '');
+}
+ok('setting:set', 'download_limit', '2');
+same('the limit ends it', [200, 302, 2], [$any->get($fileUrl)->status, $any->get($fileUrl)->status, $counted()]);
+check('used up: message, no button', $any->follow()->has('kann nicht mehr heruntergeladen werden') && !$any->has($fileUrl) && $any->has('noch 0-mal'));
+$orderPage = "/admin/orders/{$order['id']}";
+check('back office: count and consent', $boss->get($orderPage)->has('2 / 2') && $boss->has('Der sofortigen Bereitstellung') && $boss->has('Erneuern und senden'));
+check('support sees it but cannot renew', $service->get($orderPage)->has('2 / 2') && !$service->has('Erneuern und senden') && $service->get('/admin/account')->post("$orderPage/downloads", ['action' => 'renew'])->status === 302 && row("SELECT download_token t FROM orders WHERE id = {$order['id']}")['t'] === $order['download_token']);
+mails();
+$boss->post("$orderPage/downloads", ['action' => 'renew'])->follow();
+$fresh = '/download/' . row("SELECT download_token t FROM orders WHERE id = {$order['id']}")['t'];
+check('renewed: new link by email, the old one is dead', $fresh !== $link && str_contains(mailTo('leser@example.com', 'Downloads')['HTML'], $fresh) && $any->get($link)->status === 404 && $any->get($fresh)->has('noch 2-mal'));
+$link = $fresh;
+$fileUrl = "$link/$itemId/{$file['id']}";
+$twins = [browser(), browser(), browser(), browser()];
+foreach ($twins as $twin) {
+    $twin->get($fileUrl);
+}
+same('never more than allowed', 2, $counted());
+ok('setting:set', 'download_limit', '0');
+same('no limit', 200, $any->get($fileUrl)->status);
+$pdo->exec("UPDATE orders SET downloads_until = NOW() - INTERVAL 1 MINUTE WHERE id = {$order['id']}");
+check('expired', $any->get($link)->has('abgelaufen') && $any->get($fileUrl)->status === 302 && $boss->get($orderPage)->has('Abgelaufen.'));
+ok('setting:set', 'download_days', '0');
+ok('order:downloads', $order['order_number'], '--renew');
+$data = ok('order:downloads', $order['order_number']);
+same('renewed without an end', ['open', '', 2], [$data['state'], $data['until'], count($data['files'])]);
+ok('order:downloads', $order['order_number'], '--send');
+$link = '/download/' . row("SELECT download_token t FROM orders WHERE id = {$order['id']}")['t'];
+$fileUrl = "$link/$itemId/{$file['id']}";
+check('withdrawal is excluded after the release', ($page = $reader->get("/withdrawal/{$order['order_number']}"))->has('Nicht widerrufbar') && !$page->has('name="items[]"') && !$page->has('name="reason"'));
+$reader->post("/withdrawal/{$order['order_number']}", ['items' => [$itemId]]);
+same('also if somebody sends it anyway', 0, (int)row("SELECT COUNT(*) n FROM withdrawal_requests WHERE order_id = {$order['id']}")['n']);
+
+// a new version, and a file that got lost
+ok('file:replace', (string)$file['id'], "$tmp/secret.txt");
+$new = row("SELECT * FROM product_files WHERE id = {$file['id']}");
+same('replaced: customers get the new version, the old file is gone', ['geheim', false], [$any->get($fileUrl)->body, is_file("$shop/storage/downloads/{$file['stored_name']}")]);
+rename("$shop/storage/downloads/{$new['stored_name']}", "$tmp/lost");
+$before = $counted();
+same('file missing: no error page, not counted', [302, $before], [$any->get($fileUrl)->status, $counted()]);
+fails('1 problem', 'doctor');
+rename("$tmp/lost", "$shop/storage/downloads/{$new['stored_name']}");
+
+// with goods, by bank transfer
+ok('setting:set', 'download_limit', '10');
+ok('setting:set', 'download_days', '365');
+$before = [stock($lamp), row("SELECT COUNT(*) n FROM inventory_log WHERE product_id = $book")['n']];
+$mixed = browser();
+$add($mixed, $book);
+$add($mixed, $lamp);
+check('mixed cart: shipping for the goods only, 50 kg of book weigh nothing', $mixed->get('/checkout')->has('5,90') && $mixed->has('name="download_consent"') && $mixed->has('Lieferadresse'));
+$mixed->post('/checkout', ['payment_method' => 'bank_transfer', 'download_consent' => '1', 'email' => 'beides@example.com'] + $address);
+$both = lastOrder();
+same('mixed order: shipping and stock of the goods only', ['5.90', $before[0] - 1, 0], [$both['shipping_cost'], stock($lamp), (int)row("SELECT COUNT(*) n FROM inventory_log WHERE product_id = $book AND reference = '{$both['order_number']}'")['n']]);
+mails();
+$bothPage = "/admin/orders/{$both['id']}";
+$boss->get($bothPage)->post($bothPage, ['status' => 'processing', 'payment_status' => 'paid']);
+$both = row("SELECT * FROM orders WHERE id = {$both['id']}");
+same('marked as paid by hand: released, still to be sent', ['processing', null, true], [$both['status'], $both['shipped_at'], $both['download_token'] !== null]);
+mailTo('beides@example.com', 'Downloads');
+$note = $pdfText($boss->get('/admin/orders')->post('/admin/orders/bulk', ['ids' => [$both['id']], 'action' => 'delivery'])->body);
+check('delivery note: goods only', str_contains($note, 'LAMPE') && !str_contains($note, 'EBUCH'), $note);
+check('nothing to print for downloads alone', $boss->get('/admin/orders')->post('/admin/orders/bulk', ['ids' => [$order['id']], 'action' => 'packing'])->follow()->has('nichts zu versenden'));
+$bothLink = "/download/{$both['download_token']}";
+$boss->get($bothPage)->post("$bothPage/cancel")->follow();
+same('cancelled: stock back, downloads blocked', [$before[0], true], [stock($lamp), $any->get($bothLink)->has('storniert oder erstattet')]);
+$blocked = (int)row("SELECT id FROM order_items WHERE order_id = {$both['id']} AND is_digital = 1")['id'];
+same('the file too', 302, $any->get("$bothLink/$blocked/{$file['id']}")->status);
+
+// orders by the back office; no consent there, so the right of withdrawal stays
+mails();
+$byHand = ok('order:create', '--email=hand@example.com', '--item=EBUCH:3', '--payment=invoice', '--ship-name=Hand', '--address=Weg 1', '--postal-code=1', '--city=Ort', '--country=Deutschland', "--shipping-method=$shipping")['id'];
+same('by hand: no shipping, not released before payment', ['0.00', null], array_values(row("SELECT shipping_cost, download_token FROM orders WHERE id = $byHand")));
+ok('order:update', (string)$byHand, '--status=completed');
+mailTo('hand@example.com', 'Downloads');
+same('on invoice: released once completed; three pieces, three times as many', [30, 'pending'], [ok('order:downloads', (string)$byHand)['files'][0]['left'], row("SELECT payment_status s FROM orders WHERE id = $byHand")['s']]);
+$number = row("SELECT order_number n FROM orders WHERE id = $byHand")['n'];
+ok('withdrawal:create', $number);
+ok('order:items', (string)$byHand, '--add=LAMPE:1', "--shipping-method=$shipping");
+same('goods added: shipping, stock', ['5.90', $before[0] - 1], [row("SELECT shipping_cost c FROM orders WHERE id = $byHand")['c'], stock($lamp)]);
+ok('order:items', (string)$byHand, '--remove=' . row("SELECT MAX(id) id FROM order_items WHERE order_id = $byHand")['id']);
+same('and removed: none, all back', ['0.00', $before[0]], [row("SELECT shipping_cost c FROM orders WHERE id = $byHand")['c'], stock($lamp)]);
+
+// free of charge: released with the order itself
+mails();
+$pdo->exec("UPDATE products SET discount_type = 'percent', discount_value = 100 WHERE id = $foreign");
+$free = browser();
+$add($free, $foreign);
+$free->get('/checkout')->post('/checkout', ['payment_method' => 'bank_transfer', 'download_consent' => '1', 'email' => 'gratis@example.com'] + $address)->follow();
+$order = lastOrder();
+check('free download: at once, on the thank-you page', $order['status'] === 'completed' && $free->has("/download/{$order['download_token']}"), $order);
+same('two emails: confirmation, then downloads', ['eingegangen', 'Downloads'], array_map(fn ($m) => preg_match('/eingegangen|Downloads/', $m['Subject'], $x) ? $x[0] : $m['Subject'], array_values(array_filter(mails(), fn ($m) => $m['To'][0]['Address'] === 'gratis@example.com'))));
+
+check('lists: no stock for downloads', !$boss->get('/admin/inventory')->has('>Handbuch<') && !array_filter(ok('product:list', '--low-stock'), fn ($p) => $p['sku'] === 'EBUCH'));
+check('deleting the product asks about its buyers', $boss->get('/admin/products')->has('Diesen Artikel mit seinen Dateien löschen?'));
+$stored = row("SELECT stored_name s FROM product_files WHERE product_id = $foreign")['s'];
+ok('product:delete', 'GEHEIM', '--yes');
+same('its files go with it, the order stays readable', [false, true], [is_file("$shop/storage/downloads/$stored"), browser()->get("/download/{$order['download_token']}")->has('zurzeit keine Dateien')]);
+mails();
+
 $open = $buy($payer, 'paypal');
 mails();
 $boss->get('/admin/maintenance')->post('/admin/maintenance', ['mode' => 'accounts', 'texts' => ['accounts' => ['de' => ['title' => 'Umbau <b>heute</b>', 'text' => "Zeile 1\r\nZeile 2"]]]])->follow();
@@ -1178,7 +1352,7 @@ check('own text, escaped, with line breaks', $visitor->has('Umbau &lt;b&gt;heute
 check('no links to closed pages', !preg_match('~href="[^"]*/(cart|register|search|category/|product/)|action="[^"]*/search~', preg_replace('~<footer.*~s', '', $visitor->body)) && $visitor->has('/login'));
 check('other languages keep their standard text', $visitor->get('/?lang=fr')->has('Nous revenons bientôt'));
 same('only these pages stay open', [
-    'GET /account', 'GET /account/address', 'GET /account/email/confirm', 'GET /account/export', 'GET /account/orders/{orderNumber}/rma', 'GET /account/profile', 'GET /checkout/capture', 'GET /contact', 'GET /forgot-password',
+    'GET /account', 'GET /account/address', 'GET /account/email/confirm', 'GET /account/export', 'GET /account/orders/{orderNumber}/rma', 'GET /account/profile', 'GET /checkout/capture', 'GET /contact', 'GET /download/{token}', 'GET /download/{token}/{item}/{file}', 'GET /forgot-password',
     'GET /legal/{type}', 'GET /login', 'GET /logout', 'GET /order/{orderNumber}', 'GET /order/{orderNumber}/invoice', 'GET /page/{slug}', 'GET /reset-password', 'GET /uploads/products/thumbs/{width:\d+}/{file}', 'GET /withdrawal', 'GET /withdrawal/{orderNumber}',
     'POST /account/address', 'POST /account/address/delete', 'POST /account/email', 'POST /account/email/confirm', 'POST /account/orders/{orderNumber}/rma', 'POST /account/password', 'POST /account/profile', 'POST /contact', 'POST /forgot-password', 'POST /login', 'POST /order/{orderNumber}/pay', 'POST /reset-password', 'POST /webhooks/paypal', 'POST /webhooks/stripe', 'POST /withdrawal', 'POST /withdrawal/{orderNumber}',
 ], $openPages($visitor));
@@ -1230,7 +1404,7 @@ $make = require $argv[1] . '/src/bootstrap.php'; $make(false);
 foreach (db()->query('SELECT template_key k, language l FROM email_templates WHERE template_key NOT LIKE "\\_%"') as $t) {
     $vars = [];
     foreach (['customer_name', 'name', 'order_number', 'invoice_number', 'order_date', 'order_total', 'days_since_order', 'status', 'subject', 'message', 'reason', 'product_name', 'warranty_claim_type', 'defect_description', 'deletion_date', 'admin_notes', 'resolution_notes', 'email', 'order_items_table', 'bank_transfer_details', 'request_number', 'submitted_at', 'withdrawal_items', 'customer_email', 'shop_email'] as $v) { $vars[$v] = '#' . $v . '#'; }
-    foreach (['account_url', 'reset_link', 'login_url', 'confirm_link', 'order_url'] as $v) { $vars[$v] = SITE_URL . '/' . $v; }
+    foreach (['account_url', 'reset_link', 'login_url', 'download_url', 'confirm_link', 'order_url'] as $v) { $vars[$v] = SITE_URL . '/' . $v; }
     $r = ShopRex\Services\Mailer::render($t['k'], $t['l'], $vars);
     ShopRex\Services\Mailer::send($t['k'] . '.' . $t['l'] . '@example.com', $r['subject'], $r['html'], $t['k']);
 }
@@ -1242,7 +1416,7 @@ foreach (mails() as $mail) {
     $all[$key][$language] = $mail['Subject'];
 }
 $incomplete = array_filter($all, fn ($languages) => count(array_unique($languages)) < 3);
-same(count($all) . ' emails exist in three languages', [19, []], [count($all), $incomplete]);
+same(count($all) . ' emails exist in three languages', [20, []], [count($all), $incomplete]);
 $html = mailApi('message/' . $mail['ID'] . '/html-check');
 check('email programs support the layout (' . round($html['Total']['Supported'] ?? 0) . ' %)', ($html['Total']['Supported'] ?? 0) > 80, $html['Total'] ?? null);
 
@@ -1377,7 +1551,7 @@ check('installer keeps the data once confirmed', str_contains($new->location(), 
 same('reinstalling leaves every table alone', $before, $state());
 check('the old administrator can still sign in', browser()->get('/admin/login')->post('/admin/login', ['username' => 'boss', 'password' => 'second-password'])->status === 302);
 
-$log = array_filter(explode("\n", (string)@file_get_contents("$tmp/php.log")), fn ($l) => $l !== '' && !preg_match('/needs a look|was not sent|v1\/refunds|sendmail|connect|dial tcp/i', $l));
+$log = array_filter(explode("\n", (string)@file_get_contents("$tmp/php.log")), fn ($l) => $l !== '' && !preg_match('/needs a look|was not sent|v1\/refunds|sendmail|connect|dial tcp|POST Content-Length|is missing in storage\/downloads/i', $l));
 same('no PHP errors logged', [], array_values($log));
 
 echo "\n$passed checks passed, " . count($failed) . " failed.\n";

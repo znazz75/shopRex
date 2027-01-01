@@ -30,7 +30,7 @@ $grossCurrent = getGrossPrice($product);
       <?php if ($discount && ($dateRange = formatDiscountDateRange($discount))): ?>
         <div class="small text-secondary mb-1"><?= e($dateRange) ?></div>
       <?php endif; ?>
-      <?php if ((int)$product['stock_quantity'] <= 0): ?>
+      <?php if ((int)$product['stock_quantity'] <= 0 && !$product['is_digital']): ?>
         <span class="badge bg-secondary align-self-start"><?= e(__('shop.out_of_stock')) ?></span>
       <?php endif; ?>
     </div>

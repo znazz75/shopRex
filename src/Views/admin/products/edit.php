@@ -324,6 +324,14 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
 
   <div class="card">
     <div class="form-group mb-0">
+      <label><input type="checkbox" name="is_digital" value="1" style="width:auto;" <?= !empty($product['is_digital']) ? 'checked' : '' ?>> <?= e(__('admin.product_edit.is_digital')) ?></label>
+      <small style="color:var(--color-muted);display:block;"><?= e(__('admin.product_edit.is_digital_hint')) ?></small>
+      <?php if ($id): ?><p class="mb-0"><a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$id ?>/files"><?= e(__('admin.product_edit.manage_files')) ?></a></p><?php endif; ?>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="form-group mb-0">
       <label><?= e(__('admin.product_edit.images')) ?></label>
       <?php /* Image management is a separate page (products/images.php), not inline in this form, and needs a real product id to attach uploads to - so a brand-new, not-yet-saved product just gets a "save first" message instead of the link. */ ?>
       <?php if ($id): ?>

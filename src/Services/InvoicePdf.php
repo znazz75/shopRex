@@ -240,7 +240,9 @@ final class InvoicePdf
             $row($this->labels['discount'] . ' (' . $this->order['coupon_code'] . ')', '-' . formatPrice((float)$this->order['discount_total']));
         }
         $method = (string)($this->order['shipping_method_name'] ?? '');
-        $row($this->labels['shipping'] . ($method !== '' ? " ($method)" : ''), formatPrice((float)$this->order['shipping_cost']));
+        if (needsShipping($this->items)) {
+            $row($this->labels['shipping'] . ($method !== '' ? " ($method)" : ''), formatPrice((float)$this->order['shipping_cost']));
+        }
         $this->y -= 8;
         $this->pdf->line($left, $this->y + 15, $this->colTotal, $this->y + 15, 0.75, [0.3, 0.3, 0.3]);
         $row($this->labels['grand_total'], formatPrice((float)$this->order['total']), 11, true);

@@ -46,6 +46,7 @@ unten.
 - Sitzungsbasierter Warenkorb (hinzufügen/ändern/entfernen, Live-Bestandsprüfung) mit einem **„Weiter einkaufen"-Button**, der zum zuletzt angesehenen Produkt zurückführt
 - Kasse mit **PayPal**, **Kreditkarte** (Stripe Checkout) oder **Vorkasse per Überweisung**
 - Eine **PDF-Rechnung** wird an der Kasse erzeugt, in der Sprache des Kunden, mit MwSt.-Aufschlüsselung, als E-Mail-Anhang versendet und im Kundenkonto gespeichert — siehe [Rechnungen](#rechnungen)
+- **Digitale Artikel** — Dateien zum Herunterladen nach der Zahlung, ohne Bestand und Versand, mit Link per E-Mail — siehe [Digitale Artikel](#digitale-artikel)
 - **Gutscheincodes**, ein **Merkzettel**, **Bewertungen** von Kunden, die den Artikel erhalten haben (sichtbar nach Freigabe), und **„Nochmal bestellen“** — siehe [Gutscheine und Bewertungen](#gutscheine-und-bewertungen)
 - **Lieferzeit** und **Grundpreis** (je kg, Liter, Meter ...) bei Artikel, Warenkorb und Kasse; die **Sendungsnummer** führt zum Versender
 - **Für Suchmaschinen vorbereitet** — Beschreibungen, eindeutige Adressen, Verweise zwischen den Sprachen, strukturierte Daten, `sitemap.xml`; verkleinerte Artikelbilder mit `srcset`
@@ -176,7 +177,7 @@ bin/shoprex setting:set default_language de
 
 | Gruppe | Wofür |
 |---|---|
-| `product:` `image:` `category:` `stock:` | Katalog, Übersetzungen, Optionen, Bilder, Lager |
+| `product:` `file:` `image:` `category:` `stock:` | Katalog, Übersetzungen, Optionen, Bilder, Lager |
 | `order:` `invoice:` `withdrawal:` `rma:` `finance:` | Bestellungen (von Hand oder über die Kasse), Rechnungen, Widerrufe, Defekte, Jahresbericht |
 | `customer:` `contact:` `admin:` | Kunden samt DSGVO-Export/-Löschung, Nachrichten, Backend-Konten |
 | `page:` `menu:` `legal:` `email:` | Seiten, Menüs, Rechtsdokumente, E-Mail-Vorlagen, Test-E-Mail und E-Mail-Protokoll |
@@ -531,6 +532,36 @@ Bestellung davon versandt wurde, und die Bewertung später ändern. Nichts
 erscheint vor der Freigabe, und die Artikelseite erklärt, wie geprüft wird.
 Bewertungen lassen sich in den Einstellungen ausschalten.
 
+## Digitale Artikel
+
+**Admin → Produkte → Bearbeiten**: „Digitaler Artikel“ ankreuzen und unter
+„Dateien verwalten“ eine oder mehrere Dateien hinzufügen. Bestand, Gewicht und
+Lieferzeit gelten dann nicht; liegen auch Waren im Warenkorb, zählt für den
+Versand nur die Ware. Ohne Datei kann der Artikel nicht gekauft werden.
+
+- **Freigabe:** sobald die Bestellung bezahlt ist, egal auf welchem Weg, oder
+  wenn du sie selbst auf versendet oder abgeschlossen setzt (z. B. bei Kauf auf
+  Rechnung). Der Kunde bekommt eine E-Mail mit einem geheimen Link, der ohne
+  Konto funktioniert; die Dateien stehen auch auf der Seite der Bestellung.
+  Eine Bestellung nur aus Downloads wird von selbst abgeschlossen.
+- **Grenzen:** standardmäßig 10 Downloads je Datei und 365 Tage (**Admin →
+  Einstellungen**, 0 = unbegrenzt), angezeigt auf der Produktseite. In der
+  Bestellung siehst du, was heruntergeladen wurde, und kannst den Link erneut
+  senden oder erneuern; dabei wird der alte Link ungültig. Eine stornierte oder
+  ganz erstattete Bestellung sperrt ihre Downloads.
+- **Widerrufsrecht:** An der Kasse muss der Kunde zustimmen, dass der Download
+  sofort bereitgestellt wird und das Widerrufsrecht damit erlischt. Der
+  Zeitpunkt wird gespeichert und in der E-Mail bestätigt. Bei Bestellungen, die
+  du von Hand anlegst, fehlt diese Zustimmung, sie bleiben also widerrufbar.
+- **Dateien** liegen in `storage/downloads/` und sind nie direkt erreichbar.
+  Große Dateien kannst du per FTP in `storage/incoming/` legen und dann im
+  Backoffice auswählen, oder mit `bin/shoprex file:add` hinzufügen. Wird eine
+  Datei ersetzt, bekommen auch frühere Käufer die neue Fassung.
+
+Nicht enthalten: Lizenzschlüssel, Streaming und ein Steuersatz je nach Land des
+Kunden. Letzterer kann bei digitalen Artikeln für Verbraucher in anderen
+EU-Ländern vorgeschrieben sein; bitte frage deine Steuerberatung.
+
 ## CSV-Dateien
 
 Artikel, Bestellungen (eine Zeile pro Position) und Buchungen (**Finanzen**)
@@ -642,6 +673,7 @@ mit einer Referenz der `{{Platzhalter}}` beim Bearbeiten jeder Vorlage:
 | `registration_welcome` | Ein Kunde sich registriert |
 | `password_reset` | Anfrage „Passwort vergessen" (`/forgot-password` / `/reset-password`) |
 | `invoice_resend` | Admin → Bestellungen → Rechnung erneut senden |
+| `download_ready` | Die Downloads einer Bestellung sind freigegeben, oder der Link wird erneut gesendet |
 | `payment_reminder` | Eine Zahlungserinnerung, von Hand oder durch die tägliche Aufgabe |
 | `contact_form_notify_shop` / `contact_form_confirmation` | Das Kontaktformular wird abgeschickt - an den Shop / an den Absender |
 | `withdrawal_request_received` / `withdrawal_request_notify_shop` | Ein Widerruf wird eingereicht - an den Kunden / an den Shop |
@@ -798,6 +830,8 @@ uploads/products/      Hochgeladene Produktbilder (Originale + erzeugte zugeschn
 storage/invoices/      Erzeugte Rechnungs-PDFs (nie über den Browser erreichbar, siehe Sicherheit)
 storage/legal_documents/   Hochgeladene/generierte Rechtsdokument-PDFs
 storage/rma/            Fotos zu Reklamationen
+storage/downloads/      Dateien der digitalen Artikel
+storage/incoming/       Große Dateien für digitale Artikel hier per FTP ablegen
 sql/schema.sql         Datenbankstruktur + Standardwerte für Einstellungen/Seiten/Menü/Steuersätze/
                        E-Mail-Vorlagen/eine Standard-Versandmethode
 sql/seed_demo.sql      Optionale Demo-Kategorien/-Produkte/-Menülinks (Checkbox im Installer)

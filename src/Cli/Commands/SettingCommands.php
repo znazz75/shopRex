@@ -17,7 +17,7 @@ final class SettingCommands
     private const SECRET = ['paypal_client_secret', 'stripe_secret_key', 'smtp_password'];
     private const SWITCHES = ['vat_enabled', 'reviews_enabled', 'payment_method_paypal_enabled', 'payment_method_credit_card_enabled', 'payment_method_bank_transfer_enabled', 'payment_reminder_auto_send'];
     /** Smallest value the shop works with - see SettingsAdminController::save() for the first two. */
-    private const NUMBERS = ['delivery_days_min' => 0, 'delivery_days_max' => 0, 'gdpr_inactivity_months' => 4, 'payment_reminder_days' => 1, 'smtp_port' => 1, 'withdrawal_period_days' => 0, 'assumed_delivery_days_after_shipment' => 0];
+    private const NUMBERS = ['delivery_days_min' => 0, 'delivery_days_max' => 0, 'download_limit' => 0, 'download_days' => 0, 'gdpr_inactivity_months' => 4, 'payment_reminder_days' => 1, 'smtp_port' => 1, 'withdrawal_period_days' => 0, 'assumed_delivery_days_after_shipment' => 0];
 
     /** @return Command[] */
     public static function all(): array

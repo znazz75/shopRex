@@ -27,11 +27,16 @@ For customers:
   asks for order number and email address.
 - **Coupon codes, a wishlist, reviews** by customers who received the product,
   and **"Order again"**.
+- **Digital products:** download the files after payment, from the page of the
+  order or through a link by email, also without an account.
 - **Delivery time, base price** (per kg, litre, metre ...) and the **parcel
   number** with a link to the carrier.
 
 For the back office:
 
+- **Digital products:** files per product, limits for number and days, and a
+  record of what was downloaded. No stock, no shipping; the customer's consent
+  about the right of withdrawal is asked for, stored and confirmed.
 - **Refunds** through PayPal and Stripe, in full or in part, on their own or
   while cancelling an order.
 - **Payment notifications (webhooks)** from PayPal and Stripe. The address is

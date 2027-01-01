@@ -37,7 +37,7 @@ final class ShippingPapers
             $this->lines([__('checkout.shipping_method') . ': ' . $order->shippingMethodName], 10);
         }
         $this->y -= 12;
-        $this->table(array_map(fn ($item) => [(int)$item['quantity'], (string)$item['sku'], $item['product_name'], (string)$item['option_summary']], $order->items()));
+        $this->table(array_map(fn ($item) => [(int)$item['quantity'], (string)$item['sku'], $item['product_name'], (string)$item['option_summary']], self::toSend($order)));
         if ($order->customerNotes) {
             $this->y -= 10;
             $this->lines([__('admin.order_view.customer_notes') . ': ' . $order->customerNotes], 9);
@@ -51,7 +51,7 @@ final class ShippingPapers
         $this->top((string)getSetting('shop_name', SITE_NAME), __('papers.packing_list') . ' ' . I18n::formatLocalDate(date('Y-m-d H:i:s'), true));
         $sum = [];
         foreach ($orders as $order) {
-            foreach ($order->items() as $item) {
+            foreach (self::toSend($order) as $item) {
                 $key = $item['sku'] . '|' . $item['product_name'] . '|' . $item['option_summary'];
                 $sum[$key] ??= [0, (string)$item['sku'], $item['product_name'], (string)$item['option_summary']];
                 $sum[$key][0] += (int)$item['quantity'];
@@ -62,6 +62,12 @@ final class ShippingPapers
         $this->y -= 12;
         $this->lines([__('papers.for_orders', ['n' => count($orders)]) . ': ' . implode(', ', array_map(fn ($o) => $o->orderNumber, $orders))], 9);
         return $this->pdf->output();
+    }
+
+    /** Downloads don't belong in a parcel. */
+    private static function toSend(Order $order): array
+    {
+        return array_values(array_filter($order->items(), fn ($item) => !$item['is_digital']));
     }
 
     private function top(string $shop, string $title): void

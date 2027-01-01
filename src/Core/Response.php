@@ -30,6 +30,21 @@ final class Response
 
     private bool $isError = false;
 
+    /** Sent instead of $body, piece by piece: a download may be bigger than the memory. */
+    private ?string $file = null;
+
+    public static function download(string $path, string $name): self
+    {
+        $response = new self('');
+        $response->file = $path;
+        $plain = preg_replace('/[^A-Za-z0-9._ -]+/', '-', $name); // for browsers that don't know filename*
+        $response->headers = [
+            'Content-Type' => 'application/octet-stream', 'Content-Length' => (string)filesize($path), 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store',
+            'Content-Disposition' => 'attachment; filename="' . $plain . "\"; filename*=UTF-8''" . rawurlencode($name),
+        ];
+        return $response;
+    }
+
     /** A short message instead of a page; App turns it into a readable page (ErrorPage), the command line prints it as it is. */
     public static function error(string $message, int $status): self
     {
@@ -89,7 +104,7 @@ final class Response
     /** The response body - read by the command line (src/Cli), e.g. to save a PDF. */
     public function body(): string
     {
-        return $this->body;
+        return $this->file !== null ? (string)file_get_contents($this->file) : $this->body;
     }
 
     public function header(string $name): ?string
@@ -109,6 +124,18 @@ final class Response
         foreach ($this->headers as $name => $value) {
             header($name . ': ' . $value);
         }
-        echo $this->body;
+        if ($this->file === null) {
+            echo $this->body;
+            return;
+        }
+        // The session stays locked until it is closed, and with it every other page of this visitor.
+        session_write_close();
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'HEAD') {
+            set_time_limit(0);
+            readfile($this->file);
+        }
     }
 }

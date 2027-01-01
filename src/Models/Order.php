@@ -103,6 +103,11 @@ class Order extends Model
     public ?string $shippedAt = null;
     public ?string $trackingCarrier = null;
     public ?string $trackingNumber = null;
+    // Digital products - see Services\Downloads and the comment in sql/schema.sql
+    public ?string $downloadConsentAt = null;
+    public ?string $downloadsReleasedAt = null;
+    public ?string $downloadsUntil = null;
+    public ?string $downloadToken = null;
     public ?string $createdAt = null;
     public ?string $updatedAt = null;
 

@@ -16,7 +16,7 @@ final class CatalogCommands
         'max-per-order' => 'max_order_quantity', 'weight' => 'weight_kg',
         'delivery-min' => 'delivery_days_min', 'delivery-max' => 'delivery_days_max', 'content' => 'content_amount', 'content-unit' => 'content_unit',
         'warranty-months' => 'statutory_warranty_months', 'manufacturer-warranty-months' => 'manufacturer_warranty_months',
-        'manufacturer-warranty-notes' => 'manufacturer_warranty_notes', 'battery' => 'contains_battery', 'hygiene' => 'is_hygiene_product',
+        'manufacturer-warranty-notes' => 'manufacturer_warranty_notes', 'battery' => 'contains_battery', 'hygiene' => 'is_hygiene_product', 'digital' => 'is_digital',
         'price' => 'price_input', 'price-mode' => 'price_entry_mode', 'discount-type' => 'discount_type', 'discount' => 'discount_value',
     ];
     private const NUMBERS = ['stock' => true, 'low-stock' => true, 'max-per-order' => true, 'weight' => false, 'delivery-min' => true, 'delivery-max' => true, 'content' => false, 'warranty-months' => true, 'manufacturer-warranty-months' => true, 'price' => false, 'discount' => false];
@@ -64,6 +64,7 @@ final class CatalogCommands
             'manufacturer-warranty-notes=' => 'Notes on the manufacturer warranty',
             'battery' => 'Contains a battery',
             'hygiene' => 'Hygiene product (no right of withdrawal)',
+            'digital' => 'Sold as a download, see file:add',
         ];
         return [
             new Command('product:list', 'List products', [], ['search=' => 'Part of the name or SKU', 'status=active|draft|archived' => 'Only this status', 'low-stock' => 'Only products at or below their low stock limit'], self::listProducts(...)),
@@ -96,6 +97,19 @@ final class CatalogCommands
                 }
                 return $rows;
             }, help: 'The columns are those of product:export; only "sku" is required. Lines with errors are left out.'),
+            new Command('file:list', 'List the files customers of a digital product can download', ['product'], [], fn (Input $in, Kernel $k) => self::pick($k->get('/admin/products/' . self::product($k, $in->arg('product'))['id'] . '/files')['files'], ['id', 'file_name', 'file_size', 'created_at', 'downloads'])),
+            new Command('file:add', 'Add a file to a digital product', ['product', 'file'], [], function (Input $in, Kernel $k) {
+                $result = $k->submit('/admin/products/' . self::product($k, $in->arg('product'))['id'] . '/files', ['action' => 'upload'], ['file' => Kernel::file($in->arg('file'))]);
+                return $result->report(['id' => $k->lastId('product_files')]);
+            }, help: 'Of any size. See product:update --digital.'),
+            new Command('file:replace', 'Put a new version in the place of a file; customers get the new one', ['id', 'file'], [], function (Input $in, Kernel $k) {
+                $file = $k->find('product_files', $in->arg('id'));
+                return $k->submit("/admin/products/{$file['product_id']}/files", ['action' => 'upload', 'file_id' => $file['id']], ['file' => Kernel::file($in->arg('file'))])->report();
+            }),
+            new Command('file:delete', 'Delete a file; customers who bought it can no longer download it', ['id'], [], function (Input $in, Kernel $k) {
+                $file = $k->find('product_files', $in->arg('id'));
+                return $k->submit("/admin/products/{$file['product_id']}/files", ['action' => 'delete', 'file_id' => $file['id']])->report();
+            }, 'Delete this file'),
             new Command('image:list', 'List the images of a product', ['product'], [], fn (Input $in, Kernel $k) => self::pick($k->get('/admin/products/' . self::product($k, $in->arg('product'))['id'] . '/images')['images'], ['id', 'image_path', 'cropped_path', 'description', 'sort_order', 'is_primary'])),
             new Command('image:add', 'Add an image (jpg, png, webp, gif)', ['product', 'file'], ['description=' => 'Alternative text', 'primary' => 'Use as main image'], function (Input $in, Kernel $k) {
                 $path = '/admin/products/' . self::product($k, $in->arg('product'))['id'] . '/images';
@@ -207,7 +221,7 @@ final class CatalogCommands
             $products = array_filter($products, fn ($p) => $p['status'] === $in->get('status'));
         }
         if ($in->get('low-stock')) {
-            $products = array_filter($products, fn ($p) => (int)$p['stock_quantity'] <= (int)$p['stock_threshold']);
+            $products = array_filter($products, fn ($p) => !$p['is_digital'] && (int)$p['stock_quantity'] <= (int)$p['stock_threshold']);
         }
         return self::pick($products, ['id', 'sku', 'name', 'category_name', 'price', 'tax_rate_percent', 'stock_quantity', 'status']);
     }
@@ -227,6 +241,7 @@ final class CatalogCommands
             'options' => $options,
             'variants' => $variants,
             'translations' => array_values($form['productTranslations']),
+            'files' => $k->rows('SELECT id, file_name, file_size, created_at FROM product_files WHERE product_id = ? ORDER BY id', [$id]),
             'images' => $k->rows('SELECT id, image_path, description, is_primary FROM product_images WHERE product_id = ? ORDER BY sort_order', [$id]),
         ];
     }
@@ -294,6 +309,7 @@ final class CatalogCommands
         ])));
         $fields['contains_battery'] = $product['contains_battery'] ? '1' : '';
         $fields['is_hygiene_product'] = $product['is_hygiene_product'] ? '1' : '';
+        $fields['is_digital'] = $product['is_digital'] ? '1' : '';
         foreach (self::DATES as $field) {
             $fields[$field] = $product[$field] ? str_replace(' ', 'T', substr($product[$field], 0, 16)) : '';
         }

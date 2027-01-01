@@ -42,7 +42,7 @@ final class GdprService
         $orderStmt = $this->pdo->prepare(
             'SELECT id, order_number, status, payment_method, payment_status, subtotal, coupon_code, discount_total, shipping_cost, tax_total, total,
                     shipping_name, shipping_address1, shipping_address2, shipping_city, shipping_postal_code, shipping_country,
-                    customer_notes, created_at
+                    customer_notes, download_consent_at, created_at
              FROM orders WHERE customer_id = ? ORDER BY created_at DESC'
         );
         $orderStmt->execute([$customerId]);
@@ -74,6 +74,10 @@ final class GdprService
             'orders'      => $orders,
             'wishlist'    => array_column($this->rows('SELECT p.name FROM wishlist_items w JOIN products p ON p.id = w.product_id WHERE w.customer_id = ? ORDER BY w.created_at', [$customerId]), 'name'),
             'reviews'     => $this->rows('SELECT p.name AS product, r.author_name, r.rating, r.review_text, r.status, r.created_at FROM product_reviews r JOIN products p ON p.id = r.product_id WHERE r.customer_id = ? ORDER BY r.id', [$customerId]),
+            'downloads'   => $this->rows(
+                'SELECT o.order_number, f.file_name, d.download_count, d.last_download_at FROM order_downloads d JOIN product_files f ON f.id = d.product_file_id
+                 JOIN order_items i ON i.id = d.order_item_id JOIN orders o ON o.id = i.order_id WHERE o.customer_id = ? ORDER BY d.last_download_at', [$customerId]
+            ),
             'withdrawals' => $this->rows(
                 'SELECT w.withdrawal_number, o.order_number, w.reason, w.status, w.requested_at FROM withdrawal_requests w JOIN orders o ON o.id = w.order_id
                  WHERE w.customer_id = ? ORDER BY w.id', [$customerId]

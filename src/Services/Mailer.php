@@ -308,7 +308,7 @@ final class Mailer
             . '<table style="width:100%;margin-top:12px;">'
             . '<tr><td>' . e(__('common.subtotal')) . '</td><td style="text-align:right;">' . formatPrice((float)$order['subtotal']) . '</td></tr>'
             . ($order['coupon_code'] ? '<tr><td>' . e(__('coupon.discount', ['code' => $order['coupon_code']])) . '</td><td style="text-align:right;">' . ((float)$order['discount_total'] > 0 ? '-' . formatPrice((float)$order['discount_total']) : e(__('coupon.free_shipping'))) . '</td></tr>' : '')
-            . '<tr><td>' . $shippingLabel . '</td><td style="text-align:right;">' . formatPrice((float)$order['shipping_cost']) . '</td></tr>'
+            . (needsShipping($items) ? '<tr><td>' . $shippingLabel . '</td><td style="text-align:right;">' . formatPrice((float)$order['shipping_cost']) . '</td></tr>' : '')
             . '<tr style="font-weight:bold;font-size:16px;"><td style="padding-top:8px;">' . e(__('common.total')) . '</td><td style="text-align:right;padding-top:8px;">' . formatPrice((float)$order['total']) . '</td></tr>'
             . $taxes . '</table>';
     }
@@ -340,7 +340,7 @@ final class Mailer
             $bankDetails = '<div style="background:#f3f4f6;border-radius:6px;padding:16px;margin-top:12px;">'
                 . '<p style="margin:0 0 8px;font-weight:bold;">' . e(__('order.bank_transfer_instructions', ['amount' => formatPrice((float)$order['total'])])) . '</p>'
                 . '<p style="margin:0;">' . e(__('order.bank_account_holder')) . ': ' . e(getSetting('bank_account_holder', BANK_ACCOUNT_HOLDER)) . '<br>' . e(__('order.bank_iban')) . ': ' . e(getSetting('bank_iban', BANK_IBAN))
-                . '<br>' . e(__('order.bank_bic')) . ': ' . e(getSetting('bank_bic', BANK_BIC)) . '<br>' . e(__('order.bank_name')) . ': ' . e(getSetting('bank_name', BANK_NAME)) . '<br>' . e(__('order.bank_reference')) . ': ' . e($order['order_number']) . '<br><br>' . e(__('order.will_ship_on_payment')) . '</p></div>';
+                . '<br>' . e(__('order.bank_bic')) . ': ' . e(getSetting('bank_bic', BANK_BIC)) . '<br>' . e(__('order.bank_name')) . ': ' . e(getSetting('bank_name', BANK_NAME)) . '<br>' . e(__('order.bank_reference')) . ': ' . e($order['order_number']) . '<br><br>' . e(__(needsShipping($items) ? 'order.will_ship_on_payment' : 'order.download_on_payment')) . '</p></div>';
         } elseif ($order['payment_method'] === 'invoice') {
             $bankDetails = '<div style="background:#f3f4f6;border-radius:6px;padding:16px;margin-top:12px;">'
                 . '<p style="margin:0;">' . e(__('order.invoice_instructions')) . '</p></div>';
@@ -351,7 +351,7 @@ final class Mailer
             'order_number'          => $order['order_number'],
             'order_items_table'     => self::renderOrderItemsTable($order, $items),
             'bank_transfer_details' => $bankDetails,
-            'legal_info'            => self::legalInfo($lang),
+            'legal_info'            => self::downloadConsent($order) . self::legalInfo($lang),
         ]);
 
         // Attach the order's invoice PDF if one has already been generated
@@ -499,6 +499,27 @@ final class Mailer
             'login_url'     => rtrim(SITE_URL, '/') . '/login',
         ]);
         return self::send($customer['email'], $rendered['subject'], $rendered['html'], 'account_deletion_warning');
+    }
+
+    /** The law wants the customer's consent confirmed in writing (§ 312f Abs. 3 BGB, Art. 8(7) of Directive 2011/83/EU). */
+    private static function downloadConsent(array $order): string
+    {
+        return empty($order['download_consent_at']) ? ''
+            : '<p style="color:#555;font-size:13px;margin-top:24px;">' . e(__('download.consent_given', ['date' => I18n::formatLocalDate((string)$order['download_consent_at'], true)])) . '</p>';
+    }
+
+    /** @param array[] $files Services\Downloads::forOrder() */
+    public static function sendDownloads(\ShopRex\Models\Order $order, array $files): bool
+    {
+        $list = '<ul>' . implode('', array_map(fn ($f) => '<li>' . e($f['product_name']) . ($f['option_summary'] ? ' (' . e($f['option_summary']) . ')' : '') . ': ' . e($f['file_name']) . ' (' . e(formatFileSize((int)$f['file_size'])) . ')</li>', $files)) . '</ul>';
+        $rendered = self::render('download_ready', $order->language, [
+            'customer_name'  => e(trim((string)$order->shippingName)),
+            'order_number'   => e($order->orderNumber),
+            'download_files' => $list,
+            'download_url'   => e(rtrim(SITE_URL, '/') . '/download/' . $order->downloadToken),
+            'download_terms' => e($order->downloadsUntil ? __('download.until', ['date' => I18n::formatLocalDate($order->downloadsUntil)]) : __('download.for_ever')),
+        ]);
+        return self::send((string)$order->customerEmail, $rendered['subject'], $rendered['html'], 'download_ready', (int)$order->id);
     }
 
     /** Terms and right of withdrawal in full: the customer has to get them in a form they can keep. */

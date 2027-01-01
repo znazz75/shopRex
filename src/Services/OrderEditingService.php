@@ -90,8 +90,6 @@ final class OrderEditingService
 
         $priced = [];
         $subtotal = 0.0;
-        $weightKg = 0.0;
-        $totalQty = 0;
         foreach ($lines as $line) {
             $item = $this->cart->priceLine($line['product_id'], $line['quantity'], $line['option_value_ids'], $language);
             if ($item === null) {
@@ -99,12 +97,11 @@ final class OrderEditingService
             }
             $priced[] = $item;
             $subtotal += $item['line_total'];
-            $weightKg += $item['weight_kg'] * $item['quantity'];
-            $totalQty += $item['quantity'];
         }
+        [$weightKg, $totalQty] = Cart::parcel($priced);
         $subtotal = round($subtotal, 2);
 
-        $shippingMethodId = (int)($post['shipping_method_id'] ?? 0) ?: null;
+        $shippingMethodId = needsShipping($priced) ? ((int)($post['shipping_method_id'] ?? 0) ?: null) : null;
         $shippingCost = 0.0;
         $shippingMethodName = null;
         if ($shippingMethodId) {
@@ -142,15 +139,15 @@ final class OrderEditingService
             $orderId = (int)$this->pdo->lastInsertId();
 
             $itemStmt = $this->pdo->prepare(
-                'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, quantity, unit_price, total_price, tax_rate_percent, tax_amount)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, is_digital, quantity, unit_price, total_price, tax_rate_percent, tax_amount)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             foreach ($priced as $item) {
                 $itemStmt->execute([
                     $orderId, $item['product_id'], $item['name'], $item['sku'], $item['option_label'],
                     $item['variant_id'] ?: null,
                     !empty($item['option_value_ids']) ? implode(',', $item['option_value_ids']) : null,
-                    $item['quantity'], $item['unit_price'], $item['line_total'],
+                    $item['is_digital'], $item['quantity'], $item['unit_price'], $item['line_total'],
                     $item['tax_rate'], $item['tax_amount'],
                 ]);
             }
@@ -218,6 +215,9 @@ final class OrderEditingService
             if ($priced === null) {
                 throw new \RuntimeException(__('admin.orders.edit.product_not_found', ['id' => $line['product_id']]));
             }
+            if ($sameArticle) {
+                $priced['is_digital'] = (int)$old['is_digital']; // decides whether stock was taken for it
+            }
             if ($old) {
                 $submittedIds[] = $existingId;
             }
@@ -268,11 +268,11 @@ final class OrderEditingService
             }
 
             $insertStmt = $this->pdo->prepare(
-                'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, quantity, unit_price, total_price, tax_rate_percent, discount_amount, tax_amount)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, is_digital, quantity, unit_price, total_price, tax_rate_percent, discount_amount, tax_amount)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $updateStmt = $this->pdo->prepare(
-                'UPDATE order_items SET product_id=?, product_name=?, sku=?, option_summary=?, product_variant_id=?, option_value_ids=?, quantity=?, unit_price=?, total_price=?, tax_rate_percent=?, discount_amount=?, tax_amount=? WHERE id=?'
+                'UPDATE order_items SET product_id=?, product_name=?, sku=?, option_summary=?, product_variant_id=?, option_value_ids=?, is_digital=?, quantity=?, unit_price=?, total_price=?, tax_rate_percent=?, discount_amount=?, tax_amount=? WHERE id=?'
             );
 
             foreach ($finalLines as $line) {
@@ -283,7 +283,7 @@ final class OrderEditingService
                 if ($line['order_item_id'] === null) {
                     $insertStmt->execute([
                         $order->id, $p['product_id'], $p['name'], $p['sku'], $p['option_label'],
-                        $p['variant_id'] ?: null, $optIdsStr, $p['quantity'], $p['unit_price'], $p['line_total'], $p['tax_rate'], $p['discount_amount'], $p['tax_amount'],
+                        $p['variant_id'] ?: null, $optIdsStr, $p['is_digital'], $p['quantity'], $p['unit_price'], $p['line_total'], $p['tax_rate'], $p['discount_amount'], $p['tax_amount'],
                     ]);
                     $stockDecrementItems[] = $p;
                     $summaryParts[] = __('admin.orders.log.added', ['qty' => $p['quantity'], 'name' => $p['name']]);
@@ -293,7 +293,7 @@ final class OrderEditingService
                     $newQty = $p['quantity'];
                     $updateStmt->execute([
                         $p['product_id'], $p['name'], $p['sku'], $p['option_label'], $p['variant_id'] ?: null, $optIdsStr,
-                        $p['quantity'], $p['unit_price'], $p['line_total'], $p['tax_rate'], $p['discount_amount'], $p['tax_amount'], $line['order_item_id'],
+                        $p['is_digital'], $p['quantity'], $p['unit_price'], $p['line_total'], $p['tax_rate'], $p['discount_amount'], $p['tax_amount'], $line['order_item_id'],
                     ]);
                     if (!$line['same_article']) {
                         // Swapped for something else: everything old goes back, everything new comes out.
@@ -326,6 +326,9 @@ final class OrderEditingService
             $shippingMethodId = $order->shippingMethodId;
             $shippingMethodName = $order->shippingMethodName;
             $newShippingMethodId = array_key_exists('shipping_method_id', $post) ? ((int)$post['shipping_method_id'] ?: null) : $shippingMethodId;
+            if (!needsShipping(array_column($finalLines, 'priced'))) {
+                $newShippingMethodId = null;
+            }
             if ($newShippingMethodId !== $shippingMethodId) {
                 if ($newShippingMethodId === null) {
                     $shippingCost = 0.0;
@@ -335,12 +338,7 @@ final class OrderEditingService
                     $methodStmt->execute([$newShippingMethodId]);
                     $name = $methodStmt->fetchColumn();
                     if ($name !== false) {
-                        $weightKg = 0.0;
-                        $totalQty = 0;
-                        foreach ($finalLines as $line) {
-                            $weightKg += $line['priced']['weight_kg'] * $line['priced']['quantity'];
-                            $totalQty += $line['priced']['quantity'];
-                        }
+                        [$weightKg, $totalQty] = Cart::parcel(array_column($finalLines, 'priced'));
                         $shippingCost = $order->couponType === 'shipping' ? 0.0 : $this->cart->calculateShippingForMethod($newShippingMethodId, $weightKg, $newSubtotal, $totalQty);
                         $shippingMethodName = $name;
                     } else {
@@ -536,6 +534,7 @@ final class OrderEditingService
             'quantity'         => (int)$orderItemRow['quantity'],
             'variant_id'       => $variantId,
             'option_value_ids' => $optionValueIds,
+            'is_digital'       => (int)$orderItemRow['is_digital'],
         ];
     }
 

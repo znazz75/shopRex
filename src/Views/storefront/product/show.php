@@ -177,7 +177,14 @@
     <?php if ($product->stockQuantity <= 0 && empty($options)): ?>
       <p><span class="badge bg-secondary"><?= e(__('shop.out_of_stock')) ?></span></p>
     <?php elseif ($delivery = deliveryTimeText($product->toArray())): ?>
-      <p class="small"><i class="bi bi-truck me-1"></i><?= e($delivery) ?></p>
+      <p class="small"><i class="bi bi-<?= $product->isDigital ? 'download' : 'truck' ?> me-1"></i><?= e($delivery) ?></p>
+    <?php endif; ?>
+
+    <?php if ($downloadFiles): ?>
+      <ul class="small list-unstyled">
+        <?php foreach ($downloadFiles as $file): ?><li class="text-break"><i class="bi bi-file-earmark me-1"></i><?= e($file['file_name']) ?> (<?= e(formatFileSize((int)$file['file_size'])) ?>)</li><?php endforeach; ?>
+        <?php if ($downloadTerms !== ''): ?><li class="text-secondary"><?= e($downloadTerms) ?></li><?php endif; ?>
+      </ul>
     <?php endif; ?>
 
     <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/cart/add">

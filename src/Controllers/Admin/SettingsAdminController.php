@@ -67,6 +67,8 @@ final class SettingsAdminController extends AdminCrudController
             'bank_name'           => __('admin.settings.bank_name'),
             'delivery_days_min'   => __('admin.settings.delivery_days_min'),
             'delivery_days_max'   => __('admin.settings.delivery_days_max'),
+            'download_limit'      => __('admin.settings.download_limit'),
+            'download_days'       => __('admin.settings.download_days'),
         ];
     }
 

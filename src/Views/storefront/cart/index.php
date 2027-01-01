@@ -151,10 +151,12 @@
                 // checkout may offer (and the shopper may pick) a pricier
                 // one. A cost of exactly 0 is shown as "Free" rather than
                 // "€0.00". ?>
+          <?php if (needsShipping($items)): ?>
           <div class="d-flex justify-content-between mb-2">
             <span><?= e(__('common.shipping')) ?><?= count($activeShippingMethods) > 1 ? ' (' . e(__('cart.shipping_from')) . ')' : '' ?></span>
             <span><?= $shipping > 0 ? formatPrice($shipping) : e(__('common.free')) ?></span>
           </div>
+          <?php endif; ?>
           <hr>
           <div class="d-flex justify-content-between fw-bold fs-5"><span><?= e(__('common.total')) ?></span><span><?= formatPrice($total) ?></span></div>
           <?php foreach (taxLines($taxes) as $label => $amount): ?>

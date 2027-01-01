@@ -7,6 +7,7 @@ use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Models\Order;
+use ShopRex\Services\Downloads;
 use ShopRex\Services\InvoiceGenerator;
 use ShopRex\Services\Mailer;
 use ShopRex\Services\OrderEditingService;
@@ -36,6 +37,7 @@ final class OrderAdminController extends AdminCrudController
     private readonly RefundService $refunds;
     private readonly OrderEditingService $orderEditing;
     /** Sends a "your order is still unpaid" reminder for one order (see sendPaymentReminderNow() below) - the same service the daily cron job (bin/shoprex cron:reminders) uses for automatic sends. */
+    private readonly Downloads $downloads;
     private readonly PaymentReminderService $paymentReminders;
 
     public function __construct(Request $request, Container $container)
@@ -44,6 +46,7 @@ final class OrderAdminController extends AdminCrudController
         $this->pdo = $container->make(\PDO::class);
         $this->refunds = $container->make(RefundService::class);
         $this->orderEditing = $container->make(OrderEditingService::class);
+        $this->downloads = $container->make(Downloads::class);
         $this->paymentReminders = $container->make(PaymentReminderService::class);
     }
 
@@ -140,9 +143,11 @@ final class OrderAdminController extends AdminCrudController
         $refunds = $this->refunds->forOrder($id);
         $refundable = AdminAuth::can('refunds') ? $this->refunds->refundable(Order::find($id)) : 0.0;
         $canRefund = AdminAuth::can('refunds');
+        $downloadState = $this->downloads->state(Order::find($id));
+        $downloadFiles = $this->downloads->forOrder(Order::find($id));
         $canEdit = AdminAuth::can('orders');
         $pageTitle = __('admin.order_view.title', ['number' => $order['order_number']]);
-        return $this->render('orders/show', compact('order', 'statuses', 'paymentStatuses', 'items', 'payments', 'invoice', 'products', 'shippingMethods', 'editLog', 'canDelete', 'refunds', 'refundable', 'canRefund', 'canEdit', 'pageTitle'));
+        return $this->render('orders/show', compact('order', 'statuses', 'paymentStatuses', 'items', 'payments', 'invoice', 'products', 'shippingMethods', 'editLog', 'canDelete', 'refunds', 'refundable', 'canRefund', 'canEdit', 'downloadState', 'downloadFiles', 'pageTitle'));
     }
 
     /**
@@ -273,6 +278,8 @@ final class OrderAdminController extends AdminCrudController
         // Optional checkbox on the form - only emails the customer if the
         // admin explicitly asked to, so routine/internal-only status
         // tweaks don't spam the customer.
+        $this->downloads->release($order['order_number']);
+
         if ($notify) {
             Mailer::sendOrderStatusUpdate($order) || $this->flash('error', __('admin.mail_failed'));
         }
@@ -293,6 +300,11 @@ final class OrderAdminController extends AdminCrudController
             return $this->redirect($back);
         }
         if (in_array($action, ['delivery', 'packing'], true)) {
+            $orders = array_filter($orders, fn ($order) => needsShipping($order->items()));
+            if (!$orders) {
+                $this->flash('error', __('admin.bulk.only_downloads'));
+                return $this->redirect($back);
+            }
             $papers = new ShippingPapers();
             return self::pdf($action === 'delivery' ? $papers->deliveryNotes($orders) : $papers->packingList($orders), $action === 'delivery' ? 'delivery-notes' : 'packing-list');
         }
@@ -371,6 +383,7 @@ final class OrderAdminController extends AdminCrudController
             return $this->render('orders/create', $this->createFormData([self::reason($e)]));
         }
 
+        $this->downloads->release($order->orderNumber);
         $this->flash('success', __('admin.orders.create.flash_created', ['number' => $order->orderNumber]));
         return $this->redirect('/admin/orders/' . $order->id);
     }
@@ -390,6 +403,7 @@ final class OrderAdminController extends AdminCrudController
 
         try {
             $this->orderEditing->applyLineItemChanges($order, $request->all(), $this->admin['id']);
+            $this->downloads->release($order->orderNumber);
             $this->flash('success', __('admin.orders.edit.flash_saved'));
         } catch (\RuntimeException $e) {
             $this->flash('error', self::reason($e));
@@ -527,6 +541,32 @@ final class OrderAdminController extends AdminCrudController
         $action = (string)$request->post('action', '');
         if (($order = Order::find($id)) && in_array($action, ['retry', 'completed', 'failed'], true)) {
             $this->sendRefund(fn () => $this->refunds->settle($order, (int)$request->routeParam('refundId', 0), $action, $this->admin['id']), $action);
+        }
+        return $this->redirect('/admin/orders/' . $id);
+    }
+
+    /** POST /admin/orders/{id}/downloads - action=send (the same link again) or renew (new period, counters and link) */
+    public function downloads(Request $request): Response
+    {
+        if ($csrfFailure = $this->requireCsrf()) {
+            return $csrfFailure;
+        }
+        $id = (int)$request->routeParam('id', 0);
+        if (!$order = Order::find($id)) {
+            $this->flash('error', __('admin.order_view.not_found'));
+            return $this->redirect('/admin/orders');
+        }
+        $state = $this->downloads->state($order);
+        if ($request->post('action') === 'renew' && in_array($state, ['open', 'expired'], true)) {
+            $this->downloads->renew($order);
+            $state = 'open';
+        }
+        if ($state !== 'open') {
+            $this->flash('error', __('admin.order_downloads.not_open'));
+        } elseif ($this->downloads->send($order->orderNumber)) {
+            $this->flash('success', __('admin.order_downloads.sent'));
+        } else {
+            $this->flash('error', __('admin.mail_failed'));
         }
         return $this->redirect('/admin/orders/' . $id);
     }

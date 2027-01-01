@@ -355,9 +355,33 @@ function basePriceText(array $product, float $grossPrice): string
 /** "Delivery time: 2-4 working days" for a products row, or '' if the shop doesn't name one. */
 function deliveryTimeText(array $product): string
 {
+    if (!empty($product['is_digital'])) {
+        return __('product.download');
+    }
     $own = ($product['delivery_days_max'] ?? null) !== null || ($product['delivery_days_min'] ?? null) !== null;
     $min = (int)($own ? $product['delivery_days_min'] : getSetting('delivery_days_min', '2'));
     $max = (int)($own ? $product['delivery_days_max'] : getSetting('delivery_days_max', '4'));
     $max = max($min, $max);
     return $max > 0 ? __('product.delivery_time' . ($max === 1 ? '_one' : ''), ['days' => $min && $min < $max ? $min . '–' . $max : $max]) : '';
+}
+
+/** Whether any of these cart lines or order items has to be sent; false if all are downloads. */
+function needsShipping(array $items): bool
+{
+    foreach ($items as $item) {
+        if (empty($item['is_digital'])) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** 3355443 -> "3,2 MB" */
+function formatFileSize(int $bytes): string
+{
+    $units = \ShopRex\Services\I18n::current() === 'fr' ? ['o', 'Ko', 'Mo', 'Go', 'To'] : ['B', 'KB', 'MB', 'GB', 'TB'];
+    for ($i = 0, $size = (float)$bytes; $size >= 1000 && $i < 4; $i++) {
+        $size /= 1024;
+    }
+    return number_format($size, $i && $size < 100 ? 1 : 0, \ShopRex\Services\I18n::current() === 'en' ? '.' : ',', '') . ' ' . $units[$i];
 }

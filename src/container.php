@@ -81,6 +81,7 @@ return function (bool $isAdmin = false): Container {
         $c->make(\ShopRex\Services\Coupons::class)
     ));
     $container->singleton(\ShopRex\Services\Coupons::class, fn (Container $c) => new \ShopRex\Services\Coupons($c->make(\PDO::class)));
+    $container->singleton(\ShopRex\Services\Downloads::class, fn (Container $c) => new \ShopRex\Services\Downloads($c->make(\PDO::class), $c->make(SettingsRepository::class)));
     $container->singleton(\ShopRex\Services\Reviews::class, fn (Container $c) => new \ShopRex\Services\Reviews($c->make(\PDO::class), $c->make(SettingsRepository::class)));
 
     $container->singleton(PaymentSettings::class, fn (Container $c) => new PaymentSettings($c->make(SettingsRepository::class)));
@@ -95,7 +96,8 @@ return function (bool $isAdmin = false): Container {
         $c->make(SettingsRepository::class),
         $c->make(\ShopRex\Services\NumberSequenceService::class),
         $c->make(\ShopRex\Services\OrderStockService::class),
-        $c->make(\ShopRex\Services\Coupons::class)
+        $c->make(\ShopRex\Services\Coupons::class),
+        $c->make(\ShopRex\Services\Downloads::class)
     ));
 
     $container->singleton(\ShopRex\Services\RefundService::class, fn (Container $c) => new \ShopRex\Services\RefundService($c->make(\PDO::class), $c->make(PaymentGatewayFactory::class)));

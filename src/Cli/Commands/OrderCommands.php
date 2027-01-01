@@ -44,7 +44,7 @@ final class OrderCommands
             }),
             new Command('order:show', 'Show an order with items, payments, invoice and history', ['order'], [], fn (Input $in, Kernel $k) => self::showOrder($k, self::order($k, $in->arg('order'))['id']), help: '<order> is an id or order number, here and in all other commands.'),
             new Command('order:create', 'Create an order by hand (like Admin -> Orders)', [], $new + ['paid' => 'Already paid', 'notes=' => 'Internal notes'], self::createOrder(...), help: "Needs --customer or --email, at least one --item, --payment and the address.\nSends no email. order:checkout does the same as a customer in the shop, including emails and invoice."),
-            new Command('order:checkout', 'Place an order the way a customer does (invoice, emails, online payment)', [], $new + ['coupon=' => 'Coupon code'], self::checkout(...), help: "Uses the shop's cart and checkout, so stock limits and enabled payment methods apply.\nFor PayPal/credit card the payment link is printed."),
+            new Command('order:checkout', 'Place an order the way a customer does (invoice, emails, online payment)', [], $new + ['coupon=' => 'Coupon code', 'download-consent' => 'Needed for digital products: the customer wants the download at once and knows that this ends the right of withdrawal'], self::checkout(...), help: "Uses the shop's cart and checkout, so stock limits and enabled payment methods apply.\nFor PayPal/credit card the payment link is printed."),
             new Command('order:update', 'Change status, payment status or notes', ['order'], ['status' . $status => 'Order status', 'payment-status=pending|paid|failed|refunded' => 'Payment status', 'carrier=' . implode('|', array_keys(\ShopRex\Models\Order::CARRIERS)) => 'Who delivers the parcel', 'tracking=' => 'Parcel number'] + $request, function (Input $in, Kernel $k) {
                 if (!$in->anyOf('status', 'payment-status', 'notes', 'notify', 'carrier', 'tracking')) {
                     throw CliError::usage('Nothing to change.');
@@ -78,6 +78,14 @@ final class OrderCommands
                 $id = self::order($k, $in->arg('order'))['id'];
                 return $k->submit("/admin/orders/$id/refund/" . (int)$in->arg('refund'), ['action' => $in->get('result', 'retry')])->report();
             }),
+            new Command('order:downloads', 'Show the downloads of an order, or send the link again', ['order'], ['send' => 'Email the link again', 'renew' => 'New period, new counters and a new link, sent by email'], function (Input $in, Kernel $k) {
+                $id = self::order($k, $in->arg('order'))['id'];
+                if ($in->anyOf('send', 'renew')) {
+                    return $k->submit("/admin/orders/$id/downloads", ['action' => $in->get('renew') ? 'renew' : 'send'])->report();
+                }
+                $page = $k->get("/admin/orders/$id");
+                return ['state' => $page['downloadState'], 'until' => (string)$page['order']['downloads_until'], 'files' => CatalogCommands::pick($page['downloadFiles'], ['product_name', 'file_name', 'file_size', 'download_count', 'left', 'last_download_at'])];
+            }),
             new Command('order:remind', 'Email a payment reminder', ['order'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/orders/' . self::order($k, $in->arg('order'))['id'] . '/send-payment-reminder')->report()),
             new Command('order:check-payments', 'Ask PayPal/Stripe about open online payments (run regularly)', [], ['days=' => 'Only orders of the last ... days (default: 7)'], function (Input $in, Kernel $k) {
                 return $k->container()->make(CheckoutService::class)->checkOpenPayments(max(1, (int)Input::number((string)$in->get('days', '7'), '--days', true)));
@@ -108,7 +116,7 @@ final class OrderCommands
             new Command('withdrawal:create', 'Submit a withdrawal for a customer\'s order', ['order'], ['item=*' => 'Item id (default: all that can be returned)', 'reason=' => 'Reason'], function (Input $in, Kernel $k) {
                 $order = $k->find('orders', $in->arg('order'), ['order_number']);
                 $_SESSION['withdrawal_orders'] = [(int)$order['id']]; // what /withdrawal does after checking the email address
-                $items = $in->get('item') ?? array_column($k->rows('SELECT oi.id FROM order_items oi LEFT JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ? AND COALESCE(p.is_hygiene_product, 0) = 0', [$order['id']]), 'id');
+                $items = $in->get('item') ?? array_column($k->rows('SELECT oi.id FROM order_items oi JOIN orders o ON o.id = oi.order_id LEFT JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ? AND ' . \ShopRex\Models\WithdrawalRequest::EXCLUSION . ' IS NULL', [$order['id']]), 'id');
                 $result = $k->submit('/withdrawal/' . rawurlencode($order['order_number']), ['items' => $items, 'reason' => $in->get('reason', '')]);
                 return $result->report(['id' => $k->lastId('withdrawal_requests')]);
             }, help: 'Follows the shop\'s rules (deadline, hygiene products) and sends its emails.'),
@@ -268,6 +276,7 @@ final class OrderCommands
                 throw new CliError($cart['couponProblem'] ?? __('coupon.invalid'));
             }
         }
+        $fields['download_consent'] = $in->get('download-consent') ? '1' : '';
         $before = $k->lastId('orders');
         $result = $k->submit('/checkout', $fields);
         if ($k->lastId('orders') === $before) {

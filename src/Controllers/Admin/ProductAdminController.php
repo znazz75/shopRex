@@ -95,6 +95,7 @@ final class ProductAdminController extends AdminCrudController
             }
         }
 
+        $this->container->make(\ShopRex\Services\Downloads::class)->deleteAll($productId);
         $this->pdo->prepare('DELETE FROM products WHERE id = ?')->execute([$productId]);
         $this->flash('success', __('admin.products.flash_deleted'));
         return $this->redirect('/admin/products');

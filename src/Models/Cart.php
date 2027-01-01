@@ -240,7 +240,8 @@ final class Cart
     {
         $lang = $lang ?? I18n::current();
         $stmt = $this->pdo->prepare(
-            'SELECT p.id, p.sku, p.name, p.slug, p.price, p.discount_type, p.discount_value, p.discount_starts_at, p.discount_ends_at, p.stock_quantity, p.weight_kg, p.max_order_quantity, p.delivery_days_min, p.delivery_days_max, p.content_amount, p.content_unit, p.contains_battery,
+            'SELECT p.id, p.sku, p.name, p.slug, p.price, p.discount_type, p.discount_value, p.discount_starts_at, p.discount_ends_at, p.stock_quantity, p.weight_kg, p.max_order_quantity, p.delivery_days_min, p.delivery_days_max, p.content_amount, p.content_unit, p.contains_battery, p.is_digital,
+                    EXISTS (SELECT 1 FROM product_files WHERE product_id = p.id) AS has_files,
                     p.status, p.available_from, p.available_until,
                     (SELECT rate FROM tax_rates WHERE id = p.tax_rate_id) AS tax_rate_percent,
                     (SELECT image_path FROM product_images WHERE product_id = p.id ORDER BY is_primary DESC, sort_order ASC LIMIT 1) AS primary_image,
@@ -302,6 +303,10 @@ final class Cart
             }
         }
 
+        if ($product['is_digital']) {
+            $availableStock = PHP_INT_MAX;
+        }
+
         // Never let a (mis-scoped or otherwise unexpected) negative
         // option modifier push a line into negative territory.
         $unitPrice = max(0.0, $unitPrice);
@@ -315,6 +320,7 @@ final class Cart
             // office may also put e.g. an archived product into an order.
             'purchasable'        => $product['status'] === 'active'
                 && Product::isRowCurrentlyAvailable($product)
+                && (!$product['is_digital'] || $product['has_files'])
                 && $this->isCompleteSelection($productId, $optionValueIds, $variant),
             'option_value_ids'   => $optionValueIds,
             'variant_id'         => $variantId,
@@ -335,6 +341,7 @@ final class Cart
             'content_amount'     => $product['content_amount'],
             'content_unit'       => $product['content_unit'],
             'contains_battery'   => (bool)$product['contains_battery'],
+            'is_digital'         => (int)$product['is_digital'],
             'max_order_quantity' => $product['max_order_quantity'] !== null ? (int)$product['max_order_quantity'] : null,
         ];
     }
@@ -443,19 +450,26 @@ final class Cart
         return $names;
     }
 
-    /** Total shipping weight of everything currently in the cart, in kilograms - re-derives from getItems() (so it uses fresh product weights) rather than trusting any cached figure, then feeds into calculateShippingForMethod()'s weight-tier lookup. */
-    public function getWeightKg(): float
+    /** @return array{0: float, 1: int} Weight in kilograms and number of pieces to be sent; downloads are neither. */
+    public static function parcel(array $items): array
     {
         $weight = 0.0;
-        foreach ($this->getItems()['items'] as $item) {
-            $weight += $item['weight_kg'] * $item['quantity'];
+        $pieces = 0;
+        foreach ($items as $item) {
+            if (empty($item['is_digital'])) {
+                $weight += $item['weight_kg'] * $item['quantity'];
+                $pieces += $item['quantity'];
+            }
         }
-        return $weight;
+        return [$weight, $pieces];
     }
 
-    /** Every shipping method an admin has enabled, each with its weight-based price tiers attached - used to populate the checkout page's shipping method choices. */
+    /** Every shipping method an admin has enabled, each with its weight-based price tiers attached - used to populate the checkout page's shipping method choices. None if the cart holds nothing but downloads. */
     public function getActiveShippingMethods(): array
     {
+        if (!needsShipping($this->getItems()['items'])) {
+            return [];
+        }
         $methods = $this->pdo->query('SELECT * FROM shipping_methods WHERE is_active = 1 ORDER BY sort_order, id')->fetchAll();
         // Attaches each method's own weight tiers (e.g. "up to 2kg: €5, up
         // to 5kg: €8, ...") as a nested array.
@@ -474,8 +488,9 @@ final class Cart
     public function shippingCost(int $methodId): float
     {
         $cart = $this->getItems();
-        return ($cart['coupon']['type'] ?? '') === 'shipping' ? 0.0
-            : $this->calculateShippingForMethod($methodId, $this->getWeightKg(), $cart['subtotal'], array_sum(array_column($cart['items'], 'quantity')));
+        [$weight, $pieces] = self::parcel($cart['items']);
+        return ($cart['coupon']['type'] ?? '') === 'shipping' || $pieces === 0 ? 0.0
+            : $this->calculateShippingForMethod($methodId, $weight, $cart['subtotal'], $pieces);
     }
 
     /** Works out what shipping actually costs for one method, given the cart's real weight/subtotal/quantity - this is the single source of truth CheckoutService::placeOrder() calls to price shipping server-side, never trusting a client-submitted shipping cost. */

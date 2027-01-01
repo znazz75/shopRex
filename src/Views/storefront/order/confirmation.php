@@ -69,7 +69,7 @@
     <?= e(__('order.bank_bic')) ?>: <?= e(getSetting('bank_bic', BANK_BIC)) ?><br>
     <?= e(__('order.bank_name')) ?>: <?= e(getSetting('bank_name', BANK_NAME)) ?><br>
     <?= e(__('order.bank_reference')) ?>: <?= e($order->orderNumber) ?><br><br>
-    <?= e(__('order.will_ship_on_payment')) ?>
+    <?= e(__(needsShipping($items) ? 'order.will_ship_on_payment' : 'order.download_on_payment')) ?>
   </div>
 <?php endif; ?>
 
@@ -79,6 +79,11 @@
   <div class="alert alert-info">
     <?= e(__('order.invoice_instructions')) ?>
   </div>
+<?php endif; ?>
+
+<?php if ($downloadState !== ''): ?>
+  <h2 class="h5 mt-4"><?= e(__('download.title')) ?></h2>
+  <?php require __DIR__ . '/download_list.php'; ?>
 <?php endif; ?>
 
 <div class="table-responsive mt-3">
@@ -100,7 +105,7 @@
   <div class="card-body">
     <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.subtotal')) ?></span><span><?= formatPrice($order->subtotal) ?></span></div>
     <?php if ($order->couponCode): ?><div class="d-flex justify-content-between mb-2"><span><?= e(__('coupon.discount', ['code' => $order->couponCode])) ?></span><span><?= $order->discountTotal > 0 ? '-' . formatPrice($order->discountTotal) : e(__('coupon.free_shipping')) ?></span></div><?php endif; ?>
-    <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.shipping')) ?><?= $order->shippingMethodName ? ' (' . e($order->shippingMethodName) . ')' : '' ?></span><span><?= formatPrice($order->shippingCost) ?></span></div>
+    <?php if (needsShipping($items)): ?><div class="d-flex justify-content-between mb-2"><span><?= e(__('common.shipping')) ?><?= $order->shippingMethodName ? ' (' . e($order->shippingMethodName) . ')' : '' ?></span><span><?= formatPrice($order->shippingCost) ?></span></div><?php endif; ?>
     <hr>
     <div class="d-flex justify-content-between fw-bold fs-5"><span><?= e(__('common.total')) ?></span><span><?= formatPrice($order->total) ?></span></div>
     <?php foreach (taxLines(\ShopRex\Services\TaxCalculator::ofOrder($order->toRow(), $items)['rates']) as $label => $amount): ?>

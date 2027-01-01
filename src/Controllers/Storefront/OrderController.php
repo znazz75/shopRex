@@ -9,6 +9,7 @@ use ShopRex\Core\Controller;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Models\Order;
+use ShopRex\Services\Downloads;
 use ShopRex\Services\InvoiceGenerator;
 
 /**
@@ -54,6 +55,11 @@ final class OrderController extends Controller
             return Response::html($html, 403);
         }
 
+        $downloads = $this->container->make(Downloads::class);
+        $downloads->release($order->orderNumber); // in case the request that booked the payment was cut off
+        $order = Order::findByNumber($order->orderNumber);
+        $downloadState = $downloads->state($order);
+        $downloadFiles = $downloads->forOrder($order);
         $items = $order->items();
 
         $invoiceStmt = $this->pdo->prepare('SELECT * FROM invoices WHERE order_id = ? LIMIT 1');
@@ -68,7 +74,7 @@ final class OrderController extends Controller
         }
         $pageTitle = $justOrdered ? __('order.confirmation_title') : __('order.heading', ['number' => $order->orderNumber]);
 
-        return $this->render('order/confirmation', compact('order', 'items', 'invoiceExists', 'paymentCancelled', 'justOrdered', 'pageTitle'));
+        return $this->render('order/confirmation', compact('order', 'items', 'invoiceExists', 'paymentCancelled', 'justOrdered', 'downloadState', 'downloadFiles', 'pageTitle'));
     }
 
     /**

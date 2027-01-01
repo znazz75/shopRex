@@ -191,6 +191,22 @@ $images = array_column(ok('image:list', 'STUHL-1'), null, 'id');
 same('main image', [0, 1], [(int)$images[$first]['is_primary'], (int)$images[$second]['is_primary']]);
 fails('', 'image:add', 'STUHL-1', "$tmp/fake.png");
 fails('Cannot read', 'image:add', 'STUHL-1', "$tmp/none.png");
+ok('product:create', '--name=Anleitung', '--sku=DATEI', '--price=3', '--digital', '--status=active');
+fails('Cannot read', 'file:add', 'DATEI', "$tmp/none.png");
+$download = (string)ok('file:add', 'DATEI', "$tmp/red.png")['id'];
+ok('file:replace', $download, "$tmp/fake.png");
+same('files of a digital product', ['fake.png'], array_column(ok('file:list', 'DATEI'), 'file_name'));
+same('shown with the product', [1, 1], [(int)ok('product:show', 'DATEI')['is_digital'], count(ok('product:show', 'DATEI')['files'])]);
+ok('product:update', 'DATEI', '--price=4');
+same('stays digital when something else changes', '1', (string)ok('product:show', 'DATEI')['is_digital']);
+fails('sofortigen Bereitstellung', 'order:checkout', '--email=datei@example.com', '--item=DATEI', '--payment=bank_transfer', '--ship-name=D', '--address=W 1', '--postal-code=1', '--city=O', '--country=DE');
+$bought = (string)ok('order:checkout', '--email=datei@example.com', '--item=DATEI', '--payment=bank_transfer', '--ship-name=D', '--address=W 1', '--postal-code=1', '--city=O', '--country=DE', '--download-consent')['id'];
+same('downloads wait for the payment', 'waiting', ok('order:downloads', $bought)['state']);
+fails('nicht freigegeben', 'order:downloads', $bought, '--send');
+ok('order:cancel', $bought, '--yes');
+ok('file:delete', $download, '--yes');
+ok('product:delete', 'DATEI', '--yes');
+
 ok('image:crop', (string)$first, '--x=10', '--y=10', '--width=100', '--height=80', '--target-width=50', '--target-height=40');
 $crop = row("SELECT cropped_path p FROM product_images WHERE id = $first")['p'];
 same('crop size', [50, 40], array_slice((array)getimagesize("$shop/uploads/products/$crop"), 0, 2));
@@ -546,7 +562,7 @@ foreach (ok('route:list') as $route) {
         $pages[] = $route['path'];
     }
 }
-array_push($pages, '/admin/audit-log', "/admin/orders/{$order['id']}", "/admin/products/$shirt/edit", "/admin/products/$shirt/images", '/admin/email-templates?key=_header', '/admin/email-templates?key=payment_reminder', "/admin/withdrawals/$withdrawal", "/admin/rma-tickets/{$ticket['id']}", "/admin/contact-messages/$message");
+array_push($pages, '/admin/audit-log', "/admin/orders/{$order['id']}", "/admin/products/$shirt/edit", "/admin/products/$shirt/images", "/admin/products/$shirt/files", '/admin/email-templates?key=_header', '/admin/email-templates?key=payment_reminder', "/admin/withdrawals/$withdrawal", "/admin/rma-tickets/{$ticket['id']}", "/admin/contact-messages/$message");
 $html = shell_exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=1 -r ' . escapeshellarg($render) . ' -- ' . escapeshellarg($shop) . ' ' . escapeshellarg((string)json_encode($pages)) . ' 2>&1');
 check(count($pages) . ' pages render', trim((string)$html) === '', $html);
 

@@ -105,7 +105,7 @@ final class WithdrawalController extends Controller
             return $this->redirect($back);
         }
         // Never trust the ids: only items of this order that may be returned
-        $eligible = array_column(array_filter($this->allItemRows($order), fn ($row) => !$row['is_hygiene_product']), null, 'id');
+        $eligible = array_column(array_filter($this->allItemRows($order), fn ($row) => !$row['excluded']), null, 'id');
         $chosen = array_intersect_key($eligible, array_flip(array_map('intval', array_filter((array)$request->post('items', []), 'is_scalar'))));
         if (!$chosen) {
             $this->flash('error', __('withdrawal.select_at_least_one_item'));
@@ -159,18 +159,17 @@ final class WithdrawalController extends Controller
     }
 
     /**
-     * Every item on the order, each carrying an is_hygiene_product flag
-     * (0 if the product was since deleted - can't prove it's excluded, so
-     * it's treated as withdrawable). The view renders a checkbox for
-     * eligible items and a fixed disclosure sentence for hygiene ones;
+     * Every item on the order, "excluded" saying why it can't be withdrawn
+     * from (null if it can, also if the product was since deleted). The view renders a checkbox for
+     * eligible items and a fixed disclosure sentence for the others;
      * submit() re-derives the eligible-id set itself rather than trusting
      * which checkboxes came back.
      */
     private function allItemRows(Order $order): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT oi.*, COALESCE(p.is_hygiene_product, 0) AS is_hygiene_product
-             FROM order_items oi
+            'SELECT oi.*, ' . WithdrawalRequest::EXCLUSION . ' AS excluded
+             FROM order_items oi JOIN orders o ON o.id = oi.order_id
              LEFT JOIN products p ON p.id = oi.product_id
              WHERE oi.order_id = ?'
         );

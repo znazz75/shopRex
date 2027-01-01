@@ -11,6 +11,7 @@ use ShopRex\Models\Page;
 use ShopRex\Models\Product;
 use ShopRex\Services\CategoryTreeService;
 use ShopRex\Services\DiscountCalculator;
+use ShopRex\Services\Downloads;
 use ShopRex\Services\I18n;
 use ShopRex\Services\Reviews;
 use ShopRex\Services\SettingsRepository;
@@ -65,6 +66,11 @@ final class ProductController extends Controller
             return Response::html($html, 404);
         }
 
+        $downloads = $this->container->make(Downloads::class);
+        $downloadFiles = $product->isDigital ? $downloads->files($product->id) : [];
+        if ($product->isDigital) { // never runs out, but can't be sold before it has a file
+            $product->stockQuantity = $downloadFiles ? 99 : 0;
+        }
         $productArray = $this->translations->applyToProduct($product->toArray());
         // Re-fill so every typed property (name/short_description/
         // description) reflects the overlay too - toArray()/fill() are
@@ -108,7 +114,7 @@ final class ProductController extends Controller
             );
             $variantStmt->execute([$product->id]);
             foreach ($variantStmt->fetchAll() as $variant) {
-                $variantStockByValueIds[$variant['value_ids']] = (int)$variant['stock_quantity'];
+                $variantStockByValueIds[$variant['value_ids']] = $product->isDigital ? $product->stockQuantity : (int)$variant['stock_quantity'];
             }
         }
 
@@ -126,6 +132,8 @@ final class ProductController extends Controller
             'variantStockByValueIds'  => $variantStockByValueIds,
             'discount'                => $discount,
             'categoryPath'            => $categoryPath,
+            'downloadFiles'           => $downloadFiles,
+            'downloadTerms'           => $downloads->terms(),
             ...$this->extras($product),
             ...$this->meta($product, $images, $options, $categoryPath, array_sum($variantStockByValueIds)),
             'pageTitle'               => $pageTitle,

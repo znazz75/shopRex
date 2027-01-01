@@ -126,6 +126,8 @@ CREATE TABLE products (
     -- §312g Abs. 2 Nr. 3 BGB) - enforced server-side in
     -- Controllers\Storefront\WithdrawalController, not just hidden client-side.
     is_hygiene_product TINYINT(1) NOT NULL DEFAULT 0,
+    -- Sold as a download (product_files below): no stock, no shipping
+    is_digital TINYINT(1) NOT NULL DEFAULT 0,
     -- Kept up to date by Services\Reviews: approved reviews only
     rating_average DECIMAL(3,2) NULL,
     rating_count INT UNSIGNED NOT NULL DEFAULT 0,
@@ -154,6 +156,19 @@ CREATE TABLE product_translations (
     description TEXT NULL,
     FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
     UNIQUE KEY uniq_product_lang (product_id, language)
+) ENGINE=InnoDB;
+
+-- What customers of a digital product may download (Services\Downloads).
+-- The file is storage/downloads/<stored_name>, file_name what it is called
+-- for the customer.
+CREATE TABLE product_files (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    product_id INT UNSIGNED NOT NULL,
+    file_name VARCHAR(150) NOT NULL,
+    stored_name CHAR(32) NOT NULL UNIQUE,
+    file_size BIGINT UNSIGNED NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- image_path is always the original upload; cropped_path (if set) is a
@@ -460,6 +475,14 @@ CREATE TABLE orders (
     shipped_at DATETIME NULL,
     tracking_carrier VARCHAR(20) NULL, -- key of Models\Order::CARRIERS
     tracking_number VARCHAR(100) NULL,
+    -- Digital products (Services\Downloads). download_consent_at: when the
+    -- customer agreed that the download starts at once and that this ends
+    -- their right of withdrawal. The token is the secret part of the
+    -- download address; downloads_until NULL = for ever.
+    download_consent_at DATETIME NULL,
+    downloads_released_at DATETIME NULL,
+    downloads_until DATETIME NULL,
+    download_token CHAR(32) NULL UNIQUE,
     -- Services\PaymentReminderService. Stamped on every reminder
     -- send (manual or automatic) - one reminder per order, not recurring;
     -- also what stops the automatic sweep from re-sending one a manager
@@ -493,6 +516,7 @@ CREATE TABLE order_items (
     -- options. Services\OrderStockService restocks the same one.
     product_variant_id INT UNSIGNED NULL,
     option_value_ids VARCHAR(255) NULL,
+    is_digital TINYINT(1) NOT NULL DEFAULT 0, -- as it was when sold
     quantity INT NOT NULL DEFAULT 1,
     unit_price DECIMAL(10,2) NOT NULL,
     total_price DECIMAL(10,2) NOT NULL,
@@ -503,6 +527,16 @@ CREATE TABLE order_items (
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
     FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL,
     FOREIGN KEY (product_variant_id) REFERENCES product_variants(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE order_downloads (
+    order_item_id INT UNSIGNED NOT NULL,
+    product_file_id INT UNSIGNED NOT NULL,
+    download_count INT UNSIGNED NOT NULL DEFAULT 0,
+    last_download_at DATETIME NULL,
+    PRIMARY KEY (order_item_id, product_file_id),
+    FOREIGN KEY (order_item_id) REFERENCES order_items(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_file_id) REFERENCES product_files(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
@@ -814,9 +848,9 @@ INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
     ('_footer', 'de', NULL, '<p style="margin-top:24px;color:#666;font-size:13px;">Bei Fragen antworten Sie einfach auf diese E-Mail.</p><p style="margin-top:12px;color:#666;font-size:12px;">{{shop_details}}</p></div>'),
 
     ('order_confirmation', 'en', 'Your {{shop_name}} order {{order_number}} has been received',
-     '<h2 style="margin-top:0;">Thanks for your order, {{customer_name}}!</h2><p>We''ve received order <strong>{{order_number}}</strong> and will process it shortly. You''ll receive another email as soon as it ships.</p>{{order_items_table}}{{bank_transfer_details}}{{legal_info}}'),
+     '<h2 style="margin-top:0;">Thanks for your order, {{customer_name}}!</h2><p>We''ve received order <strong>{{order_number}}</strong> and will process it shortly. We''ll email you as soon as there is news.</p>{{order_items_table}}{{bank_transfer_details}}{{legal_info}}'),
     ('order_confirmation', 'de', 'Ihre Bestellung {{order_number}} bei {{shop_name}} ist eingegangen',
-     '<h2 style="margin-top:0;">Vielen Dank für Ihre Bestellung, {{customer_name}}!</h2><p>Wir haben Ihre Bestellung <strong>{{order_number}}</strong> erhalten und werden sie in Kürze bearbeiten. Sobald sie versendet wird, erhalten Sie eine weitere E-Mail.</p>{{order_items_table}}{{bank_transfer_details}}{{legal_info}}'),
+     '<h2 style="margin-top:0;">Vielen Dank für Ihre Bestellung, {{customer_name}}!</h2><p>Wir haben Ihre Bestellung <strong>{{order_number}}</strong> erhalten und werden sie in Kürze bearbeiten. Sobald es etwas Neues gibt, erhalten Sie eine weitere E-Mail.</p>{{order_items_table}}{{bank_transfer_details}}{{legal_info}}'),
 
     ('order_notify_shop', 'en', 'New order {{order_number}} from {{customer_name}}',
      '<h2 style="margin-top:0;">New order</h2><p><a href="{{order_url}}">{{order_number}}</a></p><p>{{shipping_address}}<br>{{customer_email}}</p><p><strong>Payment:</strong> {{payment_method}}</p>{{customer_notes}}{{order_items_table}}'),
@@ -824,6 +858,14 @@ INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
      '<h2 style="margin-top:0;">Neue Bestellung</h2><p><a href="{{order_url}}">{{order_number}}</a></p><p>{{shipping_address}}<br>{{customer_email}}</p><p><strong>Zahlung:</strong> {{payment_method}}</p>{{customer_notes}}{{order_items_table}}'),
     ('order_notify_shop', 'fr', 'Nouvelle commande {{order_number}} de {{customer_name}}',
      '<h2 style="margin-top:0;">Nouvelle commande</h2><p><a href="{{order_url}}">{{order_number}}</a></p><p>{{shipping_address}}<br>{{customer_email}}</p><p><strong>Paiement:</strong> {{payment_method}}</p>{{customer_notes}}{{order_items_table}}'),
+
+    -- Services\Downloads::send()
+    ('download_ready', 'en', 'Your downloads from {{shop_name}} order {{order_number}}',
+     '<h2 style="margin-top:0;">Your downloads are ready, {{customer_name}}</h2><p>Here are the files of your order <strong>{{order_number}}</strong>:</p>{{download_files}}<p><a href="{{download_url}}">Go to your downloads</a></p><p style="color:#666;font-size:13px;">{{download_terms}}</p><p style="color:#666;font-size:13px;">This link is meant for you only. Please do not pass it on.</p>'),
+    ('download_ready', 'de', 'Ihre Downloads zur Bestellung {{order_number}} bei {{shop_name}}',
+     '<h2 style="margin-top:0;">Ihre Downloads sind bereit, {{customer_name}}</h2><p>Hier sind die Dateien Ihrer Bestellung <strong>{{order_number}}</strong>:</p>{{download_files}}<p><a href="{{download_url}}">Zu Ihren Downloads</a></p><p style="color:#666;font-size:13px;">{{download_terms}}</p><p style="color:#666;font-size:13px;">Dieser Link ist nur für Sie bestimmt. Bitte geben Sie ihn nicht weiter.</p>'),
+    ('download_ready', 'fr', 'Vos téléchargements de la commande {{order_number}} chez {{shop_name}}',
+     '<h2 style="margin-top:0;">Vos téléchargements sont prêts, {{customer_name}}</h2><p>Voici les fichiers de votre commande <strong>{{order_number}}</strong> :</p>{{download_files}}<p><a href="{{download_url}}">Accéder à vos téléchargements</a></p><p style="color:#666;font-size:13px;">{{download_terms}}</p><p style="color:#666;font-size:13px;">Ce lien vous est personnel. Merci de ne pas le transmettre.</p>'),
 
     ('invoice_resend', 'en', 'Your invoice for {{shop_name}} order {{order_number}}',
      '<h2 style="margin-top:0;">Here is your invoice, {{customer_name}}</h2><p>As requested, please find attached invoice <strong>{{invoice_number}}</strong> for order <strong>{{order_number}}</strong>.</p>'),
@@ -945,6 +987,10 @@ INSERT INTO settings (setting_key, setting_value) VALUES
     -- Usual delivery time in working days; a product can have its own.
     ('delivery_days_min', '2'),
     ('delivery_days_max', '4'),
+    -- Digital products: downloads per file and piece bought, and for how
+    -- many days after payment; 0 = no limit.
+    ('download_limit', '10'),
+    ('download_days', '365'),
     ('reviews_enabled', '1'),
     -- Shown by search engines for the home page (one or two sentences)
     ('shop_description', '');
@@ -996,6 +1042,9 @@ INSERT INTO pages (slug, language, title, content, is_system) VALUES
       <p>The right of withdrawal does not apply to goods that are not suitable for return due to health protection
       or hygiene reasons once unsealed after delivery (products flagged as such are marked at checkout and in your
       order history).</p>
+      <p>For digital content that is not supplied on a physical medium (downloads), the right of withdrawal expires
+      once we have begun performance of the contract, if you have expressly agreed to this beginning before the end of
+      the withdrawal period and have acknowledged that you thereby lose your right of withdrawal.</p>
       <h3>Model Withdrawal Form</h3>
       <p>(complete and submit this form only if you wish to withdraw from the contract) - or use the withdrawal
       request form linked from your order in your account.<br>
@@ -1023,6 +1072,10 @@ INSERT INTO pages (slug, language, title, content, is_system) VALUES
       <p>Das Widerrufsrecht besteht nicht bei Waren, die aus Gründen des Gesundheitsschutzes oder der Hygiene nicht
       zur Rückgabe geeignet sind, wenn ihre Versiegelung nach der Lieferung entfernt wurde (entsprechend
       gekennzeichnete Produkte werden beim Checkout und in Ihrer Bestellhistorie markiert).</p>
+      <p>Bei digitalen Inhalten, die nicht auf einem körperlichen Datenträger geliefert werden (Downloads), erlischt
+      das Widerrufsrecht, sobald wir mit der Ausführung des Vertrags begonnen haben, wenn Sie ausdrücklich zugestimmt
+      haben, dass wir vor Ablauf der Widerrufsfrist damit beginnen, und bestätigt haben, dass Sie dadurch Ihr
+      Widerrufsrecht verlieren.</p>
       <h3>Muster-Widerrufsformular</h3>
       <p>(wenn Sie den Vertrag widerrufen wollen, füllen Sie dieses Formular aus und senden Sie es zurück) - oder
       nutzen Sie das Widerrufsformular bei Ihrer Bestellung im Kundenkonto.<br>
@@ -1050,6 +1103,9 @@ INSERT INTO pages (slug, language, title, content, is_system) VALUES
       <p>Le droit de rétractation ne s''applique pas aux biens descellés après livraison qui ne peuvent être renvoyés
       pour des raisons d''hygiène ou de protection de la santé (les produits concernés sont signalés lors du
       paiement et dans votre historique de commandes).</p>
+      <p>Pour les contenus numériques qui ne sont pas fournis sur un support matériel (téléchargements), le droit de
+      rétractation s''éteint dès que nous avons commencé l''exécution du contrat, si vous avez expressément accepté
+      qu''elle commence avant la fin du délai de rétractation et reconnu que vous perdez ainsi ce droit.</p>
       <h3>Formulaire type de rétractation</h3>
       <p>(veuillez compléter et renvoyer ce formulaire uniquement si vous souhaitez vous rétracter) - ou utilisez le
       formulaire de rétractation lié à votre commande dans votre compte.<br>
@@ -1134,7 +1190,7 @@ INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
     ('_footer', 'fr', NULL,
      '<p style="margin-top:24px;color:#666;font-size:13px;">Pour toute question, répondez simplement à cet e-mail.</p><p style="margin-top:12px;color:#666;font-size:12px;">{{shop_details}}</p></div>'),
     ('order_confirmation', 'fr', 'Votre commande {{order_number}} chez {{shop_name}} a bien été reçue',
-     '<h2 style="margin-top:0;">Merci pour votre commande, {{customer_name}} !</h2><p>Nous avons reçu votre commande <strong>{{order_number}}</strong> et la traiterons rapidement. Vous recevrez un autre e-mail dès son expédition.</p>{{order_items_table}}{{bank_transfer_details}}{{legal_info}}'),
+     '<h2 style="margin-top:0;">Merci pour votre commande, {{customer_name}} !</h2><p>Nous avons reçu votre commande <strong>{{order_number}}</strong> et la traiterons rapidement. Nous vous écrirons dès qu''il y aura du nouveau.</p>{{order_items_table}}{{bank_transfer_details}}{{legal_info}}'),
     ('invoice_resend', 'fr', 'Votre facture pour la commande {{order_number}} chez {{shop_name}}',
      '<h2 style="margin-top:0;">Voici votre facture, {{customer_name}}</h2><p>Comme demandé, vous trouverez ci-joint la facture <strong>{{invoice_number}}</strong> de votre commande <strong>{{order_number}}</strong>.</p>'),
     ('payment_reminder', 'fr', 'Rappel de paiement : votre commande {{order_number}} chez {{shop_name}}',

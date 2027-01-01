@@ -36,7 +36,7 @@ final class InventoryAdminController extends AdminCrudController
         // stock is per-exact-combination, not per option value).
         $products = $this->pdo->query(
             "SELECT id, name, sku, stock_quantity, stock_threshold FROM products
-             WHERE id NOT IN (SELECT DISTINCT product_id FROM product_variants)
+             WHERE is_digital = 0 AND id NOT IN (SELECT DISTINCT product_id FROM product_variants)
              ORDER BY stock_quantity ASC, name ASC"
         )->fetchAll();
 
@@ -53,6 +53,7 @@ final class InventoryAdminController extends AdminCrudController
                      WHERE pvv.product_variant_id = pv.id) AS combo_label
              FROM product_variants pv
              JOIN products p ON p.id = pv.product_id
+             WHERE p.is_digital = 0
              ORDER BY pv.stock_quantity ASC, p.name ASC"
         )->fetchAll();
 

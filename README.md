@@ -41,6 +41,7 @@ list below.
 - Session-based shopping cart (add/update/remove, live stock checks) with a **"Continue Shopping" button** that returns to the last product you viewed
 - Checkout with **PayPal**, **credit card** (Stripe Checkout), or **online bank transfer**
 - A **PDF invoice** is generated at checkout, in the customer's language, with a VAT breakdown, emailed as an attachment, and stored in their account — see [Invoices](#invoices)
+- **Digital products** — files to download after payment, without stock or shipping, with a link by email — see [Digital products](#digital-products)
 - **Coupon codes**, a **wishlist**, **reviews** by customers who received the product (shown after approval), and **"Order again"** — see [Coupons and reviews](#coupons-and-reviews)
 - **Delivery time** and **base price** (per kg, litre, metre ...) on product, cart and checkout; the **parcel number** links to the carrier
 - **Ready for search engines** — descriptions, canonical addresses, language links, structured data, `sitemap.xml`; reduced product images with `srcset`
@@ -49,7 +50,7 @@ list below.
 - **Editable CMS pages** — Legal Notice, Privacy Policy, About Us, Copyright ship as editable seed content, plus you can add your own (`/page/{slug}`)
 - **Editable main menu and footer submenu**, both nestable, both managed from the back office ([Menus](#menus))
 - **Contact form** (rate-limited, honeypot field) with an admin inbox
-- **Functional right of withdrawal (Widerrufsrecht)** — a customer can open an eligible order, or enter order number and email address without an account, and submit a self-service withdrawal request (which items, an optional reason), reviewed/approved from the back office; hygiene-flagged items are excluded automatically
+- **Functional right of withdrawal (Widerrufsrecht)** — a customer can open an eligible order, or enter order number and email address without an account, and submit a self-service withdrawal request (which items, an optional reason), reviewed/approved from the back office; hygiene-flagged items and released downloads are excluded automatically
 - **RMA / defect tickets** — report a problem with a specific order item under statutory or manufacturer warranty, with photo attachments; eligibility is computed from the product's configured warranty length and enforced server-side
 - **Legal documents** downloadable per type/language (`/legal/{type}`) — cancellation policy, warranty terms, etc. — each either uploaded as a PDF or generated on the fly from typed text in the back office
 
@@ -166,7 +167,7 @@ bin/shoprex setting:set default_language de
 
 | Group | For |
 |---|---|
-| `product:` `image:` `category:` `stock:` | Catalog, translations, options, images, stock |
+| `product:` `file:` `image:` `category:` `stock:` | Catalog, translations, options, images, stock |
 | `order:` `invoice:` `withdrawal:` `rma:` `finance:` | Orders (by hand or through the checkout), invoices, withdrawals, defects, annual report |
 | `customer:` `contact:` `admin:` | Customers including GDPR export/deletion, messages, back-office accounts |
 | `page:` `menu:` `legal:` `email:` | Pages, menus, legal documents, email templates, test email and email log |
@@ -488,6 +489,36 @@ been shipped, and change their review later. Nothing appears before somebody
 has approved it, and the product page says how reviews are checked. Reviews
 can be switched off in the settings.
 
+## Digital products
+
+**Admin → Products → edit**: tick "Digital product" and add one or more files
+under "Manage files". Stock, weight and delivery time then don't apply; a cart
+with goods as well pays shipping for the goods only. Without a file the
+product can't be bought.
+
+- **Release:** as soon as the order is paid, however it was paid, or when you
+  set it to shipped or completed yourself (e.g. for customers who pay on
+  invoice). The customer gets an email with a secret link, which works without
+  an account; the files are also on the page of the order. An order with
+  nothing but downloads is completed by itself.
+- **Limits:** 10 downloads per file and 365 days by default (**Admin →
+  Settings**, 0 = no limit), shown on the product page. On the page of an
+  order you see what has been downloaded, and can send the link again or renew
+  it; renewing makes the old link invalid. Cancelling or refunding an order in
+  full blocks its downloads.
+- **Right of withdrawal:** at the checkout the customer has to agree that the
+  download is provided at once and that this ends the right of withdrawal. The
+  time is stored and confirmed in the email. Orders you enter by hand have no
+  such consent, so they can still be withdrawn from.
+- **Files** are in `storage/downloads/` and never reachable directly. Big ones
+  can be put into `storage/incoming/` by FTP and then chosen in the back
+  office, or added with `bin/shoprex file:add`. Replacing a file gives the new
+  version to earlier buyers too.
+
+Not included: license keys, streaming, and a tax rate depending on the
+customer's country. The latter can be required for digital products sold to
+consumers in other EU countries; please ask your tax adviser.
+
 ## CSV files
 
 Products, orders (lists, one line per article) and bookings (**Finance**) can
@@ -586,6 +617,7 @@ reference shown while editing each one:
 | `registration_welcome` | A customer registers |
 | `password_reset` | Forgot-password request (`/forgot-password` / `/reset-password`) |
 | `invoice_resend` | Admin → Orders → resend the invoice |
+| `download_ready` | The downloads of an order are released, or the link is sent again |
 | `payment_reminder` | A payment reminder, by hand or by the daily job |
 | `contact_form_notify_shop` / `contact_form_confirmation` | The contact form is submitted - to the shop / to the sender |
 | `withdrawal_request_received` / `withdrawal_request_notify_shop` | A withdrawal is submitted - to the customer / to the shop |
@@ -725,6 +757,8 @@ uploads/products/      Uploaded product images (originals, cropped versions, and
 storage/invoices/      Generated invoice PDFs (never web-accessible, see Security)
 storage/legal_documents/   Uploaded/generated legal document PDFs
 storage/rma/            Photos attached to defect reports
+storage/downloads/      Files of digital products
+storage/incoming/       Put big files for digital products here by FTP
 sql/schema.sql         Database structure + default settings/pages/menu/tax rates/email templates/
                        a default shipping method
 sql/seed_demo.sql      Optional demo categories/products/menu links (installer checkbox)

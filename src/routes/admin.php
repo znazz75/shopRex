@@ -34,6 +34,7 @@ use ShopRex\Controllers\Admin\PageAdminController;
 use ShopRex\Controllers\Admin\ProductAdminController;
 use ShopRex\Controllers\Admin\ProductCsvController;
 use ShopRex\Controllers\Admin\ProductEditController;
+use ShopRex\Controllers\Admin\ProductFileController;
 use ShopRex\Controllers\Admin\ProductImageController;
 use ShopRex\Controllers\Admin\ReviewAdminController;
 use ShopRex\Controllers\Admin\RmaAdminController;
@@ -116,6 +117,7 @@ return function (Router $router, Container $container): void {
     $router->post('/admin/orders/{id}', [OrderAdminController::class, 'save'])->capability('orders');
     $router->post('/admin/orders/{id}/items', [OrderAdminController::class, 'saveItems'])->capability('orders');
     $router->post('/admin/orders/{id}/resend-invoice', [OrderAdminController::class, 'resendInvoice'])->capability('orders_view');
+    $router->post('/admin/orders/{id}/downloads', [OrderAdminController::class, 'downloads'])->capability('orders');
     $router->post('/admin/orders/{id}/send-payment-reminder', [OrderAdminController::class, 'sendPaymentReminderNow'])->capability('orders');
     // The one route in this whole feature NOT gated by the plain 'orders'
     // capability - cancelling (this project's "delete an order") is Super
@@ -150,6 +152,8 @@ return function (Router $router, Container $container): void {
     $router->get('/admin/products/{id}/edit', [ProductEditController::class, 'edit'])->capability('products');
     $router->post('/admin/products/{id}/edit', [ProductEditController::class, 'save'])->capability('products');
 
+    $router->get('/admin/products/{id}/files', [ProductFileController::class, 'index'])->capability('products');
+    $router->post('/admin/products/{id}/files', [ProductFileController::class, 'action'])->capability('products');
     $router->get('/admin/products/{id}/images', [ProductImageController::class, 'index'])->capability('products');
     $router->post('/admin/products/{id}/images', [ProductImageController::class, 'action'])->capability('products');
     // Not capability-gated at the route level - ProductImageController::reorder()

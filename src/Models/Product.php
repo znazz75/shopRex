@@ -82,6 +82,8 @@ class Product extends Model
     // Hygiene-flagged products are excluded from the right-of-withdrawal
     // flow per item (see Models\WithdrawalRequest's class docblock).
     public bool $isHygieneProduct = false;
+    // Sold as a download: no stock, no shipping (Services\Downloads).
+    public bool $isDigital = false;
     public ?string $createdAt = null;
     public ?string $updatedAt = null;
 

@@ -72,7 +72,7 @@
     <?php /* option_summary is a human-readable string of any chosen product options (e.g. "Size: L, Color: Red") - only shown as a second line when the item actually has options. */ ?>
     <?php foreach ($items as $item): ?>
       <tr>
-        <td><?= e($item['product_name']) ?><?= $item['option_summary'] ? '<br><small>' . e($item['option_summary']) . '</small>' : '' ?></td>
+        <td><?= e($item['product_name']) ?><?= $item['option_summary'] ? '<br><small>' . e($item['option_summary']) . '</small>' : '' ?><?= $item['is_digital'] ? '<br><small>' . e(__('admin.products.download')) . '</small>' : '' ?></td>
         <td><?= (int)$item['quantity'] ?></td>
         <td><?= formatPrice((float)$item['unit_price']) ?></td>
         <td><?= formatPrice((float)$item['total_price']) ?></td>
@@ -91,6 +91,35 @@
     <?php endforeach; ?>
   </div>
 </div>
+
+<?php if ($downloadState !== ''): // Services\Downloads ?>
+<div class="card">
+  <h2 style="margin-top:0;"><?= e(__('admin.order_downloads.heading')) ?></h2>
+  <p><?= e(__('admin.order_downloads.' . $downloadState)) ?>
+    <?php if (in_array($downloadState, ['open', 'expired'], true)): ?><?= e($order['downloads_until'] ? __('download.until', ['date' => formatLocalDate($order['downloads_until'])]) : __('download.for_ever')) ?><?php endif; ?></p>
+  <?php if ($order['download_consent_at']): ?><p><small><?= e(__('admin.order_downloads.consent', ['date' => formatLocalDate($order['download_consent_at'], true)])) ?></small></p><?php endif; ?>
+  <?php if ($downloadFiles): ?>
+  <table class="data-table">
+    <thead><tr><th><?= e(__('admin.product')) ?></th><th><?= e(__('admin.product_files.file')) ?></th><th><?= e(__('admin.product_files.downloads')) ?></th><th><?= e(__('admin.order_downloads.last')) ?></th></tr></thead>
+    <tbody>
+    <?php foreach ($downloadFiles as $file): ?>
+      <tr><td><?= e($file['product_name']) ?></td><td><?= e($file['file_name']) ?></td>
+        <td><?= (int)$file['download_count'] ?><?= $file['left'] !== null ? ' / ' . ((int)$file['download_count'] + $file['left']) : '' ?></td>
+        <td><?= $file['last_download_at'] ? e(formatLocalDate($file['last_download_at'], true)) : '-' ?></td></tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+  <?php else: ?><div class="flash flash-error"><?= e(__('admin.product_files.none_yet')) ?></div><?php endif; ?>
+  <?php if ($canEdit && in_array($downloadState, ['open', 'expired'], true)): ?>
+  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/downloads" style="margin-top:14px;">
+    <?= csrfField() ?>
+    <?php if ($downloadState === 'open'): ?><button class="btn btn-secondary" name="action" value="send"><?= e(__('admin.order_downloads.send')) ?></button><?php endif; ?>
+    <button class="btn btn-secondary" name="action" value="renew"><?= e(__('admin.order_downloads.renew')) ?></button>
+    <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.order_downloads.renew_hint')) ?></p>
+  </form>
+  <?php endif; ?>
+</div>
+<?php endif; ?>
 
 <?php if ($canEdit && $order['status'] !== 'cancelled'): ?>
 <div class="card">

@@ -84,7 +84,7 @@
 
       <fieldset class="card mb-4">
         <div class="card-body">
-          <legend class="h5"><?= e(__('checkout.shipping_address')) ?></legend>
+          <legend class="h5"><?= e(__(needsShipping($items) ? 'checkout.shipping_address' : 'checkout.billing_address')) ?></legend>
           <?php $saved = $addresses[0] ?? []; // the default address ?>
           <?php if (count($addresses) > 1): ?>
           <div class="mb-3">
@@ -200,7 +200,7 @@
                   // reveal if it isn't. ?>
             <?php if (in_array('bank_transfer', $availablePaymentMethods, true)): ?>
               <div id="bank-details" class="alert alert-info mt-3 d-none" data-payment-method="bank_transfer">
-                <?= e(__('checkout.bank_transfer_note')) ?>
+                <?= e(__(needsShipping($items) ? 'checkout.bank_transfer_note' : 'checkout.bank_transfer_note_download')) ?>
               </div>
             <?php endif; ?>
             <?php if (in_array('invoice', $availablePaymentMethods, true)): ?>
@@ -237,7 +237,7 @@
                 // different shipping method, without a full page reload -
                 // purely cosmetic, see this file's top docblock for why that's
                 // safe (the real charge is always re-derived server-side). ?>
-          <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.shipping')) ?></span><span id="checkoutShippingCost"><?= $shipping > 0 ? formatPrice($shipping) : e(__('common.free')) ?></span></div>
+          <?php if (needsShipping($items)): ?><div class="d-flex justify-content-between mb-2"><span><?= e(__('common.shipping')) ?></span><span id="checkoutShippingCost"><?= $shipping > 0 ? formatPrice($shipping) : e(__('common.free')) ?></span></div><?php endif; ?>
           <hr>
           <div class="d-flex justify-content-between fw-bold fs-5"><span><?= e(__('common.total')) ?></span><span id="checkoutTotal"><?= formatPrice($total) ?></span></div>
           <div id="checkoutTaxes" class="mb-3">
@@ -250,6 +250,9 @@
                 // vanishing - matches the warning box shown above in the
                 // payment-method fieldset. ?>
           <p class="small text-secondary"><?= strtr(e(__('checkout.legal_note')), $legalLinks) ?></p>
+          <?php if (array_filter(array_column($items, 'is_digital'))): // never ticked beforehand: the law wants an express consent ?>
+          <div class="form-check small mb-3"><input class="form-check-input" type="checkbox" id="download_consent" name="download_consent" value="1" required><label class="form-check-label" for="download_consent"><?= e(__('checkout.download_consent')) ?></label></div>
+          <?php endif; ?>
           <button class="btn btn-primary w-100" type="submit" <?= empty($availablePaymentMethods) ? 'disabled' : '' ?>><?= e(__('checkout.place_order')) ?></button>
         </div>
       </div>

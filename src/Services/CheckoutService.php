@@ -27,6 +27,7 @@ final class CheckoutService
         private readonly NumberSequenceService $sequences,
         private readonly OrderStockService $stock,
         private readonly Coupons $coupons,
+        private readonly Downloads $downloads,
     ) {
     }
 
@@ -43,6 +44,11 @@ final class CheckoutService
     {
         $cart = $this->checkedCart();
         $input = $this->checkedInput($post, $customer);
+        // Without it the customer could download the files and still withdraw.
+        $input['download_consent'] = (bool)array_filter(array_column($cart['items'], 'is_digital'));
+        if ($input['download_consent'] && empty($post['download_consent'])) {
+            throw new CheckoutException(__('checkout.download_consent_required'));
+        }
         $shipping = $this->checkedShipping($input['shipping_method_id']);
         if ($cart['coupon_problem']) {
             $this->dropCoupon($cart['coupon_problem']);
@@ -139,6 +145,9 @@ final class CheckoutService
      */
     private function checkedShipping(int $id): array
     {
+        if (!needsShipping($this->cart->getItems()['items'])) {
+            return ['id' => null, 'name' => null, 'cost' => 0.0];
+        }
         // Shipping cost/method is always recomputed server-side from the
         // posted method id - never trust a client-submitted price.
         $name = null;
@@ -221,14 +230,14 @@ final class CheckoutService
                 'INSERT INTO orders (order_number, customer_id, guest_email, status, payment_method, payment_status, is_test_order, language,
                                       subtotal, coupon_code, coupon_type, coupon_value, discount_total, shipping_cost, shipping_tax, shipping_method_id, shipping_method_name, tax_total, total,
                                       shipping_name, shipping_address1, shipping_address2, shipping_city, shipping_postal_code, shipping_country,
-                                      billing_same_as_shipping, customer_notes)
-                 VALUES (?, ?, ?, "pending", ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)'
+                                      billing_same_as_shipping, customer_notes, download_consent_at)
+                 VALUES (?, ?, ?, "pending", ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, IF(? = 1, NOW(), NULL))'
             );
             $stmt->execute([
                 $orderNumber, $customer['id'] ?? null, $input['email'], $input['payment_method'], $isTestOrder ? 1 : 0, I18n::current(),
                 $cart['subtotal'], $coupon['code'] ?? null, $coupon['type'] ?? null, $coupon['value'] ?? 0, $cart['discount'], $shipping['cost'], $shippingTax, $shipping['id'], $shipping['name'], $taxTotal, $total,
                 $input['shipping_name'], $input['shipping_address1'], $input['shipping_address2'], $input['shipping_city'], $input['shipping_postal_code'], $input['shipping_country'],
-                $input['customer_notes'],
+                $input['customer_notes'], $input['download_consent'] ? 1 : 0,
             ]);
             // lastInsertId() reads back the auto-increment ID the order row
             // was just assigned, needed below to attach line items/payments to it.
@@ -277,8 +286,8 @@ final class CheckoutService
     private function insertItems(int $orderId, array $items): void
     {
         $itemStmt = $this->pdo->prepare(
-            'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, quantity, unit_price, total_price, tax_rate_percent, discount_amount, tax_amount)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, is_digital, quantity, unit_price, total_price, tax_rate_percent, discount_amount, tax_amount)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         foreach ($items as $item) {
             // product_variant_id/option_value_ids record which stock
@@ -292,7 +301,7 @@ final class CheckoutService
                 $orderId, $item['product_id'], $item['name'], $item['sku'], $item['option_label'],
                 $item['variant_id'] ?: null,
                 !empty($item['option_value_ids']) ? implode(',', $item['option_value_ids']) : null,
-                $item['quantity'], $item['unit_price'], $item['line_total'],
+                $item['is_digital'], $item['quantity'], $item['unit_price'], $item['line_total'],
                 $item['tax_rate'], $item['discount_amount'], $item['tax_amount'],
             ]);
         }
@@ -363,6 +372,7 @@ final class CheckoutService
             // The order exists and may be paid already - don't answer with an error page.
             error_log('Order confirmation for ' . $order->orderNumber . ' failed: ' . $e);
         }
+        $this->downloads->release($order->orderNumber); // already paid: a free or test order
     }
 
     /**
@@ -410,6 +420,7 @@ final class CheckoutService
         $result = $gateway->check($identifier, (float)$order->total, $currency);
         if ($result->success) {
             $order->markPaid($result->transactionId, $result->rawResponse, $this->pdo);
+            $this->downloads->release($order->orderNumber);
         }
         return $result;
     }
@@ -512,6 +523,7 @@ final class CheckoutService
             $captureResult = $gateway->capture($storedIdentifier, $submitted, (float)$order->total, $currency);
             if ($captureResult->success) {
                 $order->markPaid($captureResult->transactionId, $captureResult->rawResponse, $this->pdo);
+                $this->downloads->release($order->orderNumber);
             }
         }
 

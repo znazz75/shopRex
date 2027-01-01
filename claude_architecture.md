@@ -387,6 +387,25 @@ content-sniffed, same posture as product image uploads — see
 - `Services\TwoFactor`: between password and code nobody is signed in; the session
   only remembers who is halfway.
 
+## Digital products
+
+`Services\Downloads` is the only place that knows the files and decides who
+may have them.
+
+- `products.is_digital` says what the product is now, `order_items.is_digital`
+  what was sold. Stock, shipping (`needsShipping()`, `Cart::parcel()`) and
+  delivery notes of an order follow the latter.
+- `release()` opens the downloads and sends the email, exactly once. Call it
+  after anything that may make an order paid, shipped or completed, outside of
+  the transaction. What may be downloaded is decided again on every request
+  (`state()`), so a refund needs no extra step.
+- The token in `/download/{token}` is the whole access check. Never print it
+  where others than the buyer see it, and renew it rather than reuse it.
+- `Response::download()` sends a file piece by piece and closes the session
+  first. Don't read files of customers into memory.
+- `WithdrawalRequest::EXCLUSION` is the one rule for what can't be withdrawn
+  from; a download is excluded only with consent *and* after its release.
+
 ## Search engines and images
 
 `Support\PageMeta::tags()` runs in the storefront header. Everything that isn't in

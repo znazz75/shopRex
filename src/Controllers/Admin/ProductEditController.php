@@ -7,6 +7,7 @@ use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Models\Product;
 use ShopRex\Services\CategoryTreeService;
+use ShopRex\Services\Downloads;
 use ShopRex\Services\I18n;
 use ShopRex\Services\ProductOptionsWriter;
 use ShopRex\Services\SettingsRepository;
@@ -202,6 +203,9 @@ final class ProductEditController extends AdminCrudController
 
                 $this->pdo->commit();
                 $this->flash('success', __('admin.product_edit.flash_saved'));
+                if ($values['is_digital'] && $values['status'] === 'active' && !$this->container->make(Downloads::class)->files($productId)) {
+                    $this->flash('error', __('admin.product_files.none_yet'));
+                }
                 return $this->redirect('/admin/products/' . $productId . '/edit');
             } catch (\Throwable $e) {
                 $this->pdo->rollBack();
@@ -297,6 +301,7 @@ final class ProductEditController extends AdminCrudController
             'manufacturer_warranty_notes'  => $text('manufacturer_warranty_notes') ?: null,
             'contains_battery'             => $request->post('contains_battery') ? 1 : 0,
             'is_hygiene_product'           => $request->post('is_hygiene_product') ? 1 : 0,
+            'is_digital'                   => $request->post('is_digital') ? 1 : 0,
         ], $enteredPrice];
     }
 

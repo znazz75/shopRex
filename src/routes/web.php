@@ -17,6 +17,7 @@ use ShopRex\Controllers\Storefront\CatalogController;
 use ShopRex\Controllers\Storefront\CheckoutController;
 use ShopRex\Controllers\Storefront\ContactController;
 use ShopRex\Controllers\Storefront\FileController;
+use ShopRex\Controllers\Storefront\DownloadController;
 use ShopRex\Controllers\Storefront\LegalDocumentController;
 use ShopRex\Controllers\Storefront\OrderController;
 use ShopRex\Controllers\Storefront\PageController;
@@ -79,6 +80,8 @@ return function (Router $router, Container $container): void {
 
     $router->get('/order/{orderNumber}', [OrderController::class, 'confirmation'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->post('/order/{orderNumber}/pay', [CheckoutController::class, 'pay'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->get('/download/{token}', [DownloadController::class, 'show'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->get('/download/{token}/{item}/{file}', [DownloadController::class, 'file'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->get('/order/{orderNumber}/invoice', [OrderController::class, 'downloadInvoice'])->duringMaintenance(Maintenance::OPEN_FOR_STAFF);
 
     // Customer authentication (registration/login/password reset) - none of

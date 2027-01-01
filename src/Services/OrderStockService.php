@@ -70,6 +70,9 @@ final class OrderStockService
         );
 
         foreach ($items as $item) {
+            if (!empty($item['is_digital'])) {
+                continue; // a download never runs out
+            }
             // A product with options is counted per variant, any other per product.
             if (empty($item['product_id'])) {
                 throw new \RuntimeException(__('checkout.sold_out', ['name' => $item['name']])); // deleted since
@@ -115,6 +118,9 @@ final class OrderStockService
         );
 
         foreach ($items as $item) {
+            if (!empty($item['is_digital'])) {
+                continue; // a download never runs out
+            }
             if (empty($item['product_id'])) {
                 continue; // the product was deleted since - there is no stock to return it to
             }

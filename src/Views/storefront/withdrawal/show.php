@@ -17,7 +17,7 @@
  * @var \ShopRex\Models\Order $order                        The order being withdrawn from.
  * @var array $items                       One row per order_item, each with
  *                                          product_name, option_summary,
- *                                          id, and is_hygiene_product (a
+ *                                          id, and excluded (a
  *                                          product flagged as hygiene-
  *                                          sensitive, e.g. underwear/
  *                                          earrings, is legally excluded
@@ -67,11 +67,11 @@
                 // else defaults to checked (opt-out, not opt-in). ?>
           <?php foreach ($items as $item): ?>
             <div class="form-check mb-1">
-              <?php if ($item['is_hygiene_product']): ?>
+              <?php if ($item['excluded']): ?>
                 <input class="form-check-input" type="checkbox" disabled>
                 <label class="form-check-label text-secondary">
                   <?= e($item['product_name']) ?> <?= $item['option_summary'] ? '(' . e($item['option_summary']) . ')' : '' ?>
-                  <br><small><?= e(__('withdrawal.hygiene_excluded')) ?></small>
+                  <br><small><?= e(__('withdrawal.' . $item['excluded'] . '_excluded')) ?></small>
                 </label>
               <?php else: ?>
                 <input class="form-check-input" type="checkbox" name="items[]" value="<?= (int)$item['id'] ?>" id="item-<?= (int)$item['id'] ?>" checked>
@@ -82,11 +82,13 @@
             </div>
           <?php endforeach; ?>
         </div>
+        <?php if (array_filter($items, fn ($item) => !$item['excluded'])): ?>
         <div class="mb-3">
           <label class="form-label" for="reason"><?= e(__('withdrawal.reason_optional')) ?></label>
           <textarea class="form-control" id="reason" name="reason" rows="3"></textarea>
         </div>
         <button class="btn btn-danger" type="submit"><?= e(__('withdrawal.submit')) ?></button>
+        <?php endif; ?>
       </form>
     <?php endif; ?>
 

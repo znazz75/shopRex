@@ -123,7 +123,7 @@ final class SystemCommands
         }
         $add('Installed', $k !== null, $k ? SITE_URL : 'run bin/shoprex install');
         if ($k) {
-            foreach (['invoices', 'legal_documents', 'rma'] as $folder) {
+            foreach (['invoices', 'legal_documents', 'rma', 'downloads', 'incoming'] as $folder) {
                 $path = dirname(SHOPREX_INSTALLED_FILE, 2) . '/storage/' . $folder;
                 $add("storage/$folder/ folder is writable", is_writable($path), $path);
             }
@@ -134,6 +134,8 @@ final class SystemCommands
             $missing = array_diff($expected[1], $tables);
             $add('Database tables', !$missing, $missing ? 'Missing: ' . implode(', ', $missing) : count($expected[1]) . ' found');
             $add('An active administrator exists', (bool)$k->rows("SELECT id FROM admin_users WHERE role = 'super_admin' AND status = 'active' LIMIT 1"), 'see bin/shoprex admin:list');
+            $gone = $missing ? [] : $k->container()->make(\ShopRex\Services\Downloads::class)->missing();
+            $add('Files of digital products', !$gone, $gone ? 'Missing in storage/downloads/: ' . implode(', ', $gone) : 'all there');
             $failed = $k->rows("SELECT COUNT(*) AS n FROM email_log WHERE status = 'failed' AND created_at > NOW() - INTERVAL 7 DAY")[0]['n'];
             $add('Emails of the last 7 days', !$failed, $failed ? "$failed failed - see bin/shoprex email:log --failed" : 'no errors');
         }
