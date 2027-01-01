@@ -62,6 +62,8 @@ final class AdminAuth
         'settings'         => ['super_admin'],
         // Closes the shop for visitors (Services\Maintenance).
         'maintenance'      => ['super_admin'],
+        // Database changes after new program files (Services\Migrator).
+        'update'           => ['super_admin'],
         // Shipping cost configuration is financial/checkout-affecting, same
         // trust level as 'settings' - Super Admin only.
         'shipping'         => ['super_admin'],

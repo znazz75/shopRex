@@ -35,4 +35,18 @@ $router = new \ShopRex\Core\Router($container);
 // Actually handles the current request: matches it against $router's
 // routes and runs the matching controller action (or a 404/"no access"
 // response if nothing matches or the capability check fails).
+// New files, old database: only signing in and the update itself work (Services\Migrator).
+$router->guard(function (?\ShopRex\Core\Route $route) use ($container): ?\ShopRex\Core\Response {
+    $open = ['/admin/login', '/admin/logout', '/admin/update'];
+    if (in_array($route?->pattern, $open, true) || $container->make(\ShopRex\Services\Migrator::class)->ready()) {
+        return null;
+    }
+    if (!\ShopRex\Core\Auth\AdminAuth::current()) {
+        return \ShopRex\Core\Response::redirect(rtrim(SITE_URL, '/') . '/admin/login');
+    }
+    return \ShopRex\Core\Auth\AdminAuth::can('update')
+        ? \ShopRex\Core\Response::redirect(rtrim(SITE_URL, '/') . '/admin/update')
+        : \ShopRex\Core\Response::error(__('admin.update.ask_super_admin'), 503);
+});
+
 (new \ShopRex\Core\App($container))->run($router);

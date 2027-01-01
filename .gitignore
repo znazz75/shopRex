@@ -23,7 +23,7 @@ Thumbs.db
 .claude/settings.local.json
 
 # Composer (only if you opt into PHPMailer/dompdf/etc. per the README)
-vendor/
+/vendor/
 composer.lock
 
 # Private planning doc - not for the repo

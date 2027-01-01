@@ -13,7 +13,7 @@ this folder.
 Claude Code loads [CLAUDE.md](CLAUDE.md) in every session, and that file brings
 both along. With another assistant, tell it to read them.
 
-Describes version 3.18 (January 2027). If the code disagrees with this
+Describes version 4.00 (January 2027). If the code disagrees with this
 file, the code is right: fix the file.
 
 ## Start here
@@ -142,14 +142,16 @@ treat access to it like access to the database.
 | a payment method | a class in `src/Payment/`, registered in `PaymentGatewayFactory` |
 | prices, cart | `src/Models/Cart.php`; discounts also exist in SQL, see traps |
 | stock | `src/Services/OrderStockService.php`, never a second copy of the logic |
-| a library from another server | also the Content-Security-Policy in `.htaccess`, or the browser blocks it |
+| a browser library | its own folder with license in `assets/vendor/`; the Content-Security-Policy in `.htaccess` blocks other servers |
 
 ### Database changes
 
-There is no migration system. Change `sql/schema.sql` for new shops **and**
-add `sql/upgrade-X.XX.sql` for existing ones, as `sql/upgrade-3.13.sql` does.
-Only add; don't rename or drop what an older shop still uses. Try the upgrade
-on a copy of an older database, not only on a fresh installation.
+Change `sql/schema.sql` for new shops **and** add `sql/upgrade-X.XX.sql` with
+the same change for existing ones; raise `db_version` in `schema.sql` to that
+number. `Services\Migrator` runs the files (Admin → Database update,
+`db:update`). They must be repeatable: one change per `ALTER TABLE`,
+`INSERT IGNORE` for rows. Try the upgrade on a copy of an older database, not
+only on a fresh installation.
 
 ## Traps
 
@@ -184,8 +186,6 @@ Each of these has already caused a real bug or cost time.
   `waitForLoadState` may return at once, and the next step cancels the form.
 - In Firefox, `fill` can append to number fields (1 becomes 13). Select the
   content and type instead.
-- Bootstrap and the editors come from a public CDN. Without internet access
-  the pages look broken although the shop is fine.
 
 ## Never do this without asking
 
@@ -212,8 +212,8 @@ orders, logins or uploads.
   If you publish your own edition, rename it and describe your version scheme
   in CONTRIBUTING.md, so the two can't be confused.
 - **Publishing:** tests pass, version and changelog are updated, tag
-  `vX.XX`, push the tag, then create a release from it. Name the
-  `sql/upgrade-...` file in the release text if there is one.
+  `vX.XX`, push the tag, then create a release from it. Mention in
+  the release text if the database has to be updated.
 - **Keep the handover alive:** rules for the code belong in
   claude_architecture.md, lessons learned under "Traps" here.
 
@@ -222,8 +222,8 @@ orders, logins or uploads.
 Known gaps, no promises and no particular order: automatic tests on GitHub
 (CI), category names in several languages, several image sizes per product,
 invoice corrections as separate credit notes (today an invoice is
-regenerated under the same number), scripts other than Western European in
-PDFs, and bundling the external libraries instead of loading them from a CDN.
+regenerated under the same number), and scripts other than Western European in
+PDFs.
 
 ## Checklist for the first session
 

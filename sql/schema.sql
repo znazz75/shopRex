@@ -681,6 +681,8 @@ CREATE TABLE settings (
 ) ENGINE=InnoDB;
 
 INSERT INTO settings (setting_key, setting_value) VALUES
+    -- Newest change to the tables; raise it together with sql/upgrade-X.XX.sql
+    ('db_version', '4.00'),
     ('shop_name', 'shopRex'),
     ('shop_email', 'shop@example.com'),
     ('currency', 'EUR'),

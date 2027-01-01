@@ -101,8 +101,8 @@ $base = rtrim(SITE_URL, '/') . '/admin/products/' . $productId . '/images';
   .image-sortable-placeholder { border: 2px dashed var(--color-border); border-radius: 8px; height: 84px; margin-bottom: 8px; }
 </style>
 
-<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jquery-ui-dist@1.13.2/jquery-ui.min.js"></script>
+<script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/jquery/jquery.min.js"></script>
+<script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/jquery-ui/jquery-ui.min.js"></script>
 <script>
   // Same drag-and-drop-then-background-POST reordering pattern as the
   // admin menus page (see menus/index.php) - dropping an image into a new

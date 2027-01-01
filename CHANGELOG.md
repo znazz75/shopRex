@@ -8,6 +8,24 @@ bumps the version by exactly `0.01` (`1.00` → `1.01` → `1.02` → … → `1
 → `1.11` → …), tracked in the [VERSION](VERSION) file and mirrored in the
 `SHOPREX_VERSION` constant in `config/config.php`.
 
+## [4.00] - 2027-01-01
+
+**Databases of earlier versions are not supported.** Install 4.00 with a new,
+empty database. From 4.00 on, databases are updated with one click.
+
+### Added
+
+- **Database updates:** after copying new program files, a Super Admin starts
+  the update under "Database update", or runs `db:update`. Until then the shop
+  shows the maintenance page. `db:status` lists what is waiting.
+
+### Changed
+
+- **No files from other servers:** Bootstrap, its icons, jQuery, Quill and
+  Cropper.js are now in `assets/vendor/`. The shop works without internet
+  access, and visitors' addresses no longer reach a CDN. The
+  Content-Security-Policy allows only the shop's own server.
+
 ## [3.18] - 2027-01-01
 
 ### Fixed

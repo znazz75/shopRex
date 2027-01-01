@@ -22,8 +22,8 @@ Composer-Abhängigkeiten zum Ausführen nötig), objektorientiert mit einer
 Router-/Controller-/View-Struktur, gedacht als Ausgangspunkt zum
 Weiterbauen, nicht als fertiges Produkt. Das Frontend läuft auf Bootstrap 5
 (+ jQuery/jQuery UI für ein paar interaktive Admin-Tools, Quill.js für
-Rich-Text, Cropper.js für den Bildzuschnitt — alle von öffentlichen CDNs
-geladen, siehe [Externe Bibliotheken](#externe-bibliotheken)). Die gesamte
+Rich-Text, Cropper.js für den Bildzuschnitt — alle liegen bei,
+siehe [Externe Bibliotheken](#externe-bibliotheken)). Die gesamte
 Seite (Shop und Backend) ist von Haus aus dreisprachig (Englisch/Deutsch/
 Französisch), einzelne Sprachen lassen sich aktivieren/deaktivieren (bis
 hin zu nur einer, wodurch die Sprachumschaltung komplett entfällt) oder
@@ -83,7 +83,6 @@ unten.
 - PHP 8.1+ mit den Erweiterungen `pdo_mysql`, `curl`, `gd` (Bildzuschnitt), `iconv` und `mbstring` (Zeichenkodierung für PDF-Rechnungen) - bei den meisten PHP-Installationen standardmäßig gebündelt/aktiviert
 - MySQL 5.7+ / MariaDB 10.3+
 - Ein lokaler Mail-Transport, damit `mail()` tatsächlich E-Mails zustellt (oder SMTP einsetzen — siehe unten)
-- Internetzugang aus dem Browser des Besuchers, um Bootstrap/jQuery/Quill/Cropper.js von deren CDNs zu laden (siehe [Externe Bibliotheken](#externe-bibliotheken), um sie stattdessen selbst zu hosten)
 - Apache mit `mod_authz_core`/`mod_headers`, damit die mitgelieferten `.htaccess`-Dateien wirksam werden (siehe [Sicherheit](#sicherheit)) - unter nginx die Regeln stattdessen in den Server-Block übertragen, da nginx keine `.htaccess` liest
 
 ## Installation
@@ -323,7 +322,7 @@ jeweils aktiven Layouts ein. Drei sind ab Werk dabei
 (`getActiveTheme()` in `src/view-helpers.php`): **Default** (hell),
 **Midnight** (dunkel, mit Bootstrap 5.3s nativem
 `data-bs-theme="dark"`-Farbmodus) und **Ocean** (hell, Türkis-Akzent).
-Bootstrap wird von einem CDN geladen statt aus Sass gebaut, daher sind die
+Bootstrap liegt fertig bei statt aus Sass gebaut zu werden, daher sind die
 Komponentenfarben in feste Werte kompiliert statt als Laufzeit-CSS-Variablen
 verfügbar — jedes Theme setzt eine benutzerdefinierte Eigenschaft
 `--shop-accent`, die `assets/css/style.css` nutzt, um genau die
@@ -711,13 +710,9 @@ Composer-Paket wie `dompdf/dompdf` einsetzen.
 
 ## Externe Bibliotheken
 
-Alle werden von einem öffentlichen CDN geladen (jsdelivr) -
-kein Composer-/npm-Build-Schritt nötig. Um sie stattdessen selbst zu
-hosten (z. B. für eine Offline-/abgeschottete Bereitstellung oder eine
-strengere CSP), jede einzeln nach `assets/vendor/` herunterladen und die
-`<link>`-/`<script>`-Tags in den betreffenden `src/Views/`-Dateien
-(Theme-Header/-Footer, Admin → Seiten/Menüs/Produktbilder/Bildzuschnitt)
-anpassen.
+Alle liegen samt Lizenz in `assets/vendor/` - kein
+Composer-/npm-Build-Schritt und keine Abrufe von anderen Servern. Zum
+Aktualisieren die Dateien dort ersetzen.
 
 | Bibliothek | Verwendet für | Wo |
 |---|---|---|

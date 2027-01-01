@@ -194,15 +194,14 @@ is `Services\Installer`, which depends on nothing but `config/config.php`;
 still under `includes/` — plain language-string data files, not code, see
 the i18n paragraph below.
 
-**No upgrade path from pre-3.00 installs**: this v3.00 cutover removed the
-last remaining `includes/` classes and, with them, the only concrete
-backward-compatibility affordance the app had (three `try/catch` blocks
-tolerating a database that predated the `invoices` table, removed in
-v2.09). There is no migrations system and no version-detection/upgrade
-wizard — `sql/schema.sql` is the single, current-version-only source of
-truth for the schema. A site running an older version must be treated as
-a fresh install (or manually migrated by hand, entirely outside anything
-this codebase provides); see CONTRIBUTING.md's "Versioning" section for
+**Database versions**: `sql/schema.sql` is the complete schema for a new
+shop and seeds the setting `db_version`. Later changes additionally ship as
+`sql/upgrade-X.XX.sql`, which `Services\Migrator` applies in order (Admin →
+Database update, or `bin/shoprex db:update`). While one is waiting,
+`Maintenance::guard()` closes the storefront, `admin/index.php` lets only
+signing in and the update page through, and the command line runs only
+commands marked `standalone`. Databases from before 4.00 have no
+`db_version` and are refused: such a site needs a fresh install; see CONTRIBUTING.md's "Versioning" section for
 the policy this establishes going forward from 3.00.
 
 **i18n** (`Services\I18n::boot()`/`::t()`/`::current()`, backed by

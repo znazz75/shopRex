@@ -13,7 +13,7 @@
  */
 $saveUrl = rtrim(SITE_URL, '/') . '/admin/images/' . (int)$image['id'] . '/crop';
 ?>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css">
+<link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/cropperjs/cropper.min.css">
 
 <div class="page-header">
   <h1><?= e(__('admin.image_crop.title')) ?></h1>
@@ -51,7 +51,7 @@ $saveUrl = rtrim(SITE_URL, '/') . '/admin/images/' . (int)$image['id'] . '/crop'
   </form>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js"></script>
+<script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/cropperjs/cropper.min.js"></script>
 <script>
   var image = document.getElementById('cropTarget');
   var cropper = new Cropper(image, {

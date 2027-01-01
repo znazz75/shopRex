@@ -19,7 +19,7 @@ dependencies required to run), OOP with a router/controller/view
 structure, meant as a starting point you extend rather than a finished
 product. The storefront runs on Bootstrap 5 (+ jQuery/jQuery UI for a
 couple of interactive admin tools, Quill.js for rich text, Cropper.js for
-image cropping — all loaded from public CDNs, see [External libraries](#external-libraries)).
+image cropping — all included, see [External libraries](#external-libraries)).
 The whole site (storefront and back office) ships trilingual out of the
 box (English/German/French), lets you enable/disable individual languages
 (down to just one, which removes language-switching UI entirely) or add
@@ -79,7 +79,6 @@ list below.
 - PHP 8.1+ with the `pdo_mysql`, `curl`, `gd` (image cropping), `iconv` and `mbstring` (PDF invoice text encoding) extensions - all bundled/enabled by default on most PHP installs
 - MySQL 5.7+ / MariaDB 10.3+
 - A local mail transport for `mail()` to actually deliver email (or swap in SMTP — see below)
-- Internet access from the visitor's browser to load Bootstrap/jQuery/Quill/Cropper.js from their CDNs (see [External libraries](#external-libraries) for self-hosting them instead)
 - Apache with `mod_authz_core`/`mod_headers` for the `.htaccess` files this project ships with to take effect (see [Security](#security)) - on nginx, port their rules into your server block instead, since nginx doesn't read `.htaccess`
 
 ## Setup
@@ -300,7 +299,7 @@ Recolors buttons, links, badges, and the navbar within whichever Layout is
 active. Three ship out of the box (`getActiveTheme()` in
 `src/view-helpers.php`): **Default** (light), **Midnight** (dark, using
 Bootstrap 5.3's native `data-bs-theme="dark"` color mode), and **Ocean**
-(light, teal accent). Bootstrap is loaded from a CDN rather than built
+(light, teal accent). Bootstrap is included ready-made rather than built
 from Sass, so component colors are compiled into fixed values instead of
 runtime CSS variables — each theme sets a `--shop-accent` custom property
 that `assets/css/style.css` uses to recolor the specific Bootstrap classes
@@ -641,11 +640,9 @@ simple invoices, swap in a Composer package like `dompdf/dompdf` instead.
 
 ## External libraries
 
-All loaded from a public CDN (jsdelivr) - no Composer/npm
-build step required. To self-host instead (e.g. for an offline/air-gapped
-deployment or stricter CSP), download each into `assets/vendor/` and update
-the `<link>`/`<script>` tags in the relevant `src/Views/` files (theme
-header/footer, Admin → Pages/Menus/Product Images/Image Crop views).
+All included in `assets/vendor/`, each with its license - no Composer/npm
+build step, and no requests to other servers. To update one, replace its
+files there.
 
 | Library | Used for | Where |
 |---|---|---|

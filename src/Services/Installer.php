@@ -75,6 +75,9 @@ final class Installer
                 if (!$found->fetchColumn() || $pdo->exec("USE `$name`") === false || !self::hasRows($pdo, 'admin_users')) {
                     return ["There is no shop in the database \"$name\" whose data could be kept."];
                 }
+                if ($pdo->query("SELECT setting_value FROM settings WHERE setting_key = 'db_version'")->fetchColumn() === false) {
+                    return ["The shop in \"$name\" was installed with a version before 4.00. Its data can't be used with this version."];
+                }
                 return self::writeConfig($host, $port, $name, $user, $pass, $siteUrl);
             }
             $pdo->exec("CREATE DATABASE IF NOT EXISTS `$name` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
@@ -229,7 +232,7 @@ final class Installer
      * that failed for a reason other than "already exists" (see below), so the
      * caller can decide whether the overall import actually succeeded.
      */
-    private static function runSqlFile(\PDO $pdo, string $path): array
+    public static function runSqlFile(\PDO $pdo, string $path): array
     {
         $sql = file_get_contents($path);
         // Strip whole-line SQL comments (lines starting with --) before

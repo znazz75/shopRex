@@ -26,6 +26,17 @@ final class SystemCommands
                 'admin-user=' => 'User name of the administrator', 'admin-email=' => 'Their email address', 'admin-pass=' => 'Their password (at least 8 characters)',
             ], self::install(...), standalone: true, help: "Afterwards the web server must be able to read config/installed.php and to write to uploads/.\nThe environment variables SHOPREX_INSTALL_DB_PASS and SHOPREX_INSTALL_ADMIN_PASS can be used\ninstead of --db-pass and --admin-pass, so no password shows up in the process list."),
             new Command('doctor', 'Check requirements, folders and database', [], [], self::doctor(...), standalone: true),
+            new Command('db:status', 'Version of the database and waiting updates', [], [], function (Input $in, Kernel $k) {
+                $migrator = $k->container()->make(\ShopRex\Services\Migrator::class);
+                return ['files' => SHOPREX_VERSION, 'database' => $migrator->current(), 'waiting' => $migrator->pending()];
+            }, standalone: true),
+            new Command('db:update', 'Update the database after new program files were copied (back it up first)', [], [], function (Input $in, Kernel $k) {
+                $data = $k->get('/admin/update');
+                if (!$data['supported']) {
+                    throw new CliError(__('admin.update.too_old'));
+                }
+                return $data['pending'] ? $k->submit('/admin/update')->messages() : ['messages' => [__('admin.update.current', ['version' => $data['current']])]];
+            }, standalone: true),
             new Command('dashboard', 'Key figures, low stock and recent orders', [], [], function (Input $in, Kernel $k) {
                 $data = array_diff_key($k->get('/admin'), ['pageTitle' => 1, 'isSuperAdmin' => 1]);
                 $data['recentOrders'] = CatalogCommands::pick($data['recentOrders'], ['id', 'order_number', 'created_at', 'customer_email', 'total', 'payment_status', 'status']);
@@ -105,6 +116,8 @@ final class SystemCommands
                 $path = dirname(SHOPREX_INSTALLED_FILE, 2) . '/uploads/' . $folder;
                 $add("uploads/$folder/ folder is writable", is_writable($path), $path);
             }
+            $migrator = $k->container()->make(\ShopRex\Services\Migrator::class);
+            $add('Database version', $migrator->ready(), $migrator->ready() ? $migrator->current() : ($migrator->supported() ? 'run bin/shoprex db:update' : __('admin.update.too_old')));
             $tables = array_merge(...array_map('array_values', $k->rows('SHOW TABLES')));
             preg_match_all('/^CREATE TABLE (\w+)/m', (string)file_get_contents(dirname(SHOPREX_INSTALLED_FILE, 2) . '/sql/schema.sql'), $expected);
             $missing = array_diff($expected[1], $tables);

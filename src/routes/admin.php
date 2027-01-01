@@ -39,6 +39,7 @@ use ShopRex\Controllers\Admin\RmaAdminController;
 use ShopRex\Controllers\Admin\SettingsAdminController;
 use ShopRex\Controllers\Admin\ShippingAdminController;
 use ShopRex\Controllers\Admin\TaxRateAdminController;
+use ShopRex\Controllers\Admin\UpdateAdminController;
 use ShopRex\Controllers\Admin\WithdrawalAdminController;
 use ShopRex\Core\Router;
 use ShopRex\Core\Container;
@@ -143,6 +144,8 @@ return function (Router $router, Container $container): void {
     $router->post('/admin/settings/favicon', [SettingsAdminController::class, 'saveFavicon'])->capability('settings');
     $router->post('/admin/settings/gdpr-cleanup', [SettingsAdminController::class, 'runGdprCleanup'])->capability('settings');
 
+    $router->get('/admin/update', [UpdateAdminController::class, 'index'])->capability('update');
+    $router->post('/admin/update', [UpdateAdminController::class, 'run'])->capability('update');
     $router->get('/admin/maintenance', [MaintenanceAdminController::class, 'index'])->capability('maintenance');
     $router->post('/admin/maintenance', [MaintenanceAdminController::class, 'save'])->capability('maintenance');
 

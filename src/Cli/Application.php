@@ -53,6 +53,9 @@ final class Application
             if (!$this->kernel && !$command->standalone) {
                 throw new CliError('shopRex is not installed yet - run "bin/shoprex install" or open install.php in a browser.');
             }
+            if (!$command->standalone && !$this->kernel->container()->make(\ShopRex\Services\Migrator::class)->ready()) {
+                throw new CliError('The database does not fit these program files: back it up, then run "bin/shoprex db:update".');
+            }
             if ($this->kernel && $input->has('locale')) {
                 $this->kernel->useLanguage((string)$input->get('locale'));
             }

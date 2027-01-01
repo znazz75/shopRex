@@ -590,6 +590,20 @@ same('saving a product keeps its variants', $old, $ids());
 $boss->get('/admin/pages')->post('/admin/pages', ['id' => '', 'language' => 'de', 'title' => 'Über Größen', 'slug' => '', 'content' => '<p>Größentabelle</p>']);
 $slug = row("SELECT slug FROM pages WHERE title = 'Über Größen'")['slug'];
 same('page without an address gets one from its title', [true, 200], [$slug !== 'n-a', browser()->get("/page/$slug?lang=de")->status]);
+// ------------------------------------------------------- database update
+file_put_contents("$shop/sql/upgrade-99.01.sql", 'ALTER TABLE products ADD COLUMN test_a INT NULL;');
+same('update waiting: shop closed', [503, 503], [browser()->get('/')->status, browser()->get('/cart')->status]);
+same('update waiting: signing in works', 200, browser()->get('/admin/login')->status);
+$boss->get('/admin/orders');
+check('update waiting: administrators are sent to it', str_ends_with($boss->location(), '/admin/update'), $boss->location());
+same('update waiting: managers are told', 503, $helper->get('/admin/orders')->status);
+$boss->get('/admin/update')->post('/admin/update', ['csrf_token' => 'wrong']);
+same('update needs the form token', 503, browser()->get('/')->status);
+$boss->get('/admin/update')->post('/admin/update')->follow();
+check('update done', $boss->has('99.01') && browser()->get('/')->status === 200);
+same('update: not for managers', 302, $helper->get('/admin/update')->status);
+unlink("$shop/sql/upgrade-99.01.sql");
+
 // ------------------------------------------------------------ maintenance
 $shopRoutes = array_filter(ok('route:list'), fn ($r) => !str_starts_with($r['path'], '/admin'));
 /** Opens every shop page, returns those that did not answer with the maintenance page. */
@@ -652,7 +666,7 @@ $boss->get('/admin/maintenance')->post('/admin/maintenance', ['mode' => 'full'])
 same('completely closed: every page, also for signed-in customers', ['GET /checkout/capture'], $openPages($visitor));
 same('completely closed: unknown addresses too', 503, $visitor->get('/nowhere')->status);
 $closed = browser()->get('/login?lang=de');
-check('completely closed: page without theme and foreign files', $closed->status === 503 && $closed->has('Wartungsarbeiten') && $closed->has('laden@example.com') && !$closed->has('cdn.jsdelivr.net') && !$closed->has('/login"'), $closed->body);
+check('completely closed: page without theme and foreign files', $closed->status === 503 && $closed->has('Wartungsarbeiten') && $closed->has('laden@example.com') && !$closed->has('/assets/vendor/') && !$closed->has('/login"'), $closed->body);
 payment($lateId, ['status' => 'APPROVED']);
 $payer->get("/checkout/capture?gateway=paypal&order={$late['order_number']}&action=capture&token=$lateId")->follow();
 same('completely closed: money already sent is still booked', ['paid', 503], [$status($late), $payer->status]);

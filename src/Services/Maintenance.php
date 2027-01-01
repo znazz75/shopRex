@@ -37,7 +37,7 @@ final class Maintenance
     /** Everyone, always. */
     public const OPEN_ALWAYS = 'always';
 
-    public function __construct(private readonly SettingsRepository $settings)
+    public function __construct(private readonly SettingsRepository $settings, private readonly Migrator $migrator)
     {
     }
 
@@ -92,7 +92,8 @@ final class Maintenance
      */
     public function guard(?Route $route, Renderer $view): ?Response
     {
-        $mode = $this->mode();
+        // New files, old database: nothing may run until Admin -> Database update is done
+        $mode = $this->migrator->ready() ? $this->mode() : self::FULL;
         $open = $route?->maintenance;
         if ($mode === self::OFF || $open === self::OPEN_ALWAYS || ($open === self::OPEN_FOR_STAFF && AdminAuth::can('orders'))) {
             return null;

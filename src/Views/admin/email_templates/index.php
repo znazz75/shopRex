@@ -18,7 +18,7 @@
  */
 $base = rtrim(SITE_URL, '/') . '/admin/email-templates';
 ?>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css">
+<link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/quill/quill.snow.css">
 
 <div class="page-header"><h1><?= e(__('admin.email_templates')) ?></h1></div>
 <?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
@@ -63,7 +63,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/email-templates';
       <a class="btn btn-secondary" href="<?= e($base) ?>?lang=<?= e($lang) ?>"><?= e(__('common.cancel')) ?></a>
     </form>
   </div>
-  <script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
+  <script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/quill/quill.js"></script>
   <script>
     // Quill is a rich-text editor widget, not a plain <textarea> - its
     // content lives in an in-memory editable <div>, not a form field, so

@@ -21,7 +21,7 @@
  * @var array      $missingTranslations  Pages that exist in another language but have no row yet for $lang - surfaced as a banner with quick "go create it" links, not silently hidden.
  */
 ?>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css">
+<link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/quill/quill.snow.css">
 
 <div class="page-header"><h1><?= e(__('admin.pages')) ?></h1></div>
 <?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
@@ -96,7 +96,7 @@
   </tbody>
 </table>
 
-<script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
+<script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/quill/quill.js"></script>
 <script>
   // Same pattern as Email Templates' editor (see email_templates/index.php):
   // Quill's content lives in an editable <div>, not a form field, so it's

@@ -239,6 +239,31 @@ ok('email:test', 'someone@example.com');
 same('test email', 1, count(mails()));
 fails('valid email', 'email:test', 'nobody');
 
+// -------------------------------------------------- database updates
+same('a new shop is up to date', ['4.00', []], [ok('db:status')['database'], ok('db:status')['waiting']]);
+ok('db:update');
+file_put_contents("$shop/sql/upgrade-99.01.sql", "-- test\nALTER TABLE products ADD COLUMN test_a INT NULL;\nALTER TABLE products ADD COLUMN test_b INT NULL;");
+file_put_contents("$shop/sql/upgrade-99.02.sql", "INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('test_setting', 'a;b''c');");
+file_put_contents("$shop/sql/upgrade-3.99.sql", 'DROP TABLE products;');
+$pdo->exec('ALTER TABLE products ADD COLUMN test_a INT NULL'); // left over from an interrupted attempt
+same('waiting updates, oldest first', ['99.01', '99.02'], ok('db:status')['waiting']);
+fails('db:update', 'product:list');
+same('doctor reports it', 1, run(['doctor'])[0]);
+ok('db:update');
+same('applied', [[], '99.02'], [ok('db:status')['waiting'], ok('db:status')['database']]);
+same('with its content', ["a;b'c", 1], [$pdo->query("SELECT setting_value FROM settings WHERE setting_key = 'test_setting'")->fetchColumn(), $pdo->query("SHOW COLUMNS FROM products LIKE 'test_b'")->rowCount()]);
+file_put_contents("$shop/sql/upgrade-99.03.sql", 'ALTER TABLE no_such_table ADD COLUMN x INT;');
+fails('no_such_table', 'db:update');
+same('a failed update stays waiting', ['99.03'], ok('db:status')['waiting']);
+array_map('unlink', glob("$shop/sql/upgrade-*.sql"));
+$pdo->exec("DELETE FROM settings WHERE setting_key = 'db_version'");
+fails('4.00', 'db:update');
+fails('db:update', 'product:list');
+$pdo->exec("INSERT INTO settings VALUES ('db_version', '4.00')");
+$pdo->exec("DELETE FROM settings WHERE setting_key = 'test_setting'");
+$pdo->exec('ALTER TABLE products DROP COLUMN test_a, DROP COLUMN test_b');
+ok('product:list');
+
 // ------------------------------------------------------ maintenance
 same('shop is open', 'off', ok('maintenance:show')['mode']);
 ok('maintenance:set', 'full', '--lang=en', '--title=Moving house', "--text=Line 1\nLine 2");

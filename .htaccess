@@ -38,10 +38,9 @@
     # required for script-src/style-src because the storefront and admin
     # both use inline <script>/style blocks throughout rather than a build
     # step - this still blocks arbitrary third-party script/style/frame/
-    # object sources, which is the more likely exfiltration path. Update
-    # the two CDN hosts below if you self-host the External libraries
-    # listed in README.md instead.
-    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://checkout.stripe.com https://www.paypal.com https://www.sandbox.paypal.com; frame-ancestors 'self'"
+    # object sources, which is the more likely exfiltration path. All
+    # libraries are in assets/vendor/, so no other server is allowed.
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://checkout.stripe.com https://www.paypal.com https://www.sandbox.paypal.com; frame-ancestors 'self'"
 
     # Once the shop runs on https:// permanently, remove the # below: browsers
     # then refuse to open it unencrypted for a year.

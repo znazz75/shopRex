@@ -47,6 +47,7 @@ $navItems = [
     '/admin/admins'        => ['label' => __('admin.admin_accounts'), 'capability' => 'admins'],
     '/admin/settings'      => ['label' => __('admin.settings'), 'capability' => 'settings'],
     '/admin/maintenance'   => ['label' => __('admin.maintenance'), 'capability' => 'maintenance'],
+    '/admin/update'        => ['label' => __('admin.update'), 'capability' => 'update'],
     '/admin/contact-messages' => ['label' => __('admin.contact_messages'), 'capability' => 'contact_messages'],
     '/admin/withdrawals'      => ['label' => __('admin.withdrawals'), 'capability' => 'withdrawals'],
     '/admin/rma-tickets'      => ['label' => __('admin.rma_tickets'), 'capability' => 'rma_tickets'],
