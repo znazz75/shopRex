@@ -676,6 +676,12 @@ sql/schema.sql         Database structure + default settings/pages/menu/tax rate
 sql/seed_demo.sql      Optional demo categories/products/menu links (installer checkbox)
 ```
 
+## Load test
+
+Up to 1,000 visitors at the same time, every tenth visit with an order, on a
+two-core server: see [docs/LOAD_TEST.md](docs/LOAD_TEST.md) for the numbers,
+the server settings and the limits of the test.
+
 ## Notes / known simplifications
 
 - CSRF protection, password hashing (`password_hash`/`password_verify`),

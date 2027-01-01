@@ -18,6 +18,10 @@ bumps the version by exactly `0.01` (`1.00` → `1.01` → `1.02` → … → `1
   the same order, also when an order is created, edited or cancelled in the
   back office.
 
+### Added
+- Load test with up to 1,000 visitors, orders and emails:
+  `docs/LOAD_TEST.md`, raw numbers in `docs/load-test-3.15.json`.
+
 ## [3.14] - 2027-01-01
 
 Tested in Edge, Chrome, Brave, Opera, Vivaldi, Firefox

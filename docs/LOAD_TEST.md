@@ -1,0 +1,100 @@
+# Load test: up to 1,000 visitors, with orders and emails
+
+Measured on 2027-01-01 with shopRex 3.15. Raw numbers:
+[load-test-3.15.json](load-test-3.15.json).
+
+**Result:** on a small two-core server, 1,000 visitors at the same time got
+half of their pages within 12 ms, without a single error. All 758 orders of
+run B went through, each with its PDF invoice and its email. This needed a
+suitable Apache setting: with only 40 processes the shop became very slow at
+500 visitors, although the processor was mostly idle.
+
+These are measurements from one setup, not a promise. Your server, your
+catalogue and your visitors will give other numbers.
+
+## Setup
+
+- Server: virtual machine, 2 cores (Intel N200), 2 GB RAM, Ubuntu 26.04,
+  Apache 2.4 (prefork), PHP 8.5 with OPcache, MySQL 8.4, all on one machine
+- Load: [k6](https://k6.io) 2.4 on a second computer in the same local network
+- shopRex with its demo products and a large stock, plain HTTP
+- Emails went to a local test mailbox (Mailpit) on the same server
+
+Each simulated visitor opens the home page with its CSS, JavaScript and one
+image, then a category and a product, and pauses 5 to 15 seconds after each
+page. About a third put the product into the cart, some others search. Every
+tenth visit orders: it fills in the checkout form as a guest and pays by bank
+transfer. The shop then books the stock, creates the invoice and sends the
+email. Visitors who are done start again. Each step lasted 120 seconds, and
+all its visitors arrived within the first 8 seconds.
+
+## Run B: 140 Apache processes
+
+`MaxRequestWorkers 140`, `ListenBacklog 2048`, `KeepAliveTimeout 1`
+
+| Visitors | Page requests/s | Median | 95 % within | Slowest | Errors | Orders | Failed orders | CPU |
+|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| 250 | 24.8 | 14 ms | 1,651 ms | 2,846 ms | 0% | 79 | 0 | 26 % |
+| 500 | 49.6 | 12 ms | 752 ms | 1,621 ms | 0% | 152 | 0 | 42 % |
+| 750 | 74.5 | 12 ms | 1,343 ms | 1,970 ms | 0% | 239 | 0 | 49 % |
+| 1,000 | 97.5 | 12 ms | 1,773 ms | 4,851 ms | 0% | 288 | 0 | 55 % |
+
+A real browser opening the shop during the test saw the page after 110 to
+116 ms (104 ms without load). At least 549 MB of memory stayed available.
+
+By page, with 1,000 visitors:
+
+| Page | Requests | Median | 95 % within |
+|---|--:|--:|--:|
+| Home page | 3,517 | 13 ms | 2,519 ms |
+| Category | 3,517 | 12 ms | 2,063 ms |
+| Product | 3,517 | 12 ms | 31 ms |
+| Search | 620 | 11 ms | 26 ms |
+| Add to cart and cart page | 2,554 | 10 ms | 26 ms |
+| Checkout form | 323 | 13 ms | 32 ms |
+| Place the order and confirmation page | 576 | 36 ms | 97 ms |
+
+The slow 5 % are mostly home pages. Connections queued up mainly at the start
+of each step, when all visitors arrived almost at once and Apache was still
+starting processes.
+
+## Run A: 40 Apache processes
+
+`MaxRequestWorkers 40`, `ListenBacklog 511`, `KeepAliveTimeout 1`
+
+| Visitors | Page requests/s | Median | 95 % within | Slowest | Errors | Orders | Failed orders | CPU |
+|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| 50 | 5.0 | 15 ms | 21 ms | 307 ms | 0% | 10 | 0 | 11 % |
+| 100 | 10.1 | 14 ms | 21 ms | 459 ms | 0% | 23 | 0 | 15 % |
+| 200 | 20.0 | 14 ms | 1,261 ms | 2,064 ms | 0% | 62 | 0 | 23 % |
+| 300 | 29.3 | 14 ms | 1,929 ms | 3,629 ms | 0% | 82 | 0 | 29 % |
+| 500 | 27.0 | 3,861 ms | 40,637 ms | 43,976 ms | 0% | 59 | 0 | 21 % |
+
+At 500 visitors all 40 processes were busy and up to about 500 connections
+waited for one. Two page loads in the real browser took longer than 30
+seconds. The run was stopped by hand after that. Orders still did not fail.
+
+## What this means for your server
+
+- If the shop is slow while the processor is idle, look at
+  `MaxRequestWorkers` first. Apache writes "server reached MaxRequestWorkers
+  setting" into its error log.
+- Keep it below MySQL's `max_connections` (151 by default) and small enough
+  for your memory. Here, one process needed about 2 to 4 MB of its own.
+- A short `KeepAliveTimeout` frees processes sooner.
+
+## A bug found on the way
+
+The first trial showed that orders for the same product placed at the same
+moment could fail. That is fixed in 3.15 and covered by a test, see the
+[changelog](../CHANGELOG.md).
+
+## Limits of this test
+
+- Three products, two categories, one payment method. PayPal and Stripe were
+  not part of it.
+- No HTTPS, no internet connection in between, no real email delivery.
+- Response times do not include the time a connection waited to be accepted
+  before it was established. The browser times do.
+- Another virtual machine was running on the same host.
+- Two minutes per step show the load of a rush, not of a whole day.
