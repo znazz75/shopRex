@@ -21,6 +21,8 @@ $shopName = (string)getSetting('shop_name', SITE_NAME) ?: SITE_NAME;
 <html lang="<?= e(getCurrentLanguage()) ?>">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
   <title>Admin Login - <?= e($shopName) ?></title>
   <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/css/admin.css">
 </head>
@@ -37,6 +39,7 @@ $shopName = (string)getSetting('shop_name', SITE_NAME) ?: SITE_NAME;
       <div class="form-group"><label for="password"><?= e(__('common.password')) ?></label><input type="password" id="password" name="password" required></div>
       <button class="btn" type="submit" style="width:100%;"><?= e(__('admin.sign_in')) ?></button>
     </form>
+    <p style="text-align:center;margin:14px 0 0;font-size:13px;"><a href="<?= rtrim(SITE_URL, '/') ?>/admin/forgot-password"><?= e(__('auth.forgot_password')) ?></a></p>
     <?php /* Same "only show if there's a choice" + " · "-separator pattern as the main layout's language switcher (see layout/header.php). */ ?>
     <?php if (count($availableLangs) > 1): ?>
       <p style="text-align:center;margin-top:16px;font-size:13px;">

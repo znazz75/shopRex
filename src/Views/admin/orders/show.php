@@ -28,7 +28,7 @@
     </form>
   <?php endif; ?>
   <?php /* Services\PaymentReminderService. Only shown while the order is actually still unpaid; always available regardless of the Admin -> Settings -> Payment Reminders automatic-send toggle, which only controls the daily cron sweep. */ ?>
-  <?php if ($order['payment_status'] === 'pending' && !in_array($order['status'], ['cancelled', 'refunded'], true)): ?>
+  <?php if ($canEdit && $order['payment_status'] === 'pending' && !in_array($order['status'], ['cancelled', 'refunded'], true)): ?>
     <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/send-payment-reminder" style="display:inline;">
       <?= csrfField() ?>
       <button class="btn btn-secondary" type="submit"><?= e(__('admin.orders.payment_reminder.submit')) ?></button>
@@ -83,7 +83,7 @@
   </div>
 </div>
 
-<?php if ($order['status'] !== 'cancelled'): ?>
+<?php if ($canEdit && $order['status'] !== 'cancelled'): ?>
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.orders.edit.heading')) ?></h2>
   <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.orders.edit.hint')) ?></p>
@@ -128,6 +128,53 @@
   </table>
 </div>
 
+<?php if ($refunds || $refundable > 0): // Services\RefundService ?>
+<div class="card">
+  <h2 style="margin-top:0;"><?= e(__('admin.refund.heading')) ?></h2>
+  <?php if ($refunds): ?>
+  <table class="data-table">
+    <thead><tr><th><?= e(__('common.date')) ?></th><th><?= e(__('admin.order_view.amount')) ?></th><th><?= e(__('common.status')) ?></th><th><?= e(__('admin.refund.reason')) ?></th><th><?= e(__('admin.orders.log.by')) ?></th></tr></thead>
+    <tbody>
+    <?php foreach ($refunds as $refund): ?>
+      <tr>
+        <td><?= e(formatLocalDate($refund['created_at'], true)) ?></td>
+        <td><?= formatPrice((float)$refund['amount']) ?></td>
+        <td><span class="badge badge-<?= ['completed' => 'paid', 'failed' => 'failed', 'pending' => 'pending'][$refund['status']] ?>"><?= e(__('admin.refund.status_' . $refund['status'])) ?></span>
+          <?php if ($refund['message']): ?><br><small><?= e($refund['message']) ?></small><?php endif; ?></td>
+        <td><?= e($refund['reason'] ?? '-') ?></td>
+        <td><?= e($refund['username'] ?? '-') ?></td>
+      </tr>
+      <?php if ($refund['status'] === 'pending' && $canRefund): ?>
+      <tr><td colspan="5">
+        <p><?= e(__('admin.refund.pending_hint')) ?></p>
+        <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/refund/<?= (int)$refund['id'] ?>">
+          <?= csrfField() ?>
+          <?php if ($refund['can_retry']): ?><button class="btn btn-sm" name="action" value="retry"><?= e(__('admin.refund.retry')) ?></button><?php endif; ?>
+          <button class="btn btn-sm btn-secondary" name="action" value="completed"><?= e(__('admin.refund.was_paid')) ?></button>
+          <button class="btn btn-sm btn-secondary" name="action" value="failed"><?= e(__('admin.refund.was_not_paid')) ?></button>
+        </form>
+      </td></tr>
+      <?php endif; ?>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+  <?php endif; ?>
+  <?php if ($refundable > 0): ?>
+  <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.refund.hint', ['method' => codeLabel($order['payment_method']), 'max' => formatPrice($refundable)])) ?></p>
+  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/refund" data-confirm="<?= e(__('admin.refund.confirm')) ?>">
+    <?= csrfField() ?>
+    <input type="hidden" name="refund_count" value="<?= count($refunds) ?>">
+    <div class="form-grid">
+      <div class="form-group"><label for="refund_amount"><?= e(__('admin.order_view.amount')) ?></label><input type="number" id="refund_amount" name="amount" step="0.01" min="0.01" max="<?= number_format($refundable, 2, '.', '') ?>" value="<?= number_format($refundable, 2, '.', '') ?>" required></div>
+      <div class="form-group"><label for="refund_reason"><?= e(__('admin.refund.reason')) ?></label><input type="text" id="refund_reason" name="reason" maxlength="255"></div>
+    </div>
+    <button class="btn btn-danger" type="submit"><?= e(__('admin.refund.submit')) ?></button>
+  </form>
+  <?php endif; ?>
+</div>
+<?php endif; ?>
+
+<?php if ($canEdit): ?>
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.order_view.update_order')) ?></h2>
   <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>">
@@ -148,6 +195,7 @@
             <option value="<?= $s ?>" <?= $order['payment_status'] === $s ? 'selected' : '' ?>><?= e(__('admin.order_view.pay_status_' . $s)) ?></option>
           <?php endforeach; ?>
         </select>
+        <?php if ($refundable > 0): ?><small style="color:var(--color-muted);"><?= e(__('admin.refund.status_only_records')) ?></small><?php endif; ?>
       </div>
     </div>
     <div class="form-group">
@@ -161,6 +209,9 @@
     <button class="btn" type="submit"><?= e(__('admin.order_view.save_changes')) ?></button>
   </form>
 </div>
+<?php elseif ($order['admin_notes']): ?>
+<div class="card"><p><strong><?= e(__('admin.order_view.admin_notes')) ?>:</strong> <?= nl2br(e($order['admin_notes'])) ?></p></div>
+<?php endif; ?>
 
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.orders.log.heading')) ?></h2>
@@ -190,13 +241,17 @@
     <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.orders.cancel.hint')) ?></p>
     <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/cancel" data-confirm="<?= e(__('admin.orders.cancel.confirm')) ?>">
       <?= csrfField() ?>
+      <?php if ($refundable > 0): ?>
+        <input type="hidden" name="refund_count" value="<?= count($refunds) ?>">
+        <div class="form-group"><label><input type="checkbox" name="refund" value="1" style="width:auto;" checked> <?= e(__('admin.refund.with_cancel', ['amount' => formatPrice($refundable), 'method' => codeLabel($order['payment_method'])])) ?></label></div>
+      <?php endif; ?>
       <button class="btn btn-danger" type="submit"><?= e(__('admin.orders.cancel.submit')) ?></button>
     </form>
   </div>
 <?php endif; ?>
 
 <?php /* Same repeating-row product/quantity/option-value-ids editor as Admin -> Orders -> Create (see that view's docblock for why option selection is a plain text field, not a picker) - the only difference is every existing line item pre-fills a row (including its order_item_id, so OrderEditingService::applyLineItemChanges() can tell "quantity changed on an existing line" apart from "a brand-new line"). */ ?>
-<?php if ($order['status'] !== 'cancelled'): ?>
+<?php if ($canEdit && $order['status'] !== 'cancelled'): ?>
 <script>
   var editProductOptionsHtml = <?= json_encode('<option value="">' . __('admin.orders.create.choose_product') . '</option>' . implode('', array_map(
       fn ($p) => '<option value="' . (int)$p['id'] . '">' . e($p['name']) . ' (' . e($p['sku'] ?? '') . ') - ' . formatPrice((float)$p['price']) . '</option>',

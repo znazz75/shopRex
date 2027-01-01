@@ -41,7 +41,7 @@ $navItems = [
     '/admin/tax-rates'     => ['label' => __('admin.tax_rates'), 'capability' => 'settings'],
     '/admin/numbering'     => ['label' => __('admin.numbering'), 'capability' => 'settings'],
     '/admin/shipping'      => ['label' => __('admin.shipping'), 'capability' => 'shipping'],
-    '/admin/orders'        => ['label' => __('admin.orders'), 'capability' => 'orders'],
+    '/admin/orders'        => ['label' => __('admin.orders'), 'capability' => 'orders_view'],
     '/admin/finance'       => ['label' => __('admin.finance'), 'capability' => 'finance'],
     '/admin/customers'     => ['label' => __('admin.customers'), 'capability' => 'customers'],
     '/admin/admins'        => ['label' => __('admin.admin_accounts'), 'capability' => 'admins'],
@@ -124,6 +124,7 @@ $availableLangs = getEnabledLanguages();
     <div class="admin-user">
       <?php /* adminRoleLabel() turns the raw role value ('super_admin'/'manager') into its human-readable display label. */ ?>
       <div><?= e($admin['username'] ?? '') ?> <span style="opacity:.7;">(<?= e(adminRoleLabel($admin['role'] ?? '')) ?>)</span></div>
+      <a href="<?= rtrim(SITE_URL, '/') ?>/admin/account"><?= e(__('admin.account')) ?></a> &middot;
       <a href="<?= rtrim(SITE_URL, '/') ?>/admin/logout"><?= e(__('nav.logout')) ?></a>
       &middot; <a href="<?= rtrim(SITE_URL, '/') ?>/" target="_blank"><?= e(__('admin.view_shop')) ?></a>
     </div>

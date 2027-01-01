@@ -43,6 +43,9 @@
   <?php endif; ?>
   <div class="stat-card"><div class="label"><?= e(__('admin.products')) ?></div><div class="value"><?= $productCount ?></div></div>
   <div class="stat-card"><div class="label"><?= e(__('admin.dashboard.low_stock_items')) ?></div><div class="value"><?= $lowStockCount ?></div></div>
+  <?php foreach ($waiting as $section => $count): ?>
+    <a class="stat-card" style="color:inherit;text-decoration:none;" href="<?= rtrim(SITE_URL, '/') ?>/admin/<?= str_replace('_', '-', $section) ?>"><div class="label"><?= e(__('admin.dashboard.open', ['what' => __('admin.' . $section)])) ?></div><div class="value"><?= $count ?></div></a>
+  <?php endforeach; ?>
   <?php /* Only shown when there actually are test orders, and only to super admins - it's just an informational count, not a figure meant to be acted on. */ ?>
   <?php if ($isSuperAdmin && $testOrderCount > 0): ?>
     <div class="stat-card"><div class="label"><?= e(__('admin.dashboard.test_orders')) ?></div><div class="value"><?= $testOrderCount ?></div></div>

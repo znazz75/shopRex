@@ -54,8 +54,8 @@ $all = json_decode((string)@file_get_contents($file), true) ?: [];
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
 $paypal = fn ($p) => ['id' => $p['id'], 'status' => $p['status'], 'links' => [['rel' => 'approve', 'href' => 'http://pay.example/' . $p['id']]],
-    'purchase_units' => [['amount' => ['value' => $p['asked'], 'currency_code' => $p['currency']]] + ($p['status'] === 'COMPLETED' ? ['payments' => ['captures' => [['status' => 'COMPLETED', 'amount' => ['value' => $p['paid'] ?? $p['asked'], 'currency_code' => $p['currency']]]]]] : [])]];
-$stripe = fn ($p) => ['id' => $p['id'], 'url' => 'http://pay.example/' . $p['id'], 'status' => $p['status'], 'payment_status' => $p['status'] === 'complete' ? 'paid' : 'unpaid', 'amount_total' => $p['paid'] ?? $p['asked'], 'currency' => $p['currency']];
+    'purchase_units' => [['amount' => ['value' => $p['asked'], 'currency_code' => $p['currency']]] + ($p['status'] === 'COMPLETED' ? ['payments' => ['captures' => [['id' => 'CAP' . $p['id'], 'status' => 'COMPLETED', 'amount' => ['value' => $p['paid'] ?? $p['asked'], 'currency_code' => $p['currency']]]]]] : [])]];
+$stripe = fn ($p) => ['id' => $p['id'], 'url' => 'http://pay.example/' . $p['id'], 'status' => $p['status'], 'payment_status' => $p['status'] === 'complete' ? 'paid' : 'unpaid', 'amount_total' => $p['paid'] ?? $p['asked'], 'currency' => $p['currency'], 'payment_intent' => $p['status'] === 'complete' ? 'pi_' . $p['id'] : null];
 $answer = null;
 if ($path === '/v1/oauth2/token') {
     $answer = ['access_token' => 'token'];
@@ -76,6 +76,20 @@ if ($path === '/v1/oauth2/token') {
     $answer = $stripe($all[$p['id']] = $p);
 } elseif (preg_match('~^/v1/checkout/sessions/(\w+)$~', $path, $m) && isset($all[$m[1]])) {
     $answer = $stripe($all[$m[1]]);
+} elseif ($path === '/v1/refunds' || preg_match('~^/v2/payments/captures/CAP(\w+)/refund$~', $path, $m)) {
+    $amount = $path === '/v1/refunds' ? $_POST['amount'] / 100 : json_decode(file_get_contents('php://input'), true)['amount']['value'];
+    $id = $m[1] ?? substr($_POST['payment_intent'], 3);
+    $key = $_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? $_SERVER['HTTP_PAYPAL_REQUEST_ID'];
+    $mode = $all[$id]['refund_mode'] ?? '';
+    if ($mode !== 'refuse') {
+        $all[$id]['refunds'][$key] = (float)$amount;
+        $answer = ['id' => 'R' . count($all[$id]['refunds']), 'status' => isset($m[1]) ? 'COMPLETED' : 'succeeded'];
+    }
+    if ($mode === 'lost') {
+        file_put_contents($file, json_encode($all));
+        http_response_code(500);
+        exit('{}');
+    }
 }
 file_put_contents($file, json_encode($all));
 http_response_code($answer ? 200 : 404);
@@ -138,6 +152,12 @@ final class Browser
         $data += ['csrf_token' => $this->token()];
         $file = (bool)array_filter($data, fn ($v) => $v instanceof CURLFile);
         return $this->request($path, [CURLOPT_NOBODY => false, CURLOPT_POST => true, CURLOPT_CUSTOMREQUEST => 'POST', CURLOPT_POSTFIELDS => $file ? $data : http_build_query($data)] + $options);
+    }
+
+    /** Posts a body as it is, without a form token. */
+    public function send(string $path, string $body): self
+    {
+        return $this->request($path, [CURLOPT_NOBODY => false, CURLOPT_POST => true, CURLOPT_CUSTOMREQUEST => 'POST', CURLOPT_POSTFIELDS => $body]);
     }
 
     /** Follows redirects inside the shop. */
@@ -439,7 +459,23 @@ $id = basename($payer->location());
 payment($id, ['status' => 'complete', 'currency' => 'jpy']);
 $payer->get("/checkout/capture?gateway=credit_card&order={$wrong['order_number']}&action=capture&session_id=$id");
 check('Stripe: another currency does not count as paid', $status($wrong) !== 'paid');
-same('one confirmation per online order', 5, count(array_filter(mails(), fn ($m) => $m['To'][0]['Address'] === 'zahler@example.com')));
+
+// webhooks
+$pdo->exec('UPDATE products SET stock_quantity = stock_quantity + 100');
+$hook = fn (string $provider, mixed $message) => browser()->send("/webhooks/$provider", is_string($message) ? $message : json_encode($message))->status;
+$hooked = $buy($payer, 'credit_card');
+$hookId = basename($payer->location());
+same('webhook: a false report changes nothing', [200, 'pending'], [$hook('stripe', ['type' => 'checkout.session.completed', 'data' => ['object' => ['id' => $hookId, 'payment_status' => 'paid']]]), $status($hooked)]);
+payment($hookId, ['status' => 'complete']);
+same('Stripe webhook', [200, 'paid'], [$hook('stripe', ['data' => ['object' => ['id' => $hookId]]]), $status($hooked)]);
+$pp = $buy($payer, 'paypal');
+$ppId = basename($payer->location());
+payment($ppId, ['status' => 'APPROVED']);
+same('PayPal webhook after approval', [200, 'paid'], [$hook('paypal', ['resource' => ['id' => $ppId]]), $status($pp)]);
+same('PayPal webhook again: captured once', [200, 1], [$hook('paypal', ['resource' => ['id' => 'CAP', 'supplementary_data' => ['related_ids' => ['order_id' => $ppId]]]]), payment($ppId)['captures']]);
+same('webhook: unknown or broken messages', [200, 200, 200, 200], [$hook('paypal', 'x'), $hook('stripe', '[1,2]'), $hook('stripe', ['data' => ['object' => ['id' => ['a']]]]), $hook('paypal', ['resource' => 'text'])]);
+
+same('one confirmation per online order', 7, count(array_filter(mails(), fn ($m) => $m['To'][0]['Address'] === 'zahler@example.com')));
 
 // ------------------------------------------------- customer's own pages
 $add($eva, $lamp);
@@ -526,7 +562,7 @@ $thief->get('/login')->post('/login', ['email' => 'anna@example.com', 'password'
 check('guessing passwords is stopped', !$thief->get('/account')->has('anna@example.com'));
 
 // --------------------------------------------------------- administration
-$routes = array_filter(ok('route:list'), fn ($r) => str_starts_with($r['path'], '/admin') && !preg_match('~^/admin/(login|logout)$~', $r['path']));
+$routes = array_filter(ok('route:list'), fn ($r) => str_starts_with($r['path'], '/admin') && !preg_match("~^/admin/(login|logout|forgot-password|reset-password)$~", $r["path"]));
 $visitor = browser()->get('/login');
 $open = [];
 foreach ($routes as $route) {
@@ -589,6 +625,76 @@ same('saving a product keeps its variants', $old, $ids());
 $boss->get('/admin/pages')->post('/admin/pages', ['id' => '', 'language' => 'de', 'title' => 'Über Größen', 'slug' => '', 'content' => '<p>Größentabelle</p>']);
 $slug = row("SELECT slug FROM pages WHERE title = 'Über Größen'")['slug'];
 same('page without an address gets one from its title', [true, 200], [$slug !== 'n-a', browser()->get("/page/$slug?lang=de")->status]);
+// ------------------------------- customer service, two-factor, own account
+require_once "$shop/src/Support/Totp.php";
+require_once "$shop/src/Support/QrCode.php";
+same('QR: error correction (example of the standard)', [196, 35, 39, 119, 235, 215, 231, 226, 93, 23], ShopRex\Support\QrCode::errorCorrection([32, 91, 11, 120, 209, 114, 220, 77, 67, 64, 236, 17, 236, 17, 236, 17], 10));
+same('TOTP: example of RFC 6238', ['287082', '081804'], [ShopRex\Support\Totp::code('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', 1), ShopRex\Support\Totp::code('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', intdiv(1111111109, 30))]);
+ok('admin:create', '--username=service', '--email=service@example.com', '--password=service-password', '--role=support');
+$service = browser();
+$service->get('/admin/login')->post('/admin/login', ['username' => 'service', 'password' => 'service-password']);
+foreach (['' => 200, '/orders' => 200, "/orders/{$own['id']}" => 200, '/withdrawals' => 200, '/rma-tickets' => 200, '/contact-messages' => 200, '/account' => 200, '/orders/create' => 302, '/products' => 302, '/finance' => 302, '/customers' => 302, '/settings' => 302, '/admins' => 302, '/maintenance' => 302] as $path => $expected) {
+    same("customer service: /admin$path", $expected, $service->get("/admin$path")->status);
+}
+$service->get("/admin/orders/{$own['id']}");
+check('customer service sees orders without forms to change them', !$service->has('name="payment_status"') && !$service->has('editItemRows') && !$service->has('/cancel"') && !$service->has('/refund"'));
+$before = row("SELECT status, payment_status FROM orders WHERE id = {$own['id']}");
+foreach (['', '/items', '/cancel', '/refund'] as $part) {
+    $service->get("/admin/account")->post("/admin/orders/{$own['id']}$part", ['status' => 'cancelled', 'payment_status' => 'refunded', 'amount' => '1', 'refund_count' => 0]);
+}
+same('customer service cannot change orders', $before, row("SELECT status, payment_status FROM orders WHERE id = {$own['id']}"));
+check('no revenue for customer service', !$service->get('/admin')->has('€'));
+
+$service->get('/admin/account')->post('/admin/account/two-factor', ['action' => 'start', 'current_password' => 'falsch']);
+check('two-factor: needs the password', !$service->has('value="confirm"'));
+$service->get('/admin/account')->post('/admin/account/two-factor', ['action' => 'start', 'current_password' => 'service-password']);
+preg_match('~<code[^>]*>([A-Z2-7 ]+)</code>~', $service->body, $m);
+$secret = str_replace(' ', '', $m[1] ?? '');
+check('two-factor: key and QR code', strlen($secret) === 32 && $service->has('<svg'));
+$code = fn (int $shift = 0) => ShopRex\Support\Totp::code($secret, intdiv(time(), 30) + $shift);
+$service->post('/admin/account/two-factor', ['action' => 'confirm', 'code' => $code(9)]);
+check('two-factor: wrong code does not turn it on', $service->has('flash-error') && row("SELECT totp_secret s FROM admin_users WHERE username = 'service'")['s'] === null);
+$service->post('/admin/account/two-factor', ['action' => 'confirm', 'code' => $code(-1)]);
+preg_match_all('~\b[A-Z2-7]{5}-[A-Z2-7]{5}\b~', $service->body, $m);
+$recovery = $m[0];
+same('two-factor: ten recovery codes', 10, count($recovery));
+$signIn = function (string $code) use ($base): array {
+    $b = browser();
+    $b->get('/admin/login')->post('/admin/login', ['username' => 'service', 'password' => 'service-password']);
+    $inside = $b->get('/admin')->status;
+    $b->get('/admin/login/code')->post('/admin/login/code', ['code' => $code]);
+    return [$inside, $b->get('/admin')->status];
+};
+same('password alone does not sign in, the code does, and only once', [[302, 200], [302, 302]], [$signIn($now = $code()), $signIn($now)]);
+same('recovery code works once', [[302, 200], [302, 302]], [$signIn(strtolower($recovery[0])), $signIn($recovery[0])]);
+foreach (range(1, 4) as $i) {
+    $signIn('000000');
+}
+same('guessing codes is stopped', [302, 302], $signIn($recovery[1]));
+$pdo->exec('DELETE FROM login_attempts');
+same('code page needs the password first', 302, browser()->get('/admin/login/code')->status);
+
+mails();
+$forgot = browser();
+$forgot->get('/admin/forgot-password?lang=de')->post('/admin/forgot-password', ['email' => 'nobody@example.com']);
+same('forgotten password: unknown address, same answer, no email', [true, 0], [$forgot->has('<p>'), count(mails())]);
+$forgot->get('/admin/forgot-password')->post('/admin/forgot-password', ['email' => 'service@example.com']);
+$mail = mailTo('service@example.com', 'Passwort');
+preg_match('~/admin/reset-password\?token=\w+~', $mail['Text'], $link);
+$forgot->get($link[0])->post('/admin/reset-password', ['token' => substr($link[0], -64), 'password' => 'service-second', 'password_confirm' => 'anders']);
+check('passwords must match', $forgot->has('flash-error'));
+$forgot->post('/admin/reset-password', ['token' => substr($link[0], -64), 'password' => 'service-second', 'password_confirm' => 'service-second']);
+same('link works once, other sessions end, the code is still needed', [true, 302, 302], [browser()->get($link[0])->has('flash-error'), $service->get('/admin')->status, $forgot->get('/admin/login')->post('/admin/login', ['username' => 'service', 'password' => 'service-second'])->get('/admin')->status]);
+$boss->get('/admin/admins?edit=' . row("SELECT id FROM admin_users WHERE username = 'service'")['id']);
+check('Super Admin can turn it off', $boss->has('name="reset_two_factor"') && !$boss->has($secret));
+ok('admin:update', 'service', '--reset-two-factor');
+$service = browser();
+$service->get('/admin/login')->post('/admin/login', ['username' => 'service', 'password' => 'service-second']);
+same('sign-in without a code again', 200, $service->get('/admin/account')->status);
+$service->post('/admin/account/password', ['current_password' => 'service-second', 'new_password' => 'service-third', 'new_password_confirm' => 'service-third']);
+same('own password changed, still signed in', [302, 200], [$service->status, $service->get('/admin')->status]);
+mails();
+
 // ------------------------------------------- profile, guest withdrawal
 $lena = browser();
 $lena->get('/register?lang=de')->post('/register', ['first_name' => 'Lena', 'last_name' => 'Alt', 'email' => 'lena@example.com', 'password' => 'lenas-password'])->follow();
@@ -694,6 +800,57 @@ $shopper = browser();
 $add($shopper, $lamp);
 $late = $buy($payer, 'paypal');
 $lateId = basename($payer->location());
+// refunds
+$ledger = fn (array $order) => round((float)row("SELECT SUM(amount) s FROM transactions WHERE order_id = {$order['id']}")['s'], 2);
+$total = round((float)$pp['total'], 2);
+$page = "/admin/orders/{$pp['id']}";
+$helper->get($page);
+check('managers cannot refund', !$helper->has('name="refund_count"') && $helper->post("$page/refund", ['amount' => '1', 'refund_count' => 0])->status === 302 && !row("SELECT id FROM refunds WHERE order_id = {$pp['id']}"));
+$boss->get($page)->post("$page/refund", ['amount' => '5,00', 'reason' => '<b>Kratzer</b>', 'refund_count' => 0]);
+same('partial refund', ['paid', round($total - 5, 2), [5.0]], [$status($pp), $ledger($pp), array_values(payment($ppId)['refunds'])]);
+$boss->get($page)->post("$page/refund", ['amount' => '5.00', 'refund_count' => 0])->follow();
+same('double click pays once', 1, count(payment($ppId)['refunds']));
+check('refund shown, reason escaped', $boss->has('&lt;b&gt;Kratzer') && !$boss->has('<b>Kratzer'));
+foreach ([(string)$total, '0', '-3', 'abc'] as $bad) {
+    $boss->get($page)->post("$page/refund", ['amount' => $bad, 'refund_count' => 1]);
+}
+same('impossible amounts refused', 1, count(payment($ppId)['refunds']));
+$stockBefore = row("SELECT SUM(stock_quantity) n FROM products")['n'];
+$boss->get($page)->post("$page/cancel", ['refund' => '1', 'refund_count' => 1])->follow();
+same('cancelling refunds the rest', ['refunded', 0.0, $total], [$status($pp), $ledger($pp), round(array_sum(payment($ppId)['refunds']), 2)]);
+check('and returns the stock', row("SELECT SUM(stock_quantity) n FROM products")['n'] > $stockBefore);
+$page = "/admin/orders/{$hooked['id']}";
+$total = round((float)$hooked['total'], 2);
+payment($hookId, ['refund_mode' => 'refuse']);
+$boss->get($page)->post("$page/cancel", ['refund' => '1', 'refund_count' => 0]);
+same('refused refund: order is not cancelled', ['paid', 'failed', $total], [$status($hooked), row("SELECT status s FROM refunds WHERE order_id = {$hooked['id']}")['s'], $ledger($hooked)]);
+check('order still open', row("SELECT status s FROM orders WHERE id = {$hooked['id']}")['s'] !== 'cancelled');
+payment($hookId, ['refund_mode' => 'lost']);
+$boss->get($page)->post("$page/refund", ['amount' => (string)$total, 'refund_count' => 1])->follow();
+check('lost answer: pending, can be asked again', $boss->has('value="retry"') && $ledger($hooked) === $total);
+$open = row("SELECT id FROM refunds WHERE status = 'pending'")['id'];
+$boss->get($page)->post("$page/refund", ['amount' => '1', 'refund_count' => 2]);
+payment($hookId, ['refund_mode' => '']);
+$boss->get($page)->post("$page/refund/$open", ['action' => 'retry']);
+same('asked again: paid back once, booked once', ['refunded', 0.0, [$total]], [$status($hooked), $ledger($hooked), array_values(payment($hookId)['refunds'])]);
+$boss->get($page)->post("$page/refund/$open", ['action' => 'completed']);
+same('a settled refund stays settled', 0.0, $ledger($hooked));
+$last = $buy($payer, 'paypal');
+$lastId = basename($payer->location());
+payment($lastId, ['status' => 'APPROVED']);
+$hook('paypal', ['resource' => ['id' => $lastId]]);
+ok('order:refund', $last['order_number'], '--amount=2', '--yes');
+$boss->get("/admin/orders/{$last['id']}")->post("/admin/orders/{$last['id']}", ['status' => 'processing', 'payment_status' => 'refunded']);
+same('recorded by hand after a partial refund: only the rest is booked', 0.0, $ledger($last));
+$settle = $buy($payer, 'credit_card');
+$settleId = basename($payer->location());
+payment($settleId, ['status' => 'complete', 'refund_mode' => 'lost']);
+$hook('stripe', ['data' => ['object' => ['id' => $settleId]]]);
+fails('eindeutig', 'order:refund', $settle['order_number'], '--amount=2', '--yes');
+ok('order:settle-refund', $settle['order_number'], (string)row("SELECT MAX(id) n FROM refunds")['n'], '--result=failed');
+same('recorded as not refunded', ['paid', round((float)$settle['total'], 2)], [$status($settle), $ledger($settle)]);
+mails();
+
 $open = $buy($payer, 'paypal');
 mails();
 $boss->get('/admin/maintenance')->post('/admin/maintenance', ['mode' => 'accounts', 'texts' => ['accounts' => ['de' => ['title' => 'Umbau <b>heute</b>', 'text' => "Zeile 1\r\nZeile 2"]]]])->follow();
@@ -706,7 +863,7 @@ check('other languages keep their standard text', $visitor->get('/?lang=fr')->ha
 same('only these pages stay open', [
     'GET /account', 'GET /account/address', 'GET /account/email/confirm', 'GET /account/export', 'GET /account/orders/{orderNumber}/rma', 'GET /account/profile', 'GET /checkout/capture', 'GET /contact', 'GET /forgot-password',
     'GET /legal/{type}', 'GET /login', 'GET /logout', 'GET /order/{orderNumber}', 'GET /order/{orderNumber}/invoice', 'GET /page/{slug}', 'GET /reset-password', 'GET /withdrawal', 'GET /withdrawal/{orderNumber}',
-    'POST /account/address', 'POST /account/address/delete', 'POST /account/email', 'POST /account/email/confirm', 'POST /account/orders/{orderNumber}/rma', 'POST /account/password', 'POST /account/profile', 'POST /contact', 'POST /forgot-password', 'POST /login', 'POST /order/{orderNumber}/pay', 'POST /reset-password', 'POST /withdrawal', 'POST /withdrawal/{orderNumber}',
+    'POST /account/address', 'POST /account/address/delete', 'POST /account/email', 'POST /account/email/confirm', 'POST /account/orders/{orderNumber}/rma', 'POST /account/password', 'POST /account/profile', 'POST /contact', 'POST /forgot-password', 'POST /login', 'POST /order/{orderNumber}/pay', 'POST /reset-password', 'POST /webhooks/paypal', 'POST /webhooks/stripe', 'POST /withdrawal', 'POST /withdrawal/{orderNumber}',
 ], $openPages($visitor));
 same('unknown address stays unknown', 404, $visitor->get('/nowhere')->status);
 $orders = (int)row('SELECT COUNT(*) n FROM orders')['n'];
@@ -724,7 +881,7 @@ $payer->get("/order/{$open['order_number']}")->post("/order/{$open['order_number
 check('an existing order can be paid', str_starts_with($payer->location(), 'http://pay.example/PP'), $payer->location());
 
 $boss->get('/admin/maintenance')->post('/admin/maintenance', ['mode' => 'full'])->follow();
-same('completely closed: every page, also for signed-in customers', ['GET /checkout/capture'], $openPages($visitor));
+same('completely closed: every page, also for signed-in customers', ['GET /checkout/capture', 'POST /webhooks/paypal', 'POST /webhooks/stripe'], $openPages($visitor));
 same('completely closed: unknown addresses too', 503, $visitor->get('/nowhere')->status);
 $closed = browser()->get('/login?lang=de');
 check('completely closed: page without theme and foreign files', $closed->status === 503 && $closed->has('Wartungsarbeiten') && $closed->has('laden@example.com') && !$closed->has('/assets/vendor/') && !$closed->has('/login"'), $closed->body);
@@ -843,7 +1000,7 @@ check('installer keeps the data once confirmed', str_contains($new->location(), 
 same('reinstalling leaves every table alone', $before, $state());
 check('the old administrator can still sign in', browser()->get('/admin/login')->post('/admin/login', ['username' => 'boss', 'password' => 'second-password'])->status === 302);
 
-$log = array_filter(explode("\n", (string)@file_get_contents("$tmp/php.log")), fn ($l) => $l !== '' && !preg_match('/needs a look|was not sent|sendmail|connect|dial tcp/i', $l));
+$log = array_filter(explode("\n", (string)@file_get_contents("$tmp/php.log")), fn ($l) => $l !== '' && !preg_match('/needs a look|was not sent|v1\/refunds|sendmail|connect|dial tcp/i', $l));
 same('no PHP errors logged', [], array_values($log));
 
 echo "\n$passed checks passed, " . count($failed) . " failed.\n";

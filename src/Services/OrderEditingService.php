@@ -443,9 +443,9 @@ final class OrderEditingService
             if ($wasPaid) {
                 $this->pdo->prepare('UPDATE orders SET payment_status = "refunded" WHERE id = ?')->execute([$order->id]);
                 $this->pdo->prepare('UPDATE payments SET status = "refunded" WHERE order_id = ?')->execute([$order->id]);
-                if (!$order->isTestOrder) {
+                if (!$order->isTestOrder && Order::booked($order->id, $this->pdo) != 0) {
                     $this->pdo->prepare('INSERT INTO transactions (order_id, type, amount, note, created_by) VALUES (?, "refund", ?, "Order cancelled by admin", ?)')
-                        ->execute([$order->id, -$order->total, $adminId]);
+                        ->execute([$order->id, -Order::booked($order->id, $this->pdo), $adminId]);
                 }
             }
 

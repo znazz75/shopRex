@@ -54,7 +54,20 @@ final class OrderCommands
                 return $k->submit("/admin/orders/{$order['id']}", $fields)->report();
             }, help: 'Setting "cancelled" does the same as order:cancel: the stock is returned and a refund is recorded.'),
             new Command('order:items', 'Add, change or remove items', ['order'], ['add=*' => 'New item: "SKU:2" or "SKU:2:S,Red"', 'quantity=*' => 'New quantity: "ITEM=3" (ids: order:show)', 'remove=*' => 'Remove an item id', 'shipping-method=' => 'Shipping method, id or name ("" = none)'], self::editItems(...), help: "Prices of all items are recalculated from the current product prices, like in the back office\n(items whose product was deleted keep theirs).\nAn existing invoice is regenerated under the same number."),
-            new Command('order:cancel', 'Cancel an order and return its stock', ['order'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/orders/' . self::order($k, $in->arg('order'))['id'] . '/cancel')->report(), 'Cancel this order'),
+            new Command('order:cancel', 'Cancel an order and return its stock', ['order'], ['refund' => 'Also send the money back through PayPal/Stripe'], function (Input $in, Kernel $k) {
+                $id = self::order($k, $in->arg('order'))['id'];
+                return $k->submit("/admin/orders/$id/cancel", $in->get('refund') ? ['refund' => '1', 'refund_count' => count($k->get("/admin/orders/$id")['refunds'])] : [])->report();
+            }, 'Cancel this order'),
+            new Command('order:refund', 'Send money back through PayPal/Stripe', ['order'], ['amount=' => 'Amount (default: everything that is left)', 'reason=' => 'Reason'], function (Input $in, Kernel $k) {
+                $id = self::order($k, $in->arg('order'))['id'];
+                $page = $k->get("/admin/orders/$id");
+                $amount = $in->has('amount') ? Input::number((string)$in->get('amount'), '--amount') : number_format($page['refundable'], 2, '.', '');
+                return $k->submit("/admin/orders/$id/refund", ['amount' => $amount, 'reason' => (string)$in->get('reason', ''), 'refund_count' => count($page['refunds'])])->report();
+            }, 'Send the money back'),
+            new Command('order:settle-refund', 'Settle a refund the provider gave no clear answer to', ['order', 'refund'], ['result=retry|completed|failed' => 'Ask again (default), or what you saw in your account there'], function (Input $in, Kernel $k) {
+                $id = self::order($k, $in->arg('order'))['id'];
+                return $k->submit("/admin/orders/$id/refund/" . (int)$in->arg('refund'), ['action' => $in->get('result', 'retry')])->report();
+            }),
             new Command('order:remind', 'Email a payment reminder', ['order'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/orders/' . self::order($k, $in->arg('order'))['id'] . '/send-payment-reminder')->report()),
             new Command('order:check-payments', 'Ask PayPal/Stripe about open online payments (run regularly)', [], ['days=' => 'Only orders of the last ... days (default: 7)'], function (Input $in, Kernel $k) {
                 return $k->container()->make(CheckoutService::class)->checkOpenPayments(max(1, (int)Input::number((string)$in->get('days', '7'), '--days', true)));
@@ -153,6 +166,7 @@ final class OrderCommands
             'items' => self::items($data['items']),
             'payments' => CatalogCommands::pick($data['payments'], ['id', 'payment_method', 'amount', 'currency', 'status', 'transaction_id']),
             'invoice' => $data['invoice'] ? $data['invoice']['invoice_number'] : '',
+            'refunds' => CatalogCommands::pick($data['refunds'], ['id', 'created_at', 'amount', 'status', 'reason', 'message', 'provider_id']),
             'history' => CatalogCommands::pick($data['editLog'], ['created_at', 'username', 'action', 'summary']),
         ];
     }

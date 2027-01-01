@@ -1,0 +1,231 @@
+<?php
+
+namespace ShopRex\Support;
+
+/**
+ * Small QR code generator (ISO/IEC 18004: byte mode, error correction L,
+ * versions 1-10), so that the secret for the two-factor sign-in never has to
+ * be sent to a foreign service to draw it.
+ */
+final class QrCode
+{
+    /** Version => [error correction codewords per block, data codewords of each block, centres of the alignment patterns] */
+    private const VERSIONS = [
+        1 => [7, [19], []], 2 => [10, [34], [6, 18]], 3 => [15, [55], [6, 22]], 4 => [20, [80], [6, 26]], 5 => [26, [108], [6, 30]],
+        6 => [18, [68, 68], [6, 34]], 7 => [20, [78, 78], [6, 22, 38]], 8 => [24, [97, 97], [6, 24, 42]], 9 => [30, [116, 116], [6, 26, 46]], 10 => [18, [68, 68, 69, 69], [6, 28, 50]],
+    ];
+
+    /** The code as an SVG image, or null if the text is too long. */
+    public static function svg(string $text, int $pixels = 220): ?string
+    {
+        $matrix = self::matrix($text);
+        if (!$matrix) {
+            return null;
+        }
+        $size = count($matrix) + 8; // with the quiet zone
+        $path = '';
+        foreach ($matrix as $y => $row) {
+            foreach ($row as $x => $dark) {
+                $path .= $dark ? 'M' . ($x + 4) . ' ' . ($y + 4) . 'h1v1h-1z' : '';
+            }
+        }
+        return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"$pixels\" height=\"$pixels\" viewBox=\"0 0 $size $size\" shape-rendering=\"crispEdges\" role=\"img\" aria-label=\"QR code\"><path fill=\"#fff\" d=\"M0 0h{$size}v{$size}H0z\"/><path d=\"$path\"/></svg>";
+    }
+
+    /** @return bool[][]|null Rows of dark (true) and light modules. */
+    public static function matrix(string $text): ?array
+    {
+        foreach (self::VERSIONS as $version => [$ecLength, $blocks, $align]) {
+            $lengthBits = $version < 10 ? 8 : 16;
+            if (4 + $lengthBits + 8 * strlen($text) <= 8 * array_sum($blocks)) {
+                $bits = '0100' . str_pad(decbin(strlen($text)), $lengthBits, '0', STR_PAD_LEFT);
+                foreach (str_split($text) as $char) {
+                    $bits .= str_pad(decbin(ord($char)), 8, '0', STR_PAD_LEFT);
+                }
+                return self::draw($version, $align, self::interleave($bits, $blocks, $ecLength));
+            }
+        }
+        return null;
+    }
+
+    /** Pads the data, adds the error correction and mixes the blocks. */
+    private static function interleave(string $bits, array $blocks, int $ecLength): string
+    {
+        $capacity = array_sum($blocks);
+        $bits .= str_repeat('0', min(4, $capacity * 8 - strlen($bits)));
+        $bits = str_pad($bits, (int)(ceil(strlen($bits) / 8) * 8), '0');
+        $codewords = array_map('bindec', str_split($bits, 8));
+        for ($i = 0; count($codewords) < $capacity; $i++) {
+            $codewords[] = $i % 2 ? 17 : 236;
+        }
+        $data = $ec = [];
+        foreach ($blocks as $length) {
+            $data[] = $block = array_splice($codewords, 0, $length);
+            $ec[] = self::errorCorrection($block, $ecLength);
+        }
+        $out = '';
+        foreach ([$data, $ec] as $part) {
+            for ($i = 0; $i < max(array_map('count', $part)); $i++) {
+                foreach ($part as $block) {
+                    $out .= isset($block[$i]) ? str_pad(decbin($block[$i]), 8, '0', STR_PAD_LEFT) : '';
+                }
+            }
+        }
+        return $out;
+    }
+
+    /** Reed-Solomon over GF(256). @param int[] $data @return int[] */
+    public static function errorCorrection(array $data, int $length): array
+    {
+        $multiply = function (int $a, int $b): int {
+            for ($r = 0; $b; $b >>= 1) {
+                $r ^= $b & 1 ? $a : 0;
+                $a = $a << 1 ^ ($a & 128 ? 0x11D : 0);
+            }
+            return $r;
+        };
+        $generator = [1];
+        for ($i = 0, $root = 1; $i < $length; $i++, $root = $multiply($root, 2)) {
+            $next = [...$generator, 0];
+            foreach ($generator as $k => $factor) {
+                $next[$k + 1] ^= $multiply($factor, $root);
+            }
+            $generator = $next;
+        }
+        $rest = [...$data, ...array_fill(0, $length, 0)];
+        foreach (array_keys($data) as $i) {
+            $lead = $rest[$i];
+            foreach ($generator as $k => $factor) {
+                $rest[$i + $k] ^= $multiply($factor, $lead);
+            }
+        }
+        return array_slice($rest, count($data));
+    }
+
+    private static function draw(int $version, array $align, string $bits): array
+    {
+        $size = 17 + 4 * $version;
+        $grid = array_fill(0, $size, array_fill(0, $size, null));
+        $set = function (int $x, int $y, bool $dark) use (&$grid, $size) {
+            if ($x >= 0 && $y >= 0 && $x < $size && $y < $size) {
+                $grid[$y][$x] = $dark;
+            }
+        };
+        foreach ([[3, 3], [$size - 4, 3], [3, $size - 4]] as [$cx, $cy]) {
+            for ($y = -4; $y <= 4; $y++) {
+                for ($x = -4; $x <= 4; $x++) {
+                    $set($cx + $x, $cy + $y, !in_array(max(abs($x), abs($y)), [2, 4], true));
+                }
+            }
+        }
+        foreach ($align as $cy) {
+            foreach ($align as $cx) {
+                if ($grid[$cy][$cx] === null) { // not on top of a corner
+                    for ($y = -2; $y <= 2; $y++) {
+                        for ($x = -2; $x <= 2; $x++) {
+                            $set($cx + $x, $cy + $y, max(abs($x), abs($y)) !== 1);
+                        }
+                    }
+                }
+            }
+        }
+        for ($i = 8; $i < $size - 8; $i++) {
+            $grid[6][$i] = $grid[$i][6] = $i % 2 === 0;
+        }
+        if ($version >= 7) {
+            $info = $version << 12 | self::remainder($version << 12, 0x1F25, 12);
+            for ($i = 0; $i < 18; $i++) {
+                [$a, $b] = [intdiv($i, 3), $size - 11 + $i % 3];
+                $grid[$a][$b] = $grid[$b][$a] = (bool)($info >> $i & 1);
+            }
+        }
+        self::format($grid, $size, 0); // reserves the places
+
+        // The data runs in two columns at a time, up and down, from the right
+        $free = [];
+        for ($right = $size - 1, $up = true; $right > 0; $right -= 2, $up = !$up) {
+            $right -= $right === 6 ? 1 : 0;
+            for ($i = 0; $i < $size; $i++) {
+                $y = $up ? $size - 1 - $i : $i;
+                foreach ([$right, $right - 1] as $x) {
+                    if ($grid[$y][$x] === null) {
+                        $free[] = [$x, $y];
+                    }
+                }
+            }
+        }
+        $best = null;
+        for ($mask = 0; $mask < 8; $mask++) {
+            $try = $grid;
+            foreach ($free as $i => [$x, $y]) {
+                $try[$y][$x] = (($bits[$i] ?? '0') === '1') !== self::masked($mask, $x, $y);
+            }
+            self::format($try, $size, $mask);
+            $penalty = self::penalty($try, $size);
+            if (!$best || $penalty < $best[0]) {
+                $best = [$penalty, $try];
+            }
+        }
+        return $best[1];
+    }
+
+    private static function masked(int $mask, int $x, int $y): bool
+    {
+        return 0 === match ($mask) {
+            0 => ($x + $y) % 2,
+            1 => $y % 2,
+            2 => $x % 3,
+            3 => ($x + $y) % 3,
+            4 => (intdiv($y, 2) + intdiv($x, 3)) % 2,
+            5 => $x * $y % 2 + $x * $y % 3,
+            6 => ($x * $y % 2 + $x * $y % 3) % 2,
+            7 => (($x + $y) % 2 + $x * $y % 3) % 2,
+        };
+    }
+
+    private static function format(array &$grid, int $size, int $mask): void
+    {
+        $data = 1 << 3 | $mask; // 01 = error correction L
+        $info = ($data << 10 | self::remainder($data << 10, 0x537, 10)) ^ 0x5412;
+        for ($i = 0; $i < 15; $i++) {
+            $dark = (bool)($info >> $i & 1);
+            $grid[$i < 6 ? $i : ($i < 8 ? $i + 1 : $size - 15 + $i)][8] = $dark;
+            $grid[8][$i < 8 ? $size - 1 - $i : ($i < 9 ? 7 : 14 - $i)] = $dark;
+        }
+        $grid[$size - 8][8] = true;
+    }
+
+    private static function remainder(int $value, int $divisor, int $degree): int
+    {
+        for ($bit = 24; $bit >= $degree; $bit--) {
+            $value ^= $value >> $bit & 1 ? $divisor << $bit - $degree : 0;
+        }
+        return $value;
+    }
+
+    /** Lower is easier to read for a camera. */
+    private static function penalty(array $grid, int $size): int
+    {
+        $penalty = 0;
+        $dark = 0;
+        $lines = [];
+        for ($i = 0; $i < $size; $i++) {
+            $lines[] = implode(array_map(fn ($m) => (int)$m, $grid[$i]));
+            $lines[] = implode(array_map(fn ($m) => (int)$m, array_column($grid, $i)));
+            $dark += array_sum($grid[$i]);
+        }
+        foreach ($lines as $line) {
+            preg_match_all('/0{5,}|1{5,}/', $line, $runs);
+            foreach ($runs[0] as $run) {
+                $penalty += strlen($run) - 2;
+            }
+            $penalty += 40 * preg_match_all('/(?=10111010000|00001011101)/', $line);
+        }
+        for ($y = 1; $y < $size; $y++) {
+            for ($x = 1; $x < $size; $x++) {
+                $penalty += $grid[$y][$x] === $grid[$y - 1][$x] && $grid[$y][$x] === $grid[$y][$x - 1] && $grid[$y][$x] === $grid[$y - 1][$x - 1] ? 3 : 0;
+            }
+        }
+        return $penalty + 10 * (int)floor(abs($dark / $size ** 2 - 0.5) * 20);
+    }
+}

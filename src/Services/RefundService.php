@@ -1,0 +1,148 @@
+<?php
+
+namespace ShopRex\Services;
+
+use ShopRex\Models\Order;
+use ShopRex\Payment\PaymentGatewayFactory;
+use ShopRex\Payment\RefundableGateway;
+
+/**
+ * Sends money back through PayPal/Stripe, in full or in part. The refund is
+ * stored before the provider is asked and repeated with the same key, so
+ * neither a double click nor a lost answer can pay twice.
+ */
+final class RefundService
+{
+    /** Providers remember a key for at least a day; later a repeat could pay again. */
+    private const RETRY_HOURS = 20;
+
+    public function __construct(private readonly \PDO $pdo, private readonly PaymentGatewayFactory $gateways)
+    {
+    }
+
+    /** What can still be sent back through the provider; 0 if this order has no such payment. */
+    public function refundable(Order $order): float
+    {
+        if ($order->isTestOrder || $order->paymentStatus !== 'paid' || !in_array($order->paymentMethod, ['paypal', 'credit_card'], true)) {
+            return 0.0;
+        }
+        $stmt = $this->pdo->prepare("SELECT p.amount - COALESCE((SELECT SUM(amount) FROM refunds WHERE order_id = p.order_id AND status <> 'failed'), 0)
+            FROM payments p WHERE p.order_id = ? AND p.transaction_id IS NOT NULL ORDER BY p.id DESC LIMIT 1");
+        $stmt->execute([$order->id]);
+        return max(0.0, round((float)$stmt->fetchColumn(), 2));
+    }
+
+    /** @return array[] */
+    public function forOrder(int $orderId): array
+    {
+        $stmt = $this->pdo->prepare('SELECT r.*, a.username, r.created_at > NOW() - INTERVAL ' . self::RETRY_HOURS . ' HOUR AS can_retry
+            FROM refunds r LEFT JOIN admin_users a ON a.id = r.created_by WHERE r.order_id = ? ORDER BY r.id');
+        $stmt->execute([$orderId]);
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * @param int $known Number of refunds the admin saw on the page.
+     * @return string "completed", "pending" (no clear answer) or "failed"
+     * @throws \RuntimeException with a message for the admin
+     */
+    public function refund(Order $order, float $amount, string $reason, ?int $adminId, int $known): string
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->prepare('SELECT id FROM orders WHERE id = ? FOR UPDATE')->execute([$order->id]);
+            $order = Order::find($order->id);
+            if (count($this->forOrder($order->id)) !== $known) {
+                throw new \RuntimeException(__('admin.refund.outdated'));
+            }
+            if ($amount < 0.01 || $amount > $this->refundable($order) + 0.001) {
+                throw new \RuntimeException(__('admin.refund.invalid_amount', ['max' => formatPrice($this->refundable($order))]));
+            }
+            $this->pdo->prepare('INSERT INTO refunds (order_id, amount, reason, created_by) VALUES (?, ?, ?, ?)')
+                ->execute([$order->id, round($amount, 2), mb_substr($reason, 0, 255) ?: null, $adminId]);
+            $id = (int)$this->pdo->lastInsertId();
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+        return $this->send($order, $id, $adminId);
+    }
+
+    /**
+     * Settles a refund without a clear answer: "retry" asks again with the
+     * same key, "completed"/"failed" record what the admin saw at the provider.
+     *
+     * @throws \RuntimeException with a message for the admin
+     */
+    public function settle(Order $order, int $refundId, string $action, ?int $adminId): string
+    {
+        $refund = array_column($this->forOrder($order->id), null, 'id')[$refundId] ?? null;
+        if (!$refund || $refund['status'] !== 'pending' || ($action === 'retry' && !$refund['can_retry'])) {
+            throw new \RuntimeException(__('admin.refund.outdated'));
+        }
+        if ($action === 'retry') {
+            return $this->send($order, $refundId, $adminId);
+        }
+        $this->finish($order->id, $refundId, $action === 'completed' ? 'completed' : 'failed', null, '', $adminId);
+        return $action === 'completed' ? 'completed' : 'failed';
+    }
+
+    private function send(Order $order, int $refundId, ?int $adminId): string
+    {
+        $stmt = $this->pdo->prepare('SELECT r.amount, p.transaction_id, p.currency FROM refunds r JOIN payments p ON p.order_id = r.order_id WHERE r.id = ? ORDER BY p.id DESC LIMIT 1');
+        $stmt->execute([$refundId]);
+        $row = $stmt->fetch();
+        $gateway = $this->gateways->make($order->paymentMethod);
+        if (!$gateway instanceof RefundableGateway) {
+            throw new \RuntimeException(__('admin.refund.outdated'));
+        }
+        $result = $gateway->refund($row['transaction_id'], (float)$row['amount'], $row['currency'], "refund-{$order->orderNumber}-$refundId");
+        if ($result->status !== 'pending') {
+            $this->finish($order->id, $refundId, $result->status, $result->providerId, $result->message, $adminId);
+        }
+        return $result->status;
+    }
+
+    private function finish(int $orderId, int $refundId, string $status, ?string $providerId, string $message, ?int $adminId): void
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->prepare('SELECT id FROM orders WHERE id = ? FOR UPDATE')->execute([$orderId]);
+            $stmt = $this->pdo->prepare("UPDATE refunds SET status = ?, provider_id = ?, message = ? WHERE id = ? AND status = 'pending'");
+            $stmt->execute([$status, $providerId ?: null, $message ?: null, $refundId]);
+            if ($stmt->rowCount() && $status === 'completed') {
+                $this->book($orderId, $refundId, $adminId);
+            }
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    /** Ledger, payment status and order history for a completed refund. */
+    private function book(int $orderId, int $refundId, ?int $adminId): void
+    {
+        $stmt = $this->pdo->prepare("SELECT r.amount, o.payment_status, (SELECT amount FROM payments WHERE order_id = o.id ORDER BY id DESC LIMIT 1)
+            - (SELECT SUM(amount) FROM refunds WHERE order_id = o.id AND status = 'completed') AS kept
+            FROM refunds r JOIN orders o ON o.id = r.order_id WHERE r.id = ?");
+        $stmt->execute([$refundId]);
+        $row = $stmt->fetch();
+        $booked = Order::booked($orderId, $this->pdo);
+        // An order made cheaper after payment already has the difference in the
+        // ledger (OrderEditingService), so only what is missing is booked.
+        $all = (float)$row['kept'] < 0.01;
+        $entry = $all ? $booked : min((float)$row['amount'], max(0.0, $booked - (float)$row['kept']));
+        if ($row['payment_status'] === 'paid' && $entry >= 0.01) {
+            $this->pdo->prepare('INSERT INTO transactions (order_id, type, amount, note, created_by) VALUES (?, "refund", ?, "Refund through the payment provider", ?)')
+                ->execute([$orderId, -round($entry, 2), $adminId]);
+        }
+        if ($all) {
+            $this->pdo->prepare('UPDATE orders SET payment_status = "refunded" WHERE id = ? AND payment_status = "paid"')->execute([$orderId]);
+            $this->pdo->prepare('UPDATE payments SET status = "refunded" WHERE order_id = ?')->execute([$orderId]);
+        }
+        $this->pdo->prepare('INSERT INTO order_edit_log (order_id, admin_id, action, summary) VALUES (?, ?, "refunded", ?)')
+            ->execute([$orderId, $adminId, formatPrice((float)$row['amount'])]);
+    }
+}

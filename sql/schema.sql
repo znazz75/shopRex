@@ -304,7 +304,9 @@ CREATE TABLE customer_addresses (
 -- Admin users (back office). Roles are enforced in application code
 -- (see src/Core/Auth/AdminAuth.php):
 --   super_admin - full access, incl. managing other admin accounts
---   manager     - product/category/inventory ("article") management only
+--   manager     - products, stock, pages and orders, no settings or finance
+--   support     - sees orders, handles withdrawals, claims and messages
+-- The exact list: src/Core/Auth/AdminAuth.php.
 -- The first super_admin is created by the install wizard, not here.
 -- ------------------------------------------------------------
 CREATE TABLE admin_users (
@@ -312,8 +314,15 @@ CREATE TABLE admin_users (
     username VARCHAR(100) NOT NULL UNIQUE,
     email VARCHAR(190) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
-    role ENUM('super_admin','manager') NOT NULL DEFAULT 'manager',
+    role ENUM('super_admin','manager','support') NOT NULL DEFAULT 'manager',
     status ENUM('active','disabled') NOT NULL DEFAULT 'active',
+    -- Two-factor sign-in (Services\TwoFactor); NULL = off. The last used time
+    -- step makes every code work only once; recovery codes are stored hashed.
+    totp_secret VARCHAR(64) NULL,
+    totp_last_step INT UNSIGNED NULL,
+    totp_recovery TEXT NULL,
+    password_reset_token VARCHAR(64) NULL,
+    password_reset_expires_at DATETIME NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_login DATETIME NULL
 ) ENGINE=InnoDB;
@@ -491,7 +500,24 @@ CREATE TABLE payments (
     status ENUM('pending','completed','failed','refunded') NOT NULL DEFAULT 'pending',
     gateway_response TEXT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    INDEX idx_payments_transaction (transaction_id)
+) ENGINE=InnoDB;
+
+-- Money sent back through PayPal/Stripe (Services\RefundService). The row is
+-- written before the provider is asked: "pending" means the answer is unknown.
+CREATE TABLE refunds (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    order_id INT UNSIGNED NOT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    status ENUM('pending','completed','failed') NOT NULL DEFAULT 'pending',
+    reason VARCHAR(255) NULL,
+    provider_id VARCHAR(190) NULL,
+    message VARCHAR(255) NULL,
+    created_by INT UNSIGNED NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    FOREIGN KEY (created_by) REFERENCES admin_users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 -- Simple ledger of manual/refund transactions for the finance back office
@@ -546,7 +572,7 @@ CREATE TABLE order_edit_log (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     order_id INT UNSIGNED NOT NULL,
     admin_id INT UNSIGNED NULL,
-    action ENUM('created','items_edited','cancelled') NOT NULL,
+    action ENUM('created','items_edited','cancelled','refunded') NOT NULL,
     summary TEXT NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,

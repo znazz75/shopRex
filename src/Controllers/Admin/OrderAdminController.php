@@ -11,6 +11,7 @@ use ShopRex\Services\InvoiceGenerator;
 use ShopRex\Services\Mailer;
 use ShopRex\Services\OrderEditingService;
 use ShopRex\Services\PaymentReminderService;
+use ShopRex\Services\RefundService;
 
 /**
  * The admin's
@@ -30,6 +31,7 @@ final class OrderAdminController extends AdminCrudController
     // server-side pricing, stock deltas, ledger reconciliation, invoice
     // regeneration) - see its class docblock. Kept out of this controller
     // so those rules live in one place a non-admin caller could reuse too.
+    private readonly RefundService $refunds;
     private readonly OrderEditingService $orderEditing;
     /** Sends a "your order is still unpaid" reminder for one order (see sendPaymentReminderNow() below) - the same service the daily cron job (admin/cron/payment_reminders.php) uses for automatic sends. */
     private readonly PaymentReminderService $paymentReminders;
@@ -38,6 +40,7 @@ final class OrderAdminController extends AdminCrudController
     {
         parent::__construct($request, $container);
         $this->pdo = $container->make(\PDO::class);
+        $this->refunds = $container->make(RefundService::class);
         $this->orderEditing = $container->make(OrderEditingService::class);
         $this->paymentReminders = $container->make(PaymentReminderService::class);
     }
@@ -126,8 +129,12 @@ final class OrderAdminController extends AdminCrudController
             $shippingMethods[] = ['id' => $order['shipping_method_id'], 'name' => $order['shipping_method_name']];
         }
 
+        $refunds = $this->refunds->forOrder($id);
+        $refundable = AdminAuth::can('refunds') ? $this->refunds->refundable(Order::find($id)) : 0.0;
+        $canRefund = AdminAuth::can('refunds');
+        $canEdit = AdminAuth::can('orders');
         $pageTitle = __('admin.order_view.title', ['number' => $order['order_number']]);
-        return $this->render('orders/show', compact('order', 'statuses', 'paymentStatuses', 'items', 'payments', 'invoice', 'products', 'shippingMethods', 'editLog', 'canDelete', 'pageTitle'));
+        return $this->render('orders/show', compact('order', 'statuses', 'paymentStatuses', 'items', 'payments', 'invoice', 'products', 'shippingMethods', 'editLog', 'canDelete', 'refunds', 'refundable', 'canRefund', 'canEdit', 'pageTitle'));
     }
 
     /**
@@ -199,10 +206,11 @@ final class OrderAdminController extends AdminCrudController
                 // accounts" section. Amounts going out are negative, so
                 // FinanceAdminController's SUM() nets them against sales.
                 $wasPaid = $before['payment_status'] === 'paid';
+                $booked = Order::booked($id, $this->pdo); // less than the total after a partial refund
                 $entry = match (true) {
                     $newPaymentStatus === 'paid' => ['sale', $order['total'], 'Marked paid by admin'],
-                    $wasPaid && $newPaymentStatus === 'refunded' => ['refund', -$order['total'], 'Refund recorded by admin'],
-                    $wasPaid => ['adjustment', -$order['total'], 'Payment status set back by admin'],
+                    $wasPaid && $newPaymentStatus === 'refunded' => ['refund', -$booked, 'Refund recorded by admin'],
+                    $wasPaid => ['adjustment', -$booked, 'Payment status set back by admin'],
                     default => null,
                 };
                 if ($entry && empty($order['is_test_order'])) {
@@ -392,9 +400,57 @@ final class OrderAdminController extends AdminCrudController
             return $this->redirect('/admin/orders');
         }
 
+        // The money first: if the provider refuses, the order stays as it is
+        if ($request->post('refund') && AdminAuth::can('refunds') && ($amount = $this->refunds->refundable($order)) > 0) {
+            if (!$this->sendRefund(fn () => $this->refunds->refund($order, $amount, '', $this->admin['id'], (int)$request->post('refund_count', -1)))) {
+                return $this->redirect('/admin/orders/' . $id);
+            }
+        }
         $this->orderEditing->cancelAndRestock($order, $this->admin['id']);
         $this->flash('success', __('admin.orders.cancel.flash_cancelled'));
         return $this->redirect('/admin/orders/' . $id);
+    }
+
+    /** POST /admin/orders/{id}/refund - sends money back through PayPal/Stripe. */
+    public function refund(Request $request): Response
+    {
+        if ($csrfFailure = $this->requireCsrf()) {
+            return $csrfFailure;
+        }
+        $id = (int)$request->routeParam('id', 0);
+        if (!$order = Order::find($id)) {
+            $this->flash('error', __('admin.order_view.not_found'));
+            return $this->redirect('/admin/orders');
+        }
+        $amount = (float)str_replace(',', '.', trim((string)$request->post('amount', '')));
+        $this->sendRefund(fn () => $this->refunds->refund($order, $amount, trim((string)$request->post('reason', '')), $this->admin['id'], (int)$request->post('refund_count', -1)));
+        return $this->redirect('/admin/orders/' . $id);
+    }
+
+    /** POST /admin/orders/{id}/refund/{refundId} - settles a refund the provider gave no clear answer to. */
+    public function settleRefund(Request $request): Response
+    {
+        if ($csrfFailure = $this->requireCsrf()) {
+            return $csrfFailure;
+        }
+        $id = (int)$request->routeParam('id', 0);
+        $action = (string)$request->post('action', '');
+        if (($order = Order::find($id)) && in_array($action, ['retry', 'completed', 'failed'], true)) {
+            $this->sendRefund(fn () => $this->refunds->settle($order, (int)$request->routeParam('refundId', 0), $action, $this->admin['id']), $action);
+        }
+        return $this->redirect('/admin/orders/' . $id);
+    }
+
+    private function sendRefund(callable $send, string $expected = 'completed'): bool
+    {
+        try {
+            $status = $send();
+        } catch (\Throwable $e) {
+            $this->flash('error', self::reason($e));
+            return false;
+        }
+        $this->flash(in_array($status, ['completed', $expected], true) ? 'success' : 'error', __('admin.refund.flash_' . $status));
+        return $status === 'completed';
     }
 
     /** What the admin gets to read about a failure: our own messages, but no SQL. */

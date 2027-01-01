@@ -163,6 +163,9 @@ final class AdminUserAdminController extends AdminCrudController
                         $stmt = $this->pdo->prepare('UPDATE admin_users SET username=?, email=?, role=?, status=? WHERE id=?');
                         $stmt->execute([$username, $email, $role, $status, $id]);
                     }
+                    if ($request->post('reset_two_factor')) {
+                        $this->container->make(\ShopRex\Services\TwoFactor::class)->disable($id);
+                    }
                     $this->flash('success', __('admin.admins.flash_updated'));
                 } else {
                     // password_hash() with PASSWORD_DEFAULT - bcrypt (or whatever
@@ -184,7 +187,7 @@ final class AdminUserAdminController extends AdminCrudController
 
         // Validation (or a DB error) failed - re-render the form with what was
         // submitted so the admin doesn't have to retype everything.
-        $editAdmin = ['id' => $id, 'username' => $username, 'email' => $email, 'role' => $role, 'status' => $status];
+        $editAdmin = ['id' => $id, 'username' => $username, 'email' => $email, 'role' => $role, 'status' => $status, 'totp_secret' => null];
         $admins = $this->pdo->query('SELECT * FROM admin_users ORDER BY created_at')->fetchAll();
         return $this->render('admins/index', [...compact('me', 'errors', 'editAdmin', 'admins'), 'pageTitle' => __('admin.admin_accounts')]);
     }

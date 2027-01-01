@@ -192,6 +192,9 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
     <p style="color:var(--color-muted);font-size:13px;">
       <?= e(__('admin.settings.payment_hint')) ?>
     </p>
+    <p style="font-size:13px;"><?= e(__('admin.settings.webhook_hint')) ?><br>
+      PayPal: <code style="word-break:break-all;"><?= e(rtrim(SITE_URL, '/')) ?>/webhooks/paypal</code> (CHECKOUT.ORDER.APPROVED, PAYMENT.CAPTURE.COMPLETED)<br>
+      Stripe: <code style="word-break:break-all;"><?= e(rtrim(SITE_URL, '/')) ?>/webhooks/stripe</code> (checkout.session.completed)</p>
     <div class="form-group" style="max-width:280px;">
       <label for="paypal_mode"><?= e(__('admin.settings.paypal_mode')) ?></label>
       <select id="paypal_mode" name="paypal_mode">

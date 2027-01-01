@@ -129,6 +129,14 @@ class Order extends Model
         return (bool)$isOwner || $isAdmin || $isJustPlacedThisSession;
     }
 
+    /** What the finance ledger currently says this order brought in. */
+    public static function booked(int $orderId, \PDO $pdo): float
+    {
+        $stmt = $pdo->prepare('SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE order_id = ?');
+        $stmt->execute([$orderId]);
+        return round((float)$stmt->fetchColumn(), 2);
+    }
+
     /**
      * Idempotent: books nothing if the order is already paid;
      * verbatim (see docs/SECURITY_AUDIT.md finding #3): a gateway return

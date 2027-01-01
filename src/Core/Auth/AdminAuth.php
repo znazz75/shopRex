@@ -30,6 +30,7 @@ final class AdminAuth
     public const ROLES = [
         'super_admin' => 'Super Admin',
         'manager'     => 'Manager',
+        'support'     => 'Customer service',
     ];
 
     /**
@@ -41,7 +42,8 @@ final class AdminAuth
      * admin feature's permission is just adding/editing one line here.
      */
     public const CAPABILITIES = [
-        'dashboard'        => ['super_admin', 'manager'],
+        'dashboard'        => ['super_admin', 'manager', 'support'],
+        'account'          => ['super_admin', 'manager', 'support'], // the own password and two-factor sign-in
         'products'         => ['super_admin', 'manager'],
         'categories'       => ['super_admin', 'manager'],
         'inventory'        => ['super_admin', 'manager'],
@@ -52,7 +54,9 @@ final class AdminAuth
         // restore, order marked cancelled) is gated separately below,
         // Super Admin only. See claude_architecture.md's order create/edit/cancel notes.
         'orders'           => ['super_admin', 'manager'],
+        'orders_view'      => ['super_admin', 'manager', 'support'], // read only
         'orders_delete'    => ['super_admin'],
+        'refunds'          => ['super_admin'],
         'finance'          => ['super_admin'],
         'customers'        => ['super_admin'],
         'admins'           => ['super_admin'],
@@ -66,9 +70,9 @@ final class AdminAuth
         'shipping'         => ['super_admin'],
         // New in All conservatively Super Admin only, matching the
         // existing default for anything order/customer/finance-adjacent.
-        'withdrawals'      => ['super_admin'],
-        'rma_tickets'      => ['super_admin'],
-        'contact_messages' => ['super_admin'],
+        'withdrawals'      => ['super_admin', 'support'],
+        'rma_tickets'      => ['super_admin', 'support'],
+        'contact_messages' => ['super_admin', 'support'],
         'legal_documents'  => ['super_admin'],
         // Services\AuditLogService's log of every admin action.
         // Super Admin only, per the same "who watches the watchers"

@@ -17,7 +17,7 @@ namespace ShopRex\Payment;
  * plus capturePayPalOrder(), relocated here per the architecture plan
  * ("relocate capture logic into the owning gateway").
  */
-final class PayPalGateway implements PaymentGateway, CapturableGateway
+final class PayPalGateway implements PaymentGateway, CapturableGateway, RefundableGateway
 {
     public function __construct(private readonly PaymentSettings $settings)
     {
@@ -207,5 +207,28 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway
             ['Content-Type: application/json', 'Authorization: Bearer ' . $token, 'PayPal-Request-Id: capture-' . $paypalOrderId],
             body: '{}'
         ) ?? [];
+    }
+
+    public function refund(string $storedIdentifier, float $amount, string $currency, string $key): RefundResult
+    {
+        $token = $this->getAccessToken();
+        $headers = ['Content-Type: application/json', 'Authorization: Bearer ' . $token];
+        $order = $token ? HttpClient::json($this->settings->paypalApiBase() . '/v2/checkout/orders/' . urlencode($storedIdentifier), $headers) : null;
+        $capture = $order['purchase_units'][0]['payments']['captures'][0]['id'] ?? null;
+        if (!$capture) {
+            return RefundResult::failed(__('admin.refund.provider_unreachable')); // nothing was asked for yet
+        }
+        [$status, $data] = HttpClient::request(
+            $this->settings->paypalApiBase() . '/v2/payments/captures/' . urlencode($capture) . '/refund',
+            [...$headers, 'PayPal-Request-Id: ' . $key, 'Prefer: return=representation'],
+            body: (string)json_encode(['amount' => ['value' => number_format($amount, 2, '.', ''), 'currency_code' => $currency]])
+        );
+        // PENDING is accepted too: PayPal pays it out once the seller's balance allows
+        if ($status >= 200 && $status < 300 && in_array($data['status'] ?? '', ['COMPLETED', 'PENDING'], true)) {
+            return RefundResult::completed((string)($data['id'] ?? ''));
+        }
+        return in_array($data['status'] ?? '', ['FAILED', 'CANCELLED'], true)
+            ? RefundResult::failed((string)$data['status'])
+            : RefundResult::refused($status, (string)($data['details'][0]['description'] ?? $data['message'] ?? ''));
     }
 }

@@ -148,7 +148,7 @@ final class I18n
         $strings = self::loadStrings($lang);
         $value = $strings[$key] ?? self::loadStrings('en')[$key] ?? $key;
 
-        // Simple {name} placeholder substitution, e.g. __('cart.items_count', ['count' => 3]).
+        // Simple {name} placeholder substitution, e.g. __('withdrawal.deadline_note', ['date' => '1 May']).
         foreach ($vars as $name => $val) {
             $value = str_replace('{' . $name . '}', (string)$val, $value);
         }

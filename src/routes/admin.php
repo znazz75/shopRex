@@ -12,6 +12,7 @@
  * actually happens (before the controller is even built).
  */
 
+use ShopRex\Controllers\Admin\AccountAdminController;
 use ShopRex\Controllers\Admin\AdminAuthController;
 use ShopRex\Controllers\Admin\AdminUserAdminController;
 use ShopRex\Controllers\Admin\AuditLogAdminController;
@@ -51,6 +52,15 @@ return function (Router $router, Container $container): void {
     // admin panel down with it.
     $router->get('/admin/login', [AdminAuthController::class, 'showLogin']);
     $router->post('/admin/login', [AdminAuthController::class, 'login']);
+    $router->get('/admin/login/code', [AdminAuthController::class, 'showCode']);
+    $router->post('/admin/login/code', [AdminAuthController::class, 'code']);
+    $router->get('/admin/forgot-password', [AdminAuthController::class, 'showForgot']);
+    $router->post('/admin/forgot-password', [AdminAuthController::class, 'forgot']);
+    $router->get('/admin/reset-password', [AdminAuthController::class, 'showReset']);
+    $router->post('/admin/reset-password', [AdminAuthController::class, 'reset']);
+    $router->get('/admin/account', [AccountAdminController::class, 'show'])->capability('account');
+    $router->post('/admin/account/password', [AccountAdminController::class, 'password'])->capability('account');
+    $router->post('/admin/account/two-factor', [AccountAdminController::class, 'twoFactor'])->capability('account');
     $router->get('/admin/logout', [AdminAuthController::class, 'logout']);
 
     $router->get('/admin/categories', [CategoryAdminController::class, 'index'])->capability('categories');
@@ -84,7 +94,7 @@ return function (Router $router, Container $container): void {
     $router->get('/admin/finance/annual-report', [FinanceAdminController::class, 'annualReport'])->capability('finance');
     $router->get('/admin/audit-log', [AuditLogAdminController::class, 'index'])->capability('audit_log');
 
-    $router->get('/admin/orders', [OrderAdminController::class, 'index'])->capability('orders');
+    $router->get('/admin/orders', [OrderAdminController::class, 'index'])->capability('orders_view');
     // /create must be registered before the {id} routes below - routes
     // match in registration order (Core\Router's docblock), and {id}
     // matches any path segment, so a later /create route would never be
@@ -92,15 +102,17 @@ return function (Router $router, Container $container): void {
     // i.e. id=0 - first).
     $router->get('/admin/orders/create', [OrderAdminController::class, 'create'])->capability('orders');
     $router->post('/admin/orders/create', [OrderAdminController::class, 'store'])->capability('orders');
-    $router->get('/admin/orders/{id}', [OrderAdminController::class, 'show'])->capability('orders');
+    $router->get('/admin/orders/{id}', [OrderAdminController::class, 'show'])->capability('orders_view');
     $router->post('/admin/orders/{id}', [OrderAdminController::class, 'save'])->capability('orders');
     $router->post('/admin/orders/{id}/items', [OrderAdminController::class, 'saveItems'])->capability('orders');
-    $router->post('/admin/orders/{id}/resend-invoice', [OrderAdminController::class, 'resendInvoice'])->capability('orders');
+    $router->post('/admin/orders/{id}/resend-invoice', [OrderAdminController::class, 'resendInvoice'])->capability('orders_view');
     $router->post('/admin/orders/{id}/send-payment-reminder', [OrderAdminController::class, 'sendPaymentReminderNow'])->capability('orders');
     // The one route in this whole feature NOT gated by the plain 'orders'
     // capability - cancelling (this project's "delete an order") is Super
     // Admin only, see AdminAuth::CAPABILITIES.
     $router->post('/admin/orders/{id}/cancel', [OrderAdminController::class, 'cancel'])->capability('orders_delete');
+    $router->post('/admin/orders/{id}/refund', [OrderAdminController::class, 'refund'])->capability('refunds');
+    $router->post('/admin/orders/{id}/refund/{refundId}', [OrderAdminController::class, 'settleRefund'])->capability('refunds');
 
     $router->get('/admin/inventory', [InventoryAdminController::class, 'index'])->capability('inventory');
     $router->post('/admin/inventory/adjust', [InventoryAdminController::class, 'adjust'])->capability('inventory');

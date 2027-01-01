@@ -23,6 +23,7 @@ use ShopRex\Controllers\Storefront\ProductController;
 use ShopRex\Controllers\Storefront\ProfileController;
 use ShopRex\Controllers\Storefront\RmaController;
 use ShopRex\Controllers\Storefront\SearchController;
+use ShopRex\Controllers\Storefront\WebhookController;
 use ShopRex\Controllers\Storefront\WithdrawalController;
 use ShopRex\Core\Router;
 use ShopRex\Core\Container;
@@ -63,6 +64,8 @@ return function (Router $router, Container $container): void {
     $router->post('/checkout', [CheckoutController::class, 'process']);
     // PayPal/CreditCard gateways' own return_url/success_url point here.
     // Never closed: whoever comes back from there may already have paid.
+    $router->post('/webhooks/stripe', [WebhookController::class, 'stripe'])->duringMaintenance(Maintenance::OPEN_ALWAYS);
+    $router->post('/webhooks/paypal', [WebhookController::class, 'paypal'])->duringMaintenance(Maintenance::OPEN_ALWAYS);
     $router->get('/checkout/capture', [CheckoutController::class, 'capture'])->duringMaintenance(Maintenance::OPEN_ALWAYS);
 
     $router->get('/order/{orderNumber}', [OrderController::class, 'confirmation'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);

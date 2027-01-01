@@ -12,7 +12,7 @@
 ?>
 <div class="page-header">
   <h1><?= e(__('admin.orders')) ?></h1>
-  <a class="btn" href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/create"><?= e(__('admin.orders.create.title')) ?></a>
+  <?php if (adminCan(currentAdmin(), 'orders')): ?><a class="btn" href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/create"><?= e(__('admin.orders.create.title')) ?></a><?php endif; ?>
 </div>
 
 <?php /* Both dropdowns auto-submit the form on change (onchange="this.form.submit()") - there's no separate "Apply" button, picking a filter value immediately reloads the page with the new query string. */ ?>

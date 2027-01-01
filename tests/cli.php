@@ -336,6 +336,8 @@ fails('has no item', 'order:items', (string)$manual['id'], '--remove=99999');
 $history = ok('order:show', (string)$manual['id'])['history'];
 same('history', 3, count($history));
 fails('--yes', 'order:cancel', (string)$manual['id']);
+fails('', 'order:refund', (string)$manual['id'], '--amount=1', '--yes');
+fails('', 'order:settle-refund', (string)$manual['id'], '1');
 ok('order:cancel', (string)$manual['id'], '--yes');
 same('cancelled, stock returned', ['cancelled', $stockBefore - 3], [ok('order:show', (string)$manual['id'])['status'], (int)row("SELECT stock_quantity s FROM products WHERE id = $chair")['s']]);
 

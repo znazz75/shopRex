@@ -50,6 +50,9 @@
       <?php /* Required only when creating (no $editAdmin id yet); optional when editing, so submitting the edit form without touching this field doesn't wipe out the existing password. */ ?>
       <input type="password" id="password" name="password" minlength="8" <?= empty($editAdmin['id']) ? 'required' : '' ?>>
     </div>
+    <?php if (($editAdmin['totp_secret'] ?? null) !== null): ?>
+      <div class="form-group"><label><input type="checkbox" name="reset_two_factor" value="1" style="width:auto;"> <?= e(__('admin.two_factor.reset')) ?></label></div>
+    <?php endif; ?>
     <button class="btn" type="submit"><?= e(__('admin.admins.save')) ?></button>
     <?php if (!empty($editAdmin['id'])): ?><a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/admins"><?= e(__('common.cancel')) ?></a><?php endif; ?>
   </form>
@@ -64,7 +67,7 @@
       <td><?= e($a['username']) ?><?= (int)$a['id'] === (int)$me['id'] ? ' <small style="color:var(--color-muted);">(' . e(__('admin.admins.you')) . ')</small>' : '' ?></td>
       <td><?= e($a['email']) ?></td>
       <td><?= e(adminRoleLabel($a['role'])) ?></td>
-      <td><span class="badge badge-<?= $a['status'] === 'active' ? 'completed' : 'cancelled' ?>"><?= e($a['status']) ?></span></td>
+      <td><span class="badge badge-<?= $a['status'] === 'active' ? 'completed' : 'cancelled' ?>"><?= e($a['status']) ?></span><?= $a['totp_secret'] !== null ? ' <span class="badge badge-completed">2FA</span>' : '' ?></td>
       <td><?= $a['last_login'] ? e(formatLocalDate($a['last_login'], true)) : e(__('admin.admins.never')) ?></td>
       <td>
         <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/admins?edit=<?= (int)$a['id'] ?>"><?= e(__('common.edit')) ?></a>

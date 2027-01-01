@@ -394,6 +394,16 @@ final class CheckoutService
         return $result;
     }
 
+    /** A webhook named this payment. Returns false if the provider couldn't be asked about it. */
+    public function paymentReported(string $method, string $identifier): bool
+    {
+        $stmt = $this->pdo->prepare('SELECT order_id FROM payments WHERE transaction_id = ? AND payment_method = ?');
+        $stmt->execute([$identifier, $method]);
+        $order = Order::find((int)$stmt->fetchColumn());
+        $result = $order ? $this->checkPayment($order) : null;
+        return !$result || $result->success || $result->needsReview || (array)json_decode($result->rawResponse, true) !== [];
+    }
+
     /** @return array{0: ?string, 1: string} The provider's id of this order's payment and its currency, both as recorded by the shop. */
     private function storedPayment(Order $order): array
     {

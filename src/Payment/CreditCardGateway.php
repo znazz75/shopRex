@@ -14,7 +14,7 @@ namespace ShopRex\Payment;
  *
  * Stripe Checkout Sessions (test mode by default). Direct port, capture() relocated from checkout_process.php's handleCapture() 'credit_card' branch + fetchStripeSession().
  */
-final class CreditCardGateway implements PaymentGateway, CapturableGateway
+final class CreditCardGateway implements PaymentGateway, CapturableGateway, RefundableGateway
 {
     public function __construct(private readonly PaymentSettings $settings)
     {
@@ -164,5 +164,26 @@ final class CreditCardGateway implements PaymentGateway, CapturableGateway
             error_log("Stripe payment $storedIdentifier needs a look: $amount " . ($session['currency'] ?? '?') . ", expected $orderTotal $currency");
         }
         return new CaptureResult($success, $storedIdentifier, $raw, needsReview: !$success);
+    }
+
+    public function refund(string $storedIdentifier, float $amount, string $currency, string $key): RefundResult
+    {
+        $auth = $this->settings->stripeSecretKey() . ':';
+        $session = HttpClient::json($this->settings->stripeApiBase() . '/v1/checkout/sessions/' . urlencode($storedIdentifier), basicAuth: $auth);
+        if (!is_string($session['payment_intent'] ?? null)) {
+            return RefundResult::failed(__('admin.refund.provider_unreachable')); // nothing was asked for yet
+        }
+        [$status, $data] = HttpClient::request(
+            $this->settings->stripeApiBase() . '/v1/refunds',
+            ['Idempotency-Key: ' . $key],
+            $auth,
+            http_build_query(['payment_intent' => $session['payment_intent'], 'amount' => (int)round($amount * self::unitsPer($currency))])
+        );
+        if ($status >= 200 && $status < 300 && in_array($data['status'] ?? '', ['succeeded', 'pending', 'requires_action'], true)) {
+            return RefundResult::completed((string)($data['id'] ?? ''));
+        }
+        return in_array($data['status'] ?? '', ['failed', 'canceled'], true)
+            ? RefundResult::failed((string)($data['failure_reason'] ?? $data['status']))
+            : RefundResult::refused($status, (string)($data['error']['message'] ?? ''));
     }
 }

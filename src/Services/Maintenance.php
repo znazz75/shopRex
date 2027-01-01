@@ -95,7 +95,7 @@ final class Maintenance
         // New files, old database: nothing may run until Admin -> Database update is done
         $mode = $this->migrator->ready() ? $this->mode() : self::FULL;
         $open = $route?->maintenance;
-        if ($mode === self::OFF || $open === self::OPEN_ALWAYS || ($open === self::OPEN_FOR_STAFF && AdminAuth::can('orders'))) {
+        if ($mode === self::OFF || $open === self::OPEN_ALWAYS || ($open === self::OPEN_FOR_STAFF && AdminAuth::can('orders_view'))) {
             return null;
         }
         // An unknown address stays "not found" as long as part of the shop is open

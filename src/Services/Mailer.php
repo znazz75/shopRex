@@ -430,11 +430,11 @@ final class Mailer
     }
 
     /** Sends a "click here to reset your password" email containing a one-time reset link built from $token (already generated/stored by the caller). */
-    public static function sendPasswordReset(array $customer, string $token): bool
+    public static function sendPasswordReset(array $customer, string $token, string $page = '/reset-password'): bool
     {
         // urlencode() so a token containing URL-unsafe characters can't
         // break the query string it's embedded in.
-        $resetLink = rtrim(SITE_URL, '/') . '/reset-password?token=' . urlencode($token);
+        $resetLink = rtrim(SITE_URL, '/') . $page . '?token=' . urlencode($token);
         $rendered = self::render('password_reset', $customer['language'] ?? 'en', [
             'customer_name' => e($customer['first_name']),
             'reset_link'    => $resetLink,

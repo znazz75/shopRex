@@ -13,7 +13,7 @@ final class CustomerCommands
     /** @return Command[] */
     public static function all(): array
     {
-        $admin = ['username=' => 'User name', 'email=' => 'Email address', 'role=super_admin|manager' => 'Role (default: manager)', 'status=active|disabled' => 'A disabled account cannot sign in', 'password=' => 'Password; "-" reads it from standard input'];
+        $admin = ['username=' => 'User name', 'email=' => 'Email address', 'role=super_admin|manager|support' => 'Role (default: manager)', 'status=active|disabled' => 'A disabled account cannot sign in', 'password=' => 'Password; "-" reads it from standard input'];
         return [
             new Command('customer:list', 'List customers', [], ['search=' => 'Part of the name or email address'], fn (Input $in, Kernel $k) => CatalogCommands::pick($k->get('/admin/customers', ['q' => (string)$in->get('search', '')])['customers'], ['id', 'customer_number', 'first_name', 'last_name', 'email', 'status', 'order_count', 'lifetime_value', 'can_pay_on_invoice', 'is_test_account'])),
             new Command('customer:show', 'Show a customer and their orders', ['customer'], [], function (Input $in, Kernel $k) {
@@ -113,9 +113,9 @@ final class CustomerCommands
                 $fields = $in->apply(['role' => 'manager', 'status' => 'active'], ['username' => 'username', 'email' => 'email', 'role' => 'role', 'status' => 'status', 'password' => 'password']);
                 return $k->submit('/admin/admins', $fields)->report(['id' => $k->lastId('admin_users')]);
             }),
-            new Command('admin:update', 'Change a back-office account, e.g. a forgotten password', ['admin'], $admin, function (Input $in, Kernel $k) {
+            new Command('admin:update', 'Change a back-office account, e.g. a forgotten password', ['admin'], $admin + ['reset-two-factor' => 'Turn off two-factor sign-in (lost phone)'], function (Input $in, Kernel $k) {
                 $account = self::admin($k, $in->arg('admin'));
-                return $k->submit('/admin/admins', $in->apply(['id' => $account['id'], 'username' => $account['username'], 'email' => $account['email'], 'role' => $account['role'], 'status' => $account['status']], ['username' => 'username', 'email' => 'email', 'role' => 'role', 'status' => 'status', 'password' => 'password']))->report();
+                return $k->submit('/admin/admins', $in->apply(['id' => $account['id'], 'username' => $account['username'], 'email' => $account['email'], 'role' => $account['role'], 'status' => $account['status']], ['username' => 'username', 'email' => 'email', 'role' => 'role', 'status' => 'status', 'password' => 'password', 'reset-two-factor' => 'reset_two_factor']))->report();
             }, help: '<admin> is an id, user name or email address.'),
             new Command('admin:delete', 'Delete a back-office account', ['admin'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/admins', ['delete_id' => self::admin($k, $in->arg('admin'))['id']])->report(), 'Delete this account'),
         ];

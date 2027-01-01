@@ -12,6 +12,13 @@ final class HttpClient
      */
     public static function json(string $url, array $headers = [], ?string $basicAuth = null, ?string $body = null): ?array
     {
+        [$status, $data] = self::request($url, $headers, $basicAuth, $body);
+        return $status >= 200 && $status < 400 ? $data : null;
+    }
+
+    /** @return array{0: int, 1: ?array} HTTP status (0 = no answer) and the decoded answer, also of a refused request. */
+    public static function request(string $url, array $headers = [], ?string $basicAuth = null, ?string $body = null): array
+    {
         $ch = curl_init($url);
         $options = [
             CURLOPT_RETURNTRANSFER => true,
@@ -32,15 +39,14 @@ final class HttpClient
 
         if ($response === false) {
             error_log("Payment request to $url failed: " . curl_error($ch));
-            return null;
+            return [0, null];
         }
         $data = json_decode((string)$response, true);
         if ($status >= 400 || !is_array($data)) {
             // PayPal: name/message, Stripe: error.message
             $reason = is_array($data) ? ($data['error']['message'] ?? $data['message'] ?? $data['error_description'] ?? '') : 'no JSON';
             error_log("Payment request to $url was refused: HTTP $status " . (is_string($reason) ? $reason : ''));
-            return null;
         }
-        return $data;
+        return [is_array($data) ? $status : 0, is_array($data) ? $data : null];
     }
 }

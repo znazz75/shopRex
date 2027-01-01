@@ -9,7 +9,9 @@ use ShopRex\Core\Controller;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Services\I18n;
+use ShopRex\Services\Mailer;
 use ShopRex\Services\RateLimiter;
+use ShopRex\Services\TwoFactor;
 
 /**
  * Extends the plain
@@ -92,9 +94,12 @@ final class AdminAuthController extends Controller
                 $this->request->session()->regenerate();
                 $this->csrf->rotate();
                 $admin['password_hash'] = Password::upgrade($this->pdo, 'admin_users', $admin, $password);
-                AdminAuth::login($admin);
-                $this->pdo->prepare('UPDATE admin_users SET last_login = NOW() WHERE id = ?')->execute([$admin['id']]);
-
+                if ($admin['totp_secret'] !== null) {
+                    // Signed in only after the second step
+                    $this->request->session()->set('admin_two_factor', ['id' => (int)$admin['id'], 'key' => $admin['password_hash'], 'until' => time() + 600]);
+                    return $this->redirect('/admin/login/code');
+                }
+                $this->finishLogin($admin);
                 return $this->redirect('/admin');
             }
             $this->rateLimiter->recordFailedAttempt($rateLimitId);
@@ -106,6 +111,134 @@ final class AdminAuthController extends Controller
         }
 
         return $this->renderStandalone('auth/login', ['error' => $error, 'pageTitle' => __('admin.sign_in')]);
+    }
+
+    private function finishLogin(array $admin): void
+    {
+        AdminAuth::login($admin);
+        $this->pdo->prepare('UPDATE admin_users SET last_login = NOW() WHERE id = ?')->execute([$admin['id']]);
+    }
+
+    /** Whoever entered the right password a moment ago; the password must not have changed since. */
+    private function waitingForCode(): ?array
+    {
+        $waiting = $this->request->session()->get('admin_two_factor');
+        if (!$waiting || $waiting['until'] < time()) {
+            return null;
+        }
+        $stmt = $this->pdo->prepare("SELECT * FROM admin_users WHERE id = ? AND status = 'active'");
+        $stmt->execute([$waiting['id']]);
+        $admin = $stmt->fetch();
+        return $admin && hash_equals($admin['password_hash'], $waiting['key']) ? $admin : null;
+    }
+
+    /** GET /admin/login/code - second step: the code of the authenticator app. */
+    public function showCode(Request $request): Response
+    {
+        return $this->waitingForCode() ? $this->codeForm(null) : $this->redirect('/admin/login');
+    }
+
+    public function code(Request $request): Response
+    {
+        if ($csrfFailure = $this->requireCsrf()) {
+            return $csrfFailure;
+        }
+        $admin = $this->waitingForCode();
+        if (!$admin) {
+            return $this->redirect('/admin/login');
+        }
+        $limit = 'admin-code|' . $admin['id'];
+        if ($this->rateLimiter->tooManyAttempts($limit)) {
+            return $this->codeForm(__('auth.too_many_attempts'));
+        }
+        if (!$this->container->make(TwoFactor::class)->accept((int)$admin['id'], (string)$request->post('code', ''))) {
+            $this->rateLimiter->recordFailedAttempt($limit);
+            return $this->codeForm(__('admin.two_factor.wrong_code'));
+        }
+        $this->rateLimiter->clearAttempts($limit);
+        $request->session()->remove('admin_two_factor');
+        $request->session()->regenerate();
+        $this->csrf->rotate();
+        $this->finishLogin($admin);
+        return $this->redirect('/admin');
+    }
+
+    public function showForgot(Request $request): Response
+    {
+        return $this->step(__('auth.forgot_password'), __('admin.forgot_hint'), '/admin/forgot-password', ['email' => __('common.email')], __('common.continue'));
+    }
+
+    /** Sends a link valid for one hour. The answer is the same whether or not the account exists. */
+    public function forgot(Request $request): Response
+    {
+        if ($csrfFailure = $this->requireCsrf()) {
+            return $csrfFailure;
+        }
+        $email = trim((string)$request->post('email', ''));
+        $limit = $this->rateLimiter->identifierFor('admin-reset ' . $email);
+        $address = $this->rateLimiter->addressIdentifier('admin-reset');
+        if (!$this->rateLimiter->tooManyAttempts($limit) && !$this->rateLimiter->tooManyAttempts($address, 20, 60)) {
+            $this->rateLimiter->recordFailedAttempt($limit);
+            $this->rateLimiter->recordFailedAttempt($address);
+            $stmt = $this->pdo->prepare("SELECT * FROM admin_users WHERE email = ? AND status = 'active'");
+            $stmt->execute([$email]);
+            if ($admin = $stmt->fetch()) {
+                $token = bin2hex(random_bytes(32));
+                $this->pdo->prepare('UPDATE admin_users SET password_reset_token = ?, password_reset_expires_at = DATE_ADD(NOW(), INTERVAL 1 HOUR) WHERE id = ?')->execute([hash('sha256', $token), $admin['id']]);
+                Mailer::sendPasswordReset(['first_name' => $admin['username'], 'email' => $admin['email'], 'language' => I18n::current()], $token, '/admin/reset-password');
+            }
+        }
+        return $this->step(__('auth.forgot_password'), __('auth.reset_email_sent'));
+    }
+
+    public function showReset(Request $request): Response
+    {
+        $token = (string)$request->get('token', '');
+        return $this->byResetToken($token) ? $this->resetForm($token, null) : $this->step(__('auth.reset_password'), '', error: __('auth.reset_link_invalid'));
+    }
+
+    /** Sets the new password. Two-factor sign-in stays on: the link alone must not get anyone in. */
+    public function reset(Request $request): Response
+    {
+        if ($csrfFailure = $this->requireCsrf()) {
+            return $csrfFailure;
+        }
+        $token = (string)$request->post('token', '');
+        $password = (string)$request->post('password', '');
+        if (!$admin = $this->byResetToken($token)) {
+            return $this->step(__('auth.reset_password'), '', error: __('auth.reset_link_invalid'));
+        }
+        if (strlen($password) < 8) {
+            return $this->resetForm($token, __('validation.password_min_length'));
+        }
+        if ($password !== (string)$request->post('password_confirm', '')) {
+            return $this->resetForm($token, __('validation.passwords_mismatch'));
+        }
+        $this->pdo->prepare('UPDATE admin_users SET password_hash = ?, password_reset_token = NULL, password_reset_expires_at = NULL WHERE id = ?')->execute([password_hash($password, PASSWORD_DEFAULT), $admin['id']]);
+        return $this->step(__('auth.reset_password'), __('profile.password_changed'));
+    }
+
+    private function byResetToken(string $token): ?array
+    {
+        $stmt = $this->pdo->prepare("SELECT * FROM admin_users WHERE password_reset_token = ? AND password_reset_expires_at > NOW() AND status = 'active'");
+        $stmt->execute([hash('sha256', $token)]);
+        return $stmt->fetch() ?: null;
+    }
+
+    private function codeForm(?string $error): Response
+    {
+        return $this->step(__('admin.two_factor'), __('admin.two_factor.login_hint'), '/admin/login/code', ['code' => __('admin.two_factor.code')], __('admin.sign_in'), $error);
+    }
+
+    private function resetForm(string $token, ?string $error): Response
+    {
+        return $this->step(__('auth.reset_password'), '', '/admin/reset-password', ['password' => __('profile.new_password'), 'password_confirm' => __('profile.repeat_password')], __('common.save'), $error, $token);
+    }
+
+    /** A small page like the sign-in form. Without an action it only shows a text. */
+    private function step(string $pageTitle, string $text, string $action = '', array $fields = [], string $button = '', ?string $error = null, string $token = ''): Response
+    {
+        return $this->renderStandalone('auth/step', compact('pageTitle', 'text', 'action', 'fields', 'button', 'error', 'token'));
     }
 
     /** Ends the admin's session and sends them back to the login page. */
