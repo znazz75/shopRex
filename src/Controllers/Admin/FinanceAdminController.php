@@ -7,6 +7,7 @@ use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Services\AnnualReportGenerator;
 use ShopRex\Services\SettingsRepository;
+use ShopRex\Support\Csv;
 
 /**
  * read-only reporting page, no forms.
@@ -113,6 +114,31 @@ final class FinanceAdminController extends AdminCrudController
             'totalRevenue', 'totalRefunded', 'pendingPayments', 'avgOrderValue', 'testOrderCount',
             'monthly', 'transactions', 'paymentMethodBreakdown', 'reportYears', 'overdueUnpaidOrders', 'reminderDays'
         ) + ['pageTitle' => __('admin.finance')]);
+    }
+
+    /**
+     * GET /admin/finance/export?from=&to= - every booking of the period for
+     * the accountant. Net goods, shipping and tax are the order's own, in
+     * proportion to the booked amount (a partial refund is a part of each).
+     */
+    public function export(Request $request): Response
+    {
+        $day = fn (string $key, string $default) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$request->get($key, '')) ? (string)$request->get($key) : $default;
+        $stmt = $this->pdo->prepare(
+            "SELECT t.*, o.order_number, o.payment_method, o.total, o.shipping_cost, o.tax_total, o.shipping_name, i.invoice_number,
+                    (SELECT GROUP_CONCAT(DISTINCT TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM oi.tax_rate_percent)) ORDER BY oi.tax_rate_percent SEPARATOR ' + ') FROM order_items oi WHERE oi.order_id = o.id) AS rates
+             FROM transactions t LEFT JOIN orders o ON o.id = t.order_id LEFT JOIN invoices i ON i.order_id = o.id
+             WHERE t.created_at >= ? AND t.created_at < ? + INTERVAL 1 DAY ORDER BY t.created_at, t.id"
+        );
+        $stmt->execute([$day('from', date('Y-01-01')), $day('to', date('Y-m-d'))]);
+        $rows = [];
+        foreach ($stmt as $t) {
+            $share = (float)$t['total'] ? (float)$t['amount'] / (float)$t['total'] : 0.0;
+            $tax = round((float)$t['tax_total'] * $share, 2);
+            $shipping = round((float)$t['shipping_cost'] * $share, 2);
+            $rows[] = [$t['created_at'], $t['type'], $t['order_number'], $t['invoice_number'], $t['shipping_name'], $t['payment_method'], round((float)$t['amount'] - $tax - $shipping, 2), $shipping, $tax, $t['rates'], (float)$t['amount'], (string)getSetting('currency', 'EUR'), $t['note']];
+        }
+        return Csv::download(Csv::write(['date', 'type', 'order_number', 'invoice_number', 'name', 'payment_method', 'net_goods', 'shipping', 'tax', 'tax_rates', 'amount', 'currency', 'note'], $rows), 'bookings');
     }
 
     /**

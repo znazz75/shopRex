@@ -12,6 +12,8 @@ use ShopRex\Services\Mailer;
 use ShopRex\Services\OrderEditingService;
 use ShopRex\Services\PaymentReminderService;
 use ShopRex\Services\RefundService;
+use ShopRex\Services\ShippingPapers;
+use ShopRex\Support\Csv;
 
 /**
  * The admin's
@@ -47,6 +49,15 @@ final class OrderAdminController extends AdminCrudController
 
     /** GET /admin/orders - lists orders, optionally filtered by status and/or real-vs-test-order. */
     public function index(Request $request): Response
+    {
+        [$orders, $statusFilter, $typeFilter] = $this->filtered($request);
+        $statuses = ['pending', 'processing', 'paid', 'shipped', 'completed', 'cancelled', 'refunded'];
+
+        return $this->render('orders/index', compact('orders', 'statuses', 'statusFilter', 'typeFilter') + ['pageTitle' => __('admin.orders')]);
+    }
+
+    /** @return array{0: array[], 1: string, 2: string} The orders matching the page's filters, and these filters. */
+    private function filtered(Request $request): array
     {
         $statusFilter = (string)$request->get('status', '');
         $typeFilter = in_array($request->get('type', ''), ['all', 'real', 'test'], true) ? $request->get('type') : 'all';
@@ -84,10 +95,7 @@ final class OrderAdminController extends AdminCrudController
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
         $orders = $stmt->fetchAll();
-
-        $statuses = ['pending', 'processing', 'paid', 'shipped', 'completed', 'cancelled', 'refunded'];
-
-        return $this->render('orders/index', compact('orders', 'statuses', 'statusFilter', 'typeFilter') + ['pageTitle' => __('admin.orders')]);
+        return [$orders, $statusFilter, $typeFilter];
     }
 
     /** GET /admin/orders/{id} - the single-order detail page: line items, payments, generated invoice (if any), and the status-change form. */
@@ -167,6 +175,9 @@ final class OrderAdminController extends AdminCrudController
         $newStatus = in_array($request->post('status', ''), $statuses, true) ? $request->post('status') : $order['status'];
         $newPaymentStatus = in_array($request->post('payment_status', ''), $paymentStatuses, true) ? $request->post('payment_status') : $order['payment_status'];
         $adminNotes = trim((string)$request->post('admin_notes', ''));
+        $carrier = (string)$request->post('tracking_carrier', '');
+        $carrier = isset(Order::CARRIERS[$carrier]) ? $carrier : null;
+        $trackingNumber = mb_substr(trim((string)$request->post('tracking_number', '')), 0, 100) ?: null;
 
         // "cancelled" in this list does exactly what the cancel button does,
         // so it needs the same right.
@@ -175,6 +186,21 @@ final class OrderAdminController extends AdminCrudController
             return $this->redirect('/admin/orders/' . $id);
         }
 
+        try {
+            $this->change($order, $newStatus, $newPaymentStatus, $adminNotes, $carrier, $trackingNumber, (bool)$request->post('notify_customer'));
+        } catch (\Throwable $e) {
+            $this->flash('error', __('admin.order_view.flash_updated_error', ['message' => self::reason($e)]));
+            return $this->redirect('/admin/orders/' . $id);
+        }
+
+        $this->flash('success', __('admin.order_view.flash_updated'));
+        return $this->redirect('/admin/orders/' . $id);
+    }
+
+    /** Writes a status change with everything that belongs to it. $order is a row from fetchOrder(). */
+    private function change(array $order, string $newStatus, string $newPaymentStatus, string $adminNotes, ?string $carrier, ?string $trackingNumber, bool $notify): void
+    {
+        $id = (int)$order['id'];
         // The order row itself, its payments row, and a transactions ledger
         // entry all need to agree with each other - run as one transaction
         // so a mid-way failure (e.g. the ledger INSERT) can't leave the
@@ -193,8 +219,8 @@ final class OrderAdminController extends AdminCrudController
             // Never overwritten later: setting an order back and shipping it
             // again must not extend the withdrawal period.
             $this->pdo->prepare(
-                'UPDATE orders SET payment_status = ?, admin_notes = ?, shipped_at = IF(? = "shipped", COALESCE(shipped_at, NOW()), shipped_at) WHERE id = ?'
-            )->execute([$newPaymentStatus, $adminNotes, $newStatus, $id]);
+                'UPDATE orders SET payment_status = ?, admin_notes = ?, tracking_carrier = ?, tracking_number = ?, shipped_at = IF(? = "shipped", COALESCE(shipped_at, NOW()), shipped_at) WHERE id = ?'
+            )->execute([$newPaymentStatus, $adminNotes, $carrier, $trackingNumber, $newStatus, $id]);
 
             if ($newPaymentStatus !== $before['payment_status']) {
                 $this->pdo->prepare('UPDATE payments SET status = ? WHERE order_id = ?')
@@ -231,8 +257,7 @@ final class OrderAdminController extends AdminCrudController
             $this->pdo->commit();
         } catch (\Throwable $e) {
             $this->pdo->rollBack();
-            $this->flash('error', __('admin.order_view.flash_updated_error', ['message' => self::reason($e)]));
-            return $this->redirect('/admin/orders/' . $id);
+            throw $e;
         }
 
         // Reflect the just-saved values back into the in-memory $order
@@ -242,16 +267,81 @@ final class OrderAdminController extends AdminCrudController
         $order['status'] = $newStatus;
         $order['payment_status'] = $newPaymentStatus;
         $order['admin_notes'] = $adminNotes;
+        $order['tracking_carrier'] = $carrier;
+        $order['tracking_number'] = $trackingNumber;
 
         // Optional checkbox on the form - only emails the customer if the
         // admin explicitly asked to, so routine/internal-only status
         // tweaks don't spam the customer.
-        if ($request->post('notify_customer')) {
+        if ($notify) {
             Mailer::sendOrderStatusUpdate($order) || $this->flash('error', __('admin.mail_failed'));
         }
+    }
 
-        $this->flash('success', __('admin.order_view.flash_updated'));
-        return $this->redirect('/admin/orders/' . $id);
+    /** POST /admin/orders/bulk - one action for all ticked orders: a new status, delivery notes or a packing list. */
+    public function bulk(Request $request): Response
+    {
+        if ($csrfFailure = $this->requireCsrf()) {
+            return $csrfFailure;
+        }
+        $ids = array_slice(array_unique(array_filter(array_map('intval', array_filter((array)$request->post('ids', []), 'is_scalar')))), 0, 200);
+        $action = (string)$request->post('action', '');
+        $back = '/admin/orders' . (($filter = http_build_query(array_filter(['status' => (string)$request->post('status', ''), 'type' => (string)$request->post('type', '')]))) ? '?' . $filter : '');
+        $orders = array_filter(array_map(fn ($id) => Order::find($id), $ids));
+        if (!$orders) {
+            $this->flash('error', __('admin.bulk.none'));
+            return $this->redirect($back);
+        }
+        if (in_array($action, ['delivery', 'packing'], true)) {
+            $papers = new ShippingPapers();
+            return self::pdf($action === 'delivery' ? $papers->deliveryNotes($orders) : $papers->packingList($orders), $action === 'delivery' ? 'delivery-notes' : 'packing-list');
+        }
+        if (!in_array($action, ['processing', 'shipped', 'completed'], true)) {
+            return $this->redirect($back);
+        }
+        $done = 0;
+        $skipped = [];
+        foreach ($orders as $order) {
+            $row = $this->fetchOrder($order->id);
+            if (in_array($row['status'], ['cancelled', 'refunded'], true)) { // to be reopened one at a time, on purpose
+                $skipped[] = $row['order_number'];
+            } elseif ($row['status'] !== $action) {
+                $this->change($row, $action, $row['payment_status'], (string)$row['admin_notes'], $row['tracking_carrier'], $row['tracking_number'], (bool)$request->post('notify_customer'));
+                $done++;
+            }
+        }
+        $this->flash('success', __('admin.bulk.done', ['n' => $done]));
+        if ($skipped) {
+            $this->flash('error', __('admin.bulk.skipped', ['numbers' => implode(', ', $skipped)]));
+        }
+        return $this->redirect($back);
+    }
+
+    /** GET /admin/orders/export - the list as shown, one line per article. */
+    public function export(Request $request): Response
+    {
+        $rows = [];
+        $items = $this->pdo->prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id');
+        foreach ($this->filtered($request)[0] as $o) {
+            $items->execute([$o['id']]);
+            foreach ($items->fetchAll() ?: [[]] as $item) {
+                $rows[] = [
+                    $o['order_number'], $o['created_at'], $o['status'], $o['payment_method'], $o['payment_status'], $o['customer_email'],
+                    $o['shipping_name'], $o['shipping_address1'], $o['shipping_address2'], $o['shipping_postal_code'], $o['shipping_city'], $o['shipping_country'],
+                    $item['sku'] ?? '', $item['product_name'] ?? '', $item['option_summary'] ?? '', (int)($item['quantity'] ?? 0), (float)($item['unit_price'] ?? 0), (float)($item['tax_rate_percent'] ?? 0),
+                    (float)$o['subtotal'], (float)$o['shipping_cost'], (float)$o['tax_total'], (float)$o['total'], $o['tracking_number'],
+                ];
+            }
+        }
+        return Csv::download(Csv::write([
+            'order_number', 'date', 'status', 'payment_method', 'payment_status', 'email', 'name', 'address1', 'address2', 'postal_code', 'city', 'country',
+            'sku', 'article', 'options', 'quantity', 'unit_price_net', 'tax_rate', 'order_subtotal', 'order_shipping', 'order_tax', 'order_total', 'tracking_number',
+        ], $rows), 'orders');
+    }
+
+    private static function pdf(string $content, string $name): Response
+    {
+        return Response::html($content)->withHeader('Content-Type', 'application/pdf')->withHeader('Content-Disposition', 'inline; filename="' . $name . '.pdf"')->withHeader('Cache-Control', 'no-store');
     }
 
     /** GET /admin/orders/create - the manual order-entry form (e.g. a phone order). Available to managers and Super Admin (the 'orders' capability - see AdminAuth::CAPABILITIES). */

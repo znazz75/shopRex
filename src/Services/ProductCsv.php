@@ -1,0 +1,173 @@
+<?php
+
+namespace ShopRex\Services;
+
+use ShopRex\Models\Product;
+use ShopRex\Support\BasePrice;
+use ShopRex\Support\Csv;
+use ShopRex\Support\Slugger;
+
+/**
+ * Products as a CSV file. The export can be changed in a spreadsheet and
+ * imported again: a known article number changes that product, a new one
+ * creates a product, and columns left out of the file stay as they are.
+ */
+final class ProductCsv
+{
+    /** Column => column of the products table ('' = needs its own treatment). */
+    public const COLUMNS = [
+        'sku' => 'sku', 'name' => 'name', 'category' => '', 'status' => 'status', 'price_net' => 'price', 'tax_rate' => '', 'stock' => '',
+        'low_stock' => 'stock_threshold', 'max_per_order' => 'max_order_quantity', 'weight_kg' => 'weight_kg',
+        'delivery_days_min' => 'delivery_days_min', 'delivery_days_max' => 'delivery_days_max', 'content_amount' => 'content_amount', 'content_unit' => 'content_unit',
+        'short_description' => 'short_description', 'description' => 'description',
+    ];
+    /** Number columns: whole numbers only, empty allowed (= not set). */
+    private const NUMBERS = ['price_net' => [false, false], 'stock' => [true, false], 'low_stock' => [true, false], 'max_per_order' => [true, true], 'weight_kg' => [false, true], 'delivery_days_min' => [true, true], 'delivery_days_max' => [true, true], 'content_amount' => [false, true]];
+    public const MAX_ROWS = 5000;
+
+    public function __construct(private readonly \PDO $pdo)
+    {
+    }
+
+    public function export(): string
+    {
+        $rows = $this->pdo->query('SELECT p.*, c.slug AS category, t.rate AS tax_rate, EXISTS(SELECT 1 FROM product_variants v WHERE v.product_id = p.id) AS has_variants
+            FROM products p LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN tax_rates t ON t.id = p.tax_rate_id ORDER BY p.sku')->fetchAll();
+        return Csv::write(array_keys(self::COLUMNS), array_map(fn ($p) => array_map(function ($column) use ($p) {
+            $value = match ($column) {
+                'category', 'tax_rate' => $p[$column],
+                'stock' => $p['has_variants'] ? null : $p['stock_quantity'], // counted per combination
+                default => $p[self::COLUMNS[$column]],
+            };
+            return $value !== null && (isset(self::NUMBERS[$column]) || $column === 'tax_rate') ? (float)$value : $value;
+        }, array_keys(self::COLUMNS)), $rows));
+    }
+
+    /**
+     * Checks a file without changing anything.
+     *
+     * @return array{rows: array[], new: int, changed: int, same: int, errors: int} Each row: line, sku, name, state (new, changed, same, error), changes [column => [old, new]], errors
+     * @throws \RuntimeException if the file as a whole can't be used
+     */
+    public function preview(string $content): array
+    {
+        [$header, $rows] = Csv::read($content);
+        $columns = array_values(array_intersect($header, array_keys(self::COLUMNS)));
+        if (!in_array('sku', $columns, true)) {
+            throw new \RuntimeException(__('admin.import.no_sku'));
+        }
+        if (count($rows) > self::MAX_ROWS) {
+            throw new \RuntimeException(__('admin.import.too_many', ['n' => self::MAX_ROWS]));
+        }
+        $categories = $rates = $known = $seen = [];
+        foreach ($this->pdo->query('SELECT id, slug, name FROM categories') as $c) {
+            $categories += [mb_strtolower($c['slug']) => (int)$c['id'], mb_strtolower($c['name']) => (int)$c['id']];
+        }
+        foreach ($this->pdo->query('SELECT id, rate FROM tax_rates ORDER BY id') as $rate) {
+            $rates += [(string)(float)$rate['rate'] => (int)$rate['id']];
+        }
+        foreach ($this->pdo->query('SELECT p.*, t.rate AS tax_rate, EXISTS(SELECT 1 FROM product_variants v WHERE v.product_id = p.id) AS has_variants FROM products p LEFT JOIN tax_rates t ON t.id = p.tax_rate_id') as $p) {
+            $known[mb_strtolower($p['sku'])] = $p;
+        }
+        $result = ['rows' => [], 'new' => 0, 'changed' => 0, 'same' => 0, 'errors' => 0];
+        foreach ($rows as $i => $row) {
+            $key = mb_strtolower($row['sku']);
+            $product = $known[$key] ?? null;
+            [$values, $errors] = $this->values(array_intersect_key($row, array_flip($columns)), $product, $categories, $rates);
+            if (isset($seen[$key])) {
+                $errors[] = __('admin.import.twice');
+            }
+            $seen[$key] = true;
+            $changes = [];
+            foreach ($values as $column => $new) {
+                $old = $product[$column] ?? null;
+                if (!$product || (is_float($new) || is_int($new) ? $old === null || abs((float)$old - $new) > 0.0001 : (string)$old !== (string)$new)) {
+                    $changes[$column] = [$old, $new];
+                }
+            }
+            $state = $errors ? 'error' : (!$product ? 'new' : ($changes ? 'changed' : 'same'));
+            $result[$errors ? 'errors' : $state]++;
+            $result['rows'][] = ['line' => $i + 2, 'id' => $product ? (int)$product['id'] : null, 'sku' => $row['sku'], 'name' => $row['name'] ?? $product['name'] ?? '', 'state' => $state, 'changes' => $changes, 'errors' => $errors];
+        }
+        return $result;
+    }
+
+    /** @return array{0: array, 1: string[]} Values by table column, and what is wrong with them. */
+    private function values(array $row, ?array $product, array $categories, array $rates): array
+    {
+        $values = $errors = [];
+        foreach ($row as $column => $text) {
+            if (isset(self::NUMBERS[$column])) {
+                [$whole, $optional] = self::NUMBERS[$column];
+                if ($column === 'stock' && ($text === '' || !empty($product['has_variants']))) {
+                    continue;
+                }
+                $number = $text === '' && $optional ? null : Csv::number($text);
+                if (!($text === '' && $optional) && ($number === null || $number < 0 || $number > 9999999 || ($whole && floor($number) !== $number) || ($column === 'price_net' && $number < 0.01))) {
+                    $errors[] = __('admin.import.bad_value', ['column' => $column, 'value' => $text]);
+                    continue;
+                }
+                $values[$column === 'stock' ? 'stock_quantity' : self::COLUMNS[$column]] = $number === null ? null : ($whole ? (int)$number : round($number, $column === 'content_amount' ? 3 : 2));
+            } elseif ($column === 'category') {
+                $values['category_id'] = $text === '' ? null : ($categories[mb_strtolower($text)] ?? false);
+            } elseif ($column === 'tax_rate') {
+                $number = Csv::number($text);
+                $same = $product && $product['tax_rate'] !== null && $number !== null && abs((float)$product['tax_rate'] - $number) < 0.001;
+                $values['tax_rate_id'] = $text === '' ? null : ($same ? (int)$product['tax_rate_id'] : ($rates[(string)$number] ?? false));
+            } else {
+                $limit = ['sku' => 64, 'name' => 200, 'short_description' => 500, 'description' => 20000][$column] ?? 20;
+                $allowed = ['status' => ['active', 'draft', 'archived'], 'content_unit' => ['', ...array_keys(BasePrice::UNITS)]][$column] ?? null;
+                if (mb_strlen($text) > $limit || (in_array($column, ['sku', 'name'], true) && $text === '') || ($allowed && !in_array($text, $allowed, true))) {
+                    $errors[] = __('admin.import.bad_value', ['column' => $column, 'value' => mb_substr($text, 0, 40)]);
+                    continue;
+                }
+                $values[self::COLUMNS[$column]] = $text === '' && $column === 'content_unit' ? null : $text;
+            }
+        }
+        foreach (['category_id' => 'category', 'tax_rate_id' => 'tax_rate'] as $column => $name) {
+            if (($values[$column] ?? null) === false) {
+                $errors[] = __('admin.import.bad_value', ['column' => $name, 'value' => $row[$name]]);
+            }
+        }
+        if (!$product && (!isset($values['name']) || !isset($values['price'])) && !$errors) {
+            $errors[] = __('admin.import.new_needs');
+        }
+        return [$values, $errors];
+    }
+
+    /** Imports every row without errors. @return array The preview it is based on. */
+    public function import(string $content, ?int $adminId): array
+    {
+        $writer = new ProductOptionsWriter($this->pdo);
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->query('SELECT id FROM products FOR UPDATE')->fetchAll(); // no sale in between
+            $result = $this->preview($content);
+            foreach ($result['rows'] as $row) {
+                $set = array_map(fn ($change) => $change[1], $row['changes']);
+                if (!in_array($row['state'], ['new', 'changed'], true)) {
+                    continue;
+                }
+                if (isset($set['name'])) {
+                    $set['slug'] = Product::freeSlug(Slugger::slug($set['name']), $row['id'], $this->pdo);
+                }
+                if ($row['state'] === 'new') {
+                    $set += ['status' => 'draft'];
+                    $this->pdo->prepare('INSERT INTO products (' . implode(', ', array_keys($set)) . ') VALUES (' . implode(', ', array_fill(0, count($set), '?')) . ')')->execute(array_values($set));
+                    $id = (int)$this->pdo->lastInsertId();
+                } else {
+                    $id = $row['id'];
+                    $this->pdo->prepare('UPDATE products SET ' . implode(', ', array_map(fn ($c) => "$c = ?", array_keys($set))) . ' WHERE id = ?')->execute([...array_values($set), $id]);
+                }
+                if (isset($row['changes']['stock_quantity'])) {
+                    $writer->logStock($id, null, $set['stock_quantity'] - (int)$row['changes']['stock_quantity'][0], $adminId);
+                }
+            }
+            $this->pdo->commit();
+            return $result;
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+}

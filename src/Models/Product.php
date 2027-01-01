@@ -59,6 +59,12 @@ class Product extends Model
     public ?int $maxOrderQuantity = null;
     // Used to compute cart shipping weight (see Models\Cart::getWeightKg()).
     public ?float $weightKg = null;
+    // Working days; null = the shop's usual delivery time.
+    public ?int $deliveryDaysMin = null;
+    public ?int $deliveryDaysMax = null;
+    // Content of one piece, for the base price (Support\BasePrice).
+    public ?float $contentAmount = null;
+    public ?string $contentUnit = null;
     // 'active' | other statuses (e.g. draft/archived) - only 'active'
     // products are ever shown/purchasable on the storefront.
     public string $status = 'active';
@@ -187,5 +193,18 @@ class Product extends Model
     public function toArray(): array
     {
         return $this->toRow();
+    }
+
+    /** Appends -2, -3, ... if another product already uses this address (two products may well have the same name). */
+    public static function freeSlug(string $slug, ?int $ownId, \PDO $pdo): string
+    {
+        $stmt = $pdo->prepare('SELECT 1 FROM products WHERE slug = ? AND id != ?');
+        for ($n = 1; ; $n++) {
+            $candidate = $n === 1 ? $slug : "$slug-$n";
+            $stmt->execute([$candidate, $ownId ?? 0]);
+            if (!$stmt->fetchColumn()) {
+                return $candidate;
+            }
+        }
     }
 }

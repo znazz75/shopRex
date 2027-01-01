@@ -12,7 +12,7 @@
 ?>
 <div class="page-header">
   <h1><?= e(__('admin.orders')) ?></h1>
-  <?php if (adminCan(currentAdmin(), 'orders')): ?><a class="btn" href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/create"><?= e(__('admin.orders.create.title')) ?></a><?php endif; ?>
+  <?php if ($canEdit = adminCan(currentAdmin(), 'orders')): ?><span style="display:flex;gap:8px;flex-wrap:wrap;"><a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/export?<?= e(http_build_query(['status' => $statusFilter, 'type' => $typeFilter])) ?>"><?= e(__('admin.export')) ?></a> <a class="btn" href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/create"><?= e(__('admin.orders.create.title')) ?></a></span><?php endif; ?>
 </div>
 
 <?php /* Both dropdowns auto-submit the form on change (onchange="this.form.submit()") - there's no separate "Apply" button, picking a filter value immediately reloads the page with the new query string. */ ?>
@@ -30,11 +30,27 @@
   </select>
 </form>
 
+<?php if ($canEdit): // one action for all ticked orders ?>
+<form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/bulk">
+  <?= csrfField() ?>
+  <input type="hidden" name="status" value="<?= e($statusFilter) ?>"><input type="hidden" name="type" value="<?= e($typeFilter) ?>">
+  <div class="toolbar">
+    <select name="action" aria-label="<?= e(__('admin.bulk.action')) ?>" required>
+      <option value=""><?= e(__('admin.bulk.action')) ?></option>
+      <?php foreach (['processing', 'shipped', 'completed'] as $s): ?><option value="<?= $s ?>"><?= e(__('admin.bulk.set', ['status' => __('admin.orders.status_' . $s)])) ?></option><?php endforeach; ?>
+      <option value="delivery"><?= e(__('admin.bulk.delivery')) ?></option>
+      <option value="packing"><?= e(__('admin.bulk.packing')) ?></option>
+    </select>
+    <label><input type="checkbox" name="notify_customer" value="1" style="width:auto;"> <?= e(__('admin.bulk.notify')) ?></label>
+    <button class="btn btn-secondary" type="submit"><?= e(__('admin.bulk.run')) ?></button>
+  </div>
+<?php endif; ?>
 <table class="data-table">
-  <thead><tr><th><?= e(__('admin.dashboard.order_number')) ?></th><th><?= e(__('admin.dashboard.customer')) ?></th><th><?= e(__('admin.orders.payment_method')) ?></th><th><?= e(__('common.status')) ?></th><th><?= e(__('order.payment')) ?></th><th><?= e(__('common.total')) ?></th><th><?= e(__('common.date')) ?></th></tr></thead>
+  <thead><tr><?php if ($canEdit): ?><th><input type="checkbox" style="width:auto;" aria-label="<?= e(__('admin.bulk.all')) ?>" onclick="document.querySelectorAll('input[name=&quot;ids[]&quot;]').forEach(function (b) { b.checked = this.checked; }, this)"></th><?php endif; ?><th><?= e(__('admin.dashboard.order_number')) ?></th><th><?= e(__('admin.dashboard.customer')) ?></th><th><?= e(__('admin.orders.payment_method')) ?></th><th><?= e(__('common.status')) ?></th><th><?= e(__('order.payment')) ?></th><th><?= e(__('common.total')) ?></th><th><?= e(__('common.date')) ?></th></tr></thead>
   <tbody>
   <?php foreach ($orders as $order): ?>
     <tr>
+      <?php if ($canEdit): ?><td><input type="checkbox" name="ids[]" value="<?= (int)$order['id'] ?>" style="width:auto;" aria-label="<?= e($order['order_number']) ?>"></td><?php endif; ?>
       <td>
         <a href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>"><?= e($order['order_number']) ?></a>
         <?php /* Visual flag for test orders, same badge as the dashboard's recent-orders table - only relevant when $typeFilter is 'all' or 'test' (real-only filtering means this will never actually trigger). */ ?>
@@ -50,6 +66,7 @@
     </tr>
   <?php endforeach; ?>
   <?php /* Empty-state row when no orders match the current filters (or there are simply no orders yet). */ ?>
-  <?php if (empty($orders)): ?><tr><td colspan="7"><?= e(__('admin.orders.none_found')) ?></td></tr><?php endif; ?>
+  <?php if (empty($orders)): ?><tr><td colspan="8"><?= e(__('admin.orders.none_found')) ?></td></tr><?php endif; ?>
   </tbody>
 </table>
+<?php if ($canEdit): ?></form><?php endif; ?>

@@ -80,6 +80,16 @@
 </div>
 
 <div class="card">
+  <h2 style="margin-top:0;"><?= e(__('admin.finance.export')) ?></h2>
+  <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.finance.export_hint')) ?></p>
+  <form method="get" action="<?= rtrim(SITE_URL, '/') ?>/admin/finance/export" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+    <div class="form-group" style="margin-bottom:0;"><label for="export_from"><?= e(__('admin.finance.from')) ?></label><input type="date" id="export_from" name="from" value="<?= date('Y-01-01') ?>"></div>
+    <div class="form-group" style="margin-bottom:0;"><label for="export_to"><?= e(__('admin.finance.to')) ?></label><input type="date" id="export_to" name="to" value="<?= date('Y-m-d') ?>"></div>
+    <button class="btn btn-sm" type="submit"><?= e(__('admin.export')) ?></button>
+  </form>
+</div>
+
+<div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.finance.revenue_by_month')) ?></h2>
   <table class="data-table">
     <thead><tr><th><?= e(__('admin.finance.month')) ?></th><th><?= e(__('admin.orders')) ?></th><th><?= e(__('admin.finance.revenue')) ?></th></tr></thead>

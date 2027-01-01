@@ -99,6 +99,12 @@ CREATE TABLE products (
     -- NULL = no cap beyond whatever stock allows (Admin -> Products -> edit).
     max_order_quantity INT UNSIGNED NULL,
     weight_kg DECIMAL(8,2) NULL,
+    -- Working days; NULL = the shop's usual delivery time (settings).
+    delivery_days_min SMALLINT UNSIGNED NULL,
+    delivery_days_max SMALLINT UNSIGNED NULL,
+    -- What one piece contains, for the price per kg/l/m/m2 (Support\BasePrice).
+    content_amount DECIMAL(10,3) UNSIGNED NULL,
+    content_unit ENUM('g','kg','ml','l','cm','m','m2') NULL,
     status ENUM('active','draft','archived') NOT NULL DEFAULT 'active',
     -- Warranty/battery/hygiene disclosure fields (Admin -> Products
     -- -> edit). statutory_warranty_months defaults to the EU minimum (24) -
@@ -441,6 +447,8 @@ CREATE TABLE orders (
     -- for delivery date, since the app doesn't track real carrier
     -- delivery confirmation.
     shipped_at DATETIME NULL,
+    tracking_carrier VARCHAR(20) NULL, -- key of Models\Order::CARRIERS
+    tracking_number VARCHAR(100) NULL,
     -- Services\PaymentReminderService. Stamped on every reminder
     -- send (manual or automatic) - one reminder per order, not recurring;
     -- also what stops the automatic sweep from re-sending one a manager
@@ -807,9 +815,9 @@ INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
      '<h2 style="margin-top:0;">Zahlung steht noch aus, {{customer_name}}</h2><p>Bestellung <strong>{{order_number}}</strong> vom {{order_date}} (Gesamtbetrag <strong>{{order_total}}</strong>) wurde bisher nicht als bezahlt vermerkt - das sind mittlerweile {{days_since_order}} Tag(e). Bitte veranlassen Sie die Zahlung zeitnah, oder melden Sie sich bei uns, falls Sie bereits bezahlt haben.</p>'),
 
     ('order_status_update', 'en', 'Update on your {{shop_name}} order {{order_number}}',
-     '<h2 style="margin-top:0;">Your order status has changed</h2><p>Order <strong>{{order_number}}</strong> is now:</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;color:#1f2937;">{{status}}</p>{{admin_notes}}'),
+     '<h2 style="margin-top:0;">Your order status has changed</h2><p>Order <strong>{{order_number}}</strong> is now:</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;color:#1f2937;">{{status}}</p>{{tracking}}{{admin_notes}}'),
     ('order_status_update', 'de', 'Update zu Ihrer {{shop_name}} Bestellung {{order_number}}',
-     '<h2 style="margin-top:0;">Ihr Bestellstatus hat sich geändert</h2><p>Bestellung <strong>{{order_number}}</strong> hat jetzt den Status:</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;color:#1f2937;">{{status}}</p>{{admin_notes}}'),
+     '<h2 style="margin-top:0;">Ihr Bestellstatus hat sich geändert</h2><p>Bestellung <strong>{{order_number}}</strong> hat jetzt den Status:</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;color:#1f2937;">{{status}}</p>{{tracking}}{{admin_notes}}'),
 
     ('registration_welcome', 'en', 'Welcome to {{shop_name}}, {{customer_name}}!',
      '<h2 style="margin-top:0;">Welcome, {{customer_name}}!</h2><p>Your account at {{shop_name}} has been created. You can now sign in anytime to check your order history and account details.</p><p><a href="{{account_url}}">Go to your account</a></p>'),
@@ -896,7 +904,10 @@ INSERT INTO settings (setting_key, setting_value) VALUES
     -- See Models\WithdrawalRequest::calculateDeadline()'s docblock for why
     -- this is a pragmatic proxy, not a claim of exact legal precision.
     ('withdrawal_period_days', '14'),
-    ('assumed_delivery_days_after_shipment', '3');
+    ('assumed_delivery_days_after_shipment', '3'),
+    -- Usual delivery time in working days; a product can have its own.
+    ('delivery_days_min', '2'),
+    ('delivery_days_max', '4');
 
 -- ------------------------------------------------------------
 -- New CMS pages (placeholder-labeled the same way as legal-notice/
@@ -1089,7 +1100,7 @@ INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
     ('payment_reminder', 'fr', 'Rappel de paiement : votre commande {{shop_name}} {{order_number}}',
      '<h2 style="margin-top:0;">Paiement en attente, {{customer_name}}</h2><p>La commande <strong>{{order_number}}</strong> du {{order_date}} (montant total <strong>{{order_total}}</strong>) n''est pas encore enregistrée comme payée - cela fait maintenant {{days_since_order}} jour(s). Merci d''effectuer le paiement dès que possible, ou de nous contacter si vous avez déjà payé.</p>'),
     ('order_status_update', 'fr', 'Des nouvelles de votre commande {{shop_name}} {{order_number}}',
-     '<h2 style="margin-top:0;">Le statut de votre commande a changé</h2><p>La commande <strong>{{order_number}}</strong> a maintenant le statut :</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;color:#1f2937;">{{status}}</p>{{admin_notes}}'),
+     '<h2 style="margin-top:0;">Le statut de votre commande a changé</h2><p>La commande <strong>{{order_number}}</strong> a maintenant le statut :</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;color:#1f2937;">{{status}}</p>{{tracking}}{{admin_notes}}'),
     ('registration_welcome', 'fr', 'Bienvenue chez {{shop_name}}, {{customer_name}} !',
      '<h2 style="margin-top:0;">Bienvenue, {{customer_name}} !</h2><p>Votre compte chez {{shop_name}} a été créé. Vous pouvez vous connecter à tout moment pour consulter vos commandes et les données de votre compte.</p><p><a href="{{account_url}}">Accéder à mon compte</a></p>'),
     ('password_reset', 'fr', 'Réinitialisez votre mot de passe {{shop_name}}',

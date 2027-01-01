@@ -404,9 +404,11 @@ final class Mailer
         // multi-line notes still look right in HTML email; e() escapes the
         // note's actual text first so an admin's note can't inject markup.
         $notes = !empty($order['admin_notes']) ? '<p>' . nl2br(e($order['admin_notes'])) . '</p>' : '';
+        $tracking = \ShopRex\Models\Order::trackingHtml($order['tracking_carrier'] ?? null, $order['tracking_number'] ?? null);
         $rendered = self::render('order_status_update', $lang, [
             'order_number' => $order['order_number'],
             'status'       => e(I18n::label($order['status'], $lang)),
+            'tracking'     => $tracking !== '' ? '<p>' . e(I18n::t('order.tracking', [], $lang)) . ': ' . $tracking . '</p>' : '',
             'admin_notes'  => $notes,
         ]);
         return self::send($order['customer_email'], $rendered['subject'], $rendered['html'], 'order_status_update', (int)$order['id']);

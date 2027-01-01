@@ -87,6 +87,8 @@
                   <td>
                     <a class="text-body fw-semibold text-decoration-none" href="<?= rtrim(SITE_URL, '/') ?>/product/<?= e($item['slug']) ?>"><?= e($item['name']) ?></a>
                     <?php if ($item['option_label']): ?><br><small class="text-secondary"><?= e($item['option_label']) ?></small><?php endif; ?>
+                    <?php $facts = array_filter([basePriceText($item, round($item['unit_price'] * (1 + $item['tax_rate'] / 100), 2)), deliveryTimeText($item)]); ?>
+                    <?php if ($facts): ?><br><small class="text-secondary"><?= e(implode(' · ', $facts)) ?></small><?php endif; ?>
                     <?php // Since the cart is rehydrated from the DB on every
                           // load, stock may have dropped below what's already
                           // in the cart (someone else bought the last few) -

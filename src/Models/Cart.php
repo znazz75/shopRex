@@ -231,7 +231,7 @@ final class Cart
     {
         $lang = $lang ?? I18n::current();
         $stmt = $this->pdo->prepare(
-            'SELECT p.id, p.sku, p.name, p.slug, p.price, p.discount_type, p.discount_value, p.discount_starts_at, p.discount_ends_at, p.stock_quantity, p.weight_kg, p.max_order_quantity,
+            'SELECT p.id, p.sku, p.name, p.slug, p.price, p.discount_type, p.discount_value, p.discount_starts_at, p.discount_ends_at, p.stock_quantity, p.weight_kg, p.max_order_quantity, p.delivery_days_min, p.delivery_days_max, p.content_amount, p.content_unit,
                     p.status, p.available_from, p.available_until,
                     (SELECT rate FROM tax_rates WHERE id = p.tax_rate_id) AS tax_rate_percent,
                     (SELECT image_path FROM product_images WHERE product_id = p.id ORDER BY is_primary DESC, sort_order ASC LIMIT 1) AS primary_image,
@@ -319,6 +319,10 @@ final class Cart
             'tax_amount'         => $lineTax,
             'available_stock'    => $availableStock,
             'weight_kg'          => (float)($product['weight_kg'] ?? 0),
+            'delivery_days_min'  => $product['delivery_days_min'],
+            'delivery_days_max'  => $product['delivery_days_max'],
+            'content_amount'     => $product['content_amount'],
+            'content_unit'       => $product['content_unit'],
             'max_order_quantity' => $product['max_order_quantity'] !== null ? (int)$product['max_order_quantity'] : null,
         ];
     }

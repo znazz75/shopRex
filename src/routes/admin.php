@@ -31,6 +31,7 @@ use ShopRex\Controllers\Admin\NumberingAdminController;
 use ShopRex\Controllers\Admin\OrderAdminController;
 use ShopRex\Controllers\Admin\PageAdminController;
 use ShopRex\Controllers\Admin\ProductAdminController;
+use ShopRex\Controllers\Admin\ProductCsvController;
 use ShopRex\Controllers\Admin\ProductEditController;
 use ShopRex\Controllers\Admin\ProductImageController;
 use ShopRex\Controllers\Admin\RmaAdminController;
@@ -91,6 +92,7 @@ return function (Router $router, Container $container): void {
     $router->get('/admin', [DashboardController::class, 'index'])->capability('dashboard');
 
     $router->get('/admin/finance', [FinanceAdminController::class, 'index'])->capability('finance');
+    $router->get('/admin/finance/export', [FinanceAdminController::class, 'export'])->capability('finance');
     $router->get('/admin/finance/annual-report', [FinanceAdminController::class, 'annualReport'])->capability('finance');
     $router->get('/admin/audit-log', [AuditLogAdminController::class, 'index'])->capability('audit_log');
 
@@ -102,6 +104,8 @@ return function (Router $router, Container $container): void {
     // i.e. id=0 - first).
     $router->get('/admin/orders/create', [OrderAdminController::class, 'create'])->capability('orders');
     $router->post('/admin/orders/create', [OrderAdminController::class, 'store'])->capability('orders');
+    $router->get('/admin/orders/export', [OrderAdminController::class, 'export'])->capability('orders');
+    $router->post('/admin/orders/bulk', [OrderAdminController::class, 'bulk'])->capability('orders');
     $router->get('/admin/orders/{id}', [OrderAdminController::class, 'show'])->capability('orders_view');
     $router->post('/admin/orders/{id}', [OrderAdminController::class, 'save'])->capability('orders');
     $router->post('/admin/orders/{id}/items', [OrderAdminController::class, 'saveItems'])->capability('orders');
@@ -130,6 +134,9 @@ return function (Router $router, Container $container): void {
     $router->post('/admin/customers/{id}/gdpr-delete', [CustomerAdminController::class, 'gdprDelete'])->capability('customers');
 
     $router->get('/admin/products', [ProductAdminController::class, 'index'])->capability('products');
+    $router->get('/admin/products/export', [ProductCsvController::class, 'export'])->capability('products');
+    $router->get('/admin/products/import', [ProductCsvController::class, 'form'])->capability('products');
+    $router->post('/admin/products/import', [ProductCsvController::class, 'import'])->capability('products');
     $router->post('/admin/products/delete', [ProductAdminController::class, 'delete'])->capability('products');
 
     $router->get('/admin/products/create', [ProductEditController::class, 'create'])->capability('products');

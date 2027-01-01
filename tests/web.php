@@ -263,7 +263,7 @@ function mails(): array
         same($what . 'sender', ['Müller & Söhne, "Laden"', 'laden@example.com'], [$mail['From']['Name'], $mail['From']['Address']]);
         check($what . 'date and message id', isset($mail['HeaderList']['Date'], $mail['HeaderList']['Message-Id']));
         preg_match_all('/href="([^"]*)"/', $mail['HTML'], $links);
-        same($what . 'links lead to the shop', [], array_values(array_filter($links[1], fn ($l) => !str_starts_with($l, $base . '/'))));
+        same($what . 'links lead to the shop', [], array_values(array_filter($links[1], fn ($l) => !str_starts_with($l, $base . '/') && !str_starts_with($l, 'https://www.dhl.de/'))));
     }
     return $mails;
 }
@@ -625,6 +625,89 @@ same('saving a product keeps its variants', $old, $ids());
 $boss->get('/admin/pages')->post('/admin/pages', ['id' => '', 'language' => 'de', 'title' => 'Über Größen', 'slug' => '', 'content' => '<p>Größentabelle</p>']);
 $slug = row("SELECT slug FROM pages WHERE title = 'Über Größen'")['slug'];
 same('page without an address gets one from its title', [true, 200], [$slug !== 'n-a', browser()->get("/page/$slug?lang=de")->status]);
+// ----------------------------------- delivery time, base price, parcel number
+$honey = ok('product:create', '--name=Honig', '--sku=HONIG', '--price=5', '--price-mode=net', '--stock=20', '--status=active', '--content=250', '--content-unit=g')['id'];
+$page = $visitor->get('/product/honig?lang=de');
+$kilo = 'CHF23,80 / 1 kg'; // 250 g for 5.00 net + 19 % = 5.95
+check('base price', $page->has('CHF5,95') && $page->has($kilo));
+check('usual delivery time', $page->has('Lieferzeit: 2–4 Werktage'));
+check('base price in the product list', $visitor->get('/search?q=Honig')->has($kilo));
+ok('product:update', 'HONIG', '--delivery-min=1', '--delivery-max=1');
+check('own delivery time', $visitor->get('/product/honig')->has('Lieferzeit: 1 Werktag<'));
+$add($visitor, $honey);
+check('both in the cart, delivery time at the checkout', $visitor->get('/cart')->has("$kilo · Lieferzeit: 1 Werktag") && $visitor->get('/checkout')->has('Lieferzeit: 1 Werktag'));
+ok('product:update', 'HONIG', '--name=Honig', '--content=');
+check('no base price without a content', !$visitor->get('/product/honig')->has('/ 1 kg') && $visitor->has('1 Werktag<'));
+$boss->get("/admin/products/$honey/edit");
+check('product form shows the fields', $boss->has('name="delivery_days_min"') && $boss->has('name="content_unit"'));
+mails();
+ok('order:update', $own['order_number'], '--carrier=dhl', '--tracking=00 34"<b>', '--notify');
+$mail = mailTo('eva@example.com', $own['order_number']);
+check('parcel number in the email, linked', str_contains($mail['HTML'], 'piececode=00%2034%22%3Cb%3E') && !str_contains($mail['HTML'], '<b>"') && str_contains($mail['Text'], 'DHL'), $mail['HTML']);
+$eva->get('/login')->post('/login', ['email' => 'eva@example.com', 'password' => 'brand-new-password']);
+check('parcel number on the order page', browser()->get("/order/{$own['order_number']}")->status === 403 && $boss->get("/order/{$own['order_number']}")->has('00 34&quot;&lt;b&gt;'));
+ok('order:update', $own['order_number'], '--notes=x');
+same('other changes keep the parcel number', ['dhl', '00 34"<b>'], array_values(row("SELECT tracking_carrier, tracking_number FROM orders WHERE id = {$own['id']}")));
+
+// ------------------------------------------- bulk actions, papers, CSV
+/** Text of a PDF, roughly: everything in brackets. */
+$pdfText = fn (string $pdf) => mb_convert_encoding(preg_match_all('/\((.*?)(?<!\\\\)\) Tj/s', $pdf, $m) ? implode("\n", $m[1]) : '', 'UTF-8', 'Windows-1252');
+$two = [$buy($payer, 'paypal'), $buy($payer, 'paypal')];
+$gone = row("SELECT id, order_number, status FROM orders WHERE status = 'cancelled' LIMIT 1");
+mails();
+$ids = array_column($two, 'id');
+$boss->get('/admin/orders')->post('/admin/orders/bulk', ['ids' => [...$ids, $gone['id'], 'x', 999999], 'action' => 'shipped', 'notify_customer' => '1', 'status' => 'pending'])->follow();
+same('bulk: shipped, emailed, cancelled order left out', ['shipped', 'shipped', 'cancelled', 2], [...array_map(fn ($id) => row("SELECT status s FROM orders WHERE id = $id")['s'], [...$ids, $gone['id']]), count(mails())]);
+check('bulk: says which one', $boss->has($gone['order_number']));
+check('bulk: shipping date set', (bool)row("SELECT shipped_at s FROM orders WHERE id = $ids[0]")['s']);
+$boss->get('/admin/orders')->post('/admin/orders/bulk', ['ids' => $ids, 'action' => 'cancelled']);
+same('bulk: no cancelling', 'shipped', row("SELECT status s FROM orders WHERE id = $ids[0]")['s']);
+$boss->get('/admin/orders')->post('/admin/orders/bulk', ['ids' => $ids, 'action' => 'delivery']);
+$text = $pdfText($boss->body);
+check('delivery notes: both orders, no prices', str_starts_with($boss->body, '%PDF') && str_contains($text, $two[0]['order_number']) && str_contains($text, $two[1]['order_number']) && str_contains($text, 'Lampe') && !preg_match('/€|\d[.,]\d\d\b(?!\.)/', $text), $text);
+$boss->get('/admin/orders')->post('/admin/orders/bulk', ['ids' => $ids, 'action' => 'packing']);
+check('packing list adds up', preg_match('/2 x/', $pdfText($boss->body)) === 1, $pdfText($boss->body));
+ok('order:bulk', implode(',', $ids), '--action=completed');
+ok('order:bulk', implode(',', $ids), '--action=delivery', "--output=$tmp/note.pdf");
+same('completed from the command line', 'completed', row("SELECT status s FROM orders WHERE id = $ids[1]")['s']);
+
+$csv = function (string $text): array {
+    $lines = array_map(fn ($l) => str_getcsv($l, ';', '"', ''), explode("\n", trim(substr($text, 3))));
+    return array_map(fn ($l) => array_combine($lines[0], $l), array_slice($lines, 1));
+};
+$pdo->prepare('UPDATE orders SET shipping_name = ? WHERE id = ?')->execute(['=HYPERLINK("http://x")', $ids[0]]);
+$boss->get('/admin/orders/export?lang=de');
+$rows = array_column($csv($boss->body), null, 'order_number');
+same('orders as CSV: comma, no formulas', [str_replace('.', ',', (string)(float)$two[0]['total']), "'=HYPERLINK(\"http://x\")"], [$rows[$two[0]['order_number']]['order_total'] ?? '', $rows[$two[0]['order_number']]['name'] ?? '']);
+$boss->get('/admin/finance/export');
+$sum = array_sum(array_map(fn ($r) => (float)str_replace(',', '.', $r['amount']), $csv($boss->body)));
+$parts = array_sum(array_map(fn ($r) => (float)str_replace(',', '.', $r['net_goods']) + (float)str_replace(',', '.', $r['shipping']) + (float)str_replace(',', '.', $r['tax']), $csv($boss->body)));
+$expected = round((float)row('SELECT SUM(amount) s FROM transactions')['s'], 2);
+same('bookings as CSV: complete, and the parts add up', [$expected, $expected], [round($sum, 2), round($parts, 2)]);
+same('managers: orders yes, bookings no', [200, 302], [$helper->get('/admin/orders/export')->status, $helper->get('/admin/finance/export')->status]);
+
+$all = $boss->get('/admin/products/export')->body;
+file_put_contents("$tmp/all.csv", $all);
+$upload = fn (string $text) => $boss->get('/admin/products/import')->post('/admin/products/import', ['file' => new CURLFile((function () use ($text, $tmp) { file_put_contents("$tmp/up.csv", $text); return "$tmp/up.csv"; })(), 'text/csv', 'up.csv')]);
+$productsBefore = $pdo->query('SELECT * FROM products ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+$upload($all);
+check('an exported file changes nothing', $boss->status === 200 && !$boss->has('name="confirm"') && !$boss->has('badge-failed'), $boss->body);
+$upload("sku;name;price_net;stock;category;tax_rate;status\nHONIG;Honig <b>Glas</b>;1.234,50;7;;;active\nNEU-1;Neuer Artikel;9,99;3;;;active\nNEU-2;;1;1;;;\nNEU-3;Falsch;abc;-1;gibtsnicht;99;weg\nhonig;Doppelt;1;1;;;active\n");
+check('preview: two good lines, three with errors, escaped', substr_count($boss->body, 'badge-failed') === 3 && $boss->has('Honig &lt;b&gt;Glas') && $boss->has('name="confirm"'));
+same('the preview changes nothing', $productsBefore, $pdo->query('SELECT * FROM products ORDER BY id')->fetchAll(PDO::FETCH_ASSOC));
+$boss->post('/admin/products/import', ['confirm' => '1'])->follow();
+same('imported', ['Honig <b>Glas</b>', '1234.50', 7, '9.99'], [...array_values(row("SELECT name, price, stock_quantity FROM products WHERE sku = 'HONIG'")), row("SELECT price p FROM products WHERE sku = 'NEU-1'")['p'] ?? null]);
+same('stock change is in the log', 1, (int)row("SELECT COUNT(*) n FROM inventory_log l JOIN products p ON p.id = l.product_id WHERE p.sku = 'NEU-1' AND l.change_qty = 3")['n']);
+check('a new product has its page', $visitor->get('/product/neuer-artikel')->status === 200);
+$boss->get('/admin/products/import')->post('/admin/products/import', ['confirm' => '1']);
+check('confirming again does nothing', $boss->has('flash-error'));
+$upload("name;price\nx;1");
+check('file without article numbers refused', $boss->has('flash-error') && $boss->has('sku'));
+$upload("\xEF\xBB\xBFsku,price_net\r\nNEU-1,\"1,000.25\"\r\n");
+$boss->post('/admin/products/import', ['confirm' => '1']);
+same('English notation, other columns untouched', ['1000.25', 'Neuer Artikel', 3], array_values(row("SELECT price, name, stock_quantity FROM products WHERE sku = 'NEU-1'")));
+mails();
+
 // ------------------------------- customer service, two-factor, own account
 require_once "$shop/src/Support/Totp.php";
 require_once "$shop/src/Support/QrCode.php";

@@ -65,37 +65,7 @@
     <h2 class="h5"><?= e(__('search.products_count', ['n' => $totalProducts])) ?></h2>
     <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-4">
       <?php foreach ($products as $product): ?>
-        <?php
-        // Per-product pricing, computed fresh for each card - same
-        // pattern as home.php's product grid: $discount is the active
-        // discount (if any), $grossRegular is the undiscounted tax-
-        // inclusive price (for the struck-through "was" price),
-        // $grossCurrent is the actual price to charge now.
-        $discount = getActiveDiscount($product);
-        $taxRatePct = getTaxRatePercent($product);
-        $grossRegular = $taxRatePct > 0 ? round((float)$product['price'] * (1 + $taxRatePct / 100), 2) : (float)$product['price'];
-        $grossCurrent = getGrossPrice($product);
-        ?>
-        <div class="col">
-          <a class="card product-card text-decoration-none text-body" href="<?= rtrim(SITE_URL, '/') ?>/product/<?= e($product['slug']) ?>">
-            <img class="card-img-top" src="<?= e(getPrimaryImage($product)) ?>" alt="<?= e($product['name']) ?>">
-            <div class="card-body d-flex flex-column">
-              <h3 class="h6 mb-1"><?= e($product['name']) ?></h3>
-              <p class="small text-secondary mb-2 flex-grow-1"><?= e($product['short_description']) ?></p>
-              <div>
-                <?php // Struck-through old price + discounted price + a
-                      // badge naming the discount, when one applies;
-                      // otherwise just the plain current price. ?>
-                <?php if ($discount): ?>
-                  <span class="price-old"><?= formatPrice($grossRegular) ?></span><span class="price-current"><?= formatPrice($grossCurrent) ?></span>
-                  <span class="badge bg-danger ms-1"><?= e($discount['label']) ?></span>
-                <?php else: ?>
-                  <span class="price-current"><?= formatPrice($grossCurrent) ?></span>
-                <?php endif; ?>
-              </div>
-            </div>
-          </a>
-        </div>
+        <?php require __DIR__ . '/../product/card.php'; ?>
       <?php endforeach; ?>
     </div>
     <div class="mt-4">

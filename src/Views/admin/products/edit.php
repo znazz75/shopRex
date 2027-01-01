@@ -176,6 +176,27 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
       </div>
       <div class="form-group"><label for="weight_kg"><?= e(__('admin.product_edit.weight_kg')) ?></label><input type="number" step="0.01" id="weight_kg" name="weight_kg" value="<?= e($product['weight_kg'] ?? '') ?>"></div>
     </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="delivery_days_min"><?= e(__('admin.product_edit.delivery')) ?></label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="number" id="delivery_days_min" name="delivery_days_min" min="0" max="365" aria-label="<?= e(__('admin.settings.delivery_days_min')) ?>" value="<?= e($product['delivery_days_min'] ?? '') ?>" placeholder="<?= e(getSetting('delivery_days_min', '2')) ?>"> –
+          <input type="number" id="delivery_days_max" name="delivery_days_max" min="0" max="365" aria-label="<?= e(__('admin.settings.delivery_days_max')) ?>" value="<?= e($product['delivery_days_max'] ?? '') ?>" placeholder="<?= e(getSetting('delivery_days_max', '4')) ?>">
+        </div>
+        <small style="color:var(--color-muted);"><?= e(__('admin.product_edit.delivery_hint')) ?></small>
+      </div>
+      <div class="form-group">
+        <label for="content_amount"><?= e(__('admin.product_edit.content')) ?></label>
+        <div style="display:flex;gap:8px;">
+          <input type="number" step="0.001" min="0" id="content_amount" name="content_amount" value="<?= e(isset($product['content_amount']) ? (string)(float)$product['content_amount'] : '') ?>">
+          <select name="content_unit" aria-label="<?= e(__('admin.product_edit.unit')) ?>">
+            <option value=""></option>
+            <?php foreach (array_keys(\ShopRex\Support\BasePrice::UNITS) as $unit): ?><option value="<?= $unit ?>" <?= ($product['content_unit'] ?? '') === $unit ? 'selected' : '' ?>><?= $unit === 'm2' ? 'm²' : $unit ?></option><?php endforeach; ?>
+          </select>
+        </div>
+        <small style="color:var(--color-muted);"><?= e(__('admin.product_edit.content_hint')) ?></small>
+      </div>
+    </div>
   </div>
 
   <script>

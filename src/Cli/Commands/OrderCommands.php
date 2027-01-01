@@ -45,12 +45,12 @@ final class OrderCommands
             new Command('order:show', 'Show an order with items, payments, invoice and history', ['order'], [], fn (Input $in, Kernel $k) => self::showOrder($k, self::order($k, $in->arg('order'))['id']), help: '<order> is an id or order number, here and in all other commands.'),
             new Command('order:create', 'Create an order by hand (like Admin -> Orders)', [], $new + ['paid' => 'Already paid', 'notes=' => 'Internal notes'], self::createOrder(...), help: "Needs --customer or --email, at least one --item, --payment and the address.\nSends no email. order:checkout does the same as a customer in the shop, including emails and invoice."),
             new Command('order:checkout', 'Place an order the way a customer does (invoice, emails, online payment)', [], $new, self::checkout(...), help: "Uses the shop's cart and checkout, so stock limits and enabled payment methods apply.\nFor PayPal/credit card the payment link is printed."),
-            new Command('order:update', 'Change status, payment status or notes', ['order'], ['status' . $status => 'Order status', 'payment-status=pending|paid|failed|refunded' => 'Payment status'] + $request, function (Input $in, Kernel $k) {
-                if (!$in->anyOf('status', 'payment-status', 'notes', 'notify')) {
+            new Command('order:update', 'Change status, payment status or notes', ['order'], ['status' . $status => 'Order status', 'payment-status=pending|paid|failed|refunded' => 'Payment status', 'carrier=' . implode('|', array_keys(\ShopRex\Models\Order::CARRIERS)) => 'Who delivers the parcel', 'tracking=' => 'Parcel number'] + $request, function (Input $in, Kernel $k) {
+                if (!$in->anyOf('status', 'payment-status', 'notes', 'notify', 'carrier', 'tracking')) {
                     throw CliError::usage('Nothing to change.');
                 }
                 $order = self::order($k, $in->arg('order'));
-                $fields = $in->apply(['status' => $order['status'], 'payment_status' => $order['payment_status'], 'admin_notes' => (string)$order['admin_notes']], ['status' => 'status', 'payment-status' => 'payment_status', 'notes' => 'admin_notes', 'notify' => 'notify_customer']);
+                $fields = $in->apply(['status' => $order['status'], 'payment_status' => $order['payment_status'], 'admin_notes' => (string)$order['admin_notes'], 'tracking_carrier' => (string)$order['tracking_carrier'], 'tracking_number' => (string)$order['tracking_number']], ['carrier' => 'tracking_carrier', 'tracking' => 'tracking_number', 'status' => 'status', 'payment-status' => 'payment_status', 'notes' => 'admin_notes', 'notify' => 'notify_customer']);
                 return $k->submit("/admin/orders/{$order['id']}", $fields)->report();
             }, help: 'Setting "cancelled" does the same as order:cancel: the stock is returned and a refund is recorded.'),
             new Command('order:items', 'Add, change or remove items', ['order'], ['add=*' => 'New item: "SKU:2" or "SKU:2:S,Red"', 'quantity=*' => 'New quantity: "ITEM=3" (ids: order:show)', 'remove=*' => 'Remove an item id', 'shipping-method=' => 'Shipping method, id or name ("" = none)'], self::editItems(...), help: "Prices of all items are recalculated from the current product prices, like in the back office\n(items whose product was deleted keep theirs).\nAn existing invoice is regenerated under the same number."),
@@ -58,6 +58,16 @@ final class OrderCommands
                 $id = self::order($k, $in->arg('order'))['id'];
                 return $k->submit("/admin/orders/$id/cancel", $in->get('refund') ? ['refund' => '1', 'refund_count' => count($k->get("/admin/orders/$id")['refunds'])] : [])->report();
             }, 'Cancel this order'),
+            new Command('order:bulk', 'Set the status of several orders, or print their delivery notes or packing list', ['orders'], ['action=processing|shipped|completed|delivery|packing' => 'What to do', 'notify' => 'Email the customers about the new status', 'output=' => 'File name of the PDF'], function (Input $in, Kernel $k) {
+                $ids = array_map(fn ($value) => (int)self::order($k, trim($value))['id'], explode(',', $in->arg('orders')));
+                $action = $in->need('action');
+                $result = $k->submit('/admin/orders/bulk', ['ids' => $ids, 'action' => $action, 'notify_customer' => $in->get('notify') ? '1' : '']);
+                return in_array($action, ['delivery', 'packing'], true)
+                    ? SystemCommands::save($result->response->body(), (string)$in->get('output', $action === 'delivery' ? 'delivery-notes.pdf' : 'packing-list.pdf'))
+                    : $result->report();
+            }, help: '<orders> are ids or order numbers, separated by commas.'),
+            new Command('order:export', 'Save the orders as a CSV file, one line per article', [], ['status' . $status => 'Only this status', 'type=real|test' => 'Only real or only test orders', 'output=' => 'File name (default: orders.csv)'], fn (Input $in, Kernel $k) => SystemCommands::save($k->request('GET', '/admin/orders/export', ['status' => (string)$in->get('status', ''), 'type' => (string)$in->get('type', 'all')])->orFail()->response->body(), (string)$in->get('output', 'orders.csv'))),
+            new Command('finance:export', 'Save the bookings of a period as a CSV file', [], ['from=' => 'First day, YYYY-MM-DD (default: 1 January)', 'to=' => 'Last day (default: today)', 'output=' => 'File name (default: bookings.csv)'], fn (Input $in, Kernel $k) => SystemCommands::save($k->request('GET', '/admin/finance/export', ['from' => (string)$in->get('from', ''), 'to' => (string)$in->get('to', '')])->orFail()->response->body(), (string)$in->get('output', 'bookings.csv'))),
             new Command('order:refund', 'Send money back through PayPal/Stripe', ['order'], ['amount=' => 'Amount (default: everything that is left)', 'reason=' => 'Reason'], function (Input $in, Kernel $k) {
                 $id = self::order($k, $in->arg('order'))['id'];
                 $page = $k->get("/admin/orders/$id");

@@ -5,12 +5,14 @@ namespace ShopRex\Controllers\Admin;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
+use ShopRex\Models\Product;
 use ShopRex\Services\CategoryTreeService;
 use ShopRex\Services\I18n;
 use ShopRex\Services\ProductOptionsWriter;
 use ShopRex\Services\SettingsRepository;
 use ShopRex\Services\TaxCalculator;
 use ShopRex\Services\TranslationOverlay;
+use ShopRex\Support\BasePrice;
 use ShopRex\Support\Slugger;
 
 /**
@@ -226,6 +228,13 @@ final class ProductEditController extends AdminCrudController
         // product impossible to buy at all, so 1 is the effective floor;
         // null (not set) means "no per-order limit".
         $maxOrderQuantity = $request->post('max_order_quantity', '') !== '' ? max(1, (int)$request->post('max_order_quantity')) : null;
+        $days = fn (string $key) => $request->post($key, '') !== '' ? min(365, max(0, (int)$request->post($key))) : null;
+        [$deliveryMin, $deliveryMax] = [$days('delivery_days_min'), $days('delivery_days_max')];
+        $contentAmount = (float)$request->post('content_amount', 0);
+        $contentUnit = isset(BasePrice::UNITS[(string)$request->post('content_unit', '')]) ? (string)$request->post('content_unit') : null;
+        if ($contentAmount <= 0 || !$contentUnit) {
+            $contentAmount = $contentUnit = null; // only both together make sense
+        }
         $weight = $request->post('weight_kg', '') !== '' ? (float)$request->post('weight_kg') : null;
         // Whitelist check: unrecognized/tampered status values fall back to
         // 'draft' (the safest option - never publishes something unintended).
@@ -338,37 +347,37 @@ final class ProductEditController extends AdminCrudController
                         throw new \RuntimeException(__('admin.orders.edit.product_not_found', ['id' => $id]));
                     }
                     // The address only changes with the name, so links keep working.
-                    $slug = $current['name'] === $name ? $current['slug'] : $this->freeSlug($slug, $id);
+                    $slug = $current['name'] === $name ? $current['slug'] : Product::freeSlug($slug, $id, $this->pdo);
                     $stockWas = $request->post('stock_quantity_was', '');
                     $stockChange = ProductOptionsWriter::stockChange($stockQuantity, $stockWas !== '' ? (int)$stockWas : null, (int)$current['stock_quantity']);
                     $stmt = $this->pdo->prepare(
                         'UPDATE products SET category_id=?, sku=?, name=?, slug=?, short_description=?, description=?,
                          price=?, price_entry_mode=?, tax_rate_id=?, discount_type=?, discount_value=?, discount_starts_at=?, discount_ends_at=?,
-                         available_from=?, available_until=?, stock_quantity=stock_quantity+?, stock_threshold=?, max_order_quantity=?, weight_kg=?, status=?,
+                         available_from=?, available_until=?, stock_quantity=stock_quantity+?, stock_threshold=?, max_order_quantity=?, weight_kg=?, delivery_days_min=?, delivery_days_max=?, content_amount=?, content_unit=?, status=?,
                          statutory_warranty_months=?, manufacturer_warranty_months=?, manufacturer_warranty_notes=?, contains_battery=?, is_hygiene_product=?
                          WHERE id=?'
                     );
                     $stmt->execute([
                         $categoryId, $sku, $name, $slug, $shortDescription, $description,
                         $price, $priceEntryMode, $taxRateId, $discountType, $discountValue, $discountStartsAt, $discountEndsAt,
-                        $availableFrom, $availableUntil, $stockChange, $stockThreshold, $maxOrderQuantity, $weight, $status,
+                        $availableFrom, $availableUntil, $stockChange, $stockThreshold, $maxOrderQuantity, $weight, $deliveryMin, $deliveryMax, $contentAmount, $contentUnit, $status,
                         $statutoryWarrantyMonths, $manufacturerWarrantyMonths, $manufacturerWarrantyNotes, $containsBattery, $isHygieneProduct, $id,
                     ]);
                     $productId = $id;
                     $optionsWriter->logStock($productId, null, $stockChange, $this->admin['id']);
                 } else {
-                    $slug = $this->freeSlug($slug, null);
+                    $slug = Product::freeSlug($slug, null, $this->pdo);
                     $stmt = $this->pdo->prepare(
                         'INSERT INTO products (category_id, sku, name, slug, short_description, description, price,
                          price_entry_mode, tax_rate_id, discount_type, discount_value, discount_starts_at, discount_ends_at, available_from, available_until,
-                         stock_quantity, stock_threshold, max_order_quantity, weight_kg, status,
+                         stock_quantity, stock_threshold, max_order_quantity, weight_kg, delivery_days_min, delivery_days_max, content_amount, content_unit, status,
                          statutory_warranty_months, manufacturer_warranty_months, manufacturer_warranty_notes, contains_battery, is_hygiene_product)
-                         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+                         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
                     );
                     $stmt->execute([
                         $categoryId, $sku, $name, $slug, $shortDescription, $description, $price,
                         $priceEntryMode, $taxRateId, $discountType, $discountValue, $discountStartsAt, $discountEndsAt, $availableFrom, $availableUntil,
-                        $stockQuantity, $stockThreshold, $maxOrderQuantity, $weight, $status,
+                        $stockQuantity, $stockThreshold, $maxOrderQuantity, $weight, $deliveryMin, $deliveryMax, $contentAmount, $contentUnit, $status,
                         $statutoryWarrantyMonths, $manufacturerWarrantyMonths, $manufacturerWarrantyNotes, $containsBattery, $isHygieneProduct,
                     ]);
                     // lastInsertId() gets the auto-increment id MySQL just
@@ -429,24 +438,12 @@ final class ProductEditController extends AdminCrudController
             'description' => $description, 'price' => $enteredPrice, 'price_entry_mode' => $priceEntryMode, 'tax_rate_id' => $taxRateId,
             'discount_type' => $discountType, 'discount_value' => $discountValue, 'discount_starts_at' => $discountStartsAt, 'discount_ends_at' => $discountEndsAt,
             'available_from' => $availableFrom, 'available_until' => $availableUntil, 'stock_quantity' => $stockQuantity,
-            'stock_threshold' => $stockThreshold, 'max_order_quantity' => $maxOrderQuantity, 'weight_kg' => $weight, 'status' => $status,
+            'stock_threshold' => $stockThreshold, 'max_order_quantity' => $maxOrderQuantity, 'weight_kg' => $weight, 'delivery_days_min' => $deliveryMin, 'delivery_days_max' => $deliveryMax,
+            'content_amount' => $contentAmount, 'content_unit' => $contentUnit, 'status' => $status,
             'statutory_warranty_months' => $statutoryWarrantyMonths, 'manufacturer_warranty_months' => $manufacturerWarrantyMonths,
             'manufacturer_warranty_notes' => $manufacturerWarrantyNotes, 'contains_battery' => $containsBattery, 'is_hygiene_product' => $isHygieneProduct,
         ];
         return $this->form($id, $errors, $postedProduct);
-    }
-
-    /** Appends -2, -3, ... if another product already uses this address (two products may well have the same name). */
-    private function freeSlug(string $slug, ?int $ownId): string
-    {
-        $stmt = $this->pdo->prepare('SELECT 1 FROM products WHERE slug = ? AND id != ?');
-        for ($n = 1; ; $n++) {
-            $candidate = $n === 1 ? $slug : "$slug-$n";
-            $stmt->execute([$candidate, $ownId ?? 0]);
-            if (!$stmt->fetchColumn()) {
-                return $candidate;
-            }
-        }
     }
 
     /** The form's option rows in the shape of ProductOptionsWriter::save(). Rows without a name or without values are left out. */

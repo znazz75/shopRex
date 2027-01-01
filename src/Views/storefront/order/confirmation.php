@@ -116,6 +116,9 @@
 <?php if ($invoiceExists): ?>
   <p><a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order->orderNumber) ?>/invoice"><i class="bi bi-file-earmark-pdf me-1"></i><?= e(__('order.invoice_download')) ?></a></p>
 <?php endif; ?>
+<?php if ($tracking = \ShopRex\Models\Order::trackingHtml($order->trackingCarrier, $order->trackingNumber)): ?>
+  <p><i class="bi bi-truck me-1"></i><?= e(__('order.tracking')) ?>: <?= $tracking // escaped there ?></p>
+<?php endif; ?>
 <?php $viewer = currentCustomer(); $own = $viewer && $order->customerId === (int)$viewer['id']; ?>
 <?php if ($order->status !== 'cancelled' && ($own || ($order->customerId === null && !currentAdmin()))): ?>
   <p class="d-flex gap-2 flex-wrap">

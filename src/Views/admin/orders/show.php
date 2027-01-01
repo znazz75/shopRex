@@ -18,6 +18,12 @@
 ?>
 <div class="page-header">
   <h1><?= e(__('admin.order_view.heading', ['number' => $order['order_number']])) ?> <?php if ($order['is_test_order']): ?><span class="badge badge-pending"><?= e(__('admin.dashboard.test_badge')) ?></span><?php endif; ?></h1>
+  <?php if ($canEdit): ?>
+    <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/bulk" target="_blank" style="display:inline;">
+      <?= csrfField() ?><input type="hidden" name="ids[]" value="<?= (int)$order['id'] ?>">
+      <button class="btn btn-secondary" type="submit" name="action" value="delivery"><?= e(__('papers.delivery_note')) ?></button>
+    </form>
+  <?php endif; ?>
   <?php /* Reuses the storefront's own invoice-download route (/order/{number}/invoice, the same one a customer uses) rather than a separate admin-only PDF endpoint - see Services\InvoiceGenerator. Only shown once an invoice actually exists for this order. */ ?>
   <?php if ($invoice): ?>
     <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order['order_number']) ?>/invoice" target="_blank"><?= e(__('admin.order_view.download_invoice', ['number' => $invoice['invoice_number']])) ?></a>
@@ -197,6 +203,18 @@
         </select>
         <?php if ($refundable > 0): ?><small style="color:var(--color-muted);"><?= e(__('admin.refund.status_only_records')) ?></small><?php endif; ?>
       </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="tracking_carrier"><?= e(__('admin.order_view.carrier')) ?></label>
+        <select id="tracking_carrier" name="tracking_carrier">
+          <option value=""><?= e(__('admin.order_view.carrier_other')) ?></option>
+          <?php foreach (\ShopRex\Models\Order::CARRIERS as $key => [$label]): ?>
+            <option value="<?= $key ?>" <?= $order['tracking_carrier'] === $key ? 'selected' : '' ?>><?= e($label) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="form-group"><label for="tracking_number"><?= e(__('order.tracking')) ?></label><input type="text" id="tracking_number" name="tracking_number" maxlength="100" value="<?= e($order['tracking_number'] ?? '') ?>"></div>
     </div>
     <div class="form-group">
       <label for="admin_notes"><?= e(__('admin.order_view.admin_notes')) ?></label>

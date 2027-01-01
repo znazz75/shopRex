@@ -156,6 +156,7 @@
         <span class="price-current"><?= formatPrice($grossCurrent) ?></span>
       <?php endif; ?>
     </div>
+    <?php if ($base = basePriceText($product->toArray(), $grossCurrent)): ?><p class="text-secondary small mb-1"><?= e($base) ?></p><?php endif; ?>
     <?php if ($vatEnabled): ?>
       <p class="text-secondary small mb-1"><?= e(__('shop.prices_incl_vat')) ?></p>
     <?php endif; ?>
@@ -177,6 +178,8 @@
           // further below. ?>
     <?php if ($product->stockQuantity <= 0 && empty($options)): ?>
       <p><span class="badge bg-secondary"><?= e(__('shop.out_of_stock')) ?></span></p>
+    <?php elseif ($delivery = deliveryTimeText($product->toArray())): ?>
+      <p class="small"><i class="bi bi-truck me-1"></i><?= e($delivery) ?></p>
     <?php endif; ?>
 
     <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/cart/add">

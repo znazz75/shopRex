@@ -1,0 +1,130 @@
+<?php
+
+namespace ShopRex\Services;
+
+use ShopRex\Models\Order;
+
+/** Delivery notes (one page or more per order, in its language, without prices) and a packing list for several orders, as PDF. */
+final class ShippingPapers
+{
+    private const MARGIN = 50;
+    private const BOTTOM = 60;
+    private const GREY = [0.35, 0.35, 0.35];
+
+    private SimplePdf $pdf;
+    private float $y;
+
+    /** @param Order[] $orders */
+    public function deliveryNotes(array $orders): string
+    {
+        $this->pdf = new SimplePdf();
+        foreach (array_values($orders) as $i => $order) {
+            $i && $this->pdf->addPage();
+            I18n::withLanguage($order->language, fn () => $this->deliveryNote($order));
+        }
+        return $this->pdf->output();
+    }
+
+    private function deliveryNote(Order $order): void
+    {
+        $this->top((string)getSetting('shop_name', SITE_NAME), __('papers.delivery_note') . ' ' . $order->orderNumber);
+        $this->lines([__('papers.order_date') . ': ' . I18n::formatLocalDate((string)$order->createdAt)], 10);
+        $this->y -= 10;
+        $this->lines([__('checkout.shipping_address') . ':'], 10, true);
+        $this->lines(array_filter([$order->shippingName, $order->shippingAddress1, $order->shippingAddress2, trim($order->shippingPostalCode . ' ' . $order->shippingCity), $order->shippingCountry]), 10);
+        if ($order->shippingMethodName) {
+            $this->y -= 6;
+            $this->lines([__('checkout.shipping_method') . ': ' . $order->shippingMethodName], 10);
+        }
+        $this->y -= 12;
+        $this->table(array_map(fn ($item) => [(int)$item['quantity'], (string)$item['sku'], $item['product_name'], (string)$item['option_summary']], $order->items()));
+        if ($order->customerNotes) {
+            $this->y -= 10;
+            $this->lines([__('admin.order_view.customer_notes') . ': ' . $order->customerNotes], 9);
+        }
+    }
+
+    /** Everything to fetch from the shelves for these orders, each article once. @param Order[] $orders */
+    public function packingList(array $orders): string
+    {
+        $this->pdf = new SimplePdf();
+        $this->top((string)getSetting('shop_name', SITE_NAME), __('papers.packing_list') . ' ' . I18n::formatLocalDate(date('Y-m-d H:i:s'), true));
+        $sum = [];
+        foreach ($orders as $order) {
+            foreach ($order->items() as $item) {
+                $key = $item['sku'] . '|' . $item['product_name'] . '|' . $item['option_summary'];
+                $sum[$key] ??= [0, (string)$item['sku'], $item['product_name'], (string)$item['option_summary']];
+                $sum[$key][0] += (int)$item['quantity'];
+            }
+        }
+        usort($sum, fn ($a, $b) => strnatcasecmp($a[1] . $a[2] . $a[3], $b[1] . $b[2] . $b[3]));
+        $this->table($sum);
+        $this->y -= 12;
+        $this->lines([__('papers.for_orders', ['n' => count($orders)]) . ': ' . implode(', ', array_map(fn ($o) => $o->orderNumber, $orders))], 9);
+        return $this->pdf->output();
+    }
+
+    private function top(string $shop, string $title): void
+    {
+        $this->y = $this->pdf->pageHeight() - self::MARGIN;
+        $this->lines([$shop], 16, true);
+        $this->y -= 8;
+        $this->lines([$title], 13, true);
+    }
+
+    private function lines(array $texts, float $size, bool $bold = false): void
+    {
+        foreach ($texts as $text) {
+            foreach ($this->pdf->wrapText((string)$text, ($this->pdf->pageWidth() - 2 * self::MARGIN) * ($bold ? 0.85 : 1), $size) as $line) {
+                $this->room();
+                $this->pdf->text(self::MARGIN, $this->y, $line, $size, $bold);
+                $this->y -= $size * 1.35;
+            }
+        }
+    }
+
+    /** @param array[] $rows Quantity, article number, name, options */
+    private function table(array $rows): void
+    {
+        $x = [self::MARGIN, self::MARGIN + 45, self::MARGIN + 165];
+        $right = $this->pdf->pageWidth() - self::MARGIN;
+        $head = function () use ($x, $right) {
+            foreach ([__('papers.quantity'), __('papers.sku'), __('papers.article')] as $i => $label) {
+                $this->pdf->text($x[$i], $this->y, $label, 10, true);
+            }
+            $this->pdf->line($x[0], $this->y - 6, $right, $this->y - 6, 0.75, self::GREY);
+            $this->y -= 20;
+        };
+        $head();
+        foreach ($rows as [$quantity, $sku, $name, $options]) {
+            $name = $this->pdf->wrapText($name, $right - $x[2] - 30, 10);
+            $sku = $this->pdf->wrapText($sku, $x[2] - $x[1] - 10, 9);
+            $options = $options !== '' ? $this->pdf->wrapText($options, $right - $x[2] - 30, 9) : [];
+            if ($this->y - 13 * max(count($sku), count($name) + count($options)) < self::BOTTOM) {
+                $this->pdf->addPage();
+                $this->y = $this->pdf->pageHeight() - self::MARGIN;
+                $head();
+            }
+            $this->pdf->text($x[0], $this->y, $quantity . ' x', 10, true);
+            foreach ($sku as $i => $line) {
+                $this->pdf->text($x[1], $this->y - 13 * $i, $line, 9);
+            }
+            foreach ([...$name, ...$options] as $i => $line) {
+                $this->pdf->text($x[2], $this->y - 13 * $i, $line, $i < count($name) ? 10 : 9, false, $i < count($name) ? [0, 0, 0] : self::GREY);
+            }
+            // A box to tick when the article is in the parcel
+            foreach ([[0, 0, 10, 0], [10, 0, 10, 10], [10, 10, 0, 10], [0, 10, 0, 0]] as [$x1, $y1, $x2, $y2]) {
+                $this->pdf->line($right - 12 + $x1, $this->y - 1 + $y1, $right - 12 + $x2, $this->y - 1 + $y2, 0.75, self::GREY);
+            }
+            $this->y -= 13 * max(count($sku), count($name) + count($options)) + 6;
+        }
+    }
+
+    private function room(): void
+    {
+        if ($this->y < self::BOTTOM) {
+            $this->pdf->addPage();
+            $this->y = $this->pdf->pageHeight() - self::MARGIN;
+        }
+    }
+}

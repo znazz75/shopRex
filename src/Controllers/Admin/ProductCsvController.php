@@ -1,0 +1,77 @@
+<?php
+
+namespace ShopRex\Controllers\Admin;
+
+use ShopRex\Core\AdminController;
+use ShopRex\Core\Request;
+use ShopRex\Core\Response;
+use ShopRex\Services\ProductCsv;
+use ShopRex\Support\Csv;
+use ShopRex\Support\Upload;
+
+/** Products as a CSV file: export, and import in two steps (upload and check, then confirm). */
+final class ProductCsvController extends AdminController
+{
+    private const MAX_BYTES = 5_000_000;
+
+    public function export(Request $request): Response
+    {
+        return Csv::download($this->container->make(ProductCsv::class)->export(), 'products');
+    }
+
+    public function form(Request $request): Response
+    {
+        return $this->page();
+    }
+
+    public function import(Request $request): Response
+    {
+        if ($csrfFailure = $this->requireCsrf()) {
+            return $csrfFailure;
+        }
+        $service = $this->container->make(ProductCsv::class);
+        $session = $request->session();
+        try {
+            if ($request->post('confirm')) {
+                $file = (string)$session->pull('import_file', '');
+                if ($file === '' || !is_file($file)) {
+                    throw new \RuntimeException(__('admin.import.again'));
+                }
+                $content = (string)file_get_contents($file);
+                unlink($file);
+                $result = $service->import($content, $this->admin['id']);
+                $this->flash('success', __('admin.import.done', ['new' => $result['new'], 'changed' => $result['changed']]));
+                return $this->redirect('/admin/products');
+            }
+            $upload = $request->file('file');
+            if (!$upload || $upload['error'] !== UPLOAD_ERR_OK || $upload['size'] > self::MAX_BYTES) {
+                throw new \RuntimeException(__('admin.import.no_file'));
+            }
+            $file = (string)tempnam(sys_get_temp_dir(), 'shoprex');
+            if (!Upload::move($upload['tmp_name'], $file)) {
+                throw new \RuntimeException(__('admin.import.no_file'));
+            }
+            try {
+                $preview = $service->preview((string)file_get_contents($file));
+            } catch (\Throwable $e) {
+                unlink($file);
+                throw $e;
+            }
+            if (is_file($old = (string)$session->get('import_file', ''))) {
+                unlink($old);
+            }
+            $session->set('import_file', $file);
+            return $this->page($preview);
+        } catch (\RuntimeException $e) {
+            if ($e instanceof \PDOException) {
+                throw $e;
+            }
+            return $this->page(error: $e->getMessage());
+        }
+    }
+
+    private function page(?array $preview = null, ?string $error = null): Response
+    {
+        return $this->render('products/import', ['preview' => $preview, 'error' => $error, 'columns' => array_keys(ProductCsv::COLUMNS), 'pageTitle' => __('admin.import.title')]);
+    }
+}

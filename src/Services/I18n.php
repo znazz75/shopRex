@@ -142,9 +142,9 @@ final class I18n
     }
 
     /** The actual translation lookup behind the global __() helper: finds $key in the current language, falls back to English if missing there too, and finally falls back to the raw key itself so a missing translation is visible/debuggable rather than blank. $vars fills in {token} placeholders inside the string. */
-    public static function t(string $key, array $vars = []): string
+    public static function t(string $key, array $vars = [], ?string $lang = null): string
     {
-        $lang = self::current();
+        $lang ??= self::current();
         $strings = self::loadStrings($lang);
         $value = $strings[$key] ?? self::loadStrings('en')[$key] ?? $key;
 

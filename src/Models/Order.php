@@ -11,6 +11,29 @@ class Order extends Model
 {
     protected static string $table = 'orders';
 
+    /** Carriers to choose from: name and address of their tracking page. */
+    public const CARRIERS = [
+        'dhl'    => ['DHL', 'https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode=%s'],
+        'dpd'    => ['DPD', 'https://tracking.dpd.de/status/de_DE/parcel/%s'],
+        'gls'    => ['GLS', 'https://gls-group.eu/DE/de/paketverfolgung?match=%s'],
+        'hermes' => ['Hermes', 'https://www.myhermes.de/empfangen/sendungsverfolgung/sendungsinformation/#%s'],
+        'ups'    => ['UPS', 'https://www.ups.com/track?tracknum=%s'],
+        'fedex'  => ['FedEx', 'https://www.fedex.com/fedextrack/?trknbr=%s'],
+        'post'   => ['La Poste', 'https://www.laposte.fr/outils/suivre-vos-envois?code=%s'],
+    ];
+
+    /** Parcel number with a link to the carrier, as HTML; '' without a number. */
+    public static function trackingHtml(?string $carrier, ?string $number): string
+    {
+        if (!$number) {
+            return '';
+        }
+        $known = self::CARRIERS[$carrier ?? ''] ?? null;
+        return $known
+            ? e($known[0]) . ' <a href="' . e(sprintf($known[1], rawurlencode($number))) . '" target="_blank" rel="noopener">' . e($number) . '</a>'
+            : e($number);
+    }
+
     // Human-facing, hard-to-guess order identifier (e.g. "SR20260815-A1B2C3")
     // - see Services\CheckoutService::generateOrderNumber(). This, not the
     // numeric id, is what's used in URLs/emails.
@@ -73,6 +96,8 @@ class Order extends Model
     // Stamped the first time an admin transitions this order to
     // 'shipped' (Phase 8); used by WithdrawalRequest::calculateDeadline().
     public ?string $shippedAt = null;
+    public ?string $trackingCarrier = null;
+    public ?string $trackingNumber = null;
     public ?string $createdAt = null;
     public ?string $updatedAt = null;
 

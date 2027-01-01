@@ -101,50 +101,7 @@ use ShopRex\Support\StorefrontMenuRenderer;
       </p>
       <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-4">
         <?php foreach ($products as $product): ?>
-          <?php
-          // Per-product pricing, computed fresh for each card:
-          //  - $discount: the active discount record for this product right
-          //    now (percent/fixed, within its date window), or null.
-          //  - $taxRatePct: this product's VAT percentage (0 if VAT is off
-          //    or the product has no rate assigned).
-          //  - $grossRegular: the undiscounted price with tax added - used
-          //    only for the struck-through "was" price next to a discount.
-          //  - $grossCurrent: the actual price to charge now, tax included,
-          //    discount already applied (TaxCalculator::grossPrice()).
-          $discount = getActiveDiscount($product);
-          $taxRatePct = getTaxRatePercent($product);
-          $grossRegular = $taxRatePct > 0 ? round((float)$product['price'] * (1 + $taxRatePct / 100), 2) : (float)$product['price'];
-          $grossCurrent = getGrossPrice($product);
-          ?>
-          <div class="col">
-            <a class="card product-card text-decoration-none text-body" href="<?= rtrim(SITE_URL, '/') ?>/product/<?= e($product['slug']) ?>">
-              <img class="card-img-top" src="<?= e(getPrimaryImage($product)) ?>" alt="<?= e($product['name']) ?>">
-              <div class="card-body d-flex flex-column">
-                <h3 class="h6 mb-1"><?= e($product['name']) ?></h3>
-                <p class="small text-secondary mb-2 flex-grow-1"><?= e($product['short_description']) ?></p>
-                <div class="mb-1">
-                  <?php // Struck-through old price + discounted price + a
-                        // badge naming the discount, when one applies;
-                        // otherwise just the plain current price. ?>
-                  <?php if ($discount): ?>
-                    <span class="price-old"><?= formatPrice($grossRegular) ?></span><span class="price-current"><?= formatPrice($grossCurrent) ?></span>
-                    <span class="badge bg-danger ms-1"><?= e($discount['label']) ?></span>
-                  <?php else: ?>
-                    <span class="price-current"><?= formatPrice($grossCurrent) ?></span>
-                  <?php endif; ?>
-                </div>
-                <?php // Human-readable discount date range (e.g. "Until Aug
-                      // 20") - shown only when there's an active discount AND
-                      // it has a bounded end date (open-ended returns null). ?>
-                <?php if ($discount && ($dateRange = formatDiscountDateRange($discount))): ?>
-                  <div class="small text-secondary mb-1"><?= e($dateRange) ?></div>
-                <?php endif; ?>
-                <?php if ((int)$product['stock_quantity'] <= 0): ?>
-                  <span class="badge bg-secondary align-self-start"><?= e(__('shop.out_of_stock')) ?></span>
-                <?php endif; ?>
-              </div>
-            </a>
-          </div>
+        <?php require __DIR__ . '/../../product/card.php'; ?>
         <?php endforeach; ?>
       </div>
 

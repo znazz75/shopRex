@@ -224,7 +224,7 @@
           <h2 class="h5"><?= e(__('cart.summary')) ?></h2>
           <?php foreach ($items as $item): ?>
             <div class="d-flex justify-content-between small mb-2">
-              <span><?= e($item['name']) ?> <?= $item['option_label'] ? '(' . e($item['option_label']) . ')' : '' ?> &times;<?= (int)$item['quantity'] ?></span>
+              <span><?= e($item['name']) ?> <?= $item['option_label'] ? '(' . e($item['option_label']) . ')' : '' ?> &times;<?= (int)$item['quantity'] ?><?php if ($delivery = deliveryTimeText($item)): ?><br><span class="text-secondary"><?= e($delivery) ?></span><?php endif; ?></span>
               <span><?= formatPrice($item['line_total']) ?></span>
             </div>
           <?php endforeach; ?>

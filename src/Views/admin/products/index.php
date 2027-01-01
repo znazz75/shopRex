@@ -12,7 +12,11 @@
 ?>
 <div class="page-header">
   <h1><?= e(__('admin.products')) ?></h1>
-  <a class="btn" href="<?= rtrim(SITE_URL, '/') ?>/admin/products/create">+ <?= e(__('admin.products.add')) ?></a>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/products/export"><?= e(__('admin.export')) ?></a>
+    <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/products/import"><?= e(__('admin.import')) ?></a>
+    <a class="btn" href="<?= rtrim(SITE_URL, '/') ?>/admin/products/create">+ <?= e(__('admin.products.add')) ?></a>
+  </div>
 </div>
 
 <form class="toolbar" method="get">

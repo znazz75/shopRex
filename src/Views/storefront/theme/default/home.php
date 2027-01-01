@@ -136,52 +136,7 @@
   </p>
   <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-4">
     <?php foreach ($products as $product): ?>
-      <?php
-      // Per-product pricing, computed fresh for each card:
-      //  - $discount: the active discount record for this product right
-      //    now (percent/fixed, within its date window), or null if none.
-      //  - $taxRatePct: this product's VAT percentage (0 if VAT is off or
-      //    the product has no rate assigned).
-      //  - $grossRegular: what the *undiscounted* price would look like
-      //    with tax added - only used to render the struck-through "was"
-      //    price next to a discount.
-      //  - $grossCurrent: the actual price to charge right now, tax
-      //    included, discount already applied (TaxCalculator::grossPrice()).
-      $discount = getActiveDiscount($product);
-      $taxRatePct = getTaxRatePercent($product);
-      $grossRegular = $taxRatePct > 0 ? round((float)$product['price'] * (1 + $taxRatePct / 100), 2) : (float)$product['price'];
-      $grossCurrent = getGrossPrice($product);
-      ?>
-      <div class="col">
-        <a class="card product-card text-decoration-none text-body" href="<?= rtrim(SITE_URL, '/') ?>/product/<?= e($product['slug']) ?>">
-          <img class="card-img-top" src="<?= e(getPrimaryImage($product)) ?>" alt="<?= e($product['name']) ?>">
-          <div class="card-body d-flex flex-column">
-            <h3 class="h6 mb-1"><?= e($product['name']) ?></h3>
-            <p class="small text-secondary mb-2 flex-grow-1"><?= e($product['short_description']) ?></p>
-            <div class="mb-1">
-              <?php // Struck-through old price + discounted price + a badge
-                    // naming the discount, when one applies; otherwise just
-                    // the plain current price. ?>
-              <?php if ($discount): ?>
-                <span class="price-old"><?= formatPrice($grossRegular) ?></span><span class="price-current"><?= formatPrice($grossCurrent) ?></span>
-                <span class="badge bg-danger ms-1"><?= e($discount['label']) ?></span>
-              <?php else: ?>
-                <span class="price-current"><?= formatPrice($grossCurrent) ?></span>
-              <?php endif; ?>
-            </div>
-            <?php // formatDiscountDateRange() turns the discount's start/end
-                  // dates into a human sentence (e.g. "Until Aug 20") - only
-                  // shown when there's an active discount AND it actually has
-                  // a bounded date range (an open-ended discount returns null). ?>
-            <?php if ($discount && ($dateRange = formatDiscountDateRange($discount))): ?>
-              <div class="small text-secondary mb-1"><?= e($dateRange) ?></div>
-            <?php endif; ?>
-            <?php if ((int)$product['stock_quantity'] <= 0): ?>
-              <span class="badge bg-secondary align-self-start"><?= e(__('shop.out_of_stock')) ?></span>
-            <?php endif; ?>
-          </div>
-        </a>
-      </div>
+        <?php require __DIR__ . '/../../product/card.php'; ?>
     <?php endforeach; ?>
   </div>
 

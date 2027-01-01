@@ -14,11 +14,12 @@ final class CatalogCommands
     private const PRODUCT_FIELDS = [
         'sku' => 'sku', 'status' => 'status', 'stock' => 'stock_quantity', 'low-stock' => 'stock_threshold',
         'max-per-order' => 'max_order_quantity', 'weight' => 'weight_kg',
+        'delivery-min' => 'delivery_days_min', 'delivery-max' => 'delivery_days_max', 'content' => 'content_amount', 'content-unit' => 'content_unit',
         'warranty-months' => 'statutory_warranty_months', 'manufacturer-warranty-months' => 'manufacturer_warranty_months',
         'manufacturer-warranty-notes' => 'manufacturer_warranty_notes', 'battery' => 'contains_battery', 'hygiene' => 'is_hygiene_product',
         'price' => 'price_input', 'price-mode' => 'price_entry_mode', 'discount-type' => 'discount_type', 'discount' => 'discount_value',
     ];
-    private const NUMBERS = ['stock' => true, 'low-stock' => true, 'max-per-order' => true, 'weight' => false, 'warranty-months' => true, 'manufacturer-warranty-months' => true, 'price' => false, 'discount' => false];
+    private const NUMBERS = ['stock' => true, 'low-stock' => true, 'max-per-order' => true, 'weight' => false, 'delivery-min' => true, 'delivery-max' => true, 'content' => false, 'warranty-months' => true, 'manufacturer-warranty-months' => true, 'price' => false, 'discount' => false];
     private const DATES = ['discount-from' => 'discount_starts_at', 'discount-until' => 'discount_ends_at', 'available-from' => 'available_from', 'available-until' => 'available_until'];
 
     /** @return Command[] */
@@ -39,6 +40,10 @@ final class CatalogCommands
             'low-stock=' => 'Report low stock from this number',
             'max-per-order=' => 'Maximum quantity per order ("" = unlimited)',
             'weight=' => 'Weight in kg',
+            'delivery-min=' => 'Delivery time in working days, from',
+            'delivery-max=' => 'Delivery time in working days, up to',
+            'content=' => 'What one piece contains, for the price per kg/l/m/m2',
+            'content-unit=' . implode('|', array_keys(\ShopRex\Support\BasePrice::UNITS)) => 'Unit of --content',
             'discount-type=none|percent|fixed' => 'Kind of discount',
             'discount=' => 'Discount value',
             'discount-from=' => 'Start, e.g. "2027-01-31 08:00" ("" = none)',
@@ -64,6 +69,19 @@ final class CatalogCommands
                 return $k->submit('/admin/products/delete', ['delete_id' => $id])->report();
             }, 'Delete this product'),
 
+            new Command('product:export', 'Save all products as a CSV file', [], ['output=' => 'File name (default: products.csv)'], fn (Input $in, Kernel $k) => SystemCommands::save($k->request('GET', '/admin/products/export')->orFail()->response->body(), (string)$in->get('output', 'products.csv'))),
+            new Command('product:import', 'Create and change products from a CSV file', ['file'], ['dry-run' => 'Only show what would change'], function (Input $in, Kernel $k) {
+                $page = $k->submit('/admin/products/import', [], ['file' => Kernel::file($in->arg('file'))]);
+                if ($page->data['error'] ?? null) {
+                    throw new CliError($page->data['error']);
+                }
+                $preview = $page->data['preview'];
+                $rows = array_map(fn ($row) => ['line' => $row['line'], 'sku' => $row['sku'], 'state' => $row['state'], 'details' => $row['errors'] ? implode(' ', $row['errors']) : implode(', ', array_keys($row['changes']))], $preview['rows']);
+                if (!$in->get('dry-run') && $preview['new'] + $preview['changed'] > 0) {
+                    $k->submit('/admin/products/import', ['confirm' => '1']);
+                }
+                return $rows;
+            }, help: 'The columns are those of product:export; only "sku" is required. Lines with errors are left out.'),
             new Command('image:list', 'List the images of a product', ['product'], [], fn (Input $in, Kernel $k) => self::pick($k->get('/admin/products/' . self::product($k, $in->arg('product'))['id'] . '/images')['images'], ['id', 'image_path', 'cropped_path', 'description', 'sort_order', 'is_primary'])),
             new Command('image:add', 'Add an image (jpg, png, webp, gif)', ['product', 'file'], ['description=' => 'Alternative text', 'primary' => 'Use as main image'], function (Input $in, Kernel $k) {
                 $path = '/admin/products/' . self::product($k, $in->arg('product'))['id'] . '/images';
@@ -257,7 +275,7 @@ final class CatalogCommands
         $product = $form['product'];
         $fields = array_map(fn ($v) => (string)$v, array_intersect_key($product, array_flip([
             'name', 'sku', 'category_id', 'short_description', 'description', 'stock_quantity', 'stock_threshold', 'max_order_quantity',
-            'weight_kg', 'status', 'statutory_warranty_months', 'manufacturer_warranty_months', 'manufacturer_warranty_notes',
+            'weight_kg', 'delivery_days_min', 'delivery_days_max', 'content_amount', 'content_unit', 'status', 'statutory_warranty_months', 'manufacturer_warranty_months', 'manufacturer_warranty_notes',
             'price_entry_mode', 'tax_rate_id', 'discount_type', 'discount_value',
         ])));
         $fields['contains_battery'] = $product['contains_battery'] ? '1' : '';

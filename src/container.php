@@ -58,6 +58,7 @@ return function (bool $isAdmin = false): Container {
     $container->singleton(FlashBag::class, fn (Container $c) => new FlashBag($c->make(Session::class)));
 
     $container->singleton(SettingsRepository::class, fn (Container $c) => new SettingsRepository($c->make(\PDO::class)));
+    $container->singleton(\ShopRex\Services\ProductCsv::class, fn (Container $c) => new \ShopRex\Services\ProductCsv($c->make(\PDO::class)));
     $container->singleton(\ShopRex\Services\TwoFactor::class, fn (Container $c) => new \ShopRex\Services\TwoFactor($c->make(\PDO::class)));
     $container->singleton(\ShopRex\Services\AddressBook::class, fn (Container $c) => new \ShopRex\Services\AddressBook($c->make(\PDO::class)));
     $container->singleton(\ShopRex\Services\Migrator::class, fn (Container $c) => new \ShopRex\Services\Migrator($c->make(\PDO::class), $c->make(SettingsRepository::class)));

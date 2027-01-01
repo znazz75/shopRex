@@ -326,3 +326,20 @@ function renderPagination(int $currentPage, int $totalPages, array $queryParams)
 {
     \ShopRex\Support\Pagination::render($currentPage, $totalPages, $queryParams);
 }
+
+/** "€12.50 / 1 kg" for a products row and its price incl. tax, or '' if there is no such price. */
+function basePriceText(array $product, float $grossPrice): string
+{
+    $base = \ShopRex\Support\BasePrice::of($product, $grossPrice);
+    return $base ? formatPrice($base[0]) . ' / 1 ' . $base[1] : '';
+}
+
+/** "Delivery time: 2-4 working days" for a products row, or '' if the shop doesn't name one. */
+function deliveryTimeText(array $product): string
+{
+    $own = ($product['delivery_days_max'] ?? null) !== null || ($product['delivery_days_min'] ?? null) !== null;
+    $min = (int)($own ? $product['delivery_days_min'] : getSetting('delivery_days_min', '2'));
+    $max = (int)($own ? $product['delivery_days_max'] : getSetting('delivery_days_max', '4'));
+    $max = max($min, $max);
+    return $max > 0 ? __('product.delivery_time' . ($max === 1 ? '_one' : ''), ['days' => $min && $min < $max ? $min . '–' . $max : $max]) : '';
+}
