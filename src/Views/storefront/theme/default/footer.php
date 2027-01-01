@@ -23,7 +23,7 @@ $shopEmail = getSetting('shop_email', ADMIN_EMAIL);
   <div class="container">
     <div class="row gy-4">
       <div class="col-lg-4">
-        <h5 class="text-white"><?= e($shopName) ?></h5>
+        <h5 class="text-white text-break"><?= e($shopName) ?></h5>
         <p class="small"><?= e(__('footer.tagline')) ?></p>
         <?php // Only show a mailto link if a shop contact email is actually configured. ?>
         <?php if ($shopEmail): ?><p class="small mb-0"><i class="bi bi-envelope me-1"></i><a class="link-light" href="mailto:<?= e($shopEmail) ?>"><?= e($shopEmail) ?></a></p><?php endif; ?>
@@ -49,7 +49,7 @@ $shopEmail = getSetting('shop_email', ADMIN_EMAIL);
       </div>
     </div>
     <hr class="border-secondary">
-    <p class="small text-center mb-0">&copy; <?= date('Y') ?> <?= e($shopName) ?>. <?= e(__('footer.rights')) ?></p>
+    <p class="small text-center text-break mb-0">&copy; <?= date('Y') ?> <?= e($shopName) ?>. <?= e(__('footer.rights')) ?></p>
   </div>
 </footer>
 

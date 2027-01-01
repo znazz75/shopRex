@@ -35,8 +35,11 @@ final class AnnualReportGenerator
         $y = $pdf->pageHeight() - $margin;
 
         $shopName = getSetting('shop_name', SITE_NAME);
-        $pdf->text($margin, $y, $shopName, 16, true);
-        $y -= 22;
+        // Bold type is wider than wrapText() assumes, hence the 0.85
+        foreach ($pdf->wrapText($shopName, ($width - 2 * $margin) * 0.85, 16) as $line) {
+            $pdf->text($margin, $y, $line, 16, true);
+            $y -= 22;
+        }
         $pdf->text($margin, $y, __('admin.finance.annual_report.title', ['year' => $year]), 13, true);
         $y -= 16;
         $pdf->text($margin, $y, __('admin.finance.annual_report.generated_at', ['date' => formatLocalDate(date('Y-m-d H:i:s'), true)]), 9, false, [0.4, 0.4, 0.4]);

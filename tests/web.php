@@ -745,6 +745,10 @@ $boss->get('/admin/login')->post('/admin/login', ['username' => 'boss', 'passwor
 check('the dashboard warns about them', $boss->get('/admin')->has('bin/shoprex email:log --failed'), $boss->status);
 
 // ------------------------------------------------- shop name, installer
+$long = 'Gartenbedarf und Blumenhandel Sonnenblumenweg Nord Inhaberin Eva Mustermann und Tochter';
+require_once "$source/src/Services/SimplePdf.php";
+$pdf = new ShopRex\Services\SimplePdf();
+check('a long shop name fits on the invoice', count($lines = $pdf->wrapText($long, ($pdf->pageWidth() - 100) * 0.85, 18)) > 1 && implode(' ', $lines) === $long, $lines);
 $pdo->exec("UPDATE settings SET setting_value = 'Laden <Nord>' WHERE setting_key = 'shop_name'");
 check('back office shows the name of the shop', $boss->get('/admin')->has('<div class="admin-logo">Laden &lt;Nord&gt; ') && $boss->has('Admin - Laden &lt;Nord&gt;</title>'));
 check('so does its login page', browser()->get('/admin/login')->has('Laden &lt;Nord&gt; Admin</h2>'));

@@ -106,7 +106,11 @@ final class InvoiceGenerator
         $y = $pdf->pageHeight() - $margin;
 
         $shopName = getSetting('shop_name', SITE_NAME);
-        $pdf->text($margin, $y, $shopName, 18, true);
+        // Bold type is wider than wrapText() assumes, hence the 0.85
+        foreach ($pdf->wrapText($shopName, ($width - 2 * $margin) * 0.85, 18) as $i => $line) {
+            $y -= $i ? 22 : 0;
+            $pdf->text($margin, $y, $line, 18, true);
+        }
         $y -= 10;
 
         // Company/legal footer (Admin -> Settings -> Company / Legal) -

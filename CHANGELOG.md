@@ -8,6 +8,18 @@ bumps the version by exactly `0.01` (`1.00` → `1.01` → `1.02` → … → `1
 → `1.11` → …), tracked in the [VERSION](VERSION) file and mirrored in the
 `SHOPREX_VERSION` constant in `config/config.php`.
 
+## [3.18] - 2027-01-01
+
+### Fixed
+- A long shop name pushed the cart (on phones: the menu button) off the
+  screen. The name now breaks into up to three lines, and whatever doesn't
+  fit next to it moves to a second row.
+- On invoices and the annual report a very long shop name ran over the edge
+  of the page. It now continues on the next line.
+
+No database change. Visitors may have to reload the page once to get the new
+stylesheet.
+
 ## [3.17] - 2027-01-01
 
 ### Added

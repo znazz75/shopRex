@@ -36,6 +36,35 @@ a {
 .nav-link.dropdown-toggle:hover, .navbar .nav-link:hover { opacity: .85; }
 .carousel-indicators [data-bs-target] { background-color: var(--shop-accent); }
 
+/* Header: a long shop name breaks into up to three lines, and whatever doesn't
+   fit next to it (menu, search, cart) moves to a second row instead of off
+   the screen. */
+.shop-navbar .navbar-brand {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: calc(100% - 5rem); /* leaves room for the menu button */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  /* as margin, or the top of a fourth line would show in the padding */
+  margin-top: var(--bs-navbar-brand-padding-y);
+  margin-bottom: var(--bs-navbar-brand-padding-y);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+@media (min-width: 992px) {
+  .shop-navbar .navbar-brand { flex-shrink: 0; max-width: 15rem; }
+  .shop-navbar .navbar-collapse { flex-wrap: wrap; min-width: 0; }
+  .shop-navbar .navbar-collapse > .navbar-nav:first-child { flex-wrap: wrap; }
+  .shop-navbar .shop-search { flex: 1 1 11rem; max-width: 17rem; margin-left: auto; }
+}
+@media (min-width: 1200px) { .shop-navbar .navbar-brand { max-width: 20rem; } }
+@media (min-width: 1400px) { .shop-navbar .navbar-brand { max-width: 26rem; } }
+
 /* Product grid */
 .product-card { transition: box-shadow .15s ease, transform .15s ease; height: 100%; }
 .product-card:hover { box-shadow: 0 .5rem 1rem rgba(0,0,0,.1); transform: translateY(-2px); }

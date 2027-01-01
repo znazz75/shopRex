@@ -52,7 +52,7 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
 </head>
 <body>
 <header>
-  <nav class="navbar navbar-expand-lg navbar-dark sticky-top shadow-sm" style="background-color:<?= e($theme['navbar_bg']) ?>;">
+  <nav class="navbar shop-navbar navbar-expand-lg navbar-dark sticky-top shadow-sm" style="background-color:<?= e($theme['navbar_bg']) ?>;">
     <div class="container">
       <a class="navbar-brand fw-bold" href="<?= rtrim(SITE_URL, '/') ?>/"><?= e($shopName) ?></a>
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavCollapse" aria-controls="mainNavCollapse" aria-expanded="false" aria-label="Toggle navigation">
@@ -68,12 +68,12 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
           <?php if ($shopOpen) { StorefrontMenuRenderer::renderMain($mainMenu); } ?>
         </ul>
         <?php if ($shopOpen): ?>
-        <form class="d-flex me-2 mb-2 mb-lg-0" role="search" method="get" action="<?= rtrim(SITE_URL, '/') ?>/search">
-          <input class="form-control form-control-sm" type="search" name="q" placeholder="<?= e(__('nav.search_placeholder')) ?>" value="<?= e($searchQuery) ?>" style="min-width:220px;">
+        <form class="shop-search d-flex me-lg-2 mb-2 mb-lg-0" role="search" method="get" action="<?= rtrim(SITE_URL, '/') ?>/search">
+          <input class="form-control form-control-sm" type="search" name="q" placeholder="<?= e(__('nav.search_placeholder')) ?>" value="<?= e($searchQuery) ?>">
           <button class="btn btn-sm btn-outline-light ms-2" type="submit"><i class="bi bi-search"></i></button>
         </form>
         <?php endif; ?>
-        <ul class="navbar-nav align-items-lg-center gap-lg-2">
+        <ul class="navbar-nav align-items-lg-center gap-lg-2 ms-lg-auto">
           <?php // Only show the language dropdown at all when there's more
                 // than one enabled language to switch to - a single-language
                 // shop doesn't need it cluttering the navbar. ?>
