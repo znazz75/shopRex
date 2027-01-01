@@ -29,6 +29,7 @@ use ShopRex\Controllers\Storefront\SearchController;
 use ShopRex\Controllers\Storefront\WithdrawalController;
 use ShopRex\Core\Router;
 use ShopRex\Core\Container;
+use ShopRex\Services\Maintenance;
 
 // This file returns a closure (rather than running code directly at the
 // top level) so index.php can require it and then call the result with its
@@ -38,6 +39,11 @@ use ShopRex\Core\Container;
 // future route could reach into the container - e.g. a Closure-based route
 // that needs a service - without changing this file's signature.
 return function (Router $router, Container $container): void {
+    // Maintenance (Admin -> Maintenance): every page is closed unless it has
+    // ->duringMaintenance(). Open are signing in, looking after existing
+    // orders, contact and legal pages - nothing that shows or sells goods,
+    // creates accounts or can't be undone.
+
     // Homepage and category browsing.
     $router->get('/', [CatalogController::class, 'home']);
     $router->get('/category/{slug}', [CatalogController::class, 'category']);
@@ -48,7 +54,7 @@ return function (Router $router, Container $container): void {
 
     // CMS pages (Admin -> Pages) - content is rendered as trusted, unescaped
     // HTML, see claude_architecture.md's security posture section.
-    $router->get('/page/{slug}', [PageController::class, 'show']);
+    $router->get('/page/{slug}', [PageController::class, 'show'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
 
     $router->get('/cart', [CartController::class, 'index']);
     // Single POST endpoint, action=add|update|remove.
@@ -59,45 +65,46 @@ return function (Router $router, Container $container): void {
     $router->get('/checkout', [CheckoutController::class, 'index']);
     $router->post('/checkout', [CheckoutController::class, 'process']);
     // PayPal/CreditCard gateways' own return_url/success_url point here.
-    $router->get('/checkout/capture', [CheckoutController::class, 'capture']);
+    // Never closed: whoever comes back from there may already have paid.
+    $router->get('/checkout/capture', [CheckoutController::class, 'capture'])->duringMaintenance(Maintenance::OPEN_ALWAYS);
 
-    $router->get('/order/{orderNumber}', [OrderController::class, 'confirmation']);
-    $router->post('/order/{orderNumber}/pay', [CheckoutController::class, 'pay']);
-    $router->get('/order/{orderNumber}/invoice', [OrderController::class, 'downloadInvoice']);
+    $router->get('/order/{orderNumber}', [OrderController::class, 'confirmation'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->post('/order/{orderNumber}/pay', [CheckoutController::class, 'pay'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->get('/order/{orderNumber}/invoice', [OrderController::class, 'downloadInvoice'])->duringMaintenance(Maintenance::OPEN_FOR_STAFF);
 
     // Customer authentication (registration/login/password reset) - none of
     // these are capability-gated since they're public by nature; storefront
     // controllers instead guard *individual actions* with
     // Controller::requireCustomerLogin() where needed (e.g. /account below).
-    $router->get('/login', [AuthController::class, 'showLogin']);
-    $router->post('/login', [AuthController::class, 'login']);
+    $router->get('/login', [AuthController::class, 'showLogin'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->post('/login', [AuthController::class, 'login'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->get('/register', [AuthController::class, 'showRegister']);
     $router->post('/register', [AuthController::class, 'register']);
-    $router->get('/logout', [AuthController::class, 'logout']);
-    $router->get('/forgot-password', [AuthController::class, 'showForgotPassword']);
-    $router->post('/forgot-password', [AuthController::class, 'forgotPassword']);
-    $router->get('/reset-password', [AuthController::class, 'showResetPassword']);
-    $router->post('/reset-password', [AuthController::class, 'resetPassword']);
+    $router->get('/logout', [AuthController::class, 'logout'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->get('/forgot-password', [AuthController::class, 'showForgotPassword'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->post('/forgot-password', [AuthController::class, 'forgotPassword'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->get('/reset-password', [AuthController::class, 'showResetPassword'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->post('/reset-password', [AuthController::class, 'resetPassword'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
 
     // Logged-in customer's account area (order history, GDPR data export/
     // account deletion).
-    $router->get('/account', [AccountController::class, 'index']);
-    $router->get('/account/export', [AccountController::class, 'export']);
+    $router->get('/account', [AccountController::class, 'index'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->get('/account/export', [AccountController::class, 'export'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->get('/account/delete', [AccountController::class, 'confirmDelete']);
     $router->post('/account/delete', [AccountController::class, 'delete']);
 
-    $router->get('/contact', [ContactController::class, 'show']);
-    $router->post('/contact', [ContactController::class, 'submit']);
+    $router->get('/contact', [ContactController::class, 'show'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->post('/contact', [ContactController::class, 'submit'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
 
     // Legal/compliance domain (v2.00): a customer requesting to withdraw an
     // order (right of withdrawal / "Widerrufsrecht") or open a warranty
     // (RMA) ticket for one of their orders.
-    $router->get('/account/orders/{orderNumber}/withdrawal', [WithdrawalController::class, 'show']);
-    $router->post('/account/orders/{orderNumber}/withdrawal', [WithdrawalController::class, 'submit']);
-    $router->get('/account/orders/{orderNumber}/rma', [RmaController::class, 'show']);
-    $router->post('/account/orders/{orderNumber}/rma', [RmaController::class, 'submit']);
+    $router->get('/account/orders/{orderNumber}/withdrawal', [WithdrawalController::class, 'show'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->post('/account/orders/{orderNumber}/withdrawal', [WithdrawalController::class, 'submit'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->get('/account/orders/{orderNumber}/rma', [RmaController::class, 'show'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->post('/account/orders/{orderNumber}/rma', [RmaController::class, 'submit'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
 
     // Downloads one admin-managed legal document (privacy policy, terms,
     // ...) by its type key - see Models\LegalDocument.
-    $router->get('/legal/{type}', [LegalDocumentController::class, 'download']);
+    $router->get('/legal/{type}', [LegalDocumentController::class, 'download'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
 };

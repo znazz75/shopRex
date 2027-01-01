@@ -94,3 +94,11 @@ input, select, button { font-family: inherit; }
   /* iOS zooms into fields with smaller text */
   input, select, textarea { font-size: 16px !important; }
 }
+
+/* Radio buttons with an explanation (Maintenance) */
+.choice { display: flex; gap: 12px; align-items: flex-start; padding: 12px; margin-bottom: 12px; border: 1px solid var(--color-border); border-radius: var(--radius); cursor: pointer; }
+.choice input { margin-top: 3px; flex: none; }
+.choice small { color: var(--color-muted); }
+.choice:has(input:checked) { border-color: currentColor; }
+.choice-group { border: 0; padding: 0; margin: 0 0 20px; }
+.choice-group legend { padding: 0; margin-bottom: 8px; font-weight: 700; }

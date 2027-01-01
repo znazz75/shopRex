@@ -13,7 +13,7 @@ this folder.
 Claude Code loads [CLAUDE.md](CLAUDE.md) in every session, and that file brings
 both along. With another assistant, tell it to read them.
 
-Describes version 3.14 (January 2027). If the code disagrees with this
+Describes version 3.16 (January 2027). If the code disagrees with this
 file, the code is right: fix the file.
 
 ## Start here
@@ -133,7 +133,7 @@ treat access to it like access to the database.
 
 | You want | Touch |
 |---|---|
-| a new page | one line in `src/routes/`, a controller method, a view in `src/Views/` |
+| a new page | one line in `src/routes/`, a controller method, a view in `src/Views/`; add `->duringMaintenance()` only if it may stay open while the shop is closed |
 | a new back-office area | additionally `->capability()` on the route, `CAPABILITIES` in `src/Core/Auth/AdminAuth.php`, the menu in `src/Views/admin/layout/header.php`, a command in `src/Cli/Commands/` |
 | a new form field | form, controller, `sql/schema.sql`, **and** the matching command (see traps) |
 | a text | `includes/lang/en.php`, `de.php` and `fr.php`, always all three |

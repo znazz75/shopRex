@@ -134,6 +134,14 @@ if (!function_exists('getSetting')) {
     }
 }
 
+if (!function_exists('maintenanceMode')) {
+    /** 'off', 'accounts' (customers can only sign in) or 'full' - see Services\Maintenance. */
+    function maintenanceMode(): string
+    {
+        return Registry::container()->make(\ShopRex\Services\Maintenance::class)->mode();
+    }
+}
+
 if (!function_exists('getEnabledLanguages')) {
     /** Returns the languages an admin has actually enabled (not every language file that merely exists on disk) - see claude_architecture.md's i18n section for why this distinction matters for anything user-facing. */
     function getEnabledLanguages(): array

@@ -8,6 +8,21 @@ bumps the version by exactly `0.01` (`1.00` → `1.01` → `1.02` → … → `1
 → `1.11` → …), tracked in the [VERSION](VERSION) file and mirrored in the
 `SHOPREX_VERSION` constant in `config/config.php`.
 
+## [3.16] - 2027-01-01
+
+### Added
+- **Maintenance** (Admin → Maintenance, Super Admin only): close the shop in
+  one of two ways. Either completely, then only the back office works, or so
+  that customers can still sign in and look after their existing orders. The
+  texts visitors read can be edited in every language. Also as
+  `bin/shoprex maintenance:show` and `maintenance:set`.
+- The order history in the customer account links to each order, and the
+  order page to the right of withdrawal and "Report a problem". Both pages
+  existed, but nothing linked to them.
+
+No database change. Own pages added in `src/routes/web.php` are closed during
+maintenance unless the route says `->duringMaintenance(...)`.
+
 ## [3.15] - 2027-01-01
 
 ### Fixed

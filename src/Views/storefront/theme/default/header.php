@@ -34,6 +34,7 @@ $theme = getActiveTheme(); // Color-accent theme (accent color + navbar backgrou
 $shopName = getSetting('shop_name', SITE_NAME);
 $searchQuery = is_string($_GET['q'] ?? null) ? $_GET['q'] : ''; // Re-read directly from the query string (not routed through Request) so the search box can redisplay whatever was just searched for, on the search-results page itself.
 $currentLang = getCurrentLanguage();
+$shopOpen = maintenanceMode() === 'off'; // During maintenance, links to closed pages (catalog, search, cart, registration) are left out.
 $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the language switcher must never offer a disabled one (see claude_architecture.md's i18n section).
 ?>
 <!doctype html>
@@ -64,12 +65,14 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
                 // looping here - see Support\StorefrontMenuRenderer. It uses
                 // resolveMenuUrl() internally to turn each item's link_type/
                 // link_value into an actual href. ?>
-          <?php StorefrontMenuRenderer::renderMain($mainMenu); ?>
+          <?php if ($shopOpen) { StorefrontMenuRenderer::renderMain($mainMenu); } ?>
         </ul>
+        <?php if ($shopOpen): ?>
         <form class="d-flex me-2 mb-2 mb-lg-0" role="search" method="get" action="<?= rtrim(SITE_URL, '/') ?>/search">
           <input class="form-control form-control-sm" type="search" name="q" placeholder="<?= e(__('nav.search_placeholder')) ?>" value="<?= e($searchQuery) ?>" style="min-width:220px;">
           <button class="btn btn-sm btn-outline-light ms-2" type="submit"><i class="bi bi-search"></i></button>
         </form>
+        <?php endif; ?>
         <ul class="navbar-nav align-items-lg-center gap-lg-2">
           <?php // Only show the language dropdown at all when there's more
                 // than one enabled language to switch to - a single-language
@@ -104,10 +107,11 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
                 <li><a class="dropdown-item" href="<?= rtrim(SITE_URL, '/') ?>/logout"><?= e(__('nav.logout')) ?></a></li>
               <?php else: ?>
                 <li><a class="dropdown-item" href="<?= rtrim(SITE_URL, '/') ?>/login"><?= e(__('nav.login')) ?></a></li>
-                <li><a class="dropdown-item" href="<?= rtrim(SITE_URL, '/') ?>/register"><?= e(__('nav.create_account')) ?></a></li>
+                <?php if ($shopOpen): ?><li><a class="dropdown-item" href="<?= rtrim(SITE_URL, '/') ?>/register"><?= e(__('nav.create_account')) ?></a></li><?php endif; ?>
               <?php endif; ?>
             </ul>
           </li>
+          <?php if ($shopOpen): ?>
           <li class="nav-item">
             <a class="nav-link position-relative" href="<?= rtrim(SITE_URL, '/') ?>/cart">
               <i class="bi bi-cart3 fs-5"></i>
@@ -120,6 +124,7 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
               <?php endif; ?>
             </a>
           </li>
+          <?php endif; ?>
         </ul>
       </div>
     </div>

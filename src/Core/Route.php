@@ -24,6 +24,9 @@ final class Route
     /** Admin capability required to access this route (see Core\Auth\AdminAuth::CAPABILITIES), or null if this route has no capability gate (e.g. any public storefront route). */
     public ?string $capability = null;
 
+    /** Who may open this storefront page while the shop is in maintenance (Services\Maintenance::OPEN_...), or null: closed. */
+    public ?string $maintenance = null;
+
     /** Optional human-readable name for this route, set via name() - not currently used for URL generation, just a label. */
     public ?string $name = null;
 
@@ -42,6 +45,13 @@ final class Route
     public function capability(string $capability): self
     {
         $this->capability = $capability;
+        return $this;
+    }
+
+    /** Keeps this storefront page open during maintenance - see Services\Maintenance. Without this call it is closed. */
+    public function duringMaintenance(string $who): self
+    {
+        $this->maintenance = $who;
         return $this;
     }
 

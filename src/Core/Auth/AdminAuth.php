@@ -60,6 +60,8 @@ final class AdminAuth
         'customers'        => ['super_admin'],
         'admins'           => ['super_admin'],
         'settings'         => ['super_admin'],
+        // Closes the shop for visitors (Services\Maintenance).
+        'maintenance'      => ['super_admin'],
         // Shipping cost configuration is financial/checkout-affecting, same
         // trust level as 'settings' - Super Admin only.
         'shipping'         => ['super_admin'],

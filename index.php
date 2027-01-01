@@ -32,6 +32,12 @@ $router = new \ShopRex\Core\Router($container);
 // file for the full route table.
 (require __DIR__ . '/src/routes/web.php')($router, $container);
 
+// While the shop is in maintenance (Admin -> Maintenance), closed pages are
+// replaced by the maintenance page. The back office has its own front
+// controller without this line, so it always stays reachable.
+$router->guard(fn (?\ShopRex\Core\Route $route) => $container->make(\ShopRex\Services\Maintenance::class)
+    ->guard($route, $container->make(\ShopRex\Core\Renderer::class)));
+
 // Actually handles the current request: matches it against $router's
 // routes and runs the matching controller action (or a 404/error
 // response if nothing matches).

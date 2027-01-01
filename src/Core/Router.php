@@ -30,8 +30,23 @@ final class Router
     /** @var Route[] */
     private array $routes = [];
 
+    /** @var (\Closure(?Route): ?Response)|null */
+    private ?\Closure $guard = null;
+
     public function __construct(private readonly Container $container)
     {
+    }
+
+    /**
+     * Asked before a route runs, and with null if none matches; a Response
+     * is sent instead of the page. Used by index.php for maintenance, and
+     * not by the command line, which may always do everything.
+     *
+     * @param \Closure(?Route): ?Response $guard
+     */
+    public function guard(\Closure $guard): void
+    {
+        $this->guard = $guard;
     }
 
     /** Registers a route that only responds to GET requests (the common case for pages that just display something). */
@@ -103,6 +118,10 @@ final class Router
                 continue;
             }
 
+            if ($blocked = $this->guard ? ($this->guard)($route) : null) {
+                return $blocked;
+            }
+
             // Capability-gated admin routes: before even invoking the
             // controller, check the logged-in admin's role is allowed to use
             // this route (see Core\Auth\AdminAuth::CAPABILITIES). This keeps
@@ -136,6 +155,10 @@ final class Router
             }
 
             return $response;
+        }
+
+        if ($blocked = $this->guard ? ($this->guard)(null) : null) {
+            return $blocked;
         }
 
         // If some route's path matched but none accepted this method, that's

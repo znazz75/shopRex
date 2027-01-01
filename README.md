@@ -55,6 +55,7 @@ list below.
 
 **Back office** (`/admin`)
 - **Installer-driven setup** — no manual SQL import required, see below
+- **Maintenance mode in two variants** with editable texts: completely closed, or closed for shopping while customers can still look after their orders; see [Maintenance](#maintenance)
 - **Multiple admin accounts with roles** — Super Admin (full access) and Manager (product/category/inventory/content only); see [Admin roles](#admin-roles)
 - **Test user accounts** for trial runs — orders placed under a test account use a simulated payment, never touch real stock counts, and are excluded from every financial report; see [Test users](#test-users)
 - Product management (CRUD, options/variants, **per-item discount + availability scheduling**, **net/gross price entry with live conversion**, per-product statutory/manufacturer warranty length + battery/hygiene flags) plus a dedicated **image manager**: upload multiple images per product, caption each one, drag to reorder, pick the primary image, and **crop with Cropper.js** (set the crop box and output width/height; a cropped derivative is generated server-side with GD)
@@ -157,7 +158,7 @@ bin/shoprex setting:set default_language de
 | `order:` `invoice:` `withdrawal:` `rma:` `finance:` | Orders (by hand or through the checkout), invoices, withdrawals, defects, annual report |
 | `customer:` `contact:` `admin:` | Customers including GDPR export/deletion, messages, back-office accounts |
 | `page:` `menu:` `legal:` `email:` | Pages, menus, legal documents, email templates, test email and email log |
-| `setting:` `tax:` `shipping:` `numbering:` | Settings, VAT, shipping methods, number ranges |
+| `setting:` `maintenance:` `tax:` `shipping:` `numbering:` | Settings, opening and closing the shop, VAT, shipping methods, number ranges |
 | `install` `doctor` `dashboard` `audit:` `cron:` `route:` | Setup, health check, key figures, audit log, daily jobs, direct access to any page or form |
 
 - **No login.** Whoever can run files in the project folder can read
@@ -228,7 +229,7 @@ Defined in `Core\Auth\AdminAuth`:
 
 | Role | Access |
 |---|---|
-| **Super Admin** | Everything: products, categories, inventory, pages, menus, orders (including cancelling one), finance, customers, settings, shipping, and managing other admin accounts |
+| **Super Admin** | Everything: products, categories, inventory, pages, menus, orders (including cancelling one), finance, customers, settings, maintenance, shipping, and managing other admin accounts |
 | **Manager** | Products, categories, inventory, pages, and menus, plus **orders** (view, change status, manually create, and edit an order's line items — but not cancel one) — still no access to finance, customers, settings, shipping, or admin accounts |
 
 Manage admin accounts under **Admin → Admin Accounts** (Super Admin only,
@@ -374,6 +375,31 @@ including that category's subcategory products), or a **Page** (links to
 Sortable, persisted via `POST /admin/menus/reorder`) — dragging only reorders
 siblings, it can never accidentally move an item under a different parent.
 Nesting depth is unlimited, same as categories.
+
+## Maintenance
+
+**Admin → Maintenance** (Super Admin only) closes the shop for visitors:
+
+| State | Visitors | Signed-in customers |
+|---|---|---|
+| **Shop is open** | everything | everything |
+| **Closed, customers can sign in** | maintenance page, sign-in, password reset, contact form, pages, legal documents | additionally: order history, order details, paying an open order, invoices, withdrawal, reporting a problem, data export |
+| **Completely closed** | maintenance page only | maintenance page only |
+
+- Heading and text can be edited for both variants in every enabled language.
+  They are plain text; an empty field brings back the standard text.
+- The back office always works, and every page of it shows a reminder while
+  the shop is closed. Admins see the closed shop like everyone else. If you
+  can't sign in: `bin/shoprex maintenance:set off`.
+- Carts are kept. New accounts and deleting an account wait until the shop is
+  open again.
+- Whoever was paying at PayPal or Stripe when the shop closed still gets the
+  payment booked on return, in both variants.
+- Closed pages answer with status 503 and `Retry-After`, so that search
+  engines come back later. Images and style sheets stay reachable, and the
+  daily jobs keep running.
+- "Completely closed" also closes the legal notice. If you need one at all
+  times, put the details into the text.
 
 ## Test users
 

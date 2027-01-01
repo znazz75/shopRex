@@ -221,6 +221,21 @@ ok('email:test', 'someone@example.com');
 same('test email', 1, count(mails()));
 fails('valid email', 'email:test', 'nobody');
 
+// ------------------------------------------------------ maintenance
+same('shop is open', 'off', ok('maintenance:show')['mode']);
+ok('maintenance:set', 'full', '--lang=en', '--title=Moving house', "--text=Line 1\nLine 2");
+$shown = ok('maintenance:show');
+same('closed with own text', ['full', 'Moving house', "Line 1\nLine 2"], [$shown['mode'], ...array_values($shown['texts']['full']['en'])]);
+check('other texts stay as they were', $shown['texts']['full']['de']['title'] === 'Wir sind bald wieder da');
+fails('must be one of', 'maintenance:set', 'vielleicht');
+fails('belong to', 'maintenance:set', 'off', '--title=X');
+fails('maintenance:set', 'setting:set', 'maintenance_mode', 'full');
+ok('maintenance:set', 'accounts');
+check('the command line is never locked out', array_key_exists('items', ok('route:call', 'GET', '/cart')));
+ok('maintenance:set', 'full', '--lang=en', '--title=', '--text=');
+same('standard text again', 'We will be back soon', ok('maintenance:show')['texts']['full']['en']['title']);
+ok('maintenance:set', 'off');
+
 // ------------------------------------------------------ customers
 $customer = ok('customer:create', '--first-name=<b>Eva</b>', "--last-name=O'Neil", '--email=eva@example.com', '--password=customer-password')['id'];
 $mail = implode(mails());

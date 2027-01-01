@@ -27,6 +27,7 @@ use ShopRex\Controllers\Admin\FinanceAdminController;
 use ShopRex\Controllers\Admin\ImageCropController;
 use ShopRex\Controllers\Admin\InventoryAdminController;
 use ShopRex\Controllers\Admin\LegalDocumentAdminController;
+use ShopRex\Controllers\Admin\MaintenanceAdminController;
 use ShopRex\Controllers\Admin\MenuAdminController;
 use ShopRex\Controllers\Admin\NumberingAdminController;
 use ShopRex\Controllers\Admin\OrderAdminController;
@@ -141,6 +142,9 @@ return function (Router $router, Container $container): void {
     $router->post('/admin/settings/site-url', [SettingsAdminController::class, 'saveSiteUrl'])->capability('settings');
     $router->post('/admin/settings/favicon', [SettingsAdminController::class, 'saveFavicon'])->capability('settings');
     $router->post('/admin/settings/gdpr-cleanup', [SettingsAdminController::class, 'runGdprCleanup'])->capability('settings');
+
+    $router->get('/admin/maintenance', [MaintenanceAdminController::class, 'index'])->capability('maintenance');
+    $router->post('/admin/maintenance', [MaintenanceAdminController::class, 'save'])->capability('maintenance');
 
     $router->get('/admin/email-templates', [EmailTemplateAdminController::class, 'index'])->capability('settings');
     $router->post('/admin/email-templates', [EmailTemplateAdminController::class, 'save'])->capability('settings');

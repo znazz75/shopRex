@@ -7,6 +7,7 @@ use ShopRex\Cli\Command;
 use ShopRex\Cli\Input;
 use ShopRex\Cli\Kernel;
 use ShopRex\Services\I18n;
+use ShopRex\Services\Maintenance;
 use ShopRex\Services\PerPageResolver;
 use ShopRex\Services\SettingsRepository;
 
@@ -38,6 +39,12 @@ final class SettingCommands
             new Command('setting:get', 'Print one setting', ['key'], [], fn (Input $in, Kernel $k) => $in->arg('key') === 'site_url' ? SITE_URL : (self::current($k)[$in->arg('key')] ?? throw new CliError('Unknown setting. See: bin/shoprex setting:list'))),
             new Command('setting:set', 'Change one setting', ['key', 'value'], [], self::set(...), help: "Keys: bin/shoprex setting:list. Use - as the value to read it from standard input.\nLanguages: setting:set enabled_languages de,en"),
             new Command('setting:favicon', 'Set the icon of the shop (.ico or .png)', ['file'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/settings/favicon', [], ['favicon' => Kernel::file($in->arg('file'))])->report()),
+
+            new Command('maintenance:show', 'Show whether the shop is open, and the texts for visitors', [], [], function (Input $in, Kernel $k) {
+                $page = $k->get('/admin/maintenance');
+                return ['mode' => $page['mode'], 'texts' => $page['texts']];
+            }),
+            new Command('maintenance:set', 'Open or close the shop, and edit the texts for visitors', ['mode'], ['lang=' => 'Language of the texts (default: shop language)', 'title=' => 'Heading ("" = standard text)', 'text=' => 'Text ("" = standard text)'], self::saveMaintenance(...), help: "<mode>: off (open), accounts (closed, customers can sign in) or full (completely closed).\nTexts belong to the mode you set; with off, only the mode changes."),
 
             new Command('tax:list', 'List tax rates', [], [], fn (Input $in, Kernel $k) => $k->get('/admin/tax-rates')['rates']),
             new Command('tax:create', 'Create a tax rate', [], $tax, fn (Input $in, Kernel $k) => self::saveTax($in, $k, null)),
@@ -79,6 +86,9 @@ final class SettingCommands
         if (!isset($current[$key])) {
             throw new CliError("Unknown setting \"$key\". See: bin/shoprex setting:list");
         }
+        if (str_starts_with($key, 'maintenance_')) {
+            throw CliError::usage('Use maintenance:set.');
+        }
         if ($key === 'favicon_path') {
             throw CliError::usage('Use setting:favicon <file>.');
         }
@@ -119,6 +129,23 @@ final class SettingCommands
             $fields[$switch] = $fields[$switch] === '1' ? '1' : '';
         }
         return $k->submit('/admin/settings', $fields)->report();
+    }
+
+    private static function saveMaintenance(Input $in, Kernel $k): array
+    {
+        $mode = (string)$in->arg('mode');
+        if (!in_array($mode, Maintenance::MODES, true)) {
+            throw CliError::usage('<mode> must be one of: ' . implode(', ', Maintenance::MODES));
+        }
+        $texts = [];
+        if ($in->anyOf('title', 'text', 'lang')) {
+            if ($mode === Maintenance::OFF) {
+                throw CliError::usage('Texts belong to the modes accounts and full.');
+            }
+            // The form keeps every text that isn't sent
+            $texts[$mode][$k->checkLanguage((string)$in->get('lang', $k->defaultLanguage()))] = $in->apply([], ['title' => 'title', 'text' => 'text']);
+        }
+        return $k->submit('/admin/maintenance', ['mode' => $mode, 'texts' => $texts])->report();
     }
 
     private static function saveTax(Input $in, Kernel $k, ?array $rate): array

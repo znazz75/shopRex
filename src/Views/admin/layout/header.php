@@ -46,6 +46,7 @@ $navItems = [
     '/admin/customers'     => ['label' => __('admin.customers'), 'capability' => 'customers'],
     '/admin/admins'        => ['label' => __('admin.admin_accounts'), 'capability' => 'admins'],
     '/admin/settings'      => ['label' => __('admin.settings'), 'capability' => 'settings'],
+    '/admin/maintenance'   => ['label' => __('admin.maintenance'), 'capability' => 'maintenance'],
     '/admin/contact-messages' => ['label' => __('admin.contact_messages'), 'capability' => 'contact_messages'],
     '/admin/withdrawals'      => ['label' => __('admin.withdrawals'), 'capability' => 'withdrawals'],
     '/admin/rma-tickets'      => ['label' => __('admin.rma_tickets'), 'capability' => 'rma_tickets'],
@@ -126,6 +127,13 @@ $availableLangs = getEnabledLanguages();
     <div class="admin-user" style="opacity:.5;font-size:11px;">shopRex v<?= e(SHOPREX_VERSION) ?></div>
   </aside>
   <main class="admin-main">
+    <?php /* On every page, so that nobody forgets to open the shop again. */ ?>
+    <?php if (($maintenanceMode = maintenanceMode()) !== 'off'): ?>
+      <div class="flash flash-error">
+        <?= e(__("admin.maintenance.active_$maintenanceMode")) ?>
+        <?php if (adminCan($admin, 'maintenance')): ?><a href="<?= rtrim(SITE_URL, '/') ?>/admin/maintenance"><?= e(__('admin.maintenance.change')) ?></a><?php endif; ?>
+      </div>
+    <?php endif; ?>
     <?php /* getFlashes() both READS and CLEARS (pull()s) the one-shot flash messages queued by Core\FlashBag - e.g. "Product saved." after a redirect. Calling it here means each flash is shown exactly once, then gone even if the page is refreshed. */ ?>
     <?php foreach (getFlashes() as $flash): ?>
       <div class="flash flash-<?= e($flash['type']) ?>"><?= e($flash['message']) ?></div>

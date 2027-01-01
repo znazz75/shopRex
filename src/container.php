@@ -70,6 +70,7 @@ return function (bool $isAdmin = false): Container {
     $container->singleton(FlashBag::class, fn (Container $c) => new FlashBag($c->make(Session::class)));
 
     $container->singleton(SettingsRepository::class, fn (Container $c) => new SettingsRepository($c->make(\PDO::class)));
+    $container->singleton(\ShopRex\Services\Maintenance::class, fn (Container $c) => new \ShopRex\Services\Maintenance($c->make(SettingsRepository::class)));
     // Admin -> Numbering (customer/invoice/RMA-ticket/withdrawal-request
     // sequential numbers) - see Services\NumberSequenceService's docblock.
     $container->singleton(\ShopRex\Services\NumberSequenceService::class, fn (Container $c) => new \ShopRex\Services\NumberSequenceService($c->make(\PDO::class)));

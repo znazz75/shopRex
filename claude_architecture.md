@@ -378,6 +378,18 @@ content-sniffed, same posture as product image uploads — see
 `Services\PdfDocumentGenerator` (a thin wrapper around the existing
 `SimplePdf` writer — no new dependency), downloadable at `/legal/{type}`.
 
+## Maintenance
+
+`Services\Maintenance` decides what is open. `index.php` passes it to
+`Router::guard()`, which runs before every storefront route; `admin/index.php`
+and the command line don't, so they are never locked out. **A storefront route
+is closed unless it has `->duringMaintenance(...)`** in `src/routes/web.php`.
+Mark a new page only if it shows or sells no goods, creates no account and
+does nothing irreversible. Links to closed pages are hidden with
+`maintenanceMode() === 'off'` in the views. Texts are settings
+(`maintenance_<mode>_<title|text>_<language>`); an empty value means the
+standard text from `includes/lang/`.
+
 ## Security posture
 
 CSRF (`Core\Csrf` for the OOP stack; `install.php` keeps its own small,

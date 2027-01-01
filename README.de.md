@@ -168,7 +168,7 @@ bin/shoprex setting:set default_language de
 | `order:` `invoice:` `withdrawal:` `rma:` `finance:` | Bestellungen (von Hand oder über die Kasse), Rechnungen, Widerrufe, Defekte, Jahresbericht |
 | `customer:` `contact:` `admin:` | Kunden samt DSGVO-Export/-Löschung, Nachrichten, Backend-Konten |
 | `page:` `menu:` `legal:` `email:` | Seiten, Menüs, Rechtsdokumente, E-Mail-Vorlagen, Test-E-Mail und E-Mail-Protokoll |
-| `setting:` `tax:` `shipping:` `numbering:` | Einstellungen, MwSt., Versandarten, Nummernkreise |
+| `setting:` `maintenance:` `tax:` `shipping:` `numbering:` | Einstellungen, Shop öffnen und schließen, MwSt., Versandarten, Nummernkreise |
 | `install` `doctor` `dashboard` `audit:` `cron:` `route:` | Installation, Prüfung, Kennzahlen, Audit-Protokoll, tägliche Aufgaben, direkter Zugriff auf jede Seite und jedes Formular |
 
 - **Keine Anmeldung.** Wer Dateien im Projektordner ausführen kann, kann auch
@@ -407,6 +407,31 @@ gespeichert über `POST /admin/menus/reorder`) — Ziehen ordnet nur innerhalb
 derselben Geschwisterebene neu, ein Eintrag kann dabei nie versehentlich
 unter ein anderes übergeordnetes Element verschoben werden.
 Verschachtelungstiefe ist unbegrenzt, genau wie bei Kategorien.
+
+## Wartung
+
+**Admin → Wartung** (nur Super Admin) schließt den Shop für Besucher:
+
+| Zustand | Besucher | Angemeldete Kunden |
+|---|---|---|
+| **Shop ist geöffnet** | alles | alles |
+| **Geschlossen, Kunden können sich anmelden** | Wartungsseite, Anmeldung, Passwort zurücksetzen, Kontaktformular, Seiten, Rechtstexte | zusätzlich: Bestellverlauf, Bestelldetails, offene Bestellung bezahlen, Rechnungen, Widerruf, Problem melden, Datenexport |
+| **Komplett geschlossen** | nur die Wartungsseite | nur die Wartungsseite |
+
+- Überschrift und Text sind für beide Arten in jeder aktiven Sprache
+  bearbeitbar. Es ist reiner Text; ein leeres Feld holt den Standardtext zurück.
+- Der Adminbereich funktioniert immer und erinnert auf jeder Seite daran,
+  dass der Shop geschlossen ist. Admins sehen den geschlossenen Shop wie alle
+  anderen. Falls die Anmeldung nicht geht: `bin/shoprex maintenance:set off`.
+- Warenkörbe bleiben erhalten. Neue Konten und das Löschen eines Kontos
+  warten, bis der Shop wieder geöffnet ist.
+- Wer beim Schließen gerade bei PayPal oder Stripe bezahlt, dessen Zahlung
+  wird bei der Rückkehr noch verbucht, in beiden Arten.
+- Geschlossene Seiten antworten mit Status 503 und `Retry-After`, damit
+  Suchmaschinen später wiederkommen. Bilder und Stildateien bleiben
+  erreichbar, die täglichen Aufgaben laufen weiter.
+- „Komplett geschlossen" schließt auch das Impressum. Muss es ständig
+  verfügbar sein, gehören die Angaben in den Text.
 
 ## Testbenutzer
 

@@ -585,6 +585,86 @@ same('saving a product keeps its variants', $old, $ids());
 $boss->get('/admin/pages')->post('/admin/pages', ['id' => '', 'language' => 'de', 'title' => 'Über Größen', 'slug' => '', 'content' => '<p>Größentabelle</p>']);
 $slug = row("SELECT slug FROM pages WHERE title = 'Über Größen'")['slug'];
 same('page without an address gets one from its title', [true, 200], [$slug !== 'n-a', browser()->get("/page/$slug?lang=de")->status]);
+// ------------------------------------------------------------ maintenance
+$shopRoutes = array_filter(ok('route:list'), fn ($r) => !str_starts_with($r['path'], '/admin'));
+/** Opens every shop page, returns those that did not answer with the maintenance page. */
+$openPages = function (Browser $b) use ($shopRoutes): array {
+    $open = [];
+    foreach ($shopRoutes as $route) {
+        $path = preg_replace('/\{\w+\}/', 'x', $route['path']);
+        $route['method'] === 'GET' ? $b->get($path) : $b->post($path, ['csrf_token' => 'x']);
+        if ($b->status !== 503) {
+            $open[] = "{$route['method']} {$route['path']}";
+        }
+    }
+    sort($open);
+    return $open;
+};
+$helper->get('/admin/maintenance');
+same('maintenance: not for managers', 302, $helper->status);
+browser()->post('/admin/maintenance', ['mode' => 'full', 'csrf_token' => 'x']);
+$boss->get('/admin/maintenance')->post('/admin/maintenance', ['mode' => 'full', 'csrf_token' => 'wrong']);
+same('maintenance: not without login or form token', 200, browser()->get('/')->status);
+$boss->get('/admin/maintenance')->post('/admin/maintenance', ['mode' => 'kaputt']);
+check('maintenance: unknown state refused', $boss->has('flash-error') && browser()->get('/')->status === 200);
+$boss->get('/admin/maintenance')->post('/admin/maintenance', ['mode' => 'full', 'texts' => ['full' => ['de' => ['title' => str_repeat('x', 201)]]]]);
+check('maintenance: too long text refused, nothing closed', $boss->has('200') && $boss->has('flash-error') && browser()->get('/')->status === 200);
+
+$shopper = browser();
+$add($shopper, $lamp);
+$late = $buy($payer, 'paypal');
+$lateId = basename($payer->location());
+$open = $buy($payer, 'paypal');
+mails();
+$boss->get('/admin/maintenance')->post('/admin/maintenance', ['mode' => 'accounts', 'texts' => ['accounts' => ['de' => ['title' => 'Umbau <b>heute</b>', 'text' => "Zeile 1\r\nZeile 2"]]]])->follow();
+check('maintenance: reminder in the back office', $boss->has('Kunden können sich nur anmelden') && $helper->get('/admin/orders')->has('Kunden können sich nur anmelden'));
+$visitor = browser()->get('/?lang=de');
+same('closed for visitors: 503, come back later', [503, true], [$visitor->status, str_contains($visitor->headers, 'Retry-After: 3600')]);
+check('own text, escaped, with line breaks', $visitor->has('Umbau &lt;b&gt;heute&lt;/b&gt;') && preg_match('~Zeile 1<br />\s*Zeile 2~', $visitor->body));
+check('no links to closed pages', !preg_match('~href="[^"]*/(cart|register|search|category/|product/)|action="[^"]*/search~', preg_replace('~<footer.*~s', '', $visitor->body)) && $visitor->has('/login'));
+check('other languages keep their standard text', $visitor->get('/?lang=fr')->has('Nous revenons bientôt'));
+same('only these pages stay open', [
+    'GET /account', 'GET /account/export', 'GET /account/orders/{orderNumber}/rma', 'GET /account/orders/{orderNumber}/withdrawal', 'GET /checkout/capture', 'GET /contact', 'GET /forgot-password',
+    'GET /legal/{type}', 'GET /login', 'GET /logout', 'GET /order/{orderNumber}', 'GET /order/{orderNumber}/invoice', 'GET /page/{slug}', 'GET /reset-password',
+    'POST /account/orders/{orderNumber}/rma', 'POST /account/orders/{orderNumber}/withdrawal', 'POST /contact', 'POST /forgot-password', 'POST /login', 'POST /order/{orderNumber}/pay', 'POST /reset-password',
+], $openPages($visitor));
+same('unknown address stays unknown', 404, $visitor->get('/nowhere')->status);
+$orders = (int)row('SELECT COUNT(*) n FROM orders')['n'];
+$shopper->post('/checkout', $address + ['email' => 'zu@example.com', 'payment_method' => 'bank_transfer']);
+same('checkout in progress cannot order', [503, $orders], [$shopper->status, (int)row('SELECT COUNT(*) n FROM orders')['n']]);
+$visitor->get('/login?lang=de')->post('/login', ['email' => 'eva@example.com', 'password' => 'brand-new-password'])->follow();
+check('customer signs in and sees orders with a link', $visitor->status === 200 && $visitor->has("/order/{$own['order_number']}\""), $visitor->status);
+check('deleting the account is not offered', !$visitor->has('/account/delete') && $visitor->get('/account/delete')->status === 503);
+$visitor->get("/order/{$own['order_number']}");
+check('order page', $visitor->status === 200 && $visitor->has('Lampe') && !$visitor->has('Weiter einkaufen'));
+same('invoice', '%PDF-', substr($visitor->get("/order/{$own['order_number']}/invoice")->body, 0, 5));
+check("someone else's order stays closed", $visitor->get("/order/{$order['order_number']}")->status === 403);
+same('legal notice', 200, $visitor->get('/page/legal-notice')->status);
+$payer->get("/order/{$open['order_number']}")->post("/order/{$open['order_number']}/pay");
+check('an existing order can be paid', str_starts_with($payer->location(), 'http://pay.example/PP'), $payer->location());
+
+$boss->get('/admin/maintenance')->post('/admin/maintenance', ['mode' => 'full'])->follow();
+same('completely closed: every page, also for signed-in customers', ['GET /checkout/capture'], $openPages($visitor));
+same('completely closed: unknown addresses too', 503, $visitor->get('/nowhere')->status);
+$closed = browser()->get('/login?lang=de');
+check('completely closed: page without theme and foreign files', $closed->status === 503 && $closed->has('Wartungsarbeiten') && $closed->has('laden@example.com') && !$closed->has('cdn.jsdelivr.net') && !$closed->has('/login"'), $closed->body);
+payment($lateId, ['status' => 'APPROVED']);
+$payer->get("/checkout/capture?gateway=paypal&order={$late['order_number']}&action=capture&token=$lateId")->follow();
+same('completely closed: money already sent is still booked', ['paid', 503], [$status($late), $payer->status]);
+same('back office works, invoices included', [200, 200, '%PDF-'], [$boss->get('/admin/orders')->status, $boss->get("/admin/orders/{$own['id']}")->status, substr($boss->get("/order/{$own['order_number']}/invoice")->body, 0, 5)]);
+same('admins see the closed shop like everyone else', 503, $boss->get('/')->status);
+same('signing in to the back office works', 200, browser()->get('/admin/login')->status);
+ok('order:show', $own['order_number']);
+
+ok('maintenance:set', 'off');
+$boss->get('/admin');
+same('open again, cart kept, no reminder', [200, true, false], [browser()->get('/')->status, $shopper->get('/cart')->has('Lampe'), $boss->has('flash-error')]);
+$boss->get('/admin/maintenance');
+check('texts are kept', $boss->has('Umbau &lt;b&gt;heute&lt;/b&gt;'));
+$boss->post('/admin/maintenance', ['mode' => 'off', 'texts' => ['accounts' => ['de' => ['title' => '', 'text' => '']]]])->follow();
+check('an empty text brings back the standard text', !$boss->has('Umbau') && $boss->has('kurze Wartungspause'));
+mails();
+
 $boss->get('/admin/settings');
 $ok = $boss->status;
 ok('admin:update', 'boss', '--password=second-password');
