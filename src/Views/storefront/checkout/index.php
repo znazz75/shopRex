@@ -138,7 +138,7 @@
       </fieldset>
 
       <?php // With more than one shipping method available, let the shopper pick
-      // (radio list, each tagged data-cost="" for the live-updating script
+      // (radio list, each tagged data-sums="" for the live-updating script
       // at the bottom of this file). With exactly one, skip the UI clutter
       // and just submit it via a hidden field. With zero, nothing is
       // rendered here at all - CheckoutController::process() still handles
@@ -153,7 +153,7 @@
               <label class="list-group-item payment-option d-flex gap-2 justify-content-between align-items-center">
                 <span class="d-flex gap-2">
                   <input class="form-check-input flex-shrink-0 shipping-method-radio" type="radio" name="shipping_method_id"
-                         value="<?= (int)$method['id'] ?>" data-cost="<?= e($method['cost']) ?>"
+                         value="<?= (int)$method['id'] ?>" data-sums="<?= e(json_encode(['checkoutShippingCost' => $method['cost'] > 0 ? formatPrice($method['cost']) : __('common.free'), 'checkoutTotal' => formatPrice($method['total']), 'checkoutTaxes' => taxLines($method['taxes'])])) ?>"
                          <?= (int)$method['id'] === $selectedShippingMethodId ? 'checked' : '' ?>>
                   <span><?= e($method['name']) ?></span>
                 </span>
@@ -229,7 +229,7 @@
             </div>
           <?php endforeach; ?>
           <hr>
-          <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.subtotal')) ?> (<?= e(__('cart.net_price')) ?>)</span><span><?= formatPrice($subtotal) ?></span></div>
+          <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.subtotal')) ?></span><span><?= formatPrice($subtotal) ?></span></div>
           <?php if ($coupon): ?><div class="d-flex justify-content-between mb-2 text-success"><span><?= e(__('coupon.discount', ['code' => $coupon['code']])) ?></span><span><?= $discount > 0 ? '-' . formatPrice($discount) : e(__('coupon.free_shipping')) ?></span></div><?php endif; ?>
           <?php // The shipping cost and grand total below carry id=""
                 // attributes specifically so the <script> at the bottom of
@@ -238,11 +238,13 @@
                 // purely cosmetic, see this file's top docblock for why that's
                 // safe (the real charge is always re-derived server-side). ?>
           <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.shipping')) ?></span><span id="checkoutShippingCost"><?= $shipping > 0 ? formatPrice($shipping) : e(__('common.free')) ?></span></div>
-          <?php foreach ($taxBreakdown as $rate => $amount): ?>
-            <div class="d-flex justify-content-between mb-2 small text-secondary"><span><?= e(__('cart.vat_amount', ['rate' => formatTaxRateNumber((float)$rate)])) ?></span><span><?= formatPrice($amount) ?></span></div>
-          <?php endforeach; ?>
           <hr>
-          <div class="d-flex justify-content-between fw-bold fs-5 mb-3"><span><?= e(__('common.total')) ?></span><span id="checkoutTotal"><?= formatPrice($total) ?></span></div>
+          <div class="d-flex justify-content-between fw-bold fs-5"><span><?= e(__('common.total')) ?></span><span id="checkoutTotal"><?= formatPrice($total) ?></span></div>
+          <div id="checkoutTaxes" class="mb-3">
+            <?php foreach (taxLines($taxes) as $label => $amount): ?>
+              <div class="d-flex justify-content-between small text-secondary"><span><?= e($label) ?></span><span><?= $amount ?></span></div>
+            <?php endforeach; ?>
+          </div>
           <?php // Disabled rather than hidden when there's no way to pay, so
                 // it's still visible as a clear dead-end instead of just
                 // vanishing - matches the warning box shown above in the
@@ -260,29 +262,17 @@
 <?php if (count($shippingMethods) > 1): ?>
 <script>
   (function () {
-    // PHP-computed values baked into the page as JSON so this script
-    // doesn't need a network round-trip to react to a shipping-method
-    // change - fixedTotal is subtotal+tax (everything that does NOT change
-    // when shipping method changes), so the new total is just that plus
-    // whichever method's cost is now selected.
-    var currencySymbol = <?= json_encode(currencySymbol(), JSON_HEX_TAG) ?>;
-    var fixedTotal = <?= json_encode(round($subtotal - $discount + $tax, 2)) ?>; // everything except shipping
-    var freeLabel = <?= json_encode(__('common.free'), JSON_HEX_TAG) ?>;
-    function formatPrice(amount) {
-      return currencySymbol + amount.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d)(?=,))/g, '.');
-    }
-    // Re-reads whichever shipping radio is currently checked and rewrites
-    // the two summary-card spans (by the id="" attributes set above) - this
-    // is purely a same-page display refresh, not a real price calculation;
-    // the server recomputes everything from scratch when the order is placed.
-    function updateTotals() {
-      var checked = document.querySelector('.shipping-method-radio:checked');
-      var cost = checked ? parseFloat(checked.dataset.cost) : 0;
-      document.getElementById('checkoutShippingCost').textContent = cost > 0 ? formatPrice(cost) : freeLabel;
-      document.getElementById('checkoutTotal').textContent = formatPrice(fixedTotal + cost);
-    }
+    // Each shipping method carries the finished sums as text; the server
+    // calculates them again when the order is placed.
     document.querySelectorAll('.shipping-method-radio').forEach(function (radio) {
-      radio.addEventListener('change', updateTotals);
+      radio.addEventListener('change', function () {
+        var sums = JSON.parse(radio.dataset.sums);
+        document.getElementById('checkoutShippingCost').textContent = sums.checkoutShippingCost;
+        document.getElementById('checkoutTotal').textContent = sums.checkoutTotal;
+        document.querySelectorAll('#checkoutTaxes > div').forEach(function (line, i) {
+          line.lastElementChild.textContent = Object.values(sums.checkoutTaxes)[i];
+        });
+      });
     });
   })();
 </script>

@@ -114,7 +114,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/orders/create';
 <?php /* $productOptions is built once here (not inline in the JS template string below) so e()/json_encode() escaping happens through the normal PHP view layer, not hand-rolled inside JS. */ ?>
 <script>
   var productOptionsHtml = <?= json_encode('<option value="">' . __('admin.orders.create.choose_product') . '</option>' . implode('', array_map(
-      fn ($p) => '<option value="' . (int)$p['id'] . '">' . e($p['name']) . ' (' . e($p['sku'] ?? '') . ') - ' . formatPrice((float)$p['price']) . '</option>',
+      fn ($p) => '<option value="' . (int)$p['id'] . '">' . e($p['name']) . ' (' . e($p['sku'] ?? '') . ') - ' . formatPrice(getGrossPrice($p)) . '</option>',
       $products
   )), JSON_HEX_TAG) ?>;
   var lineItemRowIndex = 0;

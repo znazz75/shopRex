@@ -349,7 +349,7 @@ $mail = mails();
 same('order confirmation', 1, count($mail));
 check('no injected link', !str_contains(explode('text/html', $mail[0], 2)[1] ?? '', "<a href='http://evil.example'>"));
 check('invoice attached', str_contains($mail[0], 'application/pdf'));
-same('total: 2 x 100 + 28.50, VAT, shipping', round(200 + 28.5 + 38 + round(28.5 * (float)row("SELECT COALESCE((SELECT rate FROM tax_rates WHERE id = p.tax_rate_id), 0) r FROM products p WHERE id = $shirt")['r'] / 100, 2) + 14.9, 2), (float)$order['total']);
+same('total: 2 x 119 + 29.75 + 3.50 for the option + shipping', round(238 + 25 * (1 + (float)row("SELECT COALESCE((SELECT rate FROM tax_rates WHERE id = p.tax_rate_id), 0) r FROM products p WHERE id = $shirt")['r'] / 100) + 3.5 + 14.9, 2), (float)$order['total']);
 same('stock reduced', $stockBefore - 2, (int)row("SELECT stock_quantity s FROM products WHERE id = $chair")['s']);
 same('variant stock reduced', 1, $stock()['M,Blau']);
 $number = $order['order_number'];

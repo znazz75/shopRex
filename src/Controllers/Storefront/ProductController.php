@@ -129,7 +129,7 @@ final class ProductController extends Controller
             ...$this->extras($product),
             ...$this->meta($product, $images, $options, $categoryPath, array_sum($variantStockByValueIds)),
             'pageTitle'               => $pageTitle,
-            'taxRatePct'              => $product->taxRatePercentValue($this->tax),
+            'grossRegular'            => $product->regularPrice($this->tax),
             'grossCurrent'            => $product->grossPrice($this->tax),
             'vatEnabled'              => $this->tax->vatEnabled(),
         ]);

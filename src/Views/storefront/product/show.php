@@ -143,11 +143,6 @@
     <h1 class="h3"><?= e($product->name) ?></h1>
     <?php if ($reviewsEnabled && $product->ratingCount > 0): ?><p class="mb-2"><a class="text-decoration-none small" href="#reviews"><?= ratingStars((float)$product->ratingAverage) ?> (<?= $product->ratingCount ?>)</a></p><?php endif; ?>
     <p class="text-secondary"><?= e($product->shortDescription) ?></p>
-    <?php // What the undiscounted price would look like with tax added -
-          // only used to render the struck-through "was" price next to an
-          // active discount (mirrors the same computation in home.php's
-          // product cards). ?>
-    <?php $grossRegular = $taxRatePct > 0 ? round($product->price * (1 + $taxRatePct / 100), 2) : $product->price; ?>
     <div class="fs-3 mb-1">
       <?php // Struck-through old price + discounted price + a badge naming
             // the discount, when one applies; otherwise just the plain

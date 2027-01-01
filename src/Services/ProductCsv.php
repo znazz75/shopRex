@@ -107,7 +107,7 @@ final class ProductCsv
                     $errors[] = __('admin.import.bad_value', ['column' => $column, 'value' => $text]);
                     continue;
                 }
-                $values[$column === 'stock' ? 'stock_quantity' : self::COLUMNS[$column]] = $number === null ? null : ($whole ? (int)$number : round($number, $column === 'content_amount' ? 3 : 2));
+                $values[$column === 'stock' ? 'stock_quantity' : self::COLUMNS[$column]] = $number === null ? null : ($whole ? (int)$number : round($number, ['content_amount' => 3, 'price_net' => 4][$column] ?? 2));
             } elseif ($column === 'category') {
                 $values['category_id'] = $text === '' ? null : ($categories[mb_strtolower($text)] ?? false);
             } elseif ($column === 'tax_rate') {

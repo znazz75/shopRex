@@ -37,8 +37,6 @@ final class CartController extends Controller
         $cart = $this->cart->getItems();
         $items = $cart['items'];
         $subtotal = $cart['subtotal'];
-        $tax = $cart['tax_total'];
-        $taxBreakdown = $cart['tax_breakdown'];
 
         ['discount' => $discount, 'coupon' => $coupon, 'coupon_problem' => $couponProblem] = $cart;
         $couponCode = $this->cart->couponCode();
@@ -56,6 +54,7 @@ final class CartController extends Controller
         // No active shipping methods at all falls back to 0.0 rather than
         // null, so the view can always treat $shipping as a plain number.
         $shipping = $shipping ?? 0.0;
+        ['total' => $total, 'taxes' => $taxes] = Cart::totals($items, $shipping);
         // "Continue shopping" links back to whichever product page the
         // visitor was on last (set by ProductController::show()), falling
         // back to the storefront home page if they came straight to the cart.
@@ -63,7 +62,7 @@ final class CartController extends Controller
         $pageTitle = __('cart.title');
 
         return $this->render('cart/index', compact(
-            'items', 'subtotal', 'discount', 'coupon', 'couponProblem', 'couponCode', 'tax', 'taxBreakdown', 'shipping',
+            'items', 'subtotal', 'discount', 'coupon', 'couponProblem', 'couponCode', 'total', 'taxes', 'shipping',
             'activeShippingMethods', 'continueShoppingUrl', 'pageTitle'
         ));
     }

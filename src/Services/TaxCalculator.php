@@ -47,21 +47,70 @@ final class TaxCalculator
         return isset($product['tax_rate_percent']) ? (float)$product['tax_rate_percent'] : 0.0;
     }
 
-    /** Gross (tax-included) price - what the storefront always displays. */
+    /** The regular price including tax, before any discount. */
+    public function regularPrice(array $product): float
+    {
+        return round((float)$product['price'] * (1 + $this->percentFor($product) / 100), 2);
+    }
+
+    /** The price including tax after any discount - what the customer pays. */
     public function grossPrice(array $product): float
     {
-        // Tax is calculated on top of the already-discounted price, not the
-        // original list price.
-        $net = $this->discounts->effectivePrice($product);
-        $rate = $this->percentFor($product);
-        return $rate > 0 ? round($net * (1 + $rate / 100), 2) : $net;
+        return $this->discounts->apply($product, $this->regularPrice($product));
+    }
+
+    /** The tax contained in an amount that includes it. */
+    public static function contained(float $gross, float $rate): float
+    {
+        return round($gross * $rate / (100 + $rate), 2);
+    }
+
+    /**
+     * Tax contained in an order, per rate. Shipping has no rate of its own:
+     * it follows the goods, in proportion to their value (Abschnitt 3.10
+     * UStAE). If the goods cost nothing, their highest rate counts.
+     *
+     * @param array[] $lines With gross (after any discount), rate and tax
+     * @return array{total: float, shipping: float, rates: array<int|string, array{gross: float, tax: float}>}
+     */
+    public static function breakdown(array $lines, float $shipping): array
+    {
+        $rates = [];
+        foreach ($lines as $line) {
+            // As text: PHP cuts a float used as array key, 5.5 would become 5.
+            $rate = (string)(float)$line['rate'];
+            $rates[$rate]['gross'] = ($rates[$rate]['gross'] ?? 0.0) + $line['gross'];
+            $rates[$rate]['tax'] = ($rates[$rate]['tax'] ?? 0.0) + $line['tax'];
+        }
+        ksort($rates, SORT_NUMERIC); // the last one is the highest
+        $goods = array_sum(array_column($rates, 'gross'));
+        $shippingTax = $before = $given = 0.0;
+        $highest = array_key_last($rates);
+        foreach ($rates as $rate => &$sum) {
+            $before += $sum['gross'];
+            $part = $goods > 0 ? round($shipping * $before / $goods, 2) - $given : ((string)$rate === (string)$highest ? $shipping : 0.0);
+            $given += $part;
+            $tax = self::contained($part, (float)$rate);
+            $shippingTax += $tax;
+            $sum = ['gross' => round($sum['gross'] + $part, 2), 'tax' => round($sum['tax'] + $tax, 2)];
+        }
+        unset($sum);
+        unset($rates['0']); // nothing to show for tax-free goods
+        return ['total' => round(array_sum(array_column($rates, 'tax')), 2), 'shipping' => round($shippingTax, 2), 'rates' => $rates];
+    }
+
+    /** breakdown() of a stored order. */
+    public static function ofOrder(array $order, array $items): array
+    {
+        return self::breakdown(array_map(fn ($item) => [
+            'gross' => (float)$item['total_price'] - (float)$item['discount_amount'], 'rate' => $item['tax_rate_percent'], 'tax' => (float)$item['tax_amount'],
+        ], $items), (float)$order['shipping_cost']);
     }
 
     /** Formats a tax rate for display without trailing zeros, e.g. 19.00 -> "19", 7.50 -> "7.5". */
-    public function formatRateNumber(float $rate): string
+    public static function formatRateNumber(float $rate): string
     {
-        // number_format() always pads to 2 decimals; the two rtrim() calls
-        // strip trailing zeros and then a now-trailing decimal point.
-        return rtrim(rtrim(number_format($rate, 2), '0'), '.');
+        // As few decimals as it needs: 19, but 5,5
+        return I18n::formatNumber($rate, $rate == round($rate) ? 0 : ($rate * 10 == round($rate * 10) ? 1 : 2));
     }
 }

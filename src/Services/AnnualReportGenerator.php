@@ -47,21 +47,22 @@ final class AnnualReportGenerator
         // same approach InvoiceGenerator's item table uses, so the table's
         // right edge always lines up regardless of page width.
         $colNumber = $margin;
-        $colDate = $margin + 130;
-        $colCustomer = $margin + 200;
-        $colSubtotal = $width - $margin - 190;
-        $colShipping = $width - $margin - 130;
-        $colTax = $width - $margin - 70;
-        $colTotal = $width - $margin - 0;
+        $colDate = $margin + 105;
+        $colCustomer = $margin + 170;
+        // The columns of numbers by their right edge
+        $colSubtotal = $width - $margin - 200;
+        $colShipping = $width - $margin - 140;
+        $colTotal = $width - $margin - 65;
+        $colTax = $width - $margin;
 
         $drawHeader = function () use ($pdf, &$y, $margin, $width, $colNumber, $colDate, $colCustomer, $colSubtotal, $colShipping, $colTax, $colTotal) {
             $pdf->text($colNumber, $y, __('admin.dashboard.order_number'), 9, true);
             $pdf->text($colDate, $y, __('common.date'), 9, true);
             $pdf->text($colCustomer, $y, __('admin.dashboard.customer'), 9, true);
-            $pdf->text($colSubtotal - 40, $y, __('common.subtotal'), 9, true);
-            $pdf->text($colShipping - 40, $y, __('common.shipping'), 9, true);
-            $pdf->text($colTax - 40, $y, __('common.tax'), 9, true);
-            $pdf->text($colTotal - 45, $y, __('common.total'), 9, true);
+            $pdf->textRight($colSubtotal, $y, __('admin.finance.annual_report.goods'), 9, true);
+            $pdf->textRight($colShipping, $y, __('common.shipping'), 9, true);
+            $pdf->textRight($colTax, $y, __('admin.finance.annual_report.tax'), 9, true);
+            $pdf->textRight($colTotal, $y, __('common.total'), 9, true);
             $y -= 6;
             $pdf->line($margin, $y, $width - $margin, $y, 0.75, [0.3, 0.3, 0.3]);
             $y -= 14;
@@ -85,12 +86,12 @@ final class AnnualReportGenerator
             // Customer email is often too wide for its column - wrapText()'s
             // first line only, same "truncate rather than overlap the next
             // column" tradeoff a fixed-width table needs somewhere.
-            $customerLines = $pdf->wrapText($order['customer_email'], $colSubtotal - $colCustomer - 10, 9);
+            $customerLines = $pdf->wrapText($order['customer_email'], $colSubtotal - $colCustomer - 65, 9);
             $pdf->text($colCustomer, $y, $customerLines[0] ?? '', 9);
-            $pdf->text($colSubtotal - 40, $y, formatPrice((float)$order['subtotal']), 9);
-            $pdf->text($colShipping - 40, $y, formatPrice((float)$order['shipping_cost']), 9);
-            $pdf->text($colTax - 40, $y, formatPrice((float)$order['tax_total']), 9);
-            $pdf->text($colTotal - 45, $y, formatPrice((float)$order['total']), 9);
+            $pdf->textRight($colSubtotal, $y, formatPrice((float)$order['subtotal']), 9);
+            $pdf->textRight($colShipping, $y, formatPrice((float)$order['shipping_cost']), 9);
+            $pdf->textRight($colTax, $y, formatPrice((float)$order['tax_total']), 9);
+            $pdf->textRight($colTotal, $y, formatPrice((float)$order['total']), 9);
             $y -= 14;
 
             $subtotalSum += (float)$order['subtotal'];
@@ -107,10 +108,10 @@ final class AnnualReportGenerator
         $pdf->line($margin, $y, $width - $margin, $y, 0.75, [0.3, 0.3, 0.3]);
         $y -= 16;
         $pdf->text($colNumber, $y, __('admin.finance.annual_report.order_count', ['count' => count($orders)]), 10, true);
-        $pdf->text($colSubtotal - 40, $y, formatPrice($subtotalSum), 10, true);
-        $pdf->text($colShipping - 40, $y, formatPrice($shippingSum), 10, true);
-        $pdf->text($colTax - 40, $y, formatPrice($taxSum), 10, true);
-        $pdf->text($colTotal - 45, $y, formatPrice($totalSum), 10, true);
+        $pdf->textRight($colSubtotal, $y, formatPrice($subtotalSum), 10, true);
+        $pdf->textRight($colShipping, $y, formatPrice($shippingSum), 10, true);
+        $pdf->textRight($colTax, $y, formatPrice($taxSum), 10, true);
+        $pdf->textRight($colTotal, $y, formatPrice($totalSum), 10, true);
 
         return $pdf->output();
     }

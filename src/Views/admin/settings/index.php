@@ -164,7 +164,11 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
       <?php foreach ($legalFields as $key => $label): ?>
         <div class="form-group">
           <label for="<?= e($key) ?>"><?= e($label) ?></label>
-          <input type="text" id="<?= e($key) ?>" name="<?= e($key) ?>" value="<?= e($current[$key] ?? '') ?>">
+          <?php if ($key === 'company_address'): ?>
+            <textarea id="<?= e($key) ?>" name="<?= e($key) ?>" rows="3"><?= e($current[$key] ?? '') ?></textarea>
+          <?php else: ?>
+            <input type="text" id="<?= e($key) ?>" name="<?= e($key) ?>" value="<?= e($current[$key] ?? '') ?>">
+          <?php endif; ?>
         </div>
       <?php endforeach; ?>
     </div>

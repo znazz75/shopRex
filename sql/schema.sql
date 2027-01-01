@@ -81,13 +81,16 @@ CREATE TABLE products (
     slug VARCHAR(220) NOT NULL UNIQUE,
     short_description VARCHAR(500) NULL,
     description TEXT NULL,
-    price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    price DECIMAL(12,4) NOT NULL DEFAULT 0.0000,
     discount_type ENUM('none','percent','fixed') NOT NULL DEFAULT 'none',
     discount_value DECIMAL(10,2) NULL,
     discount_starts_at DATETIME NULL,
     discount_ends_at DATETIME NULL,
     available_from DATETIME NULL,
     available_until DATETIME NULL,
+    -- Four decimals, so that every price including tax can be met: with two,
+    -- 9.99 at 19 % would come out as 9.98. discount_value is a per cent
+    -- value or an amount including tax.
     -- price is always stored NET (before tax) - the canonical value used
     -- everywhere in calculations. price_entry_mode only remembers which
     -- field the admin last typed into (Admin -> Products -> edit), so the
@@ -195,7 +198,7 @@ CREATE TABLE product_option_values (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     product_option_id INT UNSIGNED NOT NULL,
     value VARCHAR(100) NOT NULL,
-    price_modifier DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    price_modifier DECIMAL(10,2) NOT NULL DEFAULT 0.00, -- including tax
     sku_suffix VARCHAR(32) NULL,
     sort_order INT NOT NULL DEFAULT 0,
     FOREIGN KEY (product_option_id) REFERENCES product_options(id) ON DELETE CASCADE
@@ -414,14 +417,18 @@ CREATE TABLE orders (
     -- financial report (Admin -> Finance and the dashboard).
     is_test_order TINYINT(1) NOT NULL DEFAULT 0,
     language VARCHAR(5) NOT NULL DEFAULT 'en',
+    -- All amounts include tax: total = subtotal - discount_total +
+    -- shipping_cost. tax_total is the tax contained in total, shipping_tax
+    -- the part of it that belongs to shipping_cost.
     subtotal DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     shipping_cost DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    shipping_tax DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     -- Snapshot of the chosen method's name at order time (like order_items.product_name) -
     -- so a later-renamed/deleted method doesn't corrupt past orders' display.
     shipping_method_id INT UNSIGNED NULL,
     shipping_method_name VARCHAR(150) NULL,
     -- The coupon as it was when the order was placed (see Services\Coupons);
-    -- discount_total is net, and already left out of tax_total.
+    -- tax_total is what remains after discount_total.
     coupon_code VARCHAR(40) NULL,
     coupon_type ENUM('percent','fixed','shipping') NULL,
     coupon_value DECIMAL(10,2) NOT NULL DEFAULT 0.00,
@@ -469,7 +476,7 @@ CREATE TABLE orders (
     INDEX idx_orders_created (created_at)
 ) ENGINE=InnoDB;
 
--- unit_price/total_price are NET (before tax) - tax_rate_percent and
+-- unit_price/total_price include tax - tax_rate_percent and
 -- tax_amount are captured at checkout time (from the product's tax rate at
 -- that moment) so historical orders/invoices stay correct even if a tax
 -- rate is later edited or deleted. Grouping by tax_rate_percent gives the
@@ -490,7 +497,7 @@ CREATE TABLE order_items (
     unit_price DECIMAL(10,2) NOT NULL,
     total_price DECIMAL(10,2) NOT NULL,
     tax_rate_percent DECIMAL(5,2) NOT NULL DEFAULT 0.00,
-    -- Net share of the coupon, tax_amount is what remains after it
+    -- Share of the coupon, tax_amount is what remains after it
     discount_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     tax_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
@@ -906,6 +913,8 @@ INSERT INTO settings (setting_key, setting_value) VALUES
     ('vat_id', ''),
     ('company_registration_number', ''),
     ('company_legal_name', ''),
+    ('company_address', ''),
+    ('tax_number', ''),
     -- Right-of-withdrawal deadline = shipped_at (or created_at if never
     -- shipped) + assumed_delivery_days_after_shipment + withdrawal_period_days.
     -- See Models\WithdrawalRequest::calculateDeadline()'s docblock for why

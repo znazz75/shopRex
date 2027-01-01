@@ -71,11 +71,7 @@
             <thead>
               <tr>
                 <th></th><th><?= e(__('cart.product')) ?></th>
-                <?php // When VAT display is on, prices shown in this table
-                      // are net (tax-exclusive) - the tax gets added
-                      // separately in the summary card, so the column header
-                      // says so to avoid confusion with the order total. ?>
-                <th><?= e(__('common.price')) ?><?= vatIsEnabled() ? ' (' . e(__('cart.net_price')) . ')' : '' ?></th>
+                <th><?= e(__('common.price')) ?></th>
                 <th><?= e(__('common.quantity')) ?></th><th class="text-end"><?= e(__('common.total')) ?></th><th></th>
               </tr>
             </thead>
@@ -86,7 +82,7 @@
                   <td>
                     <a class="text-body fw-semibold text-decoration-none" href="<?= rtrim(SITE_URL, '/') ?>/product/<?= e($item['slug']) ?>"><?= e($item['name']) ?></a>
                     <?php if ($item['option_label']): ?><br><small class="text-secondary"><?= e($item['option_label']) ?></small><?php endif; ?>
-                    <?php $facts = array_filter([basePriceText($item, round($item['unit_price'] * (1 + $item['tax_rate'] / 100), 2)), deliveryTimeText($item), $item['contains_battery'] ? __('product.contains_battery') : '']); ?>
+                    <?php $facts = array_filter([basePriceText($item, $item['unit_price']), deliveryTimeText($item), $item['contains_battery'] ? __('product.contains_battery') : '']); ?>
                     <?php if ($facts): ?><br><small class="text-secondary"><?= e(implode(' · ', $facts)) ?></small><?php endif; ?>
                     <?php // Since the cart is rehydrated from the DB on every
                           // load, stock may have dropped below what's already
@@ -148,7 +144,7 @@
       <div class="card">
         <div class="card-body">
           <h2 class="h5"><?= e(__('cart.summary')) ?></h2>
-          <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.subtotal')) ?><?= vatIsEnabled() ? ' (' . e(__('cart.net_price')) . ')' : '' ?></span><span><?= formatPrice($subtotal) ?></span></div>
+          <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.subtotal')) ?></span><span><?= formatPrice($subtotal) ?></span></div>
           <?php if ($coupon): ?><div class="d-flex justify-content-between mb-2 text-success"><span><?= e(__('coupon.discount', ['code' => $coupon['code']])) ?></span><span><?= $discount > 0 ? '-' . formatPrice($discount) : e(__('coupon.free_shipping')) ?></span></div><?php endif; ?>
           <?php // $shipping is the cheapest qualifying method's cost; if more
                 // than one method currently qualifies, label it "from" since
@@ -159,14 +155,12 @@
             <span><?= e(__('common.shipping')) ?><?= count($activeShippingMethods) > 1 ? ' (' . e(__('cart.shipping_from')) . ')' : '' ?></span>
             <span><?= $shipping > 0 ? formatPrice($shipping) : e(__('common.free')) ?></span>
           </div>
-          <?php // One line per distinct VAT rate present in the cart (a shop
-                // can have products taxed at different rates) - shows how
-                // much tax at each rate contributes to the total. ?>
-          <?php foreach ($taxBreakdown as $rate => $amount): ?>
-            <div class="d-flex justify-content-between mb-2 small text-secondary"><span><?= e(__('cart.vat_amount', ['rate' => formatTaxRateNumber((float)$rate)])) ?></span><span><?= formatPrice($amount) ?></span></div>
-          <?php endforeach; ?>
           <hr>
-          <div class="d-flex justify-content-between fw-bold fs-5 mb-3"><span><?= e(__('common.total')) ?></span><span><?= formatPrice($subtotal - $discount + $shipping + $tax) ?></span></div>
+          <div class="d-flex justify-content-between fw-bold fs-5"><span><?= e(__('common.total')) ?></span><span><?= formatPrice($total) ?></span></div>
+          <?php foreach (taxLines($taxes) as $label => $amount): ?>
+            <div class="d-flex justify-content-between small text-secondary"><span><?= e($label) ?></span><span><?= $amount ?></span></div>
+          <?php endforeach; ?>
+          <div class="mb-3"></div>
           <a class="btn btn-primary w-100" href="<?= rtrim(SITE_URL, '/') ?>/checkout"><?= e(__('cart.proceed_to_checkout')) ?></a>
           <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/cart/coupon" class="mt-3">
             <?= csrfField() ?>

@@ -118,8 +118,7 @@ final class OrderEditingService
             }
         }
 
-        $taxTotal = round(array_sum(array_column($priced, 'tax_amount')), 2);
-        $total = round($subtotal + $shippingCost + $taxTotal, 2);
+        ['total' => $total, 'tax_total' => $taxTotal, 'shipping_tax' => $shippingTax] = Cart::totals($priced, $shippingCost);
         $isTestOrder = !empty($customer['is_test_account']);
 
         $this->pdo->beginTransaction();
@@ -129,14 +128,14 @@ final class OrderEditingService
 
             $stmt = $this->pdo->prepare(
                 'INSERT INTO orders (order_number, customer_id, guest_email, status, payment_method, payment_status, is_test_order, language,
-                                      subtotal, shipping_cost, shipping_method_id, shipping_method_name, tax_total, total,
+                                      subtotal, shipping_cost, shipping_tax, shipping_method_id, shipping_method_name, tax_total, total,
                                       shipping_name, shipping_address1, shipping_address2, shipping_city, shipping_postal_code, shipping_country,
                                       billing_same_as_shipping, customer_notes, admin_notes)
-                 VALUES (?, ?, ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)'
+                 VALUES (?, ?, ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)'
             );
             $stmt->execute([
                 $orderNumber, $customer['id'] ?? null, $customer ? null : $email, $paymentMethod, $paymentStatus, $isTestOrder ? 1 : 0, $language,
-                $subtotal, $shippingCost, $shippingMethodId, $shippingMethodName, $taxTotal, $total,
+                $subtotal, $shippingCost, $shippingTax, $shippingMethodId, $shippingMethodName, $taxTotal, $total,
                 $shippingName, $shippingAddress1, $shippingAddress2, $shippingCity, $shippingPostal, $shippingCountry,
                 $customerNotes !== '' ? $customerNotes : null, $adminNotes !== '' ? $adminNotes : null,
             ]);
@@ -252,7 +251,6 @@ final class OrderEditingService
 
         $oldTotal = $order->total;
         $newSubtotal = 0.0;
-        $newTax = 0.0;
         $stockDecrementItems = [];
         $stockRestockItems = [];
         $summaryParts = [];
@@ -280,7 +278,6 @@ final class OrderEditingService
             foreach ($finalLines as $line) {
                 $p = $line['priced'];
                 $newSubtotal += $p['line_total'];
-                $newTax += $p['tax_amount'];
                 $optIdsStr = !empty($p['option_value_ids']) ? implode(',', $p['option_value_ids']) : null;
 
                 if ($line['order_item_id'] === null) {
@@ -356,11 +353,10 @@ final class OrderEditingService
             }
 
             $newSubtotal = round($newSubtotal, 2);
-            $newTax = round($newTax, 2);
-            $newTotal = round($newSubtotal - $newDiscount + $shippingCost + $newTax, 2);
+            ['total' => $newTotal, 'tax_total' => $newTax, 'shipping_tax' => $shippingTax] = Cart::totals(array_column($finalLines, 'priced'), $shippingCost);
 
-            $this->pdo->prepare('UPDATE orders SET subtotal=?, discount_total=?, shipping_cost=?, shipping_method_id=?, shipping_method_name=?, tax_total=?, total=? WHERE id=?')
-                ->execute([$newSubtotal, $newDiscount, $shippingCost, $shippingMethodId, $shippingMethodName, $newTax, $newTotal, $order->id]);
+            $this->pdo->prepare('UPDATE orders SET subtotal=?, discount_total=?, shipping_cost=?, shipping_tax=?, shipping_method_id=?, shipping_method_name=?, tax_total=?, total=? WHERE id=?')
+                ->execute([$newSubtotal, $newDiscount, $shippingCost, $shippingTax, $shippingMethodId, $shippingMethodName, $newTax, $newTotal, $order->id]);
 
             // What is still to be paid (a payment already made keeps its amount).
             $this->pdo->prepare('UPDATE payments SET amount = ? WHERE order_id = ? AND status = "pending"')->execute([$newTotal, $order->id]);
@@ -508,7 +504,7 @@ final class OrderEditingService
         return [
             'product_id' => $row['product_id'], 'option_label' => $row['option_summary'], 'sku' => $row['sku'],
             'unit_price' => (float)$row['unit_price'], 'line_total' => $lineTotal,
-            'tax_rate' => (float)$row['tax_rate_percent'], 'tax_amount' => round($lineTotal * (float)$row['tax_rate_percent'] / 100, 2),
+            'tax_rate' => (float)$row['tax_rate_percent'], 'tax_amount' => TaxCalculator::contained($lineTotal, (float)$row['tax_rate_percent']),
             'weight_kg' => 0.0, 'quantity' => $quantity,
         ] + $this->toStockShape($row);
     }

@@ -77,8 +77,7 @@ final class CreditCardGateway implements PaymentGateway, CapturableGateway, Refu
 
     /**
      * What the customer sees on Stripe's page: [name, amount in the smallest
-     * currency unit]. The order's prices are net, so VAT and shipping are
-     * lines of their own. Stripe charges the sum of the lines, which must be
+     * currency unit]. All prices include tax. Stripe charges the sum of the lines, which must be
      * exactly the order total; each line is therefore one whole position
      * ("2 × Shirt") instead of a unit price that would be rounded again.
      */
@@ -92,9 +91,6 @@ final class CreditCardGateway implements PaymentGateway, CapturableGateway, Refu
         }
         if ((float)$order['shipping_cost'] > 0) {
             $lines[] = [__('common.shipping'), $cents($order['shipping_cost'])];
-        }
-        if ((float)$order['tax_total'] > 0) {
-            $lines[] = [__('common.tax'), $cents($order['tax_total'])];
         }
         $total = $cents($order['total']);
         return array_sum(array_column($lines, 1)) === $total ? $lines : [[__('order.number') . ' ' . $order['order_number'], $total]];

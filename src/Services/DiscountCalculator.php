@@ -2,8 +2,7 @@
 
 namespace ShopRex\Services;
 
-/**
- */
+/** Promotional prices of products: whether one applies now, and what it makes of the price. */
 final class DiscountCalculator
 {
     /** If $product currently has an active discount, details for rendering it; otherwise null. */
@@ -26,36 +25,35 @@ final class DiscountCalculator
             return null;
         }
 
-        $price = (float)$product['price'];
         $value = (float)$product['discount_value'];
-        // 'percent' discounts are capped at 100% off (min($value, 100)) so a
-        // misconfigured >100% discount can't make the price negative;
-        // 'amount' (fixed) discounts are floored at 0 via max(0, ...) for the
-        // same reason.
-        $discounted = $type === 'percent'
-            ? $price * (1 - min($value, 100) / 100)
-            : max(0, $price - $value);
 
         return [
             'type'      => $type,
             'value'     => $value,
-            'price'     => round($discounted, 2),
             // Human-readable badge text, e.g. "20% off" or "Save $5.00" -
             // built here so every place that shows a discount badge (product
             // listing, product page, cart) renders it identically.
             'label'     => $type === 'percent'
-                ? __('discount.percent_off', ['value' => rtrim(rtrim(number_format($value, 2), '0'), '.')])
+                ? __('discount.percent_off', ['value' => TaxCalculator::formatRateNumber($value)])
                 : __('discount.save_amount', ['amount' => formatPrice($value)]),
             'starts_at' => $product['discount_starts_at'] ?? null,
             'ends_at'   => $product['discount_ends_at'] ?? null,
         ];
     }
 
-    /** Always NET (before tax) - see TaxCalculator::grossPrice() for the tax-included price. */
-    public function effectivePrice(array $product): float
+    /**
+     * The price after any active discount. $price includes tax, as that is
+     * the price the customer compares: "save 0.50" takes off exactly 0.50.
+     * Never below 0, whatever was entered.
+     */
+    public function apply(array $product, float $price): float
     {
         $discount = $this->activeFor($product);
-        return $discount ? $discount['price'] : (float)$product['price'];
+        return match ($discount['type'] ?? null) {
+            'percent' => round($price * (1 - min($discount['value'], 100) / 100), 2),
+            'fixed' => max(0.0, round($price - $discount['value'], 2)),
+            default => $price,
+        };
     }
 
     /** Turns a discount's start/end dates into a human sentence like "Valid Jan 1 - Jan 31" for display near the discount badge; returns null if the discount has no date restrictions at all (an "always on" discount). */

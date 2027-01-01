@@ -5,7 +5,6 @@ namespace ShopRex\Models;
 use ShopRex\Core\Auth\CustomerAuth;
 use ShopRex\Core\Session;
 use ShopRex\Services\Coupons;
-use ShopRex\Services\DiscountCalculator;
 use ShopRex\Services\I18n;
 use ShopRex\Services\TaxCalculator;
 use ShopRex\Services\TranslationOverlay;
@@ -39,7 +38,6 @@ final class Cart
         private readonly Session $session,
         private readonly \PDO $pdo,
         private readonly TranslationOverlay $translations,
-        private readonly DiscountCalculator $discounts,
         private readonly TaxCalculator $tax,
         private readonly Coupons $coupons,
     ) {
@@ -258,7 +256,8 @@ final class Cart
         // name/description before it's shown anywhere in the cart.
         $product = $this->translations->applyToProduct($product, $lang);
 
-        $unitPrice = $this->discounts->effectivePrice($product);
+        // Including tax: the price the customer saw on the product page.
+        $unitPrice = $this->tax->grossPrice($product);
         $taxRate = $this->tax->percentFor($product);
         $optionLabels = [];
         $availableStock = (int)$product['stock_quantity'];
@@ -306,8 +305,9 @@ final class Cart
         // Never let a (mis-scoped or otherwise unexpected) negative
         // option modifier push a line into negative territory.
         $unitPrice = max(0.0, $unitPrice);
+        $unitPrice = round($unitPrice, 2);
         $lineTotal = round($unitPrice * $quantity, 2);
-        $lineTax = round($lineTotal * $taxRate / 100, 2);
+        $lineTax = TaxCalculator::contained($lineTotal, $taxRate);
 
         return [
             'product_id'         => $product['id'],
@@ -341,8 +341,8 @@ final class Cart
 
     /**
      * Hydrate cart lines with current product/option data from the DB.
-     * Returns line items plus a NET subtotal, a total tax amount, and a
-     * tax breakdown grouped by rate. All prices here are NET.
+     * All prices include tax; what an order with these goods costs in the
+     * end, and how much tax that contains, comes from totals().
      */
     public function getItems(): array
     {
@@ -356,12 +356,6 @@ final class Cart
         $items = [];
         $gone = [];
         $subtotal = 0.0;
-        $taxTotal = 0.0;
-        // Running totals of tax owed, grouped by tax RATE (e.g. "19% ->
-        // €4.75 total") rather than per line item - this is what lets the
-        // cart/checkout page show "includes 19% VAT: €4.75" style summaries
-        // even when different products have different tax rates.
-        $taxBreakdown = [];
         $lang = I18n::current();
 
         // Every stored cart line is re-read from the database HERE, on
@@ -388,22 +382,13 @@ final class Cart
         if ($items && $this->couponCode() !== '') {
             $coupon = $this->coupons->find($this->couponCode());
             $customer = CustomerAuth::current();
-            $problem = $this->coupons->problem($coupon, array_sum(array_column($items, 'line_total')) + array_sum(array_column($items, 'tax_amount')), $customer ? (int)$customer['id'] : null, $customer['email'] ?? null);
+            $problem = $this->coupons->problem($coupon, array_sum(array_column($items, 'line_total')), $customer ? (int)$customer['id'] : null, $customer['email'] ?? null);
             $coupon = $problem ? null : $coupon;
         }
         $discount = Coupons::apply($items, $coupon['type'] ?? null, (float)($coupon['value'] ?? 0));
         foreach ($items as $item) {
             $subtotal += $item['line_total'];
-            $taxTotal += $item['tax_amount'];
-            if ($item['tax_rate'] > 0) {
-                $rate = (string)$item['tax_rate']; // as text: PHP cuts a float used as array key, 5.5 would become 5
-                $taxBreakdown[$rate] = ($taxBreakdown[$rate] ?? 0) + $item['tax_amount'];
-            }
         }
-
-        // Sorts the tax-rate breakdown by rate ascending (e.g. 7% before
-        // 19%) purely for a predictable, readable display order.
-        ksort($taxBreakdown, SORT_NUMERIC);
 
         if ($gone) {
             $this->setLines(array_diff_key($this->lines(), array_flip($gone)));
@@ -412,14 +397,25 @@ final class Cart
         $cart = [
             'items'         => $items,
             'subtotal'      => round($subtotal, 2),
-            'tax_total'     => round($taxTotal, 2),
-            'tax_breakdown' => $taxBreakdown,
-            'discount'      => $discount, // net; tax_total is what remains after it
+            'discount'      => $discount,
             'coupon'        => $coupon,
             'coupon_problem' => $problem,
         ];
         $this->priced = ['key' => $cacheKey, 'cart' => $cart];
         return $cart;
+    }
+
+    /**
+     * The sums of an order with these goods, discounts and shipping costs.
+     *
+     * @param array[] $items Lines as in getItems()
+     * @return array{total: float, tax_total: float, shipping_tax: float, taxes: array<int|string, array{gross: float, tax: float}>}
+     */
+    public static function totals(array $items, float $shipping): array
+    {
+        $lines = array_map(fn ($item) => ['gross' => $item['line_total'] - ($item['discount_amount'] ?? 0.0), 'rate' => $item['tax_rate'], 'tax' => $item['tax_amount']], $items);
+        $tax = TaxCalculator::breakdown($lines, $shipping);
+        return ['total' => round(array_sum(array_column($lines, 'gross')) + $shipping, 2), 'tax_total' => $tax['total'], 'shipping_tax' => $tax['shipping'], 'taxes' => $tax['rates']];
     }
 
     /** Makes the next getItems() read prices and stock from the database again. */

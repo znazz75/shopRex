@@ -174,7 +174,7 @@ final class CheckoutService
     {
         $items = $cart['items'];
         $coupon = $cart['coupon'];
-        $total = round($cart['subtotal'] - $cart['discount'] + $shipping['cost'] + $cart['tax_total'], 2);
+        ['total' => $total, 'tax_total' => $taxTotal, 'shipping_tax' => $shippingTax] = Cart::totals($items, $shipping['cost']);
         // Trial orders placed by an Admin -> Customers -> Test Users
         // account: no real gateway call, no stock decrement, excluded from
         // financial reports.
@@ -191,7 +191,7 @@ final class CheckoutService
             if ($coupon) {
                 // Locked, so that two customers can't both take the last one.
                 // First of all, as nothing may have been read before the wait.
-                $goods = array_sum(array_map(fn ($item) => round($item['line_total'] * (1 + $item['tax_rate'] / 100), 2), $items));
+                $goods = array_sum(array_column($items, 'line_total'));
                 if ($problem = $this->coupons->problem($this->coupons->find($coupon['code'], lock: true), $goods, $customer ? (int)$customer['id'] : null, $input['email'])) {
                     $this->dropCoupon($problem);
                 }
@@ -219,14 +219,14 @@ final class CheckoutService
 
             $stmt = $this->pdo->prepare(
                 'INSERT INTO orders (order_number, customer_id, guest_email, status, payment_method, payment_status, is_test_order, language,
-                                      subtotal, coupon_code, coupon_type, coupon_value, discount_total, shipping_cost, shipping_method_id, shipping_method_name, tax_total, total,
+                                      subtotal, coupon_code, coupon_type, coupon_value, discount_total, shipping_cost, shipping_tax, shipping_method_id, shipping_method_name, tax_total, total,
                                       shipping_name, shipping_address1, shipping_address2, shipping_city, shipping_postal_code, shipping_country,
                                       billing_same_as_shipping, customer_notes)
-                 VALUES (?, ?, ?, "pending", ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)'
+                 VALUES (?, ?, ?, "pending", ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)'
             );
             $stmt->execute([
                 $orderNumber, $customer['id'] ?? null, $input['email'], $input['payment_method'], $isTestOrder ? 1 : 0, I18n::current(),
-                $cart['subtotal'], $coupon['code'] ?? null, $coupon['type'] ?? null, $coupon['value'] ?? 0, $cart['discount'], $shipping['cost'], $shipping['id'], $shipping['name'], $cart['tax_total'], $total,
+                $cart['subtotal'], $coupon['code'] ?? null, $coupon['type'] ?? null, $coupon['value'] ?? 0, $cart['discount'], $shipping['cost'], $shippingTax, $shipping['id'], $shipping['name'], $taxTotal, $total,
                 $input['shipping_name'], $input['shipping_address1'], $input['shipping_address2'], $input['shipping_city'], $input['shipping_postal_code'], $input['shipping_country'],
                 $input['customer_notes'],
             ]);

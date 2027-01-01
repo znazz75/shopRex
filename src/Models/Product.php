@@ -155,16 +155,16 @@ class Product extends Model
         return $discounts->activeFor($this->toArray());
     }
 
-    /** NET price after any active discount is applied - see effectivePrice() on DiscountCalculator for the underlying calculation. */
-    public function effectivePrice(DiscountCalculator $discounts): float
-    {
-        return $discounts->effectivePrice($this->toArray());
-    }
-
     /** The tax percentage that applies to this product (0 if VAT is disabled shop-wide). */
     public function taxRatePercentValue(TaxCalculator $tax): float
     {
         return $tax->percentFor($this->toArray());
+    }
+
+    /** Price including tax without any discount. */
+    public function regularPrice(TaxCalculator $tax): float
+    {
+        return $tax->regularPrice($this->toArray());
     }
 
     /** GROSS (tax-included) price after discount - what should actually be shown to a shopper as "the price". */

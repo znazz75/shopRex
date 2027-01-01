@@ -37,7 +37,7 @@
       <td><a href="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$p['id'] ?>/edit"><?= e($p['name']) ?></a></td>
       <td><?= e($p['sku']) ?></td>
       <td><?= e($p['category_name'] ?? '-') ?></td>
-      <td><?= formatPrice((float)$p['price']) ?></td>
+      <td><?= formatPrice(getGrossPrice($p) - \ShopRex\Services\TaxCalculator::contained(getGrossPrice($p), getTaxRatePercent($p))) ?></td>
       <?php if (vatIsEnabled()): ?>
         <?php /* getGrossPrice() adds this product's tax rate on top of the net price stored on it - what the customer would actually pay. */ ?>
         <td><?= formatPrice(getGrossPrice($p)) ?></td>

@@ -4,7 +4,7 @@ namespace ShopRex\Services;
 
 /**
  * Coupon codes. A percentage or fixed amount refers to the prices including
- * tax that the customer sees; it is spread over the lines in proportion, and
+ * tax; it is spread over the lines in proportion, and
  * each line's tax is worked out again from what is left. So the discount is
  * exact to the cent also with several tax rates.
  */
@@ -57,14 +57,14 @@ final class Coupons
     }
 
     /**
-     * Sets discount_amount (net) and the reduced tax_amount of each line.
+     * Sets discount_amount and the reduced tax_amount of each line.
      *
-     * @param array[] $lines With line_total (net), tax_rate and tax_amount before the discount
-     * @return float The whole discount, net
+     * @param array[] $lines With line_total (including tax), tax_rate and tax_amount before the discount
+     * @return float The whole discount
      */
     public static function apply(array &$lines, ?string $type, float $value): float
     {
-        $gross = array_map(fn ($line) => (int)round(($line['line_total'] + $line['tax_amount']) * 100), $lines);
+        $gross = array_map(fn ($line) => (int)round($line['line_total'] * 100), $lines);
         $sum = array_sum($gross);
         $off = match ($type) {
             'percent' => (int)round($sum * min(100.0, $value) / 100),
@@ -80,9 +80,8 @@ final class Coupons
             $given += $share;
             $line['discount_amount'] = 0.0;
             if ($share > 0) {
-                $left = ($gross[$i] - $share) / 100;
-                $line['tax_amount'] = round($left * $line['tax_rate'] / (100 + $line['tax_rate']), 2);
-                $line['discount_amount'] = round($line['line_total'] - ($left - $line['tax_amount']), 2);
+                $line['tax_amount'] = TaxCalculator::contained(($gross[$i] - $share) / 100, $line['tax_rate']);
+                $line['discount_amount'] = $share / 100;
                 $total += $line['discount_amount'];
             }
         }

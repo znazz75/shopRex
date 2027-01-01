@@ -290,6 +290,11 @@ final class Mailer
         // checkout pages - only appends the method name when one's known.
         $shippingLabel = e(__('common.shipping')) . (!empty($order['shipping_method_name']) ? ' (' . e($order['shipping_method_name']) . ')' : '');
 
+        $taxes = '';
+        foreach (taxLines(TaxCalculator::ofOrder($order, $items)['rates']) as $label => $amount) {
+            $taxes .= '<tr style="color:#666;font-size:13px;"><td>' . e($label) . '</td><td style="text-align:right;">' . $amount . '</td></tr>';
+        }
+
         return '<table style="width:100%;border-collapse:collapse;margin-top:16px;">'
             . '<thead><tr style="text-align:left;border-bottom:2px solid #e5e7eb;"><th style="padding:8px 4px;">' . e(__('order.item')) . '</th><th style="padding:8px 4px;">' . e(__('common.quantity')) . '</th><th style="padding:8px 4px;text-align:right;">' . e(__('common.price')) . '</th></tr></thead>'
             . '<tbody>' . $rows . '</tbody></table>'
@@ -297,9 +302,8 @@ final class Mailer
             . '<tr><td>' . e(__('common.subtotal')) . '</td><td style="text-align:right;">' . formatPrice((float)$order['subtotal']) . '</td></tr>'
             . ($order['coupon_code'] ? '<tr><td>' . e(__('coupon.discount', ['code' => $order['coupon_code']])) . '</td><td style="text-align:right;">' . ((float)$order['discount_total'] > 0 ? '-' . formatPrice((float)$order['discount_total']) : e(__('coupon.free_shipping'))) . '</td></tr>' : '')
             . '<tr><td>' . $shippingLabel . '</td><td style="text-align:right;">' . formatPrice((float)$order['shipping_cost']) . '</td></tr>'
-            . '<tr><td>' . e(__('common.tax')) . '</td><td style="text-align:right;">' . formatPrice((float)$order['tax_total']) . '</td></tr>'
             . '<tr style="font-weight:bold;font-size:16px;"><td style="padding-top:8px;">' . e(__('common.total')) . '</td><td style="text-align:right;padding-top:8px;">' . formatPrice((float)$order['total']) . '</td></tr>'
-            . '</table>';
+            . $taxes . '</table>';
     }
 
     /**

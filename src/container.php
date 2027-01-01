@@ -77,7 +77,6 @@ return function (bool $isAdmin = false): Container {
         $c->make(Session::class),
         $c->make(\PDO::class),
         $c->make(TranslationOverlay::class),
-        $c->make(DiscountCalculator::class),
         $c->make(TaxCalculator::class),
         $c->make(\ShopRex\Services\Coupons::class)
     ));

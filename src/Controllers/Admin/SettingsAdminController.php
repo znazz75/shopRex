@@ -80,6 +80,8 @@ final class SettingsAdminController extends AdminCrudController
     {
         return [
             'company_legal_name'           => __('admin.settings.company_legal_name'),
+            'company_address'              => __('admin.settings.company_address'),
+            'tax_number'                   => __('admin.settings.tax_number'),
             'vat_id'                       => __('admin.settings.vat_id'),
             'company_registration_number'  => __('admin.settings.company_registration_number'),
         ];

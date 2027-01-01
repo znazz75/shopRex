@@ -255,7 +255,7 @@ final class ProductEditController extends AdminCrudController
         // 119 gross at 19% tax -> 100 net). If entry mode is 'net', or there's
         // no tax rate, the entered amount is already the net price as-is.
         $price = ($priceEntryMode === 'gross' && $taxRatePercent > 0)
-            ? round($enteredPrice / (1 + $taxRatePercent / 100), 2)
+            ? round($enteredPrice / (1 + $taxRatePercent / 100), 4)
             : $enteredPrice;
 
         $contentAmount = (float)$request->post('content_amount', 0);

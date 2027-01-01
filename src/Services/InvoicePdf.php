@@ -21,28 +21,28 @@ final class InvoicePdf
         'en' => [
             'invoice' => 'Invoice', 'date' => 'Date', 'order_number' => 'Order number',
             'billing_address' => 'Billing address', 'item' => 'Item', 'discount' => 'Discount', 'qty' => 'Qty',
-            'net_price' => 'Net Price', 'vat' => 'VAT', 'total' => 'Total',
+            'unit_price' => 'Unit price', 'vat' => 'VAT', 'total' => 'Total',
             'subtotal' => 'Subtotal', 'shipping' => 'Shipping', 'grand_total' => 'Total',
-            'vat_on' => 'VAT', 'test_notice' => 'TEST ORDER - NO REAL PAYMENT WAS PROCESSED',
+            'contained_vat' => 'Includes VAT {rate}%: {tax} (net {net})', 'delivery' => 'Unless stated otherwise, the month of delivery is the month of this invoice.', 'test_notice' => 'TEST ORDER - NO REAL PAYMENT WAS PROCESSED',
             'thank_you' => 'Thank you for your order!',
-            'vat_id' => 'VAT ID', 'company_reg' => 'Company registration no.',
+            'tax_number' => 'Tax number', 'vat_id' => 'VAT ID', 'company_reg' => 'Company registration no.',
         ],
         'de' => [
             'invoice' => 'Rechnung', 'date' => 'Datum', 'order_number' => 'Bestellnummer',
             'billing_address' => 'Rechnungsadresse', 'item' => 'Artikel', 'discount' => 'Rabatt', 'qty' => 'Menge',
-            'net_price' => 'Nettopreis', 'vat' => 'MwSt.', 'total' => 'Gesamt',
+            'unit_price' => 'Einzelpreis', 'vat' => 'MwSt.', 'total' => 'Gesamt',
             'subtotal' => 'Zwischensumme', 'shipping' => 'Versand', 'grand_total' => 'Gesamtsumme',
-            'vat_on' => 'MwSt.', 'test_notice' => 'TESTBESTELLUNG - ES WURDE KEINE ECHTE ZAHLUNG VERARBEITET',
+            'contained_vat' => 'Enthaltene MwSt. {rate} %: {tax} (netto {net})', 'delivery' => 'Liefermonat ist, soweit nicht anders angegeben, der Monat dieser Rechnung.', 'test_notice' => 'TESTBESTELLUNG - ES WURDE KEINE ECHTE ZAHLUNG VERARBEITET',
             'thank_you' => 'Vielen Dank für Ihre Bestellung!',
-            'vat_id' => 'USt-IdNr.', 'company_reg' => 'Handelsregisternummer',
+            'tax_number' => 'Steuernummer', 'vat_id' => 'USt-IdNr.', 'company_reg' => 'Handelsregisternummer',
         ],
         // Accented characters here (é, è, à, ç, ...) are all within
         'fr' => [
             'invoice' => 'Facture', 'date' => 'Date', 'order_number' => 'Numéro de commande',
             'billing_address' => 'Adresse de facturation', 'item' => 'Article', 'discount' => 'Remise', 'qty' => 'Qté',
-            'net_price' => 'Prix net', 'vat' => 'TVA', 'total' => 'Total',
+            'unit_price' => 'Prix unitaire', 'vat' => 'TVA', 'total' => 'Total',
             'subtotal' => 'Sous-total', 'shipping' => 'Livraison', 'grand_total' => 'Total général',
-            'vat_on' => 'TVA', 'test_notice' => "COMMANDE DE TEST - AUCUN PAIEMENT REEL N'A ETE TRAITE",
+            'contained_vat' => 'Dont TVA {rate} % : {tax} (net {net})', 'delivery' => 'Sauf indication contraire, le mois de livraison est celui de la présente facture.', 'test_notice' => "COMMANDE DE TEST - AUCUN PAIEMENT REEL N'A ETE TRAITE",
             // ^ accent-free by choice: this line is the one drawn as a
             // bold, enlarged all-caps warning banner, and dropping accents
             // on capitals in all-caps French text is a long-standing,
@@ -50,7 +50,7 @@ final class InvoicePdf
             // label here, which is normal mixed-case text and keeps its
             // accents, e.g. 'Numéro de commande' below).
             'thank_you' => 'Merci pour votre commande !',
-            'vat_id' => 'N° TVA', 'company_reg' => 'N° RCS',
+            'tax_number' => 'N° fiscal', 'vat_id' => 'N° TVA', 'company_reg' => 'N° RCS',
         ],
     ];
 
@@ -63,7 +63,7 @@ final class InvoicePdf
     private readonly float $width;
     private float $y;
 
-    // Left edges of the table's columns, measured from the right margin, so
+    // Right edges of the table's columns, measured from the right margin, so
     // that the table ends there whatever the page width.
     private readonly float $colQty;
     private readonly float $colPrice;
@@ -77,10 +77,10 @@ final class InvoicePdf
         $this->width = $this->pdf->pageWidth();
         $this->y = $this->pdf->pageHeight() - self::MARGIN;
         $right = $this->width - self::MARGIN;
-        $this->colQty = $right - 260;
-        $this->colPrice = $right - 205;
-        $this->colTax = $right - 110;
-        $this->colTotal = $right - 60;
+        $this->colQty = $right - 215;
+        $this->colPrice = $right - 125;
+        $this->colTax = $right - 80;
+        $this->colTotal = $right;
     }
 
     /** The order's language, or English if there are no labels for it (any more). */
@@ -96,7 +96,8 @@ final class InvoicePdf
         $this->heading();
         $this->address();
         $this->tableHeader();
-        $this->totals($this->itemRows());
+        $this->itemRows();
+        $this->totals();
         return $this->pdf->output();
     }
 
@@ -115,28 +116,16 @@ final class InvoicePdf
         }
         $this->y -= 10;
 
-        // Company/legal footer (Admin -> Settings -> Company / Legal) -
-        // printed right under the shop name whenever at least one of the
-        // three fields is actually filled in, matching that settings
-        // screen's own hint text ("Printed on invoices when filled in").
-        // Skipped entirely (not just left blank) when none are set, so an
-        // invoice generated before these were configured doesn't gain
-        // empty lines retroactively.
-        $companyLegalName = trim((string)getSetting('company_legal_name', ''));
-        $vatId = trim((string)getSetting('vat_id', ''));
-        $companyRegNumber = trim((string)getSetting('company_registration_number', ''));
-        if ($companyLegalName !== '' || $vatId !== '' || $companyRegNumber !== '') {
-            $this->y -= 14;
-            if ($companyLegalName !== '') {
-                $this->pdf->text(self::MARGIN, $this->y, $companyLegalName, 9, false, [0.35, 0.35, 0.35]);
-                $this->y -= 12;
-            }
-            if ($vatId !== '') {
-                $this->pdf->text(self::MARGIN, $this->y, $this->labels['vat_id'] . ': ' . $vatId, 9, false, [0.35, 0.35, 0.35]);
-                $this->y -= 12;
-            }
-            if ($companyRegNumber !== '') {
-                $this->pdf->text(self::MARGIN, $this->y, $this->labels['company_reg'] . ': ' . $companyRegNumber, 9, false, [0.35, 0.35, 0.35]);
+        // Who sells, from Admin -> Settings -> Company; empty fields are left out.
+        $setting = fn (string $key): string => trim((string)getSetting($key, ''));
+        $lines = [$setting('company_legal_name'), ...explode("\n", $setting('company_address')), $setting('shop_email')];
+        foreach (['tax_number' => 'tax_number', 'vat_id' => 'vat_id', 'company_registration_number' => 'company_reg'] as $key => $label) {
+            $lines[] = $setting($key) !== '' ? $this->labels[$label] . ': ' . $setting($key) : '';
+        }
+        $this->y -= 14;
+        foreach (array_filter(array_map('trim', $lines)) as $line) {
+            foreach ($this->pdf->wrapText($line, $this->width - 2 * self::MARGIN, 9) as $text) {
+                $this->pdf->text(self::MARGIN, $this->y, $text, 9, false, [0.35, 0.35, 0.35]);
                 $this->y -= 12;
             }
         }
@@ -188,19 +177,17 @@ final class InvoicePdf
     private function tableHeader(): void
     {
         $this->pdf->text(self::MARGIN, $this->y, $this->labels['item'], 10, true);
-        $this->pdf->text($this->colQty, $this->y, $this->labels['qty'], 10, true);
-        $this->pdf->text($this->colPrice, $this->y, $this->labels['net_price'], 10, true);
-        $this->pdf->text($this->colTax, $this->y, $this->labels['vat'], 10, true);
-        $this->pdf->text($this->colTotal, $this->y, $this->labels['total'], 10, true);
+        $this->pdf->textRight($this->colQty, $this->y, $this->labels['qty'], 10, true);
+        $this->pdf->textRight($this->colPrice, $this->y, $this->labels['unit_price'], 10, true);
+        $this->pdf->textRight($this->colTax, $this->y, $this->labels['vat'], 10, true);
+        $this->pdf->textRight($this->colTotal, $this->y, $this->labels['total'], 10, true);
         $this->y -= 6;
         $this->pdf->line(self::MARGIN, $this->y, $this->width - self::MARGIN, $this->y, 0.75, [0.3, 0.3, 0.3]);
         $this->y -= 14;
     }
 
-    /** @return array<int|string, float> Tax per rate, lowest rate first. */
-    private function itemRows(): array
+    private function itemRows(): void
     {
-        $taxBreakdown = [];
         foreach ($this->items as $item) {
             // Not enough vertical room left for another row - start a new
             // page and repeat the column headers there before continuing.
@@ -213,87 +200,70 @@ final class InvoicePdf
             // wrapText() splits it, and only the *first* wrapped line ($j
             // === 0) also gets the quantity/price/tax/total columns, so
             // those numbers don't repeat once per wrapped line.
-            foreach ($this->pdf->wrapText($item['product_name'], $this->colQty - self::MARGIN - 10, 9) as $j => $lineText) {
+            foreach ($this->pdf->wrapText($item['product_name'], $this->colQty - self::MARGIN - 40, 9) as $j => $lineText) {
                 $this->pdf->text(self::MARGIN, $this->y, $lineText, 9);
                 if ($j === 0) {
-                    $this->pdf->text($this->colQty, $this->y, (string)$item['quantity'], 9);
-                    $this->pdf->text($this->colPrice, $this->y, formatPrice((float)$item['unit_price']), 9);
-                    $this->pdf->text($this->colTax, $this->y, formatTaxRateNumber((float)$item['tax_rate_percent']) . '%', 9);
-                    $this->pdf->text($this->colTotal, $this->y, formatPrice((float)$item['total_price']), 9);
+                    $this->pdf->textRight($this->colQty, $this->y, (string)$item['quantity'], 9);
+                    $this->pdf->textRight($this->colPrice, $this->y, formatPrice((float)$item['unit_price']), 9);
+                    $this->pdf->textRight($this->colTax, $this->y, formatTaxRateNumber((float)$item['tax_rate_percent']) . ' %', 9);
+                    $this->pdf->textRight($this->colTotal, $this->y, formatPrice((float)$item['total_price']), 9);
                 }
                 $this->y -= 12;
             }
             // A chosen option combination (e.g. "Size: M, Color: Red") is
             // printed as a smaller, greyed-out line under the product name.
             if (!empty($item['option_summary'])) {
-                foreach ($this->pdf->wrapText($item['option_summary'], $this->colQty - self::MARGIN - 18, 8) as $lineText) {
+                foreach ($this->pdf->wrapText($item['option_summary'], $this->colQty - self::MARGIN - 48, 8) as $lineText) {
                     $this->pdf->text(self::MARGIN + 8, $this->y, $lineText, 8, false, [0.45, 0.45, 0.45]);
                     $this->y -= 12;
                 }
             }
 
-            // Accumulate this line's tax into the running per-rate total,
-            // for the "VAT 19%: X / VAT 7%: Y" summary block below.
-            // As text: PHP cuts a float used as array key, 5.5 would become 5.
-            $rate = (string)(float)$item['tax_rate_percent'];
-            if ($rate > 0) {
-                $taxBreakdown[$rate] = ($taxBreakdown[$rate] ?? 0) + (float)$item['tax_amount'];
-            }
             $this->y -= 4;
         }
-        // Sort by rate ascending for a stable, predictable display order.
-        ksort($taxBreakdown, SORT_NUMERIC);
-        return $taxBreakdown;
     }
 
-    /** @param array<int|string, float> $taxBreakdown */
-    private function totals(array $taxBreakdown): void
+    private function totals(): void
     {
         $this->y -= 6;
         $this->pdf->line(self::MARGIN, $this->y, $this->width - self::MARGIN, $this->y, 0.75, [0.3, 0.3, 0.3]);
         $this->y -= 18;
 
-        // Make sure the whole totals block (subtotal + every tax line +
-        // shipping + grand total) fits before starting it, rather than
-        // letting it get split awkwardly across a page break partway through.
-        if ($this->y < self::PAGE_BOTTOM + 115) {
+        $taxes = TaxCalculator::ofOrder($this->order, $this->items)['rates'];
+        // Keep the whole block together rather than split it across pages.
+        if ($this->y < self::PAGE_BOTTOM + 125 + 13 * count($taxes)) {
             $this->newPage();
         }
 
-        // Starts further left than the table's columns: "Shipping (name)" needs the room.
-        $colLabel = $this->colQty;
-        $this->pdf->text($colLabel, $this->y, $this->labels['subtotal'] . ':', 10);
-        $this->pdf->text($this->colTotal, $this->y, formatPrice((float)$this->order['subtotal']), 10);
-        $this->y -= 15;
+        $left = $this->width - self::MARGIN - 260;
+        $row = function (string $label, string $amount, float $size = 10, bool $bold = false) use ($left) {
+            $this->pdf->textRight($this->colTotal, $this->y, $amount, $size, $bold);
+            foreach ($this->pdf->wrapText($label, 175, $size, $bold) as $line) {
+                $this->pdf->text($left, $this->y, $line, $size, $bold);
+                $this->y -= 14;
+            }
+        };
+        $row($this->labels['subtotal'], formatPrice((float)$this->order['subtotal']));
         if ((float)$this->order['discount_total'] > 0) {
-            $this->pdf->text($colLabel, $this->y, $this->labels['discount'] . ' (' . $this->order['coupon_code'] . '):', 10);
-            $this->pdf->text($this->colTotal, $this->y, '-' . formatPrice((float)$this->order['discount_total']), 10);
-            $this->y -= 15;
+            $row($this->labels['discount'] . ' (' . $this->order['coupon_code'] . ')', '-' . formatPrice((float)$this->order['discount_total']));
         }
+        $method = (string)($this->order['shipping_method_name'] ?? '');
+        $row($this->labels['shipping'] . ($method !== '' ? " ($method)" : ''), formatPrice((float)$this->order['shipping_cost']));
+        $this->y -= 8;
+        $this->pdf->line($left, $this->y + 15, $this->colTotal, $this->y + 15, 0.75, [0.3, 0.3, 0.3]);
+        $row($this->labels['grand_total'], formatPrice((float)$this->order['total']), 11, true);
 
-        // One line per distinct tax rate present in the order (e.g. an
-        // order mixing 19% and 7% VAT items shows both separately).
-        foreach ($taxBreakdown as $rate => $amount) {
-            $this->pdf->text($colLabel, $this->y, $this->labels['vat_on'] . ' ' . formatTaxRateNumber((float)$rate) . '%:', 10);
-            $this->pdf->text($this->colTotal, $this->y, formatPrice($amount), 10);
-            $this->y -= 15;
-        }
-
-        $shippingLabel = !empty($this->order['shipping_method_name']) ? $this->labels['shipping'] . ' (' . $this->order['shipping_method_name'] . '):' : $this->labels['shipping'] . ':';
-        $this->pdf->text($this->colTotal, $this->y, formatPrice((float)$this->order['shipping_cost']), 10);
-        foreach ($this->pdf->wrapText($shippingLabel, $this->colTotal - $colLabel - 10, 10) as $lineText) {
-            $this->pdf->text($colLabel, $this->y, $lineText, 10);
+        // What of it is tax, one line per rate. All prices above include it.
+        foreach ($taxes as $rate => $sum) {
+            $this->pdf->text($left, $this->y, strtr($this->labels['contained_vat'], [
+                '{rate}' => formatTaxRateNumber((float)$rate), '{tax}' => formatPrice($sum['tax']), '{net}' => formatPrice($sum['gross'] - $sum['tax']),
+            ]), 8.5, false, [0.35, 0.35, 0.35]);
             $this->y -= 13;
         }
-        $this->y -= 7;
+        $this->y -= 18;
 
-        // Bold divider + grand total line, visually separated from the
-        // subtotal/tax/shipping rows above it.
-        $this->pdf->line($colLabel, $this->y + 14, $this->width - self::MARGIN, $this->y + 14, 0.75, [0.3, 0.3, 0.3]);
-        $this->pdf->text($colLabel, $this->y, $this->labels['grand_total'] . ':', 11, true);
-        $this->pdf->text($this->colTotal, $this->y, formatPrice((float)$this->order['total']), 11, true);
-        $this->y -= 30;
-
+        $this->pdf->text(self::MARGIN, $this->y, $this->labels['delivery'], 9, false, [0.35, 0.35, 0.35]);
+        $this->y -= 20;
         $this->pdf->text(self::MARGIN, $this->y, $this->labels['thank_you'], 10);
     }
 }

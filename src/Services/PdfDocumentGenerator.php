@@ -20,8 +20,11 @@ final class PdfDocumentGenerator
         // this decreases as content is added).
         $y = $pdf->pageHeight() - $margin;
 
-        $pdf->text($margin, $y, $title, 16, true);
-        $y -= 26;
+        foreach ($pdf->wrapText($title, $width - 2 * $margin, 16, true) as $line) {
+            $pdf->text($margin, $y, $line, 16, true);
+            $y -= 20;
+        }
+        $y -= 6;
 
         // Body text is split on blank lines into paragraphs first...
         foreach (explode("\n", $bodyText) as $paragraph) {

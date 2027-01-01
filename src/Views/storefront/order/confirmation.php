@@ -103,9 +103,11 @@
     <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.subtotal')) ?></span><span><?= formatPrice($order->subtotal) ?></span></div>
     <?php if ($order->couponCode): ?><div class="d-flex justify-content-between mb-2"><span><?= e(__('coupon.discount', ['code' => $order->couponCode])) ?></span><span><?= $order->discountTotal > 0 ? '-' . formatPrice($order->discountTotal) : e(__('coupon.free_shipping')) ?></span></div><?php endif; ?>
     <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.shipping')) ?><?= $order->shippingMethodName ? ' (' . e($order->shippingMethodName) . ')' : '' ?></span><span><?= formatPrice($order->shippingCost) ?></span></div>
-    <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.tax')) ?></span><span><?= formatPrice($order->taxTotal) ?></span></div>
     <hr>
     <div class="d-flex justify-content-between fw-bold fs-5"><span><?= e(__('common.total')) ?></span><span><?= formatPrice($order->total) ?></span></div>
+    <?php foreach (taxLines(\ShopRex\Services\TaxCalculator::ofOrder($order->toRow(), $items)['rates']) as $label => $amount): ?>
+      <div class="d-flex justify-content-between small text-secondary"><span><?= e($label) ?></span><span><?= $amount ?></span></div>
+    <?php endforeach; ?>
   </div>
 </div>
 

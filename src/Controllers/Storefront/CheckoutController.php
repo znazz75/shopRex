@@ -75,6 +75,7 @@ final class CheckoutController extends Controller
         $shippingMethods = $this->cart->getActiveShippingMethods();
         foreach ($shippingMethods as &$method) {
             $method['cost'] = $this->cart->shippingCost((int)$method['id']);
+            $method += Cart::totals($items, $method['cost']);
         }
         unset($method);
 
@@ -90,9 +91,7 @@ final class CheckoutController extends Controller
             }
         }
 
-        $tax = $cart['tax_total'];
-        $taxBreakdown = $cart['tax_breakdown'];
-        $total = $subtotal - $discount + $shipping + $tax;
+        ['total' => $total, 'taxes' => $taxes] = Cart::totals($items, $shipping);
 
         $customer = CustomerAuth::current();
 
@@ -120,7 +119,7 @@ final class CheckoutController extends Controller
         $cancelled = (bool)$request->get('cancelled');
 
         return $this->render('checkout/index', compact(
-            'items', 'subtotal', 'discount', 'coupon', 'shipping', 'tax', 'taxBreakdown', 'total',
+            'items', 'subtotal', 'discount', 'coupon', 'shipping', 'taxes', 'total',
             'shippingMethods', 'selectedShippingMethodId', 'customer', 'addresses',
             'availablePaymentMethods', 'pageTitle', 'cancelled'
         ));

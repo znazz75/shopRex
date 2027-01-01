@@ -6,9 +6,8 @@
  *                     and tax_rate_percent.
  */
 $discount = getActiveDiscount($product);
-$taxRatePct = getTaxRatePercent($product);
 // The undiscounted price, for the struck-through "was" price
-$grossRegular = $taxRatePct > 0 ? round((float)$product['price'] * (1 + $taxRatePct / 100), 2) : (float)$product['price'];
+$grossRegular = \ShopRex\Core\Registry::container()->make(\ShopRex\Services\TaxCalculator::class)->regularPrice($product);
 $grossCurrent = getGrossPrice($product);
 ?>
 <div class="col">

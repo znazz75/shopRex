@@ -177,6 +177,26 @@ final class I18n
         return '?' . http_build_query($params);
     }
 
+    /** 1.234,56 in German, 1,234.56 in English, 1 234,56 in French. */
+    public static function formatNumber(float $number, int $decimals = 2, ?string $lang = null): string
+    {
+        [$point, $thousands] = match ($lang ?? self::current()) {
+            'de' => [',', '.'],
+            'fr' => [',', "\u{A0}"],
+            default => ['.', ','],
+        };
+        return number_format($number, $decimals, $point, $thousands);
+    }
+
+    /** "1,67 €" in German and French, "€1.67" in English. The space never becomes a line break. */
+    public static function formatPrice(float $amount, string $symbol, ?string $lang = null): string
+    {
+        $lang ??= self::current();
+        $number = self::formatNumber(abs($amount), 2, $lang);
+        $letters = preg_match('/\p{L}$/u', $symbol) ? "\u{A0}" : ''; // CHF 5.95
+        return (round($amount, 2) < 0 ? '-' : '') . (in_array($lang, ['de', 'fr'], true) ? "$number\u{A0}$symbol" : $symbol . $letters . $number);
+    }
+
     /** Formats a MySQL datetime string the way a human in the given language expects to read it, since PHP's date() has no built-in locale awareness - German uses numeric d.m.Y, French spells the month name out, everything else uses an English-style "M j, Y". */
     public static function formatLocalDate(string $datetime, bool $withTime = false, ?string $lang = null): string
     {

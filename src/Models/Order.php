@@ -60,7 +60,7 @@ class Order extends Model
     // used so the invoice/confirmation email are generated in that language
     // even if the site's default language later changes.
     public string $language = 'en';
-    // Sum of all line items' totals, before shipping/tax (NET, tax-exclusive).
+    // Sum of all line items' totals, before discount and shipping. All amounts of an order include tax.
     public float $subtotal = 0.0;
     public float $shippingCost = 0.0;
     public ?int $shippingMethodId = null;
@@ -74,7 +74,7 @@ class Order extends Model
     public float $couponValue = 0.0;
     public float $discountTotal = 0.0; // net
     public float $taxTotal = 0.0;
-    // Grand total actually charged: subtotal - discountTotal + shippingCost + taxTotal.
+    // Grand total actually charged: subtotal - discountTotal + shippingCost.
     public float $total = 0.0;
     public ?string $shippingName = null;
     public ?string $shippingAddress1 = null;

@@ -95,18 +95,14 @@ final class CatalogController extends Controller
         ];
         $orderBy = $sortMap[$sort] ?? $sortMap['newest'];
 
-        // Computes each product's actual selling price after any active
-        // discount, in SQL, so "sort by price" reflects what the customer
-        // would really pay - percent discounts are capped at 100% (LEAST)
-        // and fixed discounts can't drive the price below zero (GREATEST),
-        // and either type only applies if today falls within its optional
-        // start/end window.
+        // What the customer would pay (see TaxCalculator::grossPrice()), for
+        // "sort by price".
+        $gross = vatIsEnabled() ? 'ROUND(p.price * (1 + COALESCE((SELECT rate FROM tax_rates WHERE id = p.tax_rate_id), 0) / 100), 2)' : 'ROUND(p.price, 2)';
+        $running = '(p.discount_starts_at IS NULL OR p.discount_starts_at <= NOW()) AND (p.discount_ends_at IS NULL OR p.discount_ends_at >= NOW())';
         $effectivePriceSql = "CASE
-            WHEN p.discount_type = 'percent' AND (p.discount_starts_at IS NULL OR p.discount_starts_at <= NOW()) AND (p.discount_ends_at IS NULL OR p.discount_ends_at >= NOW())
-                THEN p.price * (1 - LEAST(p.discount_value, 100) / 100)
-            WHEN p.discount_type = 'fixed' AND (p.discount_starts_at IS NULL OR p.discount_starts_at <= NOW()) AND (p.discount_ends_at IS NULL OR p.discount_ends_at >= NOW())
-                THEN GREATEST(p.price - p.discount_value, 0)
-            ELSE p.price
+            WHEN p.discount_type = 'percent' AND $running THEN $gross * (1 - LEAST(p.discount_value, 100) / 100)
+            WHEN p.discount_type = 'fixed' AND $running THEN GREATEST($gross - p.discount_value, 0)
+            ELSE $gross
         END";
 
         // Base filter: only active products, and only ones currently

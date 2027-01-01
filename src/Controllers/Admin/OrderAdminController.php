@@ -121,7 +121,7 @@ final class OrderAdminController extends AdminCrudController
         // need, plus this order's own edit history and whether the current
         // admin is even allowed to cancel it (Super Admin only - see
         // AdminAuth::CAPABILITIES['orders_delete']).
-        $products = $this->pdo->query('SELECT id, name, sku, price FROM products WHERE status = "active" ORDER BY name')->fetchAll();
+        $products = $this->pdo->query('SELECT p.*, t.rate AS tax_rate_percent FROM products p LEFT JOIN tax_rates t ON t.id = p.tax_rate_id WHERE p.status = "active" ORDER BY p.name')->fetchAll();
         $shippingMethods = $this->pdo->query('SELECT id, name FROM shipping_methods WHERE is_active = 1 ORDER BY sort_order, id')->fetchAll();
         $editLog = $this->fetchAll('SELECT oel.*, au.username FROM order_edit_log oel LEFT JOIN admin_users au ON au.id = oel.admin_id WHERE oel.order_id = ? ORDER BY oel.created_at DESC', [$id]);
         $canDelete = AdminAuth::can('orders_delete');
@@ -131,7 +131,7 @@ final class OrderAdminController extends AdminCrudController
         // What this order already contains must stay selectable even if it is
         // no longer offered - otherwise saving the form would drop it.
         $products = array_merge($products, $this->fetchAll(
-            'SELECT DISTINCT p.id, p.name, p.sku, p.price FROM products p JOIN order_items oi ON oi.product_id = p.id WHERE oi.order_id = ? AND p.status != "active"', [$id]
+            'SELECT p.*, t.rate AS tax_rate_percent FROM products p LEFT JOIN tax_rates t ON t.id = p.tax_rate_id WHERE p.id IN (SELECT product_id FROM order_items WHERE order_id = ?) AND p.status != "active"', [$id]
         ));
         if ($order['shipping_method_id'] && !in_array((int)$order['shipping_method_id'], array_map('intval', array_column($shippingMethods, 'id')), true)) {
             $shippingMethods[] = ['id' => $order['shipping_method_id'], 'name' => $order['shipping_method_name']];
@@ -335,7 +335,7 @@ final class OrderAdminController extends AdminCrudController
         }
         return Csv::download(Csv::write([
             'order_number', 'date', 'status', 'payment_method', 'payment_status', 'email', 'name', 'address1', 'address2', 'postal_code', 'city', 'country',
-            'sku', 'article', 'options', 'quantity', 'unit_price_net', 'tax_rate', 'order_subtotal', 'coupon', 'order_discount', 'order_shipping', 'order_tax', 'order_total', 'tracking_number',
+            'sku', 'article', 'options', 'quantity', 'unit_price', 'tax_rate', 'order_subtotal', 'coupon', 'order_discount', 'order_shipping', 'order_tax', 'order_total', 'tracking_number',
         ], $rows), 'orders');
     }
 
@@ -556,7 +556,7 @@ final class OrderAdminController extends AdminCrudController
     /** Shared view-data builder for create()/a failed store() - every active product/shipping method/customer the form's dropdowns need, plus whatever validation errors (if any) should be shown above it. */
     private function createFormData(array $errors): array
     {
-        $products = $this->pdo->query('SELECT id, name, sku, price FROM products WHERE status = "active" ORDER BY name')->fetchAll();
+        $products = $this->pdo->query('SELECT p.*, t.rate AS tax_rate_percent FROM products p LEFT JOIN tax_rates t ON t.id = p.tax_rate_id WHERE p.status = "active" ORDER BY p.name')->fetchAll();
         $shippingMethods = $this->pdo->query('SELECT id, name FROM shipping_methods WHERE is_active = 1 ORDER BY sort_order, id')->fetchAll();
         $customers = $this->pdo->query('SELECT id, first_name, last_name, email FROM customers WHERE status = "active" ORDER BY first_name, last_name')->fetchAll();
         return compact('errors', 'products', 'shippingMethods', 'customers') + ['pageTitle' => __('admin.orders.create.title')];

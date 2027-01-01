@@ -24,17 +24,32 @@ function e(?string $value): string
     return htmlspecialchars($value ?? '', ENT_QUOTES, 'UTF-8');
 }
 
-/** The symbol from Admin -> Settings, in front of every price. */
+/** The symbol from Admin -> Settings. */
 function currencySymbol(): string
 {
     $symbol = (string)getSetting('currency_symbol', SHOPREX_CURRENCY_SYMBOL);
     return $symbol !== '' ? $symbol : SHOPREX_CURRENCY_SYMBOL;
 }
 
-/** Formats a raw float amount as a display price string using the shop's currency symbol and German-style number formatting (comma decimal separator, dot thousands separator - e.g. "1.234,56 €"). */
+/** A price as the current language writes it, e.g. "1.234,56 €" in German - see Services\I18n::formatPrice(). */
 function formatPrice(float $amount): string
 {
-    return currencySymbol() . number_format($amount, 2, ',', '.');
+    return I18n::formatPrice($amount, currencySymbol());
+}
+
+/**
+ * The tax contained in an order as lines for below its total.
+ *
+ * @param array<int|string, array{gross: float, tax: float}> $taxes As from TaxCalculator::breakdown()
+ * @return array<string, string> Label => formatted amount
+ */
+function taxLines(array $taxes): array
+{
+    $lines = [];
+    foreach ($taxes as $rate => $sum) {
+        $lines[__('cart.vat_amount', ['rate' => formatTaxRateNumber((float)$rate)])] = formatPrice($sum['tax']);
+    }
+    return $lines;
 }
 
 /** Five stars, filled up to $rating in halves. */

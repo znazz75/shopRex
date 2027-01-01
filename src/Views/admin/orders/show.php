@@ -85,8 +85,10 @@
     <div style="display:flex;justify-content:space-between;"><span><?= e(__('common.subtotal')) ?></span><span><?= formatPrice((float)$order['subtotal']) ?></span></div>
     <?php if ($order['coupon_code']): ?><div style="display:flex;justify-content:space-between;"><span><?= e(__('coupon.discount', ['code' => $order['coupon_code']])) ?></span><span><?= (float)$order['discount_total'] > 0 ? '-' . formatPrice((float)$order['discount_total']) : e(__('coupon.free_shipping')) ?></span></div><?php endif; ?>
     <div style="display:flex;justify-content:space-between;"><span><?= e(__('common.shipping')) ?><?= !empty($order['shipping_method_name']) ? ' (' . e($order['shipping_method_name']) . ')' : '' ?></span><span><?= formatPrice((float)$order['shipping_cost']) ?></span></div>
-    <div style="display:flex;justify-content:space-between;"><span><?= e(__('common.tax')) ?></span><span><?= formatPrice((float)$order['tax_total']) ?></span></div>
     <div style="display:flex;justify-content:space-between;font-weight:700;border-top:1px solid var(--color-border);padding-top:6px;margin-top:6px;"><span><?= e(__('common.total')) ?></span><span><?= formatPrice((float)$order['total']) ?></span></div>
+    <?php foreach (taxLines(\ShopRex\Services\TaxCalculator::ofOrder($order, $items)['rates']) as $label => $amount): ?>
+      <div style="display:flex;justify-content:space-between;"><small><?= e($label) ?></small><small><?= $amount ?></small></div>
+    <?php endforeach; ?>
   </div>
 </div>
 
@@ -273,7 +275,7 @@
 <?php if ($canEdit && $order['status'] !== 'cancelled'): ?>
 <script>
   var editProductOptionsHtml = <?= json_encode('<option value="">' . __('admin.orders.create.choose_product') . '</option>' . implode('', array_map(
-      fn ($p) => '<option value="' . (int)$p['id'] . '">' . e($p['name']) . ' (' . e($p['sku'] ?? '') . ') - ' . formatPrice((float)$p['price']) . '</option>',
+      fn ($p) => '<option value="' . (int)$p['id'] . '">' . e($p['name']) . ' (' . e($p['sku'] ?? '') . ') - ' . formatPrice(getGrossPrice($p)) . '</option>',
       $products
   )), JSON_HEX_TAG) ?>;
   var editItemRowIndex = 0;

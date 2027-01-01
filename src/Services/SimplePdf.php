@@ -49,6 +49,13 @@ final class SimplePdf
         $this->pdf->Text($x, $this->pageHeight() - $y, self::printable($text));
     }
 
+    /** Like text(), but ending at $right - for columns of numbers. */
+    public function textRight(float $right, float $y, string $text, float $size = 10, bool $bold = false, array $rgb = [0, 0, 0]): void
+    {
+        $this->pdf->SetFont('DejaVu', $bold ? 'B' : '', $size);
+        $this->text($right - $this->pdf->GetStringWidth(self::printable($text)), $y, $text, $size, $bold, $rgb);
+    }
+
     /** A straight line from ($x1,$y1) to ($x2,$y2). */
     public function line(float $x1, float $y1, float $x2, float $y2, float $width = 0.5, array $rgb = [0.8, 0.8, 0.8]): void
     {

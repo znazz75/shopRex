@@ -373,13 +373,16 @@ same('unknown payment method refused', 0, (int)row('SELECT COUNT(*) n FROM order
 $guest->get('/checkout')->post('/checkout', $address + ['email' => 'gast@example.com', 'payment_method' => 'bank_transfer', 'total' => '0.01']);
 $order = lastOrder();
 $number = $order['order_number'] ?? '';
-same('order: 2 x 10 net + 5.90 shipping + VAT', [20.0, 5.90, 8], [(float)($order['subtotal'] ?? 0), (float)($order['shipping_cost'] ?? 0), stock($lamp)]);
-same('total adds up', round($order['subtotal'] + $order['shipping_cost'] + $order['tax_total'], 2), (float)$order['total']);
+same('order: 2 x 11.90 + 5.90 shipping', [23.8, 5.90, 29.7, 8], [(float)($order['subtotal'] ?? 0), (float)($order['shipping_cost'] ?? 0), (float)($order['total'] ?? 0), stock($lamp)]);
+same('VAT contained in goods and shipping: 3.80 + 0.94', [4.74, 0.94], [(float)$order['tax_total'], (float)$order['shipping_tax']]);
 $guest->follow();
 check('confirmation page', $guest->status === 200 && $guest->has($number));
-$price = number_format((float)$order['total'], 2, ',', '.');
+$price = number_format((float)$order['total'], 2, ',', '.') . "\u{A0}CHF";
+check('order page: VAT below the total', $guest->has('enthaltene MwSt. 19 %') && $guest->has("4,74\u{A0}CHF"));
+check('English writes prices the other way round', $guest->get("/order/$number?lang=en")->has("CHF\u{A0}29.70") && $guest->has('incl. VAT 19%'));
+$guest->get("/order/$number?lang=de");
 $mail = mailTo('gast@example.com', $number);
-check('confirmation: product, total, bank details', str_contains($mail['Text'], 'Lampe <b>"Süß" & Co') && str_contains($mail['Text'], 'CHF' . $price) && str_contains($mail['Text'], 'Musterbank'), $mail['Text']);
+check('confirmation: product, total, bank details', str_contains($mail['Text'], 'Lampe <b>"Süß" & Co') && str_contains($mail['Text'], $price) && str_contains($mail['Text'], 'enthaltene MwSt. 19 %') && str_contains($mail['Text'], 'Musterbank'), $mail['Text']);
 check('confirmation: product name escaped', str_contains($mail['HTML'], 'Lampe &lt;b&gt;'));
 $pdf = $mail['Attachments'][0] ?? [];
 same('invoice attached', ['application/pdf', true], [$pdf['ContentType'] ?? '', ($pdf['Size'] ?? 0) > 1000]);
@@ -628,8 +631,8 @@ same('page without an address gets one from its title', [true, 200], [$slug !== 
 // ----------------------------------- delivery time, base price, parcel number
 $honey = ok('product:create', '--name=Honig', '--sku=HONIG', '--price=5', '--price-mode=net', '--stock=20', '--status=active', '--content=250', '--content-unit=g')['id'];
 $page = $visitor->get('/product/honig?lang=de');
-$kilo = 'CHF23,80 / 1 kg'; // 250 g for 5.00 net + 19 % = 5.95
-check('base price', $page->has('CHF5,95') && $page->has($kilo));
+$kilo = "23,80\u{A0}CHF / 1 kg"; // 250 g for 5.00 net + 19 % = 5.95
+check('base price', $page->has("5,95\u{A0}CHF") && $page->has($kilo));
 check('usual delivery time', $page->has('Lieferzeit: 2–4 Werktage'));
 check('base price in the product list', $visitor->get('/search?q=Honig')->has($kilo));
 ok('product:update', 'HONIG', '--delivery-min=1', '--delivery-max=1');
@@ -698,7 +701,7 @@ $rows = array_column($csv($boss->body), null, 'order_number');
 same('orders as CSV: comma, no formulas', [str_replace('.', ',', (string)(float)$two[0]['total']), "'=HYPERLINK(\"http://x\")"], [$rows[$two[0]['order_number']]['order_total'] ?? '', $rows[$two[0]['order_number']]['name'] ?? '']);
 $boss->get('/admin/finance/export');
 $sum = array_sum(array_map(fn ($r) => (float)str_replace(',', '.', $r['amount']), $csv($boss->body)));
-$parts = array_sum(array_map(fn ($r) => (float)str_replace(',', '.', $r['net_goods']) + (float)str_replace(',', '.', $r['shipping']) + (float)str_replace(',', '.', $r['tax']), $csv($boss->body)));
+$parts = array_sum(array_map(fn ($r) => (float)str_replace(',', '.', $r['net_goods']) + (float)str_replace(',', '.', $r['net_shipping']) + (float)str_replace(',', '.', $r['tax']), $csv($boss->body)));
 $expected = round((float)row('SELECT SUM(amount) s FROM transactions')['s'], 2);
 same('bookings as CSV: complete, and the parts add up', [$expected, $expected], [round($sum, 2), round($parts, 2)]);
 same('managers: orders yes, bookings no', [200, 302], [$helper->get('/admin/orders/export')->status, $helper->get('/admin/finance/export')->status]);
@@ -741,18 +744,27 @@ $place = function (Browser $b, string $email = 'ruth@example.com', string $metho
     return lastOrder();
 };
 $sums = function (array $o): array { // the order must add up, line by line and as a whole
-    $i = row("SELECT SUM(total_price) net, SUM(discount_amount) off, SUM(tax_amount) tax FROM order_items WHERE order_id = {$o['id']}");
-    return [round($i['net'] - $o['subtotal'], 2), round($i['off'] - $o['discount_total'], 2), round($i['tax'] - $o['tax_total'], 2), round($o['subtotal'] - $o['discount_total'] + $o['shipping_cost'] + $o['tax_total'] - $o['total'], 2)];
+    $i = row("SELECT SUM(total_price) goods, SUM(discount_amount) off, SUM(tax_amount) tax FROM order_items WHERE order_id = {$o['id']}");
+    return [round($i['goods'] - $o['subtotal'], 2), round($i['off'] - $o['discount_total'], 2), round($i['tax'] + $o['shipping_tax'] - $o['tax_total'], 2), round($o['subtotal'] - $o['discount_total'] + $o['shipping_cost'] - $o['total'], 2)];
 };
 // A VAT rate with decimals is neither cut off nor mixed up with its neighbour
+$exact = [];
+foreach (['9.99', '49.95', '0.99', '19.90', '1234.56'] as $i => $price) { // every price including VAT can be met
+    $id = (int)ok('product:create', "--name=Brutto $i", "--sku=BR-$i", "--price=$price", '--price-mode=gross', '--stock=5', '--status=active')['id'];
+    $exact[$price] = browser()->get("/product/brutto-$i?lang=en")->has(number_format((float)$price, 2) . '</span>');
+    ok('product:delete', $id, '--yes');
+}
+same('prices including VAT are kept to the cent', ['9.99' => true, '49.95' => true, '0.99' => true, '19.90' => true, '1234.56' => true], $exact);
+ok('product:create', '--name=Rabattstück', '--sku=RAB', '--price=9.99', '--price-mode=gross', '--stock=5', '--status=active', '--discount-type=fixed', '--discount=0.50');
+check('a fixed discount takes off exactly what it says', browser()->get('/product/rabattstueck?lang=de')->has("9,49\u{A0}CHF") || browser()->get('/search?q=RAB&lang=de')->has("9,49\u{A0}CHF"));
 $rates = browser();
 foreach (['5.5' => 'Kaese', '5' => 'Brot'] as $rate => $name) {
     $add($rates, (int)ok('product:create', "--name=$name", "--sku=$name", '--price=100', '--price-mode=net', '--stock=5', '--status=active', '--tax-rate=' . ok('tax:create', "--name=Satz $rate", "--rate=$rate")['id'])['id']);
 }
-$shown = fn (string $text) => [preg_match('/\b5% ?\S*:?[^%]*5,00/u', $text), preg_match('/\b5[.,]5% ?\S*:?[^%]*5,50/u', $text)];
-foreach (['/cart', '/checkout'] as $path) {
-    same("VAT of 5 % and 5.5 %: $path", [1, 1], $shown(strip_tags($rates->get($path)->body)));
-}
+// 105.00 and 105.50, and the 5.90 for shipping are divided among them: 2.94 and 2.96
+$shown = fn (string $text) => [preg_match('/\b5 % ?:?[^%]*5,14/u', $text), preg_match('/\b5,5 % ?:?[^%]*5,65/u', $text)];
+check('VAT of 5 % and 5.5 %: /cart', $rates->get('/cart')->has('MwSt. 5 %') && $rates->has('MwSt. 5,5 %')); // with the cheapest shipping method
+same('VAT of 5 % and 5.5 %: /checkout', [1, 1], $shown(strip_tags($rates->get('/checkout')->body)));
 $split = $place($rates, 'satz@example.com');
 same('VAT of 5 % and 5.5 %: invoice', [1, 1], $shown(substr($pdfText($rates->get('/order/' . $split['order_number'] . '/invoice')->body), -400)));
 mails();

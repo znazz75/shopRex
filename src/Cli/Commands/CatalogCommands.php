@@ -304,7 +304,7 @@ final class CatalogCommands
                 $rate = (float)$taxRate['rate'];
             }
         }
-        $fields['price_input'] = $product['price_entry_mode'] === 'gross' ? (string)round((float)$product['price'] * (1 + $rate / 100), 2) : $product['price'];
+        $fields['price_input'] = $product['price_entry_mode'] === 'gross' ? (string)round((float)$product['price'] * (1 + $rate / 100), 2) : (string)(float)$product['price'];
 
         foreach ($form['productTranslations'] as $lang => $row) {
             foreach (['name', 'short_description', 'description'] as $field) {
