@@ -504,6 +504,8 @@ preg_match_all('/^  ([a-z]+(?::[a-z-]+)?)  /m', run(['help'], json: false)[1], $
 same('every command was used', [], array_values(array_diff($commands[1], array_keys($covered))));
 preg_match_all("/__\\('([a-z_]+\\.[a-z0-9_.]*[a-z0-9])'/", implode(array_map(fn ($f) => file_get_contents($f->getPathname()), array_filter(iterator_to_array(new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$source/src", FilesystemIterator::SKIP_DOTS))), fn ($f) => $f->getExtension() === 'php'))), $used);
 same('every text used exists', [], array_values(array_diff(array_unique($used[1]), array_keys(require "$source/lang/en.php"))));
+preg_match_all('~/(assets/[a-z0-9_./-]+\.[a-z]+)~', implode(array_map(fn ($f) => file_get_contents($f->getPathname()), array_filter(iterator_to_array(new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$source/src", FilesystemIterator::SKIP_DOTS))), fn ($f) => $f->getExtension() === 'php'))) . file_get_contents("$source/install.php"), $files);
+same('every style and script used exists', [], array_values(array_filter(array_unique($files[1]), fn ($f) => !is_file("$source/$f"))));
 $keys = array_map(fn ($l) => array_keys(require "$source/lang/$l.php"), ['en', 'de', 'fr']);
 same('languages have the same texts', [[], []], [array_merge(array_diff($keys[0], $keys[1]), array_diff($keys[1], $keys[0])), array_merge(array_diff($keys[0], $keys[2]), array_diff($keys[2], $keys[0]))]);
 same('VERSION matches config.php', 1, preg_match("/'SHOPREX_VERSION', '" . preg_quote(trim((string)file_get_contents("$source/VERSION")), '/') . "'/", (string)file_get_contents("$source/config/config.php")));
