@@ -91,16 +91,6 @@ abstract class Model
         return $row ? (new static())->fill($row) : null;
     }
 
-    /** Same as find(), but throws instead of returning null - use this where a missing row means something has gone wrong (e.g. an admin edit page for an id that must exist) rather than being a normal "not found" case to handle gracefully. */
-    public static function findOrFail(int $id): static
-    {
-        $model = static::find($id);
-        if ($model === null) {
-            throw new \RuntimeException(static::class . " #{$id} not found.");
-        }
-        return $model;
-    }
-
     /** Deletes this row from the database by its primary key. Returns false without querying if the model was never saved (no id) - there's nothing to delete. */
     public function delete(): bool
     {

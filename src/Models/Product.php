@@ -145,23 +145,6 @@ class Product extends Model
         return "(p.available_from IS NULL OR p.available_from <= NOW()) AND (p.available_until IS NULL OR p.available_until >= NOW())";
     }
 
-    /** The actual image URL to show for this product's main/thumbnail image, falling back gracefully if no image has been uploaded yet. */
-    public function primaryImageUrl(): string
-    {
-        // A cropped version (made via the admin's image-crop tool) is
-        // preferred over the original upload when one exists, since it's
-        // been sized/framed specifically for display.
-        if (!empty($this->primaryCroppedImage)) {
-            return UPLOAD_URL . $this->primaryCroppedImage;
-        }
-        if (!empty($this->primaryImage)) {
-            return UPLOAD_URL . $this->primaryImage;
-        }
-        // No image uploaded at all - a generic placeholder graphic rather
-        // than a broken image link.
-        return rtrim(SITE_URL, '/') . '/assets/img/placeholder.svg';
-    }
-
     /** Display URL for a single product_images row  */
     public static function imageUrl(array $image): string
     {

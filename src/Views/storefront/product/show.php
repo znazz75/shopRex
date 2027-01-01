@@ -60,6 +60,8 @@
  * @var float $grossCurrent                  The actual price to charge now,
  * tax included, discount already
  * applied.
+ * @var string $batteryPageUrl              The page about returning batteries;
+ * '' if the shop has none.
  * @var bool $vatEnabled                     Whether the shop displays VAT-
  * inclusive pricing at all
  *                                             (Admin -> Settings) - controls
@@ -262,6 +264,16 @@
 
     <h2 class="h5 mt-5"><?= e(__('product.description')) ?></h2>
     <p><?= nl2br(e($product->description)) ?></p>
+
+    <?php if ($product->containsBattery): ?>
+      <p class="small mb-2"><i class="bi bi-battery-half me-1"></i><?= e(__('product.contains_battery')) ?><?php if ($batteryPageUrl): ?> <a href="<?= e($batteryPageUrl) ?>"><?= e(__('product.battery_return_link')) ?></a><?php endif; ?></p>
+    <?php endif; ?>
+    <?php if ($product->statutoryWarrantyMonths > 0): ?>
+      <p class="small mb-2"><i class="bi bi-shield-check me-1"></i><?= e(__('product.statutory_warranty', ['months' => $product->statutoryWarrantyMonths])) ?></p>
+    <?php endif; ?>
+    <?php if ($product->manufacturerWarrantyMonths): ?>
+      <p class="small mb-2"><i class="bi bi-patch-check me-1"></i><?= e(__('product.manufacturer_warranty', ['months' => $product->manufacturerWarrantyMonths])) ?><?php if ($product->manufacturerWarrantyNotes): ?><br><span class="text-secondary"><?= nl2br(e($product->manufacturerWarrantyNotes)) ?></span><?php endif; ?></p>
+    <?php endif; ?>
   </div>
 </div>
 
@@ -319,8 +331,7 @@
 <script>
   // Exact-combination stock (see product_variants in sql/schema.sql) - as
   // soon as every option group has a value chosen, look up that precise
-  // combination's stock and reflect it here, instead of the old
-  // per-single-option-value approximation.
+  // combination's stock and reflect it here.
   // These are PHP-computed values baked straight into the page as JSON
   // (json_encode) so this script has everything it needs without a
   // network round-trip - variantStockByValueIds mirrors this same file's

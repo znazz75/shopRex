@@ -56,12 +56,6 @@ final class PaymentSettings
         return getenv('SHOPREX_STRIPE_API_BASE') ?: 'https://api.stripe.com'; // the variable is only for automated tests
     }
 
-    /** Stripe's publishable key - safe to expose client-side (that's what "publishable" means), used wherever the theme needs to talk to Stripe.js directly. */
-    public function stripePublishableKey(): string
-    {
-        return $this->settings->get('stripe_publishable_key', STRIPE_PUBLISHABLE_KEY) ?: STRIPE_PUBLISHABLE_KEY;
-    }
-
     /** Stripe's secret key - a genuine credential used for server-side API calls only (creating/looking up Checkout Sessions); never send this to the browser. */
     public function stripeSecretKey(): string
     {

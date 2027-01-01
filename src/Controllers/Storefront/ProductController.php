@@ -2,15 +2,18 @@
 
 namespace ShopRex\Controllers\Storefront;
 
-use ShopRex\Core\Container;
-use ShopRex\Services\Reviews;
 use ShopRex\Core\Auth\CustomerAuth;
+use ShopRex\Core\Container;
 use ShopRex\Core\Controller;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
+use ShopRex\Models\Page;
 use ShopRex\Models\Product;
 use ShopRex\Services\CategoryTreeService;
 use ShopRex\Services\DiscountCalculator;
+use ShopRex\Services\I18n;
+use ShopRex\Services\Reviews;
+use ShopRex\Services\SettingsRepository;
 use ShopRex\Services\TaxCalculator;
 use ShopRex\Services\TranslationOverlay;
 use ShopRex\Support\PageMeta;
@@ -155,7 +158,7 @@ final class ProductController extends Controller
         return ['metaDescription' => $description, 'metaImage' => $pictures[0] ?? '', 'structuredData' => [$entry, PageMeta::breadcrumbs($steps)]];
     }
 
-    /** Wishlist and reviews, as far as they concern this visitor. */
+    /** Wishlist, reviews and the page about returning batteries, as far as they concern this visitor. */
     private function extras(Product $product): array
     {
         $reviews = $this->container->make(Reviews::class);
@@ -167,6 +170,8 @@ final class ProductController extends Controller
             $onWishlist = (bool)$stmt->fetchColumn();
         }
         return [
+            'batteryPageUrl' => $product->containsBattery && Page::findForSlugAndLanguage('battery-return', I18n::current(), $this->container->make(SettingsRepository::class))
+                ? rtrim(SITE_URL, '/') . '/page/battery-return' : '',
             'onWishlist'     => $onWishlist,
             'reviewsEnabled' => $reviews->enabled(),
             'reviews'        => $reviews->enabled() ? $reviews->approved($product->id) : [],

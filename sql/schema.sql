@@ -115,8 +115,8 @@ CREATE TABLE products (
     statutory_warranty_months INT UNSIGNED NOT NULL DEFAULT 24,
     manufacturer_warranty_months INT UNSIGNED NULL,
     manufacturer_warranty_notes VARCHAR(500) NULL,
-    -- Batteries Directive take-back disclosure (see the 'battery-return'
-    -- page below) shown wherever this product appears in an order.
+    -- Take-back notice for batteries: on the product page (with a link to the
+    -- 'battery-return' page below), in the cart and at the checkout.
     contains_battery TINYINT(1) NOT NULL DEFAULT 0,
     -- Excludes this item from the withdrawal flow once unsealed, for
     -- health/hygiene reasons (Art. 16(e) Consumer Rights Directive /

@@ -25,7 +25,7 @@
  * @var array       $paymentSecretFields     Secret payment gateway settings (name => label, e.g. an API secret key) rendered as password inputs that never echo the actual saved value back (see the "secret_configured" placeholder logic below).
  * @var array       $availableThemePackages  Every discovered storefront theme package (key => ['name', 'description']), for the "Layout" picker.
  * @var string      $activeThemePackageKey   Which theme package is currently active.
- * @var array       $colorThemes             The color-accent presets (key => ['label', 'accent', 'navbar_bg']) from the THEMES array, for the "Frontend Colors" picker.
+ * @var array       $colorThemes             The color-accent presets (key => ['label', 'accent', 'navbar_bg']) from Support\ColorThemes, for the "Frontend Colors" picker.
  * @var array       $allAvailableLangsForForm Every language that exists on disk (see I18n::availableLanguages()) - deliberately the "all", not "enabled", set, since this is the one screen that needs to show currently-disabled languages too (to let an admin re-enable one).
  * @var array       $enabledLangsForForm     The subset of $allAvailableLangsForForm currently enabled - used to pre-check the right checkboxes below.
  * @var array       $perPageOptions          Allowed values for "items per page" (e.g. '10','20','50','all'), for the product-listing page-size dropdown.

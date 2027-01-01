@@ -638,6 +638,18 @@ $add($visitor, $honey);
 check('both in the cart, delivery time at the checkout', $visitor->get('/cart')->has("$kilo · Lieferzeit: 1 Werktag") && $visitor->get('/checkout')->has('Lieferzeit: 1 Werktag'));
 ok('product:update', 'HONIG', '--name=Honig', '--content=');
 check('no base price without a content', !$visitor->get('/product/honig')->has('/ 1 kg') && $visitor->has('1 Werktag<'));
+// Battery notice and warranty: product page, cart and checkout
+$page = $visitor->get('/product/honig?lang=de');
+check('warranty on the product page', $page->has('24 Monate gesetzliche Gewährleistung') && !$page->has('Herstellergarantie') && !$page->has('Batterie.'));
+ok('product:update', 'HONIG', '--battery', '--manufacturer-warranty-months=36', '--manufacturer-warranty-notes=Nur mit <Kassenbon>');
+$page = $visitor->get('/product/honig');
+check('battery notice with the way to return it', $page->has('Dieses Produkt enthält eine Batterie.') && $page->has('/page/battery-return"'));
+check("manufacturer's warranty with its notes", $page->has('36 Monate Herstellergarantie') && $page->has('Nur mit &lt;Kassenbon&gt;'));
+check('battery notice in the cart and at the checkout', $visitor->get('/cart')->has('Dieses Produkt enthält eine Batterie.') && $visitor->get('/checkout')->has('Dieses Produkt enthält eine Batterie.'));
+$pdo->exec("UPDATE pages SET slug = 'battery-moved' WHERE slug = 'battery-return'");
+check('no link to a page the shop deleted', $visitor->get('/product/honig')->has('enthält eine Batterie.') && !$visitor->has('So geben Sie sie zurück'));
+$pdo->exec("UPDATE pages SET slug = 'battery-return' WHERE slug = 'battery-moved'");
+ok('product:update', 'HONIG', '--no-battery', '--manufacturer-warranty-months=', '--manufacturer-warranty-notes=');
 $boss->get("/admin/products/$honey/edit");
 check('product form shows the fields', $boss->has('name="delivery_days_min"') && $boss->has('name="content_unit"'));
 mails();

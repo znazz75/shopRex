@@ -40,12 +40,6 @@ abstract class CustomerRequest extends Model
     public ?string $createdAt = null;
     public ?string $updatedAt = null;
 
-    /** Ownership check: true only if this request was made against the given order - used by storefront controllers to make sure a customer can only view/act on their OWN requests, not someone else's by guessing/incrementing an ID in the URL. */
-    public function belongsToOrder(int $orderId): bool
-    {
-        return $this->orderId === $orderId;
-    }
-
     /** Generic status transition - works for either subtype since both tables share these columns. Records who made the change and when, alongside the new status, so every approve/reject is auditable. */
     public function transitionTo(string $status, \PDO $pdo, ?int $adminId = null, ?string $notes = null): void
     {

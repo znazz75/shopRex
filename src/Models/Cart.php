@@ -177,11 +177,6 @@ final class Cart
         return (string)$this->session->get(self::COUPON_KEY, '');
     }
 
-    public function isEmpty(): bool
-    {
-        return empty($this->lines());
-    }
-
     /** Existing quantity already in the cart for this exact key - used by CartController's add-quantity-cap checks. */
     public function quantityFor(string $key): int
     {
@@ -247,7 +242,7 @@ final class Cart
     {
         $lang = $lang ?? I18n::current();
         $stmt = $this->pdo->prepare(
-            'SELECT p.id, p.sku, p.name, p.slug, p.price, p.discount_type, p.discount_value, p.discount_starts_at, p.discount_ends_at, p.stock_quantity, p.weight_kg, p.max_order_quantity, p.delivery_days_min, p.delivery_days_max, p.content_amount, p.content_unit,
+            'SELECT p.id, p.sku, p.name, p.slug, p.price, p.discount_type, p.discount_value, p.discount_starts_at, p.discount_ends_at, p.stock_quantity, p.weight_kg, p.max_order_quantity, p.delivery_days_min, p.delivery_days_max, p.content_amount, p.content_unit, p.contains_battery,
                     p.status, p.available_from, p.available_until,
                     (SELECT rate FROM tax_rates WHERE id = p.tax_rate_id) AS tax_rate_percent,
                     (SELECT image_path FROM product_images WHERE product_id = p.id ORDER BY is_primary DESC, sort_order ASC LIMIT 1) AS primary_image,
@@ -339,6 +334,7 @@ final class Cart
             'delivery_days_max'  => $product['delivery_days_max'],
             'content_amount'     => $product['content_amount'],
             'content_unit'       => $product['content_unit'],
+            'contains_battery'   => (bool)$product['contains_battery'],
             'max_order_quantity' => $product['max_order_quantity'] !== null ? (int)$product['max_order_quantity'] : null,
         ];
     }

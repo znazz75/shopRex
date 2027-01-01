@@ -146,19 +146,7 @@ function currentCustomer(): ?array
  */
 function getActiveTheme(): array
 {
-    // static local array acts as a lightweight constant lookup table -
-    // each entry is one selectable color scheme: its display label, the
-    // Bootstrap 'data-bs-theme' value (light/dark), and the CSS
-    // variable overrides (accent color, navbar background).
-    static $themes = [
-        'default' => ['label' => 'Default (Light)', 'bs_theme' => 'light', 'accent' => '#0d6efd', 'navbar_bg' => '#212529'],
-        'dark'    => ['label' => 'Midnight (Dark)', 'bs_theme' => 'dark', 'accent' => '#6ea8fe', 'navbar_bg' => '#000000'],
-        'ocean'   => ['label' => 'Ocean (Teal)', 'bs_theme' => 'light', 'accent' => '#0d9488', 'navbar_bg' => '#0f766e'],
-    ];
-    $key = getSetting('site_theme', 'default');
-    // Fall back to 'default' if the stored setting refers to a color
-    // theme key that no longer exists (e.g. removed from this array).
-    return $themes[$key] ?? $themes['default'];
+    return \ShopRex\Support\ColorThemes::get((string)getSetting('site_theme', 'default'));
 }
 
 /** Total line-item quantity currently in the visitor's session cart - the small red badge number on the storefront nav's cart icon. */

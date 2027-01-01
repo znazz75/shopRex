@@ -38,17 +38,6 @@ final class TaxCalculator
         return $this->ratesCache;
     }
 
-    /** The tax rate new products/categories should use unless told otherwise - falls back to a synthetic "no tax" rate if the admin never marked any rate as default. */
-    public function defaultRate(): array
-    {
-        foreach ($this->allRates() as $rate) {
-            if ($rate['is_default']) {
-                return $rate;
-            }
-        }
-        return ['id' => null, 'name' => 'None', 'rate' => 0.00];
-    }
-
     /** Expects a tax_rate_percent column on $product (see index.php's subquery pattern). */
     public function percentFor(array $product): float
     {

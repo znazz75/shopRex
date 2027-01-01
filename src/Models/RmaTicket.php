@@ -102,12 +102,4 @@ class RmaTicket extends CustomerRequest
         $stmt->execute([$this->id]);
         return $stmt->fetchAll();
     }
-
-    /** How many photos are already attached - used to enforce the "up to 5 attachments" limit before accepting another upload, without needing to fetch and count the full attachments() list. */
-    public function attachmentCount(): int
-    {
-        $stmt = static::pdo()->prepare('SELECT COUNT(*) FROM rma_ticket_attachments WHERE rma_ticket_id = ?');
-        $stmt->execute([$this->id]);
-        return (int)$stmt->fetchColumn();
-    }
 }

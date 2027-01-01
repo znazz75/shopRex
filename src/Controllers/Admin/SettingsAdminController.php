@@ -10,6 +10,7 @@ use ShopRex\Services\GdprService;
 use ShopRex\Services\I18n;
 use ShopRex\Services\Installer;
 use ShopRex\Services\SettingsRepository;
+use ShopRex\Support\ColorThemes;
 use ShopRex\Support\Upload;
 
 /**
@@ -249,9 +250,9 @@ final class SettingsAdminController extends AdminCrudController
         $this->settings->upsert('paypal_mode', $paypalMode);
 
         // Color theme (accent color scheme) - whitelisted against
-        // colorThemes() below; falls back to 'default' rather than
+        // Support\ColorThemes; falls back to 'default' rather than
         // rejecting the save outright if an unknown/tampered value arrives.
-        $theme = array_key_exists($request->post('site_theme', ''), $this->colorThemes()) ? $request->post('site_theme') : 'default';
+        $theme = array_key_exists($request->post('site_theme', ''), ColorThemes::ALL) ? $request->post('site_theme') : 'default';
         $this->settings->update('site_theme', $theme);
 
         // Theme *package* (structurally different storefront layout) -
@@ -333,7 +334,7 @@ final class SettingsAdminController extends AdminCrudController
         $paymentSecretFields = ['paypal_client_secret' => __('admin.settings.paypal_client_secret'), 'stripe_secret_key' => __('admin.settings.stripe_secret_key')];
         $availableThemePackages = $this->themes->availablePackages();
         $activeThemePackageKey = $this->themes->activePackageKey();
-        $colorThemes = $this->colorThemes();
+        $colorThemes = ColorThemes::ALL;
         $allAvailableLangsForForm = I18n::availableLanguages();
         $enabledLangsForForm = I18n::enabledLanguages();
         $perPageOptions = \ShopRex\Services\PerPageResolver::OPTIONS;
@@ -342,15 +343,5 @@ final class SettingsAdminController extends AdminCrudController
             'current', 'fields', 'legalFields', 'paymentTextFields', 'paymentSecretFields', 'availableThemePackages',
             'activeThemePackageKey', 'colorThemes', 'allAvailableLangsForForm', 'enabledLangsForForm', 'perPageOptions', 'siteUrlError'
         ) + ['pageTitle' => __('admin.settings')]);
-    }
-
-    /** Mirrors getActiveTheme()'s lookup array in src/view-helpers.php (color accent, separate from theme *packages*). List of hardcoded color presets (accent color + navbar color + Bootstrap light/dark mode) the admin can pick between - this recolors CSS variables within whichever theme package/layout is active, it doesn't change page structure. */
-    private function colorThemes(): array
-    {
-        return [
-            'default' => ['label' => 'Default (Light)', 'bs_theme' => 'light', 'accent' => '#0d6efd', 'navbar_bg' => '#212529'],
-            'dark'    => ['label' => 'Midnight (Dark)', 'bs_theme' => 'dark', 'accent' => '#6ea8fe', 'navbar_bg' => '#000000'],
-            'ocean'   => ['label' => 'Ocean (Teal)', 'bs_theme' => 'light', 'accent' => '#0d9488', 'navbar_bg' => '#0f766e'],
-        ];
     }
 }
