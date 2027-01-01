@@ -10,7 +10,7 @@ use ShopRex\Core\Response;
 /**
  * Manages the admin_users table itself - creating/editing/deleting the
  * back-office accounts that log into /admin (as opposed to shop customers).
- * Direct port of admin/admins.php. Gated behind the 'admins' capability
+ * Gated behind the 'admins' capability
  * (Super Admin only, see AdminAuth::CAPABILITIES) since letting anyone
  * else manage admin accounts would be a privilege-escalation hole. Its
  * central concern - never letting the last active Super Admin account be

@@ -19,8 +19,7 @@ use ShopRex\Services\RateLimiter;
  * password flow. Kept as one controller (rather than splitting login vs.
  * registration vs. password reset into separate classes) because they're
  * all small, closely related "authentication" actions sharing the same
- * rate-limiter and CSRF/session patterns. Direct port of login.php +
- * register.php + logout.php + forgot_password.php + reset_password.php.
+ * rate-limiter and CSRF/session patterns.  
  */
 final class AuthController extends Controller
 {

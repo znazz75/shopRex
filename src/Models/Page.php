@@ -8,9 +8,7 @@ use ShopRex\Services\SettingsRepository;
 /**
  * CMS page (Admin -> Pages). Content is rendered as trusted, unescaped
  * HTML by design - see page.php's original comment, preserved on
- * Controllers\Storefront\PageController::show(). Direct port of page.php's
- * fallback chain: visitor language -> site default language -> any row
- * for that slug -> not found.
+ * Controllers\Storefront\PageController::show().  
  */
 class Page extends Model
 {

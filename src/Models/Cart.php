@@ -255,19 +255,10 @@ final class Cart
         $variant = null;
 
         if ($optionValueIds) {
-            // Preferred path: a real product_variants row for this exact
-            // combination, with its own dedicated stock count.
+            // With options, the stock is that of the exact combination
             $variant = $this->findVariant($productId, $optionValueIds);
-            if ($variant) {
-                $variantId = (int)$variant['id'];
-                $availableStock = (int)$variant['stock_quantity'];
-            } else {
-                // No matching variant row - stock will instead be
-                // derived from the per-option-value fallback below
-                // (min() across each chosen value's own stock_quantity),
-                // so start high and let that loop narrow it down.
-                $availableStock = PHP_INT_MAX;
-            }
+            $variantId = $variant ? (int)$variant['id'] : null;
+            $availableStock = $variant ? (int)$variant['stock_quantity'] : 0;
 
             // SECURITY (docs/SECURITY_AUDIT.md finding #1): this query is
             // deliberately scoped by "po.product_id = ?" - without that
@@ -278,7 +269,7 @@ final class Cart
             // item almost free, or borrowing a higher stock_quantity to
             // bypass a real low-stock limit). Do not remove it.
             $optStmt = $this->pdo->prepare(
-                'SELECT ov.id, COALESCE(povt.value, ov.value) AS value, ov.price_modifier, ov.stock_quantity,
+                'SELECT ov.id, COALESCE(povt.value, ov.value) AS value, ov.price_modifier,
                         COALESCE(pot.name, po.name) AS option_name
                  FROM product_option_values ov
                  JOIN product_options po ON po.id = ov.product_option_id
@@ -297,23 +288,7 @@ final class Cart
                 if ($option) {
                     $unitPrice += (float)$option['price_modifier'];
                     $optionLabels[] = $option['option_name'] . ': ' . $option['value'];
-                    if (!$variant) {
-                        // Legacy fallback stock model: the line's
-                        // available stock is the SMALLEST stock_quantity
-                        // across all its chosen option values (e.g. if
-                        // "Red" has 3 left and "Large" has 10 left, only
-                        // 3 can be sold) - see class docblock's note on
-                        // the legacy Cart.php this mirrors.
-                        $availableStock = min($availableStock, (int)$option['stock_quantity']);
-                    }
                 }
-            }
-            // If no option value actually matched (all skipped above),
-            // $availableStock never got narrowed down from PHP_INT_MAX -
-            // fall back to the plain product stock rather than reporting
-            // an effectively-infinite quantity available.
-            if (!$variant && $availableStock === PHP_INT_MAX) {
-                $availableStock = (int)$product['stock_quantity'];
             }
         }
 
@@ -381,10 +356,7 @@ final class Cart
         // ran out of stock after it was added to the cart. priceLine()
         // does the actual per-line work (see its docblock).
         foreach ($this->lines() as $key => $entry) {
-            // Supports both the current storage shape (option_value_ids
-            // array) and an older single option_value_id shape, so a cart
-            // built under a previous version of this code still loads correctly.
-            $optionValueIds = $entry['option_value_ids'] ?? (isset($entry['option_value_id']) && $entry['option_value_id'] ? [$entry['option_value_id']] : []);
+            $optionValueIds = $entry['option_value_ids'];
             $priced = $this->priceLine((int)$entry['product_id'], (int)$entry['quantity'], $optionValueIds, $lang);
             if ($priced === null) {
                 $gone[] = $key; // product deleted - also drop it from the counter in the page header

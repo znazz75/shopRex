@@ -13,7 +13,7 @@ use ShopRex\Services\OrderEditingService;
 use ShopRex\Services\PaymentReminderService;
 
 /**
- * Direct port of admin/orders.php + admin/order_view.php. The admin's
+ * The admin's
  * order management screen: a filterable list plus a per-order detail page
  * where staff change status/payment status, add internal notes, and
  * optionally notify the customer. Not built on AdminCrudController's
@@ -181,7 +181,7 @@ final class OrderAdminController extends AdminCrudController
             $lock->execute([$id]);
             $before = $lock->fetch();
 
-            // v2.00 - stamp shipped_at the first time an order transitions to
+            // Stamp shipped_at the first time an order transitions to
             // 'shipped', for Models\WithdrawalRequest::calculateDeadline().
             // Never overwritten later: setting an order back and shipping it
             // again must not extend the withdrawal period.

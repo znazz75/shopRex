@@ -40,14 +40,6 @@ use ShopRex\Models\Cart;
 use ShopRex\Payment\PaymentGatewayFactory;
 use ShopRex\Payment\PaymentSettings;
 
-// v3.00: every class that used to live under includes/ (Cart, SimplePdf,
-// InvoiceGenerator, Mailer, ImageProcessor, GdprTools/GdprCleanup) has been
-// ported into the ShopRex\ namespace under src/ and is now reached through
-// the ordinary spl_autoload_register autoloader (src/bootstrap.php) like
-// everything else - no more manual require_once calls needed here. The
-// includes/ directory itself no longer exists (see CHANGELOG.md's v3.00
-// entry for the full list of what moved where).
-
 return function (bool $isAdmin = false): Container {
     $container = new Container();
 
@@ -59,11 +51,7 @@ return function (bool $isAdmin = false): Container {
     // (no autowiring/reflection magic - deliberate, see Container's
     // docblock for why).
 
-    // The shared PDO database connection - delegates to the existing
-    // legacy Database::getConnection() singleton (config/database.php)
-    // rather than opening a second connection, so OOP and legacy code
-    // share one PDO instance/transaction state.
-    $container->singleton(\PDO::class, fn () => Database::getConnection());
+    $container->singleton(\PDO::class, fn () => \ShopRex\Core\Database::getConnection());
 
     $container->singleton(Session::class, fn () => new Session());
     $container->singleton(Csrf::class, fn (Container $c) => new Csrf($c->make(Session::class)));
@@ -177,13 +165,13 @@ return function (bool $isAdmin = false): Container {
 
     // Stash this container in the static Registry so the small set of
     // global compatibility-shim functions in view-helpers.php (called from
-    // legacy view templates with no container in scope) can still reach
+    // view templates with no container in scope) can still reach
     // container-managed services - see Core\Registry's docblock.
     Registry::set($container);
     // Boots the i18n system (loads the current language's translation
     // strings) once per request, right after SettingsRepository is
     // available, since I18n needs it to know which language is active.
-    I18n::boot($container->make(SettingsRepository::class), $projectRoot . '/includes/lang');
+    I18n::boot($container->make(SettingsRepository::class), $projectRoot . '/lang');
 
     return $container;
 };

@@ -9,7 +9,7 @@ use ShopRex\Services\CategoryTreeService;
 use ShopRex\Services\SettingsRepository;
 
 /**
- * Direct port of admin/categories.php. Manages the product category tree
+ * Manages the product category tree
  * (parent/child nesting, one row per category) plus each category's
  * per-language `name`/`intro_text` (see claude_architecture.md's "Product/option
  * translation" section - the default-language name always lives on

@@ -15,7 +15,7 @@ Other assistants: open and read both before changing anything.
 
 - `php -l` on every PHP file you touch, then `php tests/cli.php` and
   `php tests/web.php`. Look at layout and JavaScript in a browser.
-- New texts go into all three files in `includes/lang/`.
+- New texts go into all three files in `lang/`.
 - Every change: `VERSION`, `SHOPREX_VERSION` in `config/config.php`, and
   `CHANGELOG.md`.
 - Never commit `config/installed.php`. Never work on a shop with real orders.

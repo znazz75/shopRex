@@ -9,7 +9,7 @@ namespace ShopRex\Payment;
  * has to know the string identifier for a payment method, not which
  * concrete class implements it or how to construct it (PayPal/CreditCard
  * need PaymentSettings injected, the others don't) - classic factory
- * pattern. Direct port of getPaymentGateway() from includes/PaymentGateway.php.
+ * pattern.  
  */
 final class PaymentGatewayFactory
 {

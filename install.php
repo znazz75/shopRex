@@ -102,8 +102,8 @@ function installationIsComplete(): bool
         // Only required here (not at the top of the file) because it's
         // only safe to include once config/installed.php - which it
         // depends on - is confirmed to exist via the IS_INSTALLED check above.
-        require_once __DIR__ . '/config/database.php';
-        $count = Database::getConnection()->query('SELECT COUNT(*) FROM admin_users')->fetchColumn();
+        require_once __DIR__ . '/src/Core/Database.php';
+        $count = \ShopRex\Core\Database::getConnection()->query('SELECT COUNT(*) FROM admin_users')->fetchColumn();
         return (int)$count > 0;
     } catch (Throwable $e) {
         return false; // DB unreachable or table missing - treat as not installed
@@ -171,8 +171,8 @@ if ($step === 'admin' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!IS_INSTALLED) {
         redirect('install.php');
     }
-    require_once __DIR__ . '/config/database.php';
-    $pdo = Database::getConnection();
+    require_once __DIR__ . '/src/Core/Database.php';
+    $pdo = \ShopRex\Core\Database::getConnection();
 
     // Defense-in-depth against double-submission (e.g. two browser tabs,
     // or a page reload after this already succeeded once) - refuse to
@@ -212,7 +212,7 @@ $requirementsOk = !in_array(false, array_column($requirements, 'ok'), true);
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Install - <?= e(SITE_NAME) ?></title>
-  <link rel="stylesheet" href="admin/assets/css/admin.css">
+  <link rel="stylesheet" href="assets/css/admin.css">
 </head>
 <body>
 <div class="login-wrap">

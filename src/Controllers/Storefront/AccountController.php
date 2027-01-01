@@ -11,8 +11,7 @@ use ShopRex\Services\GdprService;
 
 /**
  * The logged-in customer's "My Account" area: order history, and the two
- * GDPR self-service actions (export my data / delete my account). Direct
- * port of account.php + account_export.php + account_delete.php.
+ * GDPR self-service actions (export my data / delete my account).  
  */
 final class AccountController extends Controller
 {

@@ -3,8 +3,7 @@
 namespace ShopRex\Core;
 
 /**
- * Direct port of setFlash()/getFlashes() from includes/functions.php -
- * one-shot notices shown once after a redirect, then discarded.
+ *
  *
  * In plain terms: a "flash message" is the little banner you see after an
  * action like "Product saved successfully" - it's set right before a

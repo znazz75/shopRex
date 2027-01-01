@@ -31,21 +31,19 @@ INSERT INTO product_options (id, product_id, name, sort_order) VALUES
     (2, 1, 'Color', 2),
     (3, 2, 'Size', 1);
 
-INSERT INTO product_option_values (product_option_id, value, price_modifier, stock_quantity, sort_order) VALUES
-    (1, 'S', 0.00, 15, 1),
-    (1, 'M', 0.00, 20, 2),
-    (1, 'L', 0.00, 15, 3),
-    (2, 'White', 0.00, 25, 1),
-    (2, 'Black', 0.00, 25, 2),
-    (3, 'S', 0.00, 10, 1),
-    (3, 'M', 0.00, 10, 2),
-    (3, 'L', 0.00, 10, 3);
+INSERT INTO product_option_values (product_option_id, value, price_modifier, sort_order) VALUES
+    (1, 'S', 0.00, 1),
+    (1, 'M', 0.00, 2),
+    (1, 'L', 0.00, 3),
+    (2, 'White', 0.00, 1),
+    (2, 'Black', 0.00, 2),
+    (3, 'S', 0.00, 1),
+    (3, 'M', 0.00, 2),
+    (3, 'L', 0.00, 3);
 
 -- Variant-level stock (one row per exact option combination) - this is
 -- what actually gets checked/decremented at checkout (see
--- includes/Cart.php findVariant() / checkout_process.php); the
--- product_option_values.stock_quantity above is legacy/unused for stock
--- once these exist (see schema.sql's product_variants comment). Relies on
+-- Models\Cart::findVariant()). Relies on
 -- product_option_values auto-assigning ids 1-8 in the exact insertion
 -- order above (S=1, M=2, L=3, White=4, Black=5, then product 2's S=6, M=7, L=8).
 INSERT INTO product_variants (product_id, stock_quantity, sort_order) VALUES

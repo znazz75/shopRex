@@ -3,11 +3,11 @@
 namespace ShopRex\Services;
 
 /**
- * Direct port of includes/i18n.php. Static, booted once per request from
+ * Static, booted once per request from
  * src/container.php right after SettingsRepository exists - same "ambient
  * singleton" pattern as Core\Auth\AdminAuth/CustomerAuth, and necessary
  * here specifically because the global __() function (src/view-helpers.php)
- * has to keep working unmodified inside every legacy-style view template,
+ * has to keep working inside every view template,
  * with no request object in scope to thread a service through.
  */
 final class I18n
@@ -16,7 +16,7 @@ final class I18n
     // I18n::t() from anywhere without a service being threaded through - see
     // class docblock for why this ambient-singleton pattern is used here.
     private static ?SettingsRepository $settings = null;
-    // Filesystem folder holding one PHP file per language (includes/lang/),
+    // Filesystem folder holding one PHP file per language (lang/),
     // always stored with a trailing slash so callers can just concatenate.
     private static string $langDir = '';
     // Memoizes availableLanguages() for the rest of the request; null means
@@ -35,14 +35,14 @@ final class I18n
         self::$stringsCache = [];
     }
 
-    /** @return array<string,string> code => display name, from every includes/lang/*.php file on disk. */
+    /** @return array<string,string> code => display name, from every lang/*.php file on disk. */
     public static function availableLanguages(): array
     {
         if (self::$availableCache !== null) {
             return self::$availableCache;
         }
         $languages = [];
-        // Every *.php file under includes/lang/ counts as an available
+        // Every *.php file under lang/ counts as an available
         // language - this is the auto-discovery mechanism claude_architecture.md
         // describes (same pattern as theme packages).
         foreach (glob(self::$langDir . '*.php') ?: [] as $file) {

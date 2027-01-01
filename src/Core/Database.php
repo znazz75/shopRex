@@ -1,9 +1,15 @@
 <?php
+
+namespace ShopRex\Core;
+
+use PDO;
+use PDOException;
+
 /**
  * PDO database connection (singleton).
  */
 
-class Database
+final class Database
 {
     private static ?PDO $instance = null;
 

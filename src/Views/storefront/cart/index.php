@@ -16,36 +16,35 @@
  * never touches $_SESSION directly.
  *
  * @var array  $items                 Cart line items - each has key (a
- *                                      unique identifier for this exact
- *                                      product+option combination, used to
- *                                      target quantity/remove actions at
- *                                      one row), name/slug/image,
- *                                      option_label (blank if the product
- *                                      has no options), unit_price,
- *                                      quantity, line_total (unit_price *
- *                                      quantity), available_stock, and
- *                                      max_order_quantity (0/null = no cap).
+ * unique identifier for this exact
+ * product+option combination, used to
+ * target quantity/remove actions at
+ * one row), name/slug/image,
+ * option_label (blank if the product
+ * has no options), unit_price,
+ * quantity, line_total (unit_price *
+ * quantity), available_stock, and
+ * max_order_quantity (0/null = no cap).
  * @var float  $subtotal               Sum of every line item's line_total,
- *                                      before shipping/tax.
+ * before shipping/tax.
  * @var float  $tax                    Total tax across all items (sum of
  *                                      $taxBreakdown's values).
  * @var array  $taxBreakdown           Map of tax rate percent => tax amount
- *                                      at that rate, for shops with more
- *                                      than one VAT rate in the cart at once.
+ * at that rate, for shops with more
+ * than one VAT rate in the cart at once.
  * @var float  $shipping               The cheapest currently-available
- *                                      shipping method's cost for this
- *                                      cart's weight/subtotal/quantity (0.0
- *                                      if no method qualifies, shown as "Free").
+ * shipping method's cost for this
+ * cart's weight/subtotal/quantity (0.0
+ * if no method qualifies, shown as "Free").
  * @var array  $activeShippingMethods  Every shipping method that currently
- *                                      qualifies for this cart - only its
- *                                      count matters here (>1 means the
- *                                      shown $shipping cost is a "from"
- *                                      price, not necessarily what checkout
- *                                      will actually charge).
+ * qualifies for this cart - only its
+ * count matters here (>1 means the
+ * shown $shipping cost is a "from"
+ * price, not necessarily what checkout
+ * will actually charge).
  * @var string $continueShoppingUrl    Where the "Continue shopping" link
- *                                      goes - the last product page visited
- *                                      this session, or the homepage if none.
- * Direct port of cart.php's body.
+ * goes - the last product page visited
+ * this session, or the homepage if none.
  */
 ?>
 

@@ -98,7 +98,7 @@ $availableLangs = getEnabledLanguages();
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= isset($pageTitle) ? e($pageTitle) . ' - ' : '' ?>Admin - <?= e($shopName) ?></title>
   <?php if ($favicon = faviconUrl()): ?><link rel="icon" href="<?= e($favicon) ?>"><?php endif; ?>
-  <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/admin/assets/css/admin.css">
+  <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/css/admin.css">
 </head>
 <body>
 <div class="admin-layout">

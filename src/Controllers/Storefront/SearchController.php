@@ -18,7 +18,6 @@ use ShopRex\Services\TranslationOverlay;
  * CatalogController (which also supports an in-category "q" filter)
  * because this page has no category context at all: it searches every
  * product regardless of category and shows matching categories too.
- * Direct port of search.php.
  */
 final class SearchController extends Controller
 {

@@ -1,6 +1,6 @@
 <?php
 /**
- * French. Only needs to list keys that differ from includes/lang/en.php -
+ * French. Only needs to list keys that differ from lang/en.php -
  * anything missing here silently falls back to English (see __() in
  * Services\I18n) - but for a complete translation every en.php key is
  * mirrored here.
@@ -637,7 +637,7 @@ return [
     'admin.settings.default_language_hint'          => "Utilisée pour les nouveaux visiteurs et administrateurs jusqu'à ce qu'ils choisissent eux-mêmes une langue. Seule une langue activée peut être sélectionnée ici.",
     'admin.settings.default_language_disabled_suffix' => '(actuellement désactivée - cochez aussi sa case ci-dessus)',
     'admin.settings.add_language_heading'           => 'Ajouter une autre langue',
-    'admin.settings.add_language_hint'              => "Créez includes/lang/xx.php (xx = le code de la langue, ex. fr.php) en reprenant les mêmes clés que includes/lang/en.php, avec une entrée _meta_name pour son nom d'affichage (ex. « Français »). Le fichier est détecté automatiquement et apparaît ci-dessus, prêt à être activé - aucune autre modification de code n'est nécessaire.",
+    'admin.settings.add_language_hint'              => "Créez lang/xx.php (xx = le code de la langue, ex. fr.php) en reprenant les mêmes clés que lang/en.php, avec une entrée _meta_name pour son nom d'affichage (ex. « Français »). Le fichier est détecté automatiquement et apparaît ci-dessus, prêt à être activé - aucune autre modification de code n'est nécessaire.",
     'admin.settings.vat'                             => 'TVA',
     'admin.settings.enable_vat'                       => 'Activer la TVA',
     'admin.settings.vat_hint'                          => "Une fois activée, les produits ont un taux de TVA et la boutique affiche les prix TTC, tandis que le panier/la commande/la facture détaillent séparément le prix HT et la TVA. Une fois désactivée, les prix sont affichés et facturés tels que saisis, sans aucune taxe ajoutée.",
@@ -843,7 +843,7 @@ return [
     'admin.image_crop.drag_hint'           => "Faites glisser sur l'image ci-dessus pour sélectionner la zone de recadrage, puis ajustez la taille de sortie si besoin.",
     'admin.image_crop.save_crop'            => 'Enregistrer le recadrage',
 
-    // ---- v2.00 - Formulaire de contact ----
+    // ---- Formulaire de contact ----
     'contact.title'            => 'Contact',
     'contact.sent'              => 'Merci de nous avoir contactés - nous vous répondrons dès que possible.',
     'contact.name'               => 'Nom',
@@ -853,7 +853,7 @@ return [
     'contact.send'                    => 'Envoyer le message',
     'contact.message_required'         => 'Veuillez saisir un message.',
 
-    // ---- v2.00 - Droit de rétractation ----
+    // ---- Droit de rétractation ----
     'withdrawal.title'                  => 'Droit de rétractation',
     'withdrawal.status_label'            => 'Statut',
     'withdrawal.request_number'          => 'Demande n° {number}',
@@ -868,7 +868,7 @@ return [
     'withdrawal.select_at_least_one_item'         => 'Veuillez sélectionner au moins un article éligible.',
     'withdrawal.submitted'                         => 'Votre demande de rétractation a été envoyée.',
 
-    // ---- v2.00 - Tickets RMA / défauts ----
+    // ---- Tickets RMA / défauts ----
     'rma.title'                => 'Signaler un problème',
     'rma.existing_ticket'        => 'Vous avez déjà un ticket pour cet article - statut : {status}',
     'rma.ticket_number'          => 'Ticket n° {number}',
@@ -882,13 +882,13 @@ return [
     'rma.invalid_submission'                => 'Veuillez sélectionner un article et décrire le problème.',
     'rma.submitted'                           => 'Votre signalement a été envoyé.',
 
-    // ---- v2.00 - Page produit ----
+    // ---- Page produit ----
     'product.contains_battery'      => 'Ce produit contient une pile ou une batterie.',
     'product.battery_return_link'    => 'Comment la retourner',
     'product.statutory_warranty'      => 'Garantie légale de {months} mois',
     'product.manufacturer_warranty'    => 'Garantie du fabricant de {months} mois',
 
-    // ---- v2.00 - Admin : Messages de contact / Rétractations / Tickets SAV / Documents légaux ----
+    // ---- Admin : Messages de contact / Rétractations / Tickets SAV / Documents légaux ----
     'admin.contact_messages'                     => 'Messages de contact',
     'admin.contact_messages.not_found'            => 'Message introuvable.',
     'admin.contact_messages.all_statuses'          => 'Tous les statuts',
@@ -963,7 +963,6 @@ return [
     'admin.legal_documents.flash_saved'                                 => 'Document légal enregistré.',
     'admin.legal_documents.flash_deleted'                                => 'Document légal supprimé.',
 
-    // Messages added in v3.12
     'auth.please_sign_in' => 'Veuillez d\'abord vous connecter.',
     'checkout.missing_fields' => 'Veuillez remplir tous les champs obligatoires.',
     'checkout.missing_address' => 'Veuillez compléter l\'adresse de livraison.',

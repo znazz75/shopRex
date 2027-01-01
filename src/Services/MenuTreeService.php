@@ -3,9 +3,7 @@
 namespace ShopRex\Services;
 
 /**
- * Direct port of the menu-tree functions in includes/functions.php
- * (buildMenuTree/getMenuTree/getMenuItemDescendantIds/
- * isMenuItemOrDescendant/resolveMenuUrl). Kept array-based for the same
+ * Kept array-based for the same
  * reason as CategoryTreeService - the storefront theme header/footer
  * templates (src/Views/storefront/theme/*) read this exact shape.
  */

@@ -3,7 +3,7 @@
 namespace ShopRex\Support;
 
 /**
- * Direct port of slugify() from includes/functions.php - shared by every
+ * shared by every
  * admin controller that derives a slug from a name.
  *
  * In plain terms: a "slug" is the URL-safe version of a name, like turning

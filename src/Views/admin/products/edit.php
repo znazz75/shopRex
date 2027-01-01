@@ -30,7 +30,6 @@
  * @var array      $taxRates                 Every configured tax rate, for the tax-rate dropdown (only shown when $vatEnabled).
  * @var bool       $vatEnabled               Whether the shop charges VAT at all - see vatIsEnabled() elsewhere; hides tax-related fields entirely when false.
  * @var array      $errors                   Validation error messages to show above the form.
- * Direct port of admin/product_edit.php's body.
  */
 // One form action handles both create and edit - POSTing to .../create vs
 // .../{id}/edit is how the controller tells the two cases apart (there's

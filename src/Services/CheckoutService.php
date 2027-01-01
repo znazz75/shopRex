@@ -13,9 +13,7 @@ use ShopRex\Payment\TestGateway;
 // this same ShopRex\Services namespace, so no `use` import is needed.
 
 /**
- * Direct, line-cited port of checkout_process.php's two responsibilities:
- * placeOrder() is the POST branch (lines 16-223 of the original file),
- * handleCapture() is the GET ?action=capture branch (lines 8-11, 288-330).
+ *
  * Every security-relevant comment from the original is preserved verbatim
  * at its exact call site below, not paraphrased - this is the highest-risk
  * phase of the whole rewrite (see docs/SECURITY_AUDIT.md findings #2/#3

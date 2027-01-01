@@ -2,11 +2,7 @@
 
 /**
  * Storefront route table. Registering a new page is one line here - see
- * Core\Router's docblock. Clean URLs only - no legacy .php-shaped aliases
- * (dropped in the v2.00 cutover; the old procedural pages themselves are
- * deleted, and every internal link generator - theme templates, emails,
- * redirects - has been updated to point at these paths directly, so
- * nothing in the app still needs the old shape).
+ * Core\Router's docblock. Clean URLs only.
  *
  * In plain terms: this file is the complete list of every public-facing
  * (non-admin) URL the app responds to, and which controller method handles
@@ -96,7 +92,7 @@ return function (Router $router, Container $container): void {
     $router->get('/contact', [ContactController::class, 'show'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->post('/contact', [ContactController::class, 'submit'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
 
-    // Legal/compliance domain (v2.00): a customer requesting to withdraw an
+    // Legal/compliance domain: a customer requesting to withdraw an
     // order (right of withdrawal / "Widerrufsrecht") or open a warranty
     // (RMA) ticket for one of their orders.
     $router->get('/account/orders/{orderNumber}/withdrawal', [WithdrawalController::class, 'show'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);

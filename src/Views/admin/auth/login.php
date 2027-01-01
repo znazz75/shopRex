@@ -4,14 +4,12 @@
  *
  * @var string|null $error Validation/auth-failure message to display (e.g.
  *                          "Invalid username or password"), or null when
- *                          the form is being shown fresh with no error.
+ * the form is being shown fresh with no error.
  *
  * Standalone document - rendered via Controller::renderStandalone(), NOT
- * wrapped by admin/includes/header.php/footer.php (that sidebar assumes an
+ * wrapped by layout/header.php/footer.php (that sidebar assumes an
  * already-logged-in admin, and would try to render nav links gated by a
- * capability check against a null $admin). Direct port of
- * admin/login.php's markup, so it builds its own full <html> page here
- * instead of composing with the shared layout.
+ * capability check against a null $admin).  
  */
 // Language switcher below needs the list of admin-enabled languages, same
 // as the main layout (see layout/header.php for why enabledLanguages()
@@ -24,7 +22,7 @@ $shopName = (string)getSetting('shop_name', SITE_NAME) ?: SITE_NAME;
 <head>
   <meta charset="UTF-8">
   <title>Admin Login - <?= e($shopName) ?></title>
-  <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/admin/assets/css/admin.css">
+  <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/css/admin.css">
 </head>
 <body>
 <div class="login-wrap">

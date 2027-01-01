@@ -3,13 +3,10 @@
 namespace ShopRex\Services;
 
 /**
- * Direct port of the category-tree functions in includes/functions.php
- * (buildCategoryTree/getCategoryTree/flattenCategoryTree/
- * getCategoryDescendantIds/getCategoryPath/findCategoryNode/
- * isCategoryOrDescendant/getCategoryIntroText). Operates on plain arrays
+ * Operates on plain arrays
  * (row shape: id/parent_id/name/slug/... plus a children[] key once
  * treed) rather than a hydrated Category object, because its main
- * consumer is includes/home.php - a template deliberately NOT rewritten,
+ * consumer is the theme's home.php,
  * to preserve theme-package fidelity (see Core\Renderer's docblock) -
  * which reads exactly this array shape today and must keep doing so.
  */

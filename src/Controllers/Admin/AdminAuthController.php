@@ -12,16 +12,14 @@ use ShopRex\Services\I18n;
 use ShopRex\Services\RateLimiter;
 
 /**
- * Direct port of admin/login.php + admin/logout.php. Extends the plain
+ * Extends the plain
  * Controller, not AdminController - AdminController::__construct() always
  * calls AdminAuth::requireLogin(), which would make the login page itself
  * unreachable (redirect to itself forever) for a visitor who isn't logged
  * in yet.
  *
  * Shares the exact same RateLimiter binding (the login_attempts table) as
- * Controllers\Storefront\AuthController's customer login - the legacy app
- * only ever had one login_attempts table/isRateLimited() mechanism, used
- * by both login.php and admin/login.php identically.
+ * Controllers\Storefront\AuthController's customer login.
  */
 final class AdminAuthController extends Controller
 {

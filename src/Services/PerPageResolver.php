@@ -3,9 +3,6 @@
 namespace ShopRex\Services;
 
 /**
- * Direct port of getPerPage()/getPerPageInt() from includes/functions.php -
- * a ?per_page= override is applied to the session so the choice persists
- * across the visit without repeating it in every link.
  */
 final class PerPageResolver
 {

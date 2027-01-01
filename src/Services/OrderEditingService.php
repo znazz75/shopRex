@@ -522,16 +522,12 @@ final class OrderEditingService
         }
     }
 
-    /** Translates a raw order_items DB row (snake_case array) into the shape Services\OrderStockService expects - see that column's docblock in sql/schema.sql for the "NULL on pre-existing orders" degrade-gracefully note. */
+    /** Translates a raw order_items DB row (snake_case array) into the shape Services\OrderStockService expects. */
     private function toStockShape(array $orderItemRow): array
     {
         $productId = (int)$orderItemRow['product_id'];
         $optionValueIds = self::optionIds($orderItemRow);
         $variantId = $orderItemRow['product_variant_id'] ? (int)$orderItemRow['product_variant_id'] : null;
-        if ($variantId === null && $productId && $optionValueIds) {
-            // Lost its variant id when the product was edited (before 3.13).
-            $variantId = ((int)($this->cart->findVariant($productId, $optionValueIds)['id'] ?? 0)) ?: null;
-        }
         return [
             'product_id'       => $productId,
             'name'             => $orderItemRow['product_name'],

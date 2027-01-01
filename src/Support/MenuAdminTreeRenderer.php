@@ -3,7 +3,7 @@
 namespace ShopRex\Support;
 
 /**
- * Direct port of renderMenuAdminTree() from admin/menus.php - recursive
+ * recursive
  * HTML renderer for the sortable admin menu tree. Each nesting level gets
  * its own jQuery UI Sortable list (scoped to that parent's children only),
  * so dragging can only reorder siblings, never re-parent.

@@ -52,7 +52,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
   </form>
 </div>
 
-<?php /* v3.10 - Branding (favicon). Its own standalone multipart form/POST target for the same reason "Site URL" above is standalone: a file input can't join the big #settingsForm below, which isn't multipart. */ ?>
+<?php /* Branding (favicon). Its own standalone multipart form/POST target for the same reason "Site URL" above is standalone: a file input can't join the big #settingsForm below, which isn't multipart. */ ?>
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.settings.branding_heading')) ?></h2>
   <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.settings.favicon_hint')) ?></p>
@@ -242,7 +242,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
     </div>
   </div>
 
-  <?php /* v3.10 - Services\PaymentReminderService. The days threshold + on/off toggle are saved as part of this same big #settingsForm (unlike Site URL/Favicon above, this has no side effect beyond a plain key/value write); the actual per-order "send now" action lives on the order detail page instead, always available regardless of this toggle. */ ?>
+  <?php /* Services\PaymentReminderService. The days threshold + on/off toggle are saved as part of this same big #settingsForm (unlike Site URL/Favicon above, this has no side effect beyond a plain key/value write); the actual per-order "send now" action lives on the order detail page instead, always available regardless of this toggle. */ ?>
   <div class="card">
     <h2 style="margin-top:0;"><?= e(__('admin.settings.payment_reminders_heading')) ?></h2>
     <p style="color:var(--color-muted);font-size:13px;">

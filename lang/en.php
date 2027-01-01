@@ -450,7 +450,7 @@ return [
     'admin.product_edit.max_order_quantity'   => 'Max order quantity',
     'admin.product_edit.max_order_quantity_placeholder' => 'No limit',
     'admin.product_edit.max_order_quantity_hint' => 'Optional. Caps how many of this product a customer can buy in one order, regardless of stock on hand.',
-    // v2.00 - warranty/battery/hygiene fields (RmaTicket eligibility,
+    // Warranty/battery/hygiene fields (RmaTicket eligibility,
     // battery-return disclosure, withdrawal hygiene exclusion).
     'admin.product_edit.legal_legend'                       => 'Warranty, Battery & Returns',
     'admin.product_edit.legal_hint'                          => 'Drives what a customer can claim under Account -> Orders -> Request RMA, and whether this item can be withdrawn from at all.',
@@ -638,12 +638,12 @@ return [
     'admin.settings.default_language_hint'          => 'Used for new visitors and admins until they pick a language themselves. Only an enabled language can be selected here.',
     'admin.settings.default_language_disabled_suffix' => '(currently disabled - check its box above too)',
     'admin.settings.add_language_heading'           => 'Add another language',
-    'admin.settings.add_language_hint'              => "Create includes/lang/xx.php (xx = the language code, e.g. fr.php) returning the same keys as includes/lang/en.php, with a _meta_name entry for its display name (e.g. 'Français'). It's picked up automatically and appears above, ready to enable - no other code changes needed.",
+    'admin.settings.add_language_hint'              => "Create lang/xx.php (xx = the language code, e.g. fr.php) returning the same keys as lang/en.php, with a _meta_name entry for its display name (e.g. 'Français'). It's picked up automatically and appears above, ready to enable - no other code changes needed.",
     'admin.settings.vat'                             => 'VAT',
     'admin.settings.enable_vat'                       => 'Enable VAT',
     'admin.settings.vat_hint'                          => 'When enabled, products carry a tax rate and the storefront shows gross (tax-included) prices while the cart/checkout/invoice break out the net price and tax separately. When disabled, prices are shown and charged exactly as entered, with no tax added anywhere.',
     'admin.settings.manage_tax_rates'                   => 'Manage Tax Rates',
-    // v2.00 - printed on invoices via InvoiceService's appendLegalFooter()
+    // Printed on invoices via InvoiceService's appendLegalFooter()
     // (only the fields that are actually filled in), and used to satisfy
     // the "identify the trader" element of the legal-notice/imprint
     // requirement together with the existing legal-notice CMS page.
@@ -848,7 +848,7 @@ return [
     'admin.image_crop.drag_hint'           => 'Drag on the image above to select the crop area, then adjust the output size if needed.',
     'admin.image_crop.save_crop'            => 'Save Crop',
 
-    // ---- v2.00 - Contact form ----
+    // ---- Contact form ----
     'contact.title'            => 'Contact Us',
     'contact.sent'              => 'Thanks for reaching out - we\'ll get back to you as soon as possible.',
     'contact.name'               => 'Name',
@@ -858,7 +858,7 @@ return [
     'contact.send'                    => 'Send Message',
     'contact.message_required'         => 'Please enter a message.',
 
-    // ---- v2.00 - Right of withdrawal ----
+    // ---- Right of withdrawal ----
     'withdrawal.title'                  => 'Right of Withdrawal',
     'withdrawal.status_label'            => 'Status',
     'withdrawal.request_number'          => 'Request #{number}',
@@ -873,7 +873,7 @@ return [
     'withdrawal.select_at_least_one_item'         => 'Please select at least one eligible item.',
     'withdrawal.submitted'                         => 'Your withdrawal request has been submitted.',
 
-    // ---- v2.00 - RMA / defect tickets ----
+    // ---- RMA / defect tickets ----
     'rma.title'                => 'Report a Problem',
     'rma.existing_ticket'        => 'You already have a ticket for this item - status: {status}',
     'rma.ticket_number'          => 'Ticket #{number}',
@@ -887,13 +887,13 @@ return [
     'rma.invalid_submission'                => 'Please select an item and describe the problem.',
     'rma.submitted'                           => 'Your report has been submitted.',
 
-    // ---- v2.00 - Product page additions ----
+    // ---- Product page additions ----
     'product.contains_battery'      => 'This product contains a battery.',
     'product.battery_return_link'    => 'Learn how to return it',
     'product.statutory_warranty'      => '{months}-month statutory warranty',
     'product.manufacturer_warranty'    => '{months}-month manufacturer warranty',
 
-    // ---- v2.00 - Admin: Contact Messages / Withdrawals / RMA Tickets / Legal Documents ----
+    // ---- Admin: Contact Messages / Withdrawals / RMA Tickets / Legal Documents ----
     'admin.contact_messages'                     => 'Contact Messages',
     'admin.contact_messages.not_found'            => 'Message not found.',
     'admin.contact_messages.all_statuses'          => 'All statuses',
@@ -968,7 +968,6 @@ return [
     'admin.legal_documents.flash_saved'                                 => 'Legal document saved.',
     'admin.legal_documents.flash_deleted'                                => 'Legal document deleted.',
 
-    // Messages added in v3.12
     'auth.please_sign_in' => 'Please sign in first.',
     'checkout.missing_fields' => 'Please fill in all required fields.',
     'checkout.missing_address' => 'Please complete the shipping address.',

@@ -16,7 +16,6 @@ use ShopRex\Services\SettingsRepository;
  * HTML by design - see claude_architecture.md's "Security posture" section: any admin
  * who can edit Pages (Super Admin or Manager) can inject markup/scripts
  * here, and that's an accepted, documented trust boundary, not a bug.
- * Direct port of page.php.
  */
 final class PageController extends Controller
 {

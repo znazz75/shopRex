@@ -12,9 +12,8 @@ use ShopRex\Services\NumberSequenceService;
  * Manages the shop's customer accounts from the back office: search/list,
  * per-customer detail (order history), status (active/blocked), invoice
  * payment eligibility, GDPR export/delete, and creating sandbox "test
- * accounts". Direct port of admin/customers.php + admin/customer_view.php
- * + admin/customer_export.php - kept as one controller (rather than split
- * per legacy file) because all three pages act on the same customers
+ * accounts".  kept as one controller (rather than split
+ * per page) because all three pages act on the same customers
  * table and share the same list-with-stats query. Gated behind the
  * 'customers' capability (Super Admin only, see AdminAuth::CAPABILITIES)
  * since customer PII and GDPR actions are sensitive.

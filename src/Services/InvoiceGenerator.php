@@ -4,8 +4,8 @@ namespace ShopRex\Services;
 
 /**
  * Builds a VAT-aware PDF invoice for an order, in the order's language.
- * Saved under uploads/invoices/ (never directly web-accessible - see
- * uploads/invoices/.htaccess - always served through the storefront's
+ * Saved under storage/invoices/ (never directly web-accessible - see
+ * storage/invoices/.htaccess - always served through the storefront's
  * /order/{orderNumber}/invoice route, which checks the requester owns the
  * order or is an admin).
  *
@@ -287,7 +287,7 @@ final class InvoiceGenerator
 
         $pdf->text($margin, $y, $t['thank_you'], 10);
 
-        // Make sure uploads/invoices/ exists before trying to write into it
+        // Make sure storage/invoices/ exists before trying to write into it
         // (e.g. on a very first invoice ever generated) - @ suppresses the
         // warning if it already exists or a race with another request just
         // created it first.
@@ -310,19 +310,15 @@ final class InvoiceGenerator
             'INSERT INTO invoices (order_id, invoice_number, language, pdf_path) VALUES (?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE language = VALUES(language), pdf_path = VALUES(pdf_path)'
         );
-        $stmt->execute([$order['id'], $invoiceNumber, $language, $filePath]);
+        $stmt->execute([$order['id'], $invoiceNumber, $language, basename($filePath)]);
 
-        return ['invoice_number' => $invoiceNumber, 'pdf_path' => $filePath];
+        return ['invoice_number' => $invoiceNumber, 'pdf_path' => basename($filePath)];
     }
 
-    /** The PDF of a row from the invoices table, or null if it's missing. The table holds the full path, which changes when a shop moves to another folder or server. */
+    /** Path of the PDF of a row from the invoices table, or null if it's missing. */
     public static function file(array $invoice): ?string
     {
-        foreach ([$invoice['pdf_path'], INVOICE_DIR . basename($invoice['pdf_path'])] as $path) {
-            if (is_file($path)) {
-                return $path;
-            }
-        }
-        return null;
+        $path = INVOICE_DIR . basename($invoice['pdf_path']);
+        return is_file($path) ? $path : null;
     }
 }

@@ -5,13 +5,7 @@ namespace ShopRex\Models;
 use ShopRex\Core\Model;
 
 /**
- * A real, typed order object. Direct port of the order-related pieces of
- * checkout_process.php/order_confirmation.php/invoice_download.php:
- * fetchOrderByNumber() -> findByNumber(), the duplicated 3-way access
- * check in order_confirmation.php/invoice_download.php -> isAccessibleBy()
- * (now one implementation instead of two copies), markOrderPaid() ->
- * markPaid() (idempotency guard preserved verbatim - see docs/SECURITY_AUDIT.md
- * finding #3).
+ * A real, typed order object.
  */
 class Order extends Model
 {
@@ -76,7 +70,7 @@ class Order extends Model
     public ?string $customerNotes = null;
     // Internal notes an admin can add - never shown to the customer.
     public ?string $adminNotes = null;
-    // v2.00 - stamped the first time an admin transitions this order to
+    // Stamped the first time an admin transitions this order to
     // 'shipped' (Phase 8); used by WithdrawalRequest::calculateDeadline().
     public ?string $shippedAt = null;
     public ?string $createdAt = null;
@@ -116,11 +110,8 @@ class Order extends Model
     }
 
     /**
-     * Three-way access grant - direct port of the identical check that used
-     * to be duplicated in order_confirmation.php and invoice_download.php:
-     * the order's own customer, any active admin, or the session that just
-     * placed this exact order (guest checkout, set at checkout_process.php
-     * time). Order numbers alone are not a secret worth trusting (only
+     * Who may see an order: its customer, any active admin, or the session that
+     * just placed it (guest checkout). Order numbers alone are not a secret worth trusting (only
      * ~24 bits of randomness with a predictable date prefix) - see
      * docs/SECURITY_AUDIT.md finding #4.
      */
@@ -139,7 +130,7 @@ class Order extends Model
     }
 
     /**
-     * Direct port of markOrderPaid() - idempotency guard preserved
+     * Idempotent: books nothing if the order is already paid;
      * verbatim (see docs/SECURITY_AUDIT.md finding #3): a gateway return
      * URL can legitimately be hit more than once (browser back/forward, a
      * retried request), so without this guard every extra hit would

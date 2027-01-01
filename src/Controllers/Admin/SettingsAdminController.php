@@ -13,7 +13,7 @@ use ShopRex\Services\SettingsRepository;
 use ShopRex\Support\Upload;
 
 /**
- * Direct port of admin/settings.php. Backs the single Admin -> Settings
+ * Backs the single Admin -> Settings
  * screen where a super admin/manager edits shop-wide configuration: shop
  * name/email/currency/bank details, company/legal info, payment gateway
  * keys, color theme + storefront theme package, enabled languages, VAT
@@ -64,7 +64,7 @@ final class SettingsAdminController extends AdminCrudController
     }
 
     /**
-     * v2.00 - Admin -> Settings -> Company / Legal (Phase 6's
+     * Admin -> Settings -> Company / Legal (Phase 6's
      * vat_id/company_registration_number/company_legal_name). Kept as a
      * separate array from fieldMeta() because these three settings don't
      * have seeded rows in sql/schema.sql, so they're saved with
@@ -220,7 +220,7 @@ final class SettingsAdminController extends AdminCrudController
         foreach (array_keys($this->fieldMeta()) as $key) {
             $this->settings->update($key, trim((string)$request->post($key, '')));
         }
-        // v2.00 - not seeded rows (same reasoning as the payment keys below), upsert.
+        // Not seeded rows (same reasoning as the payment keys below), upsert.
         foreach (array_keys($this->legalFieldMeta()) as $key) {
             $this->settings->upsert($key, trim((string)$request->post($key, '')));
         }

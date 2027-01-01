@@ -12,8 +12,7 @@ use ShopRex\Support\Slugger;
 /**
  * Manages CMS pages (Admin -> Pages) - both "system" pages the storefront
  * depends on by fixed slug (e.g. an imprint/about page a theme links to
- * directly) and free-form pages an admin creates. Direct port of
- * admin/pages.php. Note that a page's content field is stored and later
+ * directly) and free-form pages an admin creates.   Note that a page's content field is stored and later
  * rendered as trusted, unescaped HTML by design (same trust model as
  * WordPress page content) - see claude_architecture.md's Security posture section;
  * anyone with access to this controller (Super Admin or Manager, via the

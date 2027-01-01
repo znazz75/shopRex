@@ -15,7 +15,7 @@ use ShopRex\Services\NumberSequenceService;
 use ShopRex\Services\SettingsRepository;
 
 /**
- * New in v2.00 - the functional self-service right-of-withdrawal flow
+ * New in The functional self-service right-of-withdrawal flow
  * (see the 'right-of-withdrawal' CMS page for the disclosure text this
  * pairs with). Only the order's own logged-in customer can withdraw
  * (unlike order confirmation's 3-way grant, there's no admin-on-behalf-of

@@ -113,8 +113,8 @@ final class SystemCommands
         $add('Installed', $k !== null, $k ? SITE_URL : 'run bin/shoprex install');
         if ($k) {
             foreach (['invoices', 'legal_documents', 'rma'] as $folder) {
-                $path = dirname(SHOPREX_INSTALLED_FILE, 2) . '/uploads/' . $folder;
-                $add("uploads/$folder/ folder is writable", is_writable($path), $path);
+                $path = dirname(SHOPREX_INSTALLED_FILE, 2) . '/storage/' . $folder;
+                $add("storage/$folder/ folder is writable", is_writable($path), $path);
             }
             $migrator = $k->container()->make(\ShopRex\Services\Migrator::class);
             $add('Database version', $migrator->ready(), $migrator->ready() ? $migrator->current() : ($migrator->supported() ? 'run bin/shoprex db:update' : __('admin.update.too_old')));

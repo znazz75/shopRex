@@ -6,9 +6,7 @@ use ShopRex\Services\SettingsRepository;
 
 /**
  * Theme *package* resolution (a structurally different storefront layout,
- * not just colors) - byte-for-byte port of getAvailableThemePackages()/
- * getActiveThemePackageKey()/themeTemplatePath()/themeStylesheetTag() from
- * the original procedural app. The color-accent theme is a separate, much
+ * not just colors). The color-accent theme is a separate, much
  * smaller concern (see getActiveTheme()'s static lookup array in
  * src/view-helpers.php) - not worth its own class.
  *
@@ -17,7 +15,7 @@ use ShopRex\Services\SettingsRepository;
  * web-servable, so they still live under themes/<key>/ at the project
  * root. Its PHP *templates* (header.php/footer.php/home.php) do not - and
  * must NOT, since src/ is blocked from direct access (src/.htaccess) the
- * same way config/includes/sql are - so those live under
+ * same way config/sql are - so those live under
  * src/Views/storefront/theme/<key>/, resolved separately from the
  * manifest/asset location. $manifestDir and $templatesDir are therefore
  * two different roots pointing at the same set of package keys.

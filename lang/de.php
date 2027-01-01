@@ -1,6 +1,6 @@
 <?php
 /**
- * German. Only needs to list keys that differ from includes/lang/en.php -
+ * German. Only needs to list keys that differ from lang/en.php -
  * anything missing here silently falls back to English (see __() in
  * Services\I18n) - but for a complete translation every en.php key is
  * mirrored here.
@@ -637,7 +637,7 @@ return [
     'admin.settings.default_language_hint'          => 'Wird für neue Besucher und Admins verwendet, bis diese selbst eine Sprache wählen. Hier ist nur eine aktivierte Sprache wählbar.',
     'admin.settings.default_language_disabled_suffix' => '(derzeit deaktiviert - Kästchen oben ebenfalls aktivieren)',
     'admin.settings.add_language_heading'           => 'Weitere Sprache hinzufügen',
-    'admin.settings.add_language_hint'              => 'Legen Sie includes/lang/xx.php an (xx = der Sprachcode, z. B. fr.php) mit denselben Schlüsseln wie includes/lang/en.php und einem _meta_name-Eintrag für den Anzeigenamen (z. B. \'Français\'). Die Datei wird automatisch erkannt und erscheint oben zur Aktivierung - keine weiteren Codeänderungen nötig.',
+    'admin.settings.add_language_hint'              => 'Legen Sie lang/xx.php an (xx = der Sprachcode, z. B. fr.php) mit denselben Schlüsseln wie lang/en.php und einem _meta_name-Eintrag für den Anzeigenamen (z. B. \'Français\'). Die Datei wird automatisch erkannt und erscheint oben zur Aktivierung - keine weiteren Codeänderungen nötig.',
     'admin.settings.vat'                             => 'MwSt.',
     'admin.settings.enable_vat'                       => 'MwSt. aktivieren',
     'admin.settings.vat_hint'                          => 'Bei Aktivierung erhalten Produkte einen Steuersatz, und der Shop zeigt Bruttopreise (inkl. Steuer), während Warenkorb/Kasse/Rechnung Nettopreis und Steuer getrennt ausweisen. Bei Deaktivierung werden Preise genau wie eingegeben angezeigt und berechnet, ohne jegliche Steuer.',
@@ -843,7 +843,7 @@ return [
     'admin.image_crop.drag_hint'           => 'Ziehen Sie auf dem Bild oben, um den Zuschnittsbereich auszuwählen, und passen Sie bei Bedarf die Ausgabegröße an.',
     'admin.image_crop.save_crop'            => 'Zuschnitt speichern',
 
-    // ---- v2.00 - Kontaktformular ----
+    // ---- Kontaktformular ----
     'contact.title'            => 'Kontakt',
     'contact.sent'              => 'Danke für Ihre Nachricht - wir melden uns so schnell wie möglich bei Ihnen.',
     'contact.name'               => 'Name',
@@ -853,7 +853,7 @@ return [
     'contact.send'                    => 'Nachricht senden',
     'contact.message_required'         => 'Bitte geben Sie eine Nachricht ein.',
 
-    // ---- v2.00 - Widerrufsrecht ----
+    // ---- Widerrufsrecht ----
     'withdrawal.title'                  => 'Widerrufsrecht',
     'withdrawal.status_label'            => 'Status',
     'withdrawal.request_number'          => 'Antrag Nr. {number}',
@@ -868,7 +868,7 @@ return [
     'withdrawal.select_at_least_one_item'         => 'Bitte wählen Sie mindestens einen berechtigten Artikel aus.',
     'withdrawal.submitted'                         => 'Ihr Widerruf wurde übermittelt.',
 
-    // ---- v2.00 - RMA / Mängelmeldungen ----
+    // ---- RMA / Mängelmeldungen ----
     'rma.title'                => 'Problem melden',
     'rma.existing_ticket'        => 'Für diesen Artikel liegt bereits ein Ticket vor - Status: {status}',
     'rma.ticket_number'          => 'Ticket Nr. {number}',
@@ -882,13 +882,13 @@ return [
     'rma.invalid_submission'                => 'Bitte wählen Sie einen Artikel aus und beschreiben Sie das Problem.',
     'rma.submitted'                           => 'Ihre Meldung wurde übermittelt.',
 
-    // ---- v2.00 - Produktseite ----
+    // ---- Produktseite ----
     'product.contains_battery'      => 'Dieses Produkt enthält eine Batterie.',
     'product.battery_return_link'    => 'So geben Sie sie zurück',
     'product.statutory_warranty'      => '{months} Monate gesetzliche Gewährleistung',
     'product.manufacturer_warranty'    => '{months} Monate Herstellergarantie',
 
-    // ---- v2.00 - Admin: Kontaktnachrichten / Widerrufe / RMA-Tickets / Rechtsdokumente ----
+    // ---- Admin: Kontaktnachrichten / Widerrufe / RMA-Tickets / Rechtsdokumente ----
     'admin.contact_messages'                     => 'Kontaktnachrichten',
     'admin.contact_messages.not_found'            => 'Nachricht nicht gefunden.',
     'admin.contact_messages.all_statuses'          => 'Alle Status',
@@ -963,7 +963,6 @@ return [
     'admin.legal_documents.flash_saved'                                 => 'Rechtsdokument gespeichert.',
     'admin.legal_documents.flash_deleted'                                => 'Rechtsdokument gelöscht.',
 
-    // Messages added in v3.12
     'auth.please_sign_in' => 'Bitte melden Sie sich zuerst an.',
     'checkout.missing_fields' => 'Bitte füllen Sie alle Pflichtfelder aus.',
     'checkout.missing_address' => 'Bitte vervollständigen Sie die Lieferadresse.',

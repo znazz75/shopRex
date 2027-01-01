@@ -67,10 +67,10 @@ abstract class Model
         return $row;
     }
 
-    /** Shortcut to the shared PDO database connection (from the legacy Database class - see the db() shim in src/view-helpers.php for the non-OOP equivalent). */
+    /** Shortcut to the shared PDO database connection. */
     protected static function pdo(): \PDO
     {
-        return \Database::getConnection();
+        return Database::getConnection();
     }
 
     /**

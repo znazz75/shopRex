@@ -11,10 +11,10 @@ use ShopRex\Services\PdfDocumentGenerator;
 use ShopRex\Support\Upload;
 
 /**
- * New in v2.00 - manage the documents Controllers\Storefront\LegalDocumentController
+ * New in Manage the documents Controllers\Storefront\LegalDocumentController
  * serves at /legal/{type} (cancellation policy, warranty terms, ...), each
  * either an uploaded PDF or one rendered from typed text via
- * Services\PdfDocumentGenerator. No legacy procedural equivalent exists.
+ * Services\PdfDocumentGenerator.
  */
 final class LegalDocumentAdminController extends AdminCrudController
 {
@@ -37,7 +37,7 @@ final class LegalDocumentAdminController extends AdminCrudController
         parent::__construct($request, $container);
         $this->pdo = $container->make(\PDO::class);
         $this->pdfGenerator = $container->make(PdfDocumentGenerator::class);
-        $this->uploadDir = dirname(__DIR__, 3) . '/uploads/legal_documents/';
+        $this->uploadDir = dirname(__DIR__, 3) . '/storage/legal_documents/';
     }
 
     /** GET /admin/legal-documents - lists every saved document and, if a type/lang is selected via ?type=&lang=, pre-fills the edit form with it (or a blank "generated" template if that type/language combo doesn't exist yet). */

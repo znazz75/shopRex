@@ -2,10 +2,7 @@
 
 /**
  * Admin route table - see src/routes/web.php's docblock for the general
- * pattern. Clean URLs only - no legacy .php-shaped aliases (dropped in
- * the v2.00 cutover along with the physical admin/*.php files; the
- * sidebar nav in src/Views/admin/layout/header.php only ever generates
- * these clean paths).
+ * pattern. Clean URLs only.
  *
  * In plain terms: this is the same idea as src/routes/web.php, but for
  * every /admin/... URL. The big difference from the storefront table is
@@ -152,7 +149,7 @@ return function (Router $router, Container $container): void {
     $router->get('/admin/email-templates', [EmailTemplateAdminController::class, 'index'])->capability('settings');
     $router->post('/admin/email-templates', [EmailTemplateAdminController::class, 'save'])->capability('settings');
 
-    // v2.00 - admin side of the legal/compliance domain (Phase 6).
+    // Admin side of the legal/compliance domain (Phase 6).
     $router->get('/admin/contact-messages', [ContactAdminController::class, 'index'])->capability('contact_messages');
     $router->get('/admin/contact-messages/{id}', [ContactAdminController::class, 'show'])->capability('contact_messages');
     $router->post('/admin/contact-messages/{id}', [ContactAdminController::class, 'save'])->capability('contact_messages');

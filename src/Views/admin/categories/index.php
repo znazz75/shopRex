@@ -19,7 +19,6 @@
  * @var string      $nameForLang  The Name field's value for $lang specifically - categories.name on the default-language tab, that language's (possibly blank) translation otherwise.
  * @var array       $flatTree     Every category, flattened from its parent/child tree into a single list with a 'depth' key already computed, so nesting can be shown with indentation instead of a real nested <ul>.
  * @var array       $counts       Map of category id => number of products directly assigned to it (not counting products in child categories).
- * Direct port of admin/categories.php's body.
  */
 ?>
 <div class="page-header"><h1><?= e(__('admin.categories')) ?></h1></div>

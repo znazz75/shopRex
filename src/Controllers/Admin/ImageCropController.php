@@ -8,7 +8,7 @@ use ShopRex\Core\Response;
 use ShopRex\Services\ImageProcessor;
 
 /**
- * Direct port of admin/image_crop.php. Lets an admin crop one product
+ * Lets an admin crop one product
  * image to a chosen rectangle/target size (e.g. to make a square thumbnail
  * out of a wider photo) using Services\ImageProcessor (GD-based).
  * The crop is saved as a second file alongside the original - the original

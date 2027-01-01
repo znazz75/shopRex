@@ -3,7 +3,7 @@
 namespace ShopRex\Support;
 
 /**
- * Direct port of renderPagination() from includes/functions.php. Presentation-
+ * Presentation-
  * only (echoes Bootstrap pagination markup directly, same as the original)
  * so it lives under Support rather than Services.
  *

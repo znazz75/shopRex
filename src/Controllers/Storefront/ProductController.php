@@ -13,7 +13,7 @@ use ShopRex\Services\TaxCalculator;
 use ShopRex\Services\TranslationOverlay;
 
 /**
- * Single product page - direct port of product.php. Unlike the listing
+ * Single product page  Unlike the listing
  * page (CatalogController), this page's body is NOT a theme-package slot
  * in the original app (only header/footer/home.php are), so it's
  * rewritten as a real view (src/Views/storefront/product/show.php)

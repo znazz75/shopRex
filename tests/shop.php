@@ -29,7 +29,7 @@ mkdir($tmp . '/mail');
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($source, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST) as $file) {
     $path = substr($file->getPathname(), strlen($source) + 1);
     // No configuration and no uploads of the shop we're started from
-    if (str_starts_with($path, '.git/') || $path === '.git' || $path === 'config/installed.php' || (str_starts_with($path, 'uploads/') && $file->isFile() && !str_starts_with($file->getFilename(), '.'))) {
+    if (str_starts_with($path, '.git/') || $path === '.git' || $path === 'config/installed.php' || (preg_match('~^(uploads|storage)/~', $path) && $file->isFile() && !str_starts_with($file->getFilename(), '.'))) {
         continue;
     }
     $file->isDir() ? mkdir("$shop/$path") : copy($file->getPathname(), "$shop/$path");

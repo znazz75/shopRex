@@ -7,7 +7,7 @@ use ShopRex\Core\Model;
 /**
  * Shared base for the two "customer opens a post-purchase request tied to
  * an order, an admin reviews it, a status change can trigger an email"
- * flows added in v2.00: WithdrawalRequest (14-day, no-reason-needed) and
+ * flows: WithdrawalRequest (14-day, no-reason-needed) and
  * RmaTicket (defect/warranty-based, much longer window). Table-per-
  * concrete-class (no shared physical table - each subclass declares its
  * own $table) since the two have genuinely different extra columns

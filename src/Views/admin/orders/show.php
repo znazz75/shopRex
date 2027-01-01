@@ -27,7 +27,7 @@
       <button class="btn btn-secondary" type="submit"><?= e(__('admin.orders.resend.submit')) ?></button>
     </form>
   <?php endif; ?>
-  <?php /* v3.10 - Services\PaymentReminderService. Only shown while the order is actually still unpaid; always available regardless of the Admin -> Settings -> Payment Reminders automatic-send toggle, which only controls the daily cron sweep. */ ?>
+  <?php /* Services\PaymentReminderService. Only shown while the order is actually still unpaid; always available regardless of the Admin -> Settings -> Payment Reminders automatic-send toggle, which only controls the daily cron sweep. */ ?>
   <?php if ($order['payment_status'] === 'pending' && !in_array($order['status'], ['cancelled', 'refunded'], true)): ?>
     <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/send-payment-reminder" style="display:inline;">
       <?= csrfField() ?>

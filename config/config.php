@@ -114,11 +114,11 @@ if (str_starts_with(SITE_URL, 'https://') && !isHttpsRequest() && PHP_SAPI !== '
 define('SHOPREX_CURRENCY_SYMBOL', '€');
 define('UPLOAD_DIR', __DIR__ . '/../uploads/products/');
 define('UPLOAD_URL', SITE_URL . '/uploads/products/');
-// Never web-accessible (see uploads/invoices/.htaccess) - served only
+// Never web-accessible (see storage/invoices/.htaccess) - served only
 // through invoice_download.php, which checks the requester is the
 // order's owner or an admin.
-define('INVOICE_DIR', __DIR__ . '/../uploads/invoices/');
-// v3.10 - site favicon (Admin -> Settings -> Branding). Served directly
+define('INVOICE_DIR', __DIR__ . '/../storage/invoices/');
+// Site favicon (Admin -> Settings -> Branding). Served directly
 // like product images (not gated like invoices), so it only needs the
 // execute-block uploads/.htaccess already applies to every subdirectory.
 define('BRANDING_UPLOAD_DIR', __DIR__ . '/../uploads/branding/');

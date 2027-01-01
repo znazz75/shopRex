@@ -10,10 +10,8 @@ use ShopRex\Services\I18n;
 use ShopRex\Services\Mailer;
 
 /**
- * New in v2.00 - admin review queue for Controllers\Storefront\WithdrawalController's
- * self-service requests. No legacy procedural equivalent exists (the whole
- * flow is new), so this follows the same index()+show()+save() shape the
- * rest of Phase 8 uses.
+ * New in Admin review queue for Controllers\Storefront\WithdrawalController's
+ * self-service requests.
  */
 final class WithdrawalAdminController extends AdminCrudController
 {

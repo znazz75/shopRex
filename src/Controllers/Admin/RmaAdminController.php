@@ -10,9 +10,8 @@ use ShopRex\Services\I18n;
 use ShopRex\Services\Mailer;
 
 /**
- * New in v2.00 - admin review queue for Controllers\Storefront\RmaController's
- * defect/warranty tickets. No legacy procedural equivalent exists, so this
- * follows the same index()+show()+save() shape the rest of Phase 8 uses.
+ * New in Admin review queue for Controllers\Storefront\RmaController's
+ * defect/warranty tickets.
  */
 final class RmaAdminController extends AdminCrudController
 {
@@ -175,7 +174,7 @@ final class RmaAdminController extends AdminCrudController
 
     /**
      * GET /admin/rma-tickets/{id}/attachments/{attachmentId} - shows one of
-     * the customer's photos. They may show private things, so uploads/rma/
+     * the customer's photos. They may show private things, so storage/rma/
      * itself is closed and this route (behind the admin login) is the only
      * way to them.
      */
@@ -184,7 +183,7 @@ final class RmaAdminController extends AdminCrudController
         $stmt = $this->pdo->prepare('SELECT file_path FROM rma_ticket_attachments WHERE id = ? AND rma_ticket_id = ?');
         $stmt->execute([(int)$request->routeParam('attachmentId', 0), (int)$request->routeParam('id', 0)]);
         $path = $stmt->fetchColumn();
-        $file = $path ? dirname(__DIR__, 3) . '/uploads/rma/' . basename($path) : '';
+        $file = $path ? dirname(__DIR__, 3) . '/storage/rma/' . basename($path) : '';
         $info = $file !== '' && is_file($file) ? @getimagesize($file) : false;
         if (!$info) {
             return Response::notFound();

@@ -220,7 +220,7 @@ $legal = ok('legal:save', 'agb', '--title=AGB', "--text=@$tmp/terms.txt")['id'];
 ok('legal:save', 'agb', '--title=Unsere AGB');
 $document = ok('legal:show', (string)$legal);
 same('legal document keeps its text', ['Unsere AGB', "Erste Zeile\nZweite Zeile äöü"], [$document['title'], $document['generated_text']]);
-$pdf = "$shop/uploads/legal_documents/" . $document['generated_pdf_path'];
+$pdf = "$shop/storage/legal_documents/" . $document['generated_pdf_path'];
 check('legal PDF', str_starts_with((string)file_get_contents($pdf), '%PDF-'));
 copy($pdf, "$tmp/own.pdf");
 ok('legal:save', 'agb', "--file=$tmp/own.pdf");
@@ -459,7 +459,7 @@ check(count($pages) . ' pages render', trim((string)$html) === '', $html);
 
 preg_match_all('/^  ([a-z]+(?::[a-z-]+)?)  /m', run(['help'], json: false)[1], $commands);
 same('every command was used', [], array_values(array_diff($commands[1], array_keys($covered))));
-$keys = array_map(fn ($l) => array_keys(require "$source/includes/lang/$l.php"), ['en', 'de', 'fr']);
+$keys = array_map(fn ($l) => array_keys(require "$source/lang/$l.php"), ['en', 'de', 'fr']);
 same('languages have the same texts', [[], []], [array_merge(array_diff($keys[0], $keys[1]), array_diff($keys[1], $keys[0])), array_merge(array_diff($keys[0], $keys[2]), array_diff($keys[2], $keys[0]))]);
 same('VERSION matches config.php', 1, preg_match("/'SHOPREX_VERSION', '" . preg_quote(trim((string)file_get_contents("$source/VERSION")), '/') . "'/", (string)file_get_contents("$source/config/config.php")));
 $log = is_file("$tmp/php.log") ? (string)file_get_contents("$tmp/php.log") : '';

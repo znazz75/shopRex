@@ -47,7 +47,7 @@ final class LegalDocumentController extends Controller
         // components before rejoining with the fixed uploads directory, so
         // a path-traversal sequence in the stored value can't escape it.
         $relativePath = $doc->resolvedPdfPath();
-        $absolutePath = $relativePath ? dirname(__DIR__, 3) . '/uploads/legal_documents/' . basename($relativePath) : null;
+        $absolutePath = $relativePath ? dirname(__DIR__, 3) . '/storage/legal_documents/' . basename($relativePath) : null;
 
         if (!$absolutePath || !is_file($absolutePath)) {
             return Response::error(__('error.text_404'), 404);

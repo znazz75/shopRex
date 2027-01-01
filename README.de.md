@@ -94,10 +94,10 @@ unten.
    Für echtes Hosting das Document Root des Webservers auf diesen Ordner
    **oder ein Unterverzeichnis davon** zeigen lassen (z. B. `https://example.com/shopRex/`)
    - beides funktioniert ohne Codeänderungen, siehe [Betrieb in einem Unterverzeichnis](#betrieb-in-einem-unterverzeichnis).
-   Stellen Sie sicher, dass `config/`, `includes/`, `sql/`, `src/`, `bin/` und `tests/` **nicht** über
+   Stellen Sie sicher, dass `config/`, `lang/`, `sql/`, `src/`, `storage/`, `bin/` und `tests/` **nicht** über
    den Browser erreichbar sind (oder fügen Sie eine `.htaccess`-/nginx-Regel
    hinzu, die dies blockiert) — alles, was der Browser braucht, liegt im
-   Projektstamm, in `assets/`, `admin/` und `uploads/`.
+   Projektstamm, in `assets/`, `themes/` und `uploads/`.
 
 2. **Die Seite im Browser öffnen.** Jede Seite (Shop oder Backend) leitet
    beim ersten Aufruf zum Installer weiter, [install.php](install.php):
@@ -226,12 +226,12 @@ SHOPREX_INSTALL_DB_PASS=... SHOPREX_INSTALL_ADMIN_PASS=... bin/shoprex install \
 - **`.htaccess`-Härtung** (nur Apache, siehe [Voraussetzungen](#voraussetzungen)):
   im Projektstamm werden `X-Frame-Options`, `X-Content-Type-Options`,
   `Referrer-Policy` und ein `Permissions-Policy`-Header gesetzt sowie
-  Dotfiles blockiert; `config/`, `includes/`, `sql/`, `src/`, `bin/`, `tests/` und `admin/cron/` sind
+  Dotfiles blockiert; `config/`, `lang/`, `sql/`, `src/`, `bin/`, `tests/` und `storage/` sind
   vom direkten Webzugriff vollständig ausgeschlossen; `uploads/` blockiert
   die Ausführung von PHP (zusätzliche Absicherung gegen einen bösartigen
-  Datei-Upload); `uploads/invoices/` ist komplett gesperrt (Rechnungen
-  werden ausschließlich über die auth-geprüfte Route `/order/{orderNumber}/invoice`
-  ausgeliefert).
+  Datei-Upload); Rechnungen in `storage/` werden
+  ausschließlich über die zugriffsgeprüfte Route `/order/{orderNumber}/invoice`
+  ausgeliefert.
 - **HTTPS erzwingen**: sobald Ihre konfigurierte Site-URL (**Admin →
   Einstellungen**) `https://` verwendet, wird jede reine HTTP-Anfrage mit
   301 auf ihr HTTPS-Äquivalent umgeleitet (`config/config.php`, erkennt
@@ -284,7 +284,7 @@ Ein Layout ist eine komplett andere Seitenstruktur, nicht nur andere
 Farben - das mitgelieferte Paket **Sidebar Filters** verschiebt z. B. den
 Kategoriebaum in eine dauerhafte linke Seitenleiste statt der
 Standard-Breadcrumb-/Chip-Zeile oben. Pakete liegen in `themes/<key>/` und
-werden auf dieselbe Art automatisch erkannt wie `includes/lang/*.php`-Sprachen
+werden auf dieselbe Art automatisch erkannt wie `lang/*.php`-Sprachen
 - **um eines hinzuzufügen**, eine neue `themes/<key>/theme.json`
 (`{"name": "...", "description": "..."}`) anlegen, sie erscheint dann
 automatisch unter Admin → Einstellungen → Layout, ohne Codeänderungen.
@@ -339,12 +339,12 @@ Ist von Haus aus dreisprachig (Englisch + Deutsch + Französisch), sowohl
 im **Shop** als auch im **Backend**, und darauf ausgelegt, weitere Sprachen
 ohne Codeänderungen auf jeder Seite aufzunehmen:
 
-- `includes/lang/en.php`, `de.php` und `fr.php` geben jeweils ein flaches
+- `lang/en.php`, `de.php` und `fr.php` geben jeweils ein flaches
   Array `'namespace.key' => 'string'` zurück (640 Schlüssel, über alle drei
   synchron gehalten); `__('key', ['token' => $value])`
   (`Services\I18n::t()`) schlägt die aktuelle Sprache nach, fällt bei
   fehlenden Einträgen auf Englisch zurück und ersetzt `{token}`-Platzhalter.
-- **Eine Sprache hinzufügen**, indem eine neue `includes/lang/xx.php`-Datei
+- **Eine Sprache hinzufügen**, indem eine neue `lang/xx.php`-Datei
   mit denselben Schlüsseln abgelegt wird (ein Eintrag `_meta_name` legt den
   Anzeigenamen fest, z. B. `'Español'`) - sie wird überall dort automatisch
   erkannt, wo eine Sprachauswahl erscheint, keine weiteren Änderungen
@@ -619,7 +619,7 @@ Bestellung), in der Sprache der Bestellung, und:
 - wird **per E-Mail** als Anhang an die Bestellbestätigung angehängt (eine
   von Hand gebaute `multipart/mixed`-MIME-Nachricht in
   `Mailer::deliver()` - keine Bibliothek nötig);
-- wird unter `uploads/invoices/` **gespeichert** (nie direkt über den
+- wird unter `storage/invoices/` **gespeichert** (nie direkt über den
   Browser erreichbar - siehe [Sicherheit](#sicherheit)) und in der Tabelle
   `invoices` erfasst;
 - ist **herunterladbar** vom Kunden aus seiner Bestellhistorie
@@ -668,17 +668,12 @@ Composer-Paket wie `dompdf/dompdf` einsetzen.
   Löschung ausgelöst wird (Standard 24). 3 Monate vor Erreichen dieser
   Schwelle erhält ein Kunde eine Warn-E-Mail (Vorlage
   `account_deletion_warning`) - jede erneute Anmeldung storniert die
-  Löschung. `Services\GdprService::runInactivityCleanup()`
-  (`admin/cron/gdpr_cleanup.php` ist der CLI-Einstiegspunkt) erledigt beide
-  Schritte; täglich über einen echten System-Cron ausführen:
+  Löschung. `Services\GdprService::runInactivityCleanup()` erledigt beide
+  Schritte; täglich per Cron ausführen:
   ```bash
-  0 3 * * * php /path/to/shopRex/admin/cron/gdpr_cleanup.php
+  0 3 * * * php /path/to/shopRex/bin/shoprex cron:gdpr
   ```
-  [admin/cron/gdpr_cleanup.php](admin/cron/gdpr_cleanup.php) verweigert
-  die Ausführung außerhalb der CLI (ein echter Cron-Job hat keine
-  Admin-Sitzung zu prüfen, ein Aufruf per HTTP würde also jedem erlauben,
-  Löschungen auszulösen) - zusätzlich abgesichert durch
-  `admin/cron/.htaccess` als zweite Ebene. Admins können den Lauf auch bei
+  Admins können den Lauf auch bei
   Bedarf über **Admin → Einstellungen → Bereinigung jetzt ausführen**
   anstoßen. Testkonten (`is_test_account`) sind davon nie betroffen.
 - **Automatisierte Zahlungserinnerungen**: **Admin → Einstellungen →
@@ -688,11 +683,10 @@ Composer-Paket wie `dompdf/dompdf` einsetzen.
   für Vorkasse-/Rechnungsbestellungen (PayPal-/Kartenbestellungen werden
   über einen Gateway-Callback abgewickelt).
   `Services\PaymentReminderService::runAutomaticReminders()` ist die
-  automatische Seite (`admin/cron/payment_reminders.php` ist der
-  CLI-Einstiegspunkt - unbedenklich täglich auszuführen, unabhängig vom
+  automatische Seite (unbedenklich täglich auszuführen, unabhängig vom
   Schalter, da der Service selbst nichts tut, wenn er deaktiviert ist):
   ```bash
-  0 4 * * * php /path/to/shopRex/admin/cron/payment_reminders.php
+  0 4 * * * php /path/to/shopRex/bin/shoprex cron:reminders
   ```
   Für Online-Zahlungen gibt es eine eigene Aufgabe: Sie fragt bei
   PayPal/Stripe nach offenen Zahlungen, falls ein Kunde den Browser direkt
@@ -735,13 +729,12 @@ install.php           Ersteinrichtungsassistent (siehe Installation oben) - läu
                        außerhalb von src/, mit eigenen kleinen Kopien von e()/CSRF;
                        teilt sich src/Services/Installer.php mit bin/shoprex
 config/                DB- und Site-Konfiguration; installed.php wird generiert, nicht eingecheckt
-includes/lang/en.php, de.php, fr.php   Übersetzungsstrings (Sprache hinzufügen: neue xx.php
-                       hier ablegen) - das einzige, was noch unter includes/ liegt (v3.00 hat
-                       jede PHP-Klasse entfernt, die dort früher lag)
+lang/en.php, de.php, fr.php   Übersetzungsstrings (Sprache hinzufügen: neue xx.php
+                       hier ablegen)
 bin/shoprex            Die Kommandozeile (siehe Kommandozeile) - vom Web-Zugriff gesperrt
 src/                   Die objektorientierte Anwendung - per src/.htaccess vom direkten Web-
-                       Zugriff gesperrt; nur über index.php / admin/index.php erreichbar
-src/bootstrap.php       Autoloader + config/database-Includes + Container-Aufbau
+                       Zugriff gesperrt; nur über index.php erreichbar
+src/bootstrap.php       Konfiguration + Autoloader + Container
 src/container.php       Baut den DI-Container auf, bindet jede Core-/Service-/Payment-Klasse
 src/view-helpers.php    Globale Hilfsfunktionen (e()/__()/formatPrice()/...), die jede View nutzt
 src/routes/web.php, admin.php   Routentabellen - eine Seite hinzufügen ist eine Zeile
@@ -762,19 +755,16 @@ src/Views/storefront/theme/<key>/   Theme-Paket-Vorlagen (siehe Frontend-Theme o
 src/Cli/                Die Kommandozeile: Application, Input/Output, Kernel (führt Anfragen
                        über die normalen Controller aus), Commands/ (eine Klasse je Thema)
 src/Support/            Präsentations-Hilfsklassen (Pagination, Menübaum-Renderer, ...)
-assets/                Shop-CSS/JS/Bilder
-admin/assets/           Admin-CSS/JS
-admin/cron/gdpr_cleanup.php  Nur-CLI-Einstiegspunkt für die Inaktivitätsbereinigung (siehe Datenschutz)
-admin/cron/payment_reminders.php  Nur-CLI-Einstiegspunkt für automatische Zahlungserinnerungen (siehe oben)
+assets/                CSS/JS/Bilder; assets/vendor/ enthält die Bibliotheken
 themes/                 Installierbare Layout-Pakete (siehe Frontend-Theme oben) - themes/default/,
                        themes/sidebar/ und alle, die Sie hinzufügen; jedes ist eine theme.json +
                        style.css (die PHP-Vorlagen selbst liegen unter src/Views/storefront/theme/<key>/)
 tests/cli.php          Test des ganzen Shops in einer Wegwerf-Kopie mit eigener Datenbank
 tests/web.php          Dasselbe über HTTP: Sitzungen, Rechte, Kasse, Zahlung, alle E-Mails (braucht Mailpit)
 uploads/products/      Hochgeladene Produktbilder (Originale + erzeugte zugeschnittene Derivate)
-uploads/invoices/      Erzeugte Rechnungs-PDFs (nie über den Browser erreichbar, siehe Sicherheit)
-uploads/legal_documents/   Hochgeladene/generierte Rechtsdokument-PDFs
-uploads/rma/            Fotoanhänge zu RMA-Tickets
+storage/invoices/      Erzeugte Rechnungs-PDFs (nie über den Browser erreichbar, siehe Sicherheit)
+storage/legal_documents/   Hochgeladene/generierte Rechtsdokument-PDFs
+storage/rma/            Fotoanhänge zu RMA-Tickets
 sql/schema.sql         Datenbankstruktur + Standardwerte für Einstellungen/Seiten/Menü/Steuersätze/
                        E-Mail-Vorlagen/eine Standard-Versandmethode
 sql/seed_demo.sql      Optionale Demo-Kategorien/-Produkte/-Menülinks (Checkbox im Installer)

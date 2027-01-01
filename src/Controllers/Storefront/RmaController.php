@@ -17,7 +17,7 @@ use ShopRex\Services\SettingsRepository;
 use ShopRex\Support\Upload;
 
 /**
- * New in v2.00 - RMA / defect tickets. Item-level (a defect claim is
+ * New in RMA / defect tickets. Item-level (a defect claim is
  * always about one specific product), warranty-window eligibility per
  * Models\RmaTicket::isEligible(), distinct from WithdrawalController's
  * fixed 14-day no-reason-needed window.
@@ -155,7 +155,7 @@ final class RmaController extends Controller
                     continue;
                 }
 
-                $dir = dirname(__DIR__, 3) . '/uploads/rma/';
+                $dir = dirname(__DIR__, 3) . '/storage/rma/';
                 if (!is_dir($dir)) {
                     @mkdir($dir, 0755, true);
                 }

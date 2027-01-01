@@ -39,8 +39,7 @@ $badgeClass = static fn (string $status): string => match ($status) {
     <?php /* Raw status codes use underscores (e.g. "in_review") - ucwords(str_replace(...)) turns that into a readable "In Review" for display, same formatting trick used for payment-method names elsewhere in the admin. */ ?>
     <?php foreach ($requests as $r): ?>
       <tr>
-        <?php /* withdrawal_number is NULL for any request submitted before Admin -> Numbering existed. */ ?>
-        <td><?= e($r['withdrawal_number'] ?? '-') ?></td>
+        <td><?= e($r['withdrawal_number']) ?></td>
         <td><?= e($r['order_number']) ?></td>
         <td><?= e($r['customer_email'] ?? '') ?></td>
         <td><span class="badge badge-<?= $badgeClass($r['status']) ?>"><?= e(codeLabel($r['status'])) ?></span></td>

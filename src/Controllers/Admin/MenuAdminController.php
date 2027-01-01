@@ -11,15 +11,15 @@ use ShopRex\Services\MenuTreeService;
 use ShopRex\Services\SettingsRepository;
 
 /**
- * Direct port of admin/menus.php + admin/menu_reorder.php. Manages the two
+ * Manages the two
  * navigation menus (main nav + footer) an admin builds out of items that
  * link to a category, a CMS page, or a custom URL - including nesting one
  * item under another and drag-and-drop reordering (reorder()). Exists as
  * its own controller rather than folding into CategoryAdminController/
  * PageAdminController because a menu item is its own entity with its own
  * tree structure, independent of the category/page tree it might point at.
- * Since v3.10, each item's label is per-language too (mirrors the
- * category-name tab mechanism from v3.09 - see CategoryAdminController).
+ * Each item's label is per-language too (mirrors the
+ * category-name tabs, see CategoryAdminController).
  */
 final class MenuAdminController extends AdminCrudController
 {
@@ -214,10 +214,7 @@ final class MenuAdminController extends AdminCrudController
     }
 
     /**
-     * AJAX endpoint for the jQuery UI Sortable lists - direct port of
-     * admin/menu_reorder.php, including its inline auth/CSRF checks (JSON
-     * 403, not the redirect-based denial the Router's ->capability() gate
-     * would give) - this route is deliberately NOT capability-gated at the
+     * AJAX endpoint for the jQuery UI Sortable lists. Answers JSON (403 instead of a redirect); this route is deliberately NOT capability-gated at the
      * router level, see src/routes/admin.php.
      */
     public function reorder(Request $request): Response

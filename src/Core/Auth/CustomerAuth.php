@@ -3,8 +3,7 @@
 namespace ShopRex\Core\Auth;
 
 /**
- * Direct port of currentCustomer()/requireCustomerLogin() from
- * includes/functions.php. Static for the same reason as AdminAuth - the
+ * Static for the same reason as AdminAuth - the
  * whole app already treats $_SESSION and the DB connection as ambient.
  *
  * In plain terms: this is the storefront equivalent of AdminAuth - it
@@ -32,7 +31,7 @@ final class CustomerAuth
         }
         if (!self::$lookedUp) {
             // status = 'active': blocking a customer also ends their running sessions.
-            $stmt = \Database::getConnection()->prepare("SELECT * FROM customers WHERE id = ? AND status = 'active'");
+            $stmt = \ShopRex\Core\Database::getConnection()->prepare("SELECT * FROM customers WHERE id = ? AND status = 'active'");
             $stmt->execute([$_SESSION['customer_id']]);
             $customer = $stmt->fetch() ?: null;
             if ($customer && !hash_equals(self::fingerprint($customer), (string)($_SESSION['customer_key'] ?? ''))) {

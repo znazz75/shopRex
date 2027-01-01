@@ -15,7 +15,7 @@ use ShopRex\Services\RateLimiter;
 /**
  * Powers the storefront "Contact us" form - a customer or anonymous
  * visitor can send a message to the shop, optionally referencing an order.
- * New in v2.00. Honeypot field + Services\RateLimiter (5/60min, IP+email
+ * Honeypot field + Services\RateLimiter (5/60min, IP+email
  * keyed, same pattern as login) + CSRF - no external spam service, matching
  * the project's zero-dependency posture.
  */

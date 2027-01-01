@@ -136,8 +136,8 @@ treat access to it like access to the database.
 | a new page | one line in `src/routes/`, a controller method, a view in `src/Views/`; add `->duringMaintenance()` only if it may stay open while the shop is closed |
 | a new back-office area | additionally `->capability()` on the route, `CAPABILITIES` in `src/Core/Auth/AdminAuth.php`, the menu in `src/Views/admin/layout/header.php`, a command in `src/Cli/Commands/` |
 | a new form field | form, controller, `sql/schema.sql`, **and** the matching command (see traps) |
-| a text | `includes/lang/en.php`, `de.php` and `fr.php`, always all three |
-| a language | a new `includes/lang/xx.php` with the same keys |
+| a text | `lang/en.php`, `de.php` and `fr.php`, always all three |
+| a language | a new `lang/xx.php` with the same keys |
 | another look | a theme, see [README, Frontend theme](README.md#frontend-theme) |
 | a payment method | a class in `src/Payment/`, registered in `PaymentGatewayFactory` |
 | prices, cart | `src/Models/Cart.php`; discounts also exist in SQL, see traps |

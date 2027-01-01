@@ -30,10 +30,6 @@ final class OrderStockService
         $ids = [
             'products' => array_column($items, 'product_id'),
             'product_variants' => array_column($items, 'variant_id'),
-            'product_option_values' => array_merge([], ...array_map(
-                fn ($item) => empty($item['variant_id']) ? (array)($item['option_value_ids'] ?? []) : [],
-                array_values($items)
-            )),
         ];
         foreach ($ids as $table => $list) {
             $list = array_values(array_unique(array_filter(array_map('intval', $list))));
@@ -69,21 +65,12 @@ final class OrderStockService
         // matches zero rows.
         $stockStmt = $pdo->prepare('UPDATE products SET stock_quantity = stock_quantity - ? WHERE id = ? AND stock_quantity >= ?');
         $variantStockStmt = $pdo->prepare('UPDATE product_variants SET stock_quantity = stock_quantity - ? WHERE id = ? AND stock_quantity >= ?');
-        // Legacy fallback only (see Models\Cart::findVariant()'s fallback path).
-        $optStockStmt = $pdo->prepare('UPDATE product_option_values SET stock_quantity = stock_quantity - ? WHERE id = ? AND stock_quantity >= ?');
         $logStmt = $pdo->prepare(
-            'INSERT INTO inventory_log (product_id, option_value_id, product_variant_id, change_qty, reason, reference, is_test) VALUES (?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO inventory_log (product_id, product_variant_id, change_qty, reason, reference, is_test) VALUES (?, ?, ?, ?, ?, ?)'
         );
 
         foreach ($items as $item) {
-            // Which stock column gets decremented depends on how this line
-            // item was configured: a plain product with no options, a
-            // product tracked via a specific variant combination
-            // (product_variants), or - the legacy fallback path - a set of
-            // individual option value IDs (see Models\Cart's docblock and
-            // docs/SECURITY_AUDIT.md finding #1 for why that fallback path
-            // must stay carefully scoped elsewhere - already handled by
-            // Cart::priceLine() before this method ever sees the item).
+            // A product with options is counted per variant, any other per product.
             if (empty($item['product_id'])) {
                 throw new \RuntimeException(__('checkout.sold_out', ['name' => $item['name']])); // deleted since
             }
@@ -94,7 +81,7 @@ final class OrderStockService
                         throw new \RuntimeException(__('checkout.sold_out', ['name' => $item['name']]));
                     }
                 }
-                $logStmt->execute([$item['product_id'], null, null, -$item['quantity'], $reason, $orderNumber, $isTestOrder ? 1 : 0]);
+                $logStmt->execute([$item['product_id'], null, -$item['quantity'], $reason, $orderNumber, $isTestOrder ? 1 : 0]);
             } elseif (!empty($item['variant_id'])) {
                 if (!$isTestOrder) {
                     $variantStockStmt->execute([$item['quantity'], $item['variant_id'], $item['quantity']]);
@@ -102,17 +89,9 @@ final class OrderStockService
                         throw new \RuntimeException(__('checkout.sold_out', ['name' => $item['name']]));
                     }
                 }
-                $logStmt->execute([$item['product_id'], null, $item['variant_id'], -$item['quantity'], $reason, $orderNumber, $isTestOrder ? 1 : 0]);
+                $logStmt->execute([$item['product_id'], $item['variant_id'], -$item['quantity'], $reason, $orderNumber, $isTestOrder ? 1 : 0]);
             } else {
-                foreach ($item['option_value_ids'] as $optionValueId) {
-                    if (!$isTestOrder) {
-                        $optStockStmt->execute([$item['quantity'], $optionValueId, $item['quantity']]);
-                        if ($optStockStmt->rowCount() === 0) {
-                            throw new \RuntimeException(__('checkout.sold_out', ['name' => $item['name']]));
-                        }
-                    }
-                    $logStmt->execute([$item['product_id'], $optionValueId, null, -$item['quantity'], $reason, $orderNumber, $isTestOrder ? 1 : 0]);
-                }
+                throw new \RuntimeException(__('checkout.sold_out', ['name' => $item['name']])); // the variant was deleted since
             }
         }
     }
@@ -131,9 +110,8 @@ final class OrderStockService
     {
         $stockStmt = $pdo->prepare('UPDATE products SET stock_quantity = GREATEST(0, stock_quantity + ?) WHERE id = ?');
         $variantStockStmt = $pdo->prepare('UPDATE product_variants SET stock_quantity = GREATEST(0, stock_quantity + ?) WHERE id = ?');
-        $optStockStmt = $pdo->prepare('UPDATE product_option_values SET stock_quantity = GREATEST(0, stock_quantity + ?) WHERE id = ?');
         $logStmt = $pdo->prepare(
-            'INSERT INTO inventory_log (product_id, option_value_id, product_variant_id, change_qty, reason, reference, is_test) VALUES (?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO inventory_log (product_id, product_variant_id, change_qty, reason, reference, is_test) VALUES (?, ?, ?, ?, ?, ?)'
         );
 
         foreach ($items as $item) {
@@ -144,19 +122,12 @@ final class OrderStockService
                 if (!$isTestOrder) {
                     $stockStmt->execute([$item['quantity'], $item['product_id']]);
                 }
-                $logStmt->execute([$item['product_id'], null, null, $item['quantity'], $reason, $orderNumber, $isTestOrder ? 1 : 0]);
+                $logStmt->execute([$item['product_id'], null, $item['quantity'], $reason, $orderNumber, $isTestOrder ? 1 : 0]);
             } elseif (!empty($item['variant_id'])) {
                 if (!$isTestOrder) {
                     $variantStockStmt->execute([$item['quantity'], $item['variant_id']]);
                 }
-                $logStmt->execute([$item['product_id'], null, $item['variant_id'], $item['quantity'], $reason, $orderNumber, $isTestOrder ? 1 : 0]);
-            } else {
-                foreach ($item['option_value_ids'] as $optionValueId) {
-                    if (!$isTestOrder) {
-                        $optStockStmt->execute([$item['quantity'], $optionValueId]);
-                    }
-                    $logStmt->execute([$item['product_id'], $optionValueId, null, $item['quantity'], $reason, $orderNumber, $isTestOrder ? 1 : 0]);
-                }
+                $logStmt->execute([$item['product_id'], $item['variant_id'], $item['quantity'], $reason, $orderNumber, $isTestOrder ? 1 : 0]);
             }
         }
     }

@@ -12,8 +12,7 @@ namespace ShopRex\Payment;
  * own real, paid PayPal token to get someone else's order marked paid for
  * free).
  *
- * PayPal Orders v2 REST API (sandbox by default). Direct port of
- * includes/PaymentGateway.php's PayPalGateway - start() body unchanged;
+ * PayPal Orders v2 REST API (sandbox by default).  start() body unchanged;
  * capture() is checkout_process.php's handleCapture() 'paypal' branch
  * plus capturePayPalOrder(), relocated here per the architecture plan
  * ("relocate capture logic into the owning gateway").

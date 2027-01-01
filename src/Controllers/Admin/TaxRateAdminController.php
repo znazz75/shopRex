@@ -7,7 +7,7 @@ use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 
 /**
- * Direct port of admin/tax_rates.php. Manages the tax rates (e.g. "Standard
+ * Manages the tax rates (e.g. "Standard
  * 19%", "Reduced 7%") a product can be assigned, one of which is always
  * marked the store-wide default. Exists separately from the generic
  * AdminCrudController shape mainly because of the "always exactly one

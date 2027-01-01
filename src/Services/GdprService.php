@@ -137,7 +137,7 @@ final class GdprService
 
         // Files last: they can't be rolled back.
         foreach ($photos as $photo) {
-            $file = dirname(__DIR__, 2) . '/uploads/rma/' . basename($photo);
+            $file = dirname(__DIR__, 2) . '/storage/rma/' . basename($photo);
             if (is_file($file) && !unlink($file)) {
                 error_log("Could not delete $file of a deleted customer.");
             }

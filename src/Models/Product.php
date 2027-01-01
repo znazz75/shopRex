@@ -62,7 +62,7 @@ class Product extends Model
     // 'active' | other statuses (e.g. draft/archived) - only 'active'
     // products are ever shown/purchasable on the storefront.
     public string $status = 'active';
-    // v2.00 - warranty/battery/hygiene disclosure fields, see Phase 6.
+    // Warranty/battery/hygiene disclosure fields, see Phase 6.
     // Legally-required minimum warranty length in months (see RmaTicket::isEligible()).
     public int $statutoryWarrantyMonths = 24;
     // Optional longer warranty the seller/manufacturer voluntarily offers on
@@ -85,7 +85,7 @@ class Product extends Model
     public ?string $primaryCroppedImage = null;
     public ?float $taxRatePercent = null;
 
-    /** Single active product by slug - direct port of product.php's initial SELECT. */
+    /** Single active product by slug  */
     public static function findBySlug(string $slug): ?self
     {
         // Only 'active' products are ever resolvable by slug - a
@@ -110,8 +110,7 @@ class Product extends Model
      * fetchAll() row rather than a hydrated Product (admin product list -
      * see Controllers\Admin\ProductAdminController - deliberately queries
      * plain arrays rather than a Model per entity, matching every other
-     * admin CRUD list in this codebase). Direct port of
-     * isProductCurrentlyAvailable() from includes/functions.php.
+     * admin CRUD list in this codebase).  
      */
     public static function isRowCurrentlyAvailable(array $product): bool
     {
@@ -154,7 +153,7 @@ class Product extends Model
         return rtrim(SITE_URL, '/') . '/assets/img/placeholder.svg';
     }
 
-    /** Display URL for a single product_images row - direct port of getImageUrl() in includes/functions.php. */
+    /** Display URL for a single product_images row  */
     public static function imageUrl(array $image): string
     {
         return UPLOAD_URL . ($image['cropped_path'] ?: $image['image_path']);

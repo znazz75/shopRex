@@ -21,7 +21,6 @@ use ShopRex\Services\SettingsRepository;
  * piece - capture() below - is one of the highest-security-sensitivity
  * entry points in the app; see its own docblock and
  * docs/SECURITY_AUDIT.md finding #2 before changing anything here.
- * Direct port of checkout.php (display) + checkout_process.php (both branches).
  */
 final class CheckoutController extends Controller
 {

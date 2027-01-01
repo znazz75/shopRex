@@ -7,7 +7,7 @@ use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 
 /**
- * Direct port of admin/shipping.php. Manages shipping methods (e.g. "Standard",
+ * Manages shipping methods (e.g. "Standard",
  * "Express") and each method's weight-based price tiers (e.g. "up to 2kg:
  * EUR 4.99, up to 5kg: EUR 7.99"), used by Services\ShippingCalculator at
  * checkout to price an order's shipping. Not a plain AdminCrudController-

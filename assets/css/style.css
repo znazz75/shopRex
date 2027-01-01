@@ -1,7 +1,7 @@
 /**
  * Slim custom layer on top of Bootstrap 5 (loaded from CDN in header.php).
  * --shop-accent is set inline per-request from the active theme (see
- * includes/functions.php getActiveTheme() / Admin -> Settings) - Bootstrap's
+ * src/view-helpers.php getActiveTheme() / Admin -> Settings) - Bootstrap's
  * compiled CSS bakes component colors into fixed values rather than exposing
  * them as runtime variables, so the rules below explicitly recolor the
  * handful of Bootstrap classes this project actually uses.

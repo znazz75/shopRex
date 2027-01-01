@@ -57,32 +57,20 @@ Options -Indexes
 # ---------------------------------------------------------------
 # Dotfiles, and documentation that tells visitors which version runs here.
 <FilesMatch "^\.|\.md$|^VERSION$">
-    <IfModule mod_authz_core.c>
-        Require all denied
-    </IfModule>
-    <IfModule !mod_authz_core.c>
-        Order allow,deny
-        Deny from all
-    </IfModule>
+    Require all denied
 </FilesMatch>
 
 # ---------------------------------------------------------------
-# Front-controller routing (v2.00 OOP rewrite - see src/routes/web.php
-# and src/routes/admin.php). A real file or directory (uploads/, assets/,
-# themes/, any legacy .php shim that still physically exists) is always
-# served as-is first - only a request that doesn't correspond to a real
-# path falls through to a front controller, which dispatches it via
-# Core\Router. Everything under /admin goes to admin/index.php; every
-# other path goes to the storefront's index.php.
+# Front controller: real files (assets/, themes/, uploads/, install.php) are
+# served as they are, everything else goes to index.php.
 # ---------------------------------------------------------------
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    # Invoices and customers' photos only come through the shop, which checks
-    # who is asking. (Both folders also have an .htaccess of their own.)
-    RewriteRule ^uploads/(invoices|rma)/ - [F]
+    # Invoices, documents and customers' photos only come through the shop,
+    # which checks who is asking. (storage/ also has an .htaccess of its own.)
+    RewriteRule ^storage/ - [F]
     RewriteCond %{REQUEST_FILENAME} -f [OR]
     RewriteCond %{REQUEST_FILENAME} -d
     RewriteRule ^ - [L]
-    RewriteRule ^admin(/.*)?$ admin/index.php [L,QSA]
     RewriteRule ^ index.php [L,QSA]
 </IfModule>

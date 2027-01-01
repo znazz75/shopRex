@@ -42,8 +42,7 @@
   <tbody>
   <?php foreach ($customers as $c): ?>
     <tr>
-      <?php /* customer_number is NULL for any customer created before Admin -> Numbering existed - shown as a dash rather than blank so the column doesn't look broken. */ ?>
-      <td><?= e($c['customer_number'] ?? '-') ?></td>
+      <td><?= e($c['customer_number']) ?></td>
       <td>
         <?= e($c['first_name'] . ' ' . $c['last_name']) ?>
         <?php /* Flags accounts created via the "create test user" form above, so they're not mistaken for real customers in this list. */ ?>

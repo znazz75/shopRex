@@ -1,9 +1,0 @@
-# Customers' photos of defects are never served directly - only through
-# Admin -> Warranty tickets (RmaAdminController::attachment()).
-<IfModule mod_authz_core.c>
-    Require all denied
-</IfModule>
-<IfModule !mod_authz_core.c>
-    Order allow,deny
-    Deny from all
-</IfModule>

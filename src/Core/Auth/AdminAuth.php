@@ -5,10 +5,7 @@ namespace ShopRex\Core\Auth;
 use ShopRex\Core\Response;
 
 /**
- * Back-office authentication + RBAC. Direct port of
- * admin/includes/auth.php (currentAdmin()/requireAdminLogin()) and
- * admin/includes/roles.php (ADMIN_ROLES/ADMIN_CAPABILITIES/adminCan()/
- * requireAdminPermission()) - static, like the functions it replaces,
+ * Back-office authentication + RBAC.  static, like the functions it replaces,
  * since $_SESSION['admin_id'] and the DB connection are already ambient
  * singletons throughout this codebase (see Database::getConnection()).
  *
@@ -50,7 +47,7 @@ final class AdminAuth
         'inventory'        => ['super_admin', 'manager'],
         'pages'            => ['super_admin', 'manager'],
         'menus'            => ['super_admin', 'manager'],
-        // v3.06 - managers can view/create/edit orders (including line
+        // Managers can view/create/edit orders (including line
         // items); cancelling one (the one irreversible action - stock
         // restore, order marked cancelled) is gated separately below,
         // Super Admin only. See claude_architecture.md's order create/edit/cancel notes.
@@ -67,13 +64,13 @@ final class AdminAuth
         // Shipping cost configuration is financial/checkout-affecting, same
         // trust level as 'settings' - Super Admin only.
         'shipping'         => ['super_admin'],
-        // New in v2.00 - all conservatively Super Admin only, matching the
+        // New in All conservatively Super Admin only, matching the
         // existing default for anything order/customer/finance-adjacent.
         'withdrawals'      => ['super_admin'],
         'rma_tickets'      => ['super_admin'],
         'contact_messages' => ['super_admin'],
         'legal_documents'  => ['super_admin'],
-        // v3.10 - Services\AuditLogService's log of every admin action.
+        // Services\AuditLogService's log of every admin action.
         // Super Admin only, per the same "who watches the watchers"
         // reasoning as 'admins' just above - a manager shouldn't be able
         // to see (or infer anything about) every action every admin has
@@ -109,7 +106,7 @@ final class AdminAuth
             // status = 'active' means a deactivated admin account is
             // instantly logged out on their very next request, even if
             // their session cookie is still valid.
-            $stmt = \Database::getConnection()->prepare("SELECT * FROM admin_users WHERE id = ? AND status = 'active'");
+            $stmt = \ShopRex\Core\Database::getConnection()->prepare("SELECT * FROM admin_users WHERE id = ? AND status = 'active'");
             $stmt->execute([$_SESSION['admin_id']]);
             $admin = $stmt->fetch() ?: null;
             if ($admin && !hash_equals(self::fingerprint($admin), (string)($_SESSION['admin_key'] ?? ''))) {
@@ -187,7 +184,7 @@ final class AdminAuth
         return in_array($admin['role'], $allowedRoles, true);
     }
 
-    /** Redirects to the admin login page and halts execution immediately if nobody is logged in - the classic "guard clause" used at the top of legacy admin pages before the Router's capability gate existed. */
+    /** Redirects to the admin login page and halts execution immediately if nobody is logged in - the classic "guard clause" used where no route capability applies. */
     public static function requireLogin(): void
     {
         if (!self::current()) {

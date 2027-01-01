@@ -17,18 +17,17 @@
  * this file. This view has no further permission logic of its own.
  *
  * @var \ShopRex\Models\Order $order         The order to display - already
- *                                             access-checked (see above).
+ * access-checked (see above).
  * @var array                 $items         This order's line items, each
- *                                             with product_name/option_summary
+ * with product_name/option_summary
  *                                             (e.g. "Size: L", blank if none)/
- *                                             quantity/total_price.
+ * quantity/total_price.
  * @var bool                  $invoiceExists True if a PDF invoice row exists
- *                                             for this order yet (it may not,
- *                                             e.g. immediately after a
- *                                             pending bank-transfer order) -
- *                                             controls whether the download
- *                                             link at the bottom is shown.
- * Direct port of order_confirmation.php's body.
+ * for this order yet (it may not,
+ * e.g. immediately after a
+ * pending bank-transfer order) -
+ * controls whether the download
+ * link at the bottom is shown.
  */
 ?>
 

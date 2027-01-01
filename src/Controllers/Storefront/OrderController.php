@@ -19,8 +19,7 @@ use ShopRex\Services\InvoiceGenerator;
  * order_confirmation.php had NO access control at all - anyone who could
  * see or guess an order number (and order numbers were shown to be
  * brute-forceable) could view another customer's full name, address,
- * email, and purchase details. Direct port of order_confirmation.php +
- * invoice_download.php.
+ * email, and purchase details.  
  */
 final class OrderController extends Controller
 {

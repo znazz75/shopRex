@@ -97,10 +97,9 @@ if ($path === '/install.php') {
     require "$root/install.php";
     return;
 }
-$script = preg_match('~^/admin(/|$)~', $path) ? '/admin/index.php' : '/index.php';
-$_SERVER['SCRIPT_NAME'] = $_SERVER['PHP_SELF'] = $script;
-chdir(dirname($root . $script));
-require $root . $script;
+$_SERVER['SCRIPT_NAME'] = $_SERVER['PHP_SELF'] = '/index.php';
+chdir($root);
+require "$root/index.php";
 PHP);
 
 $base = "http://127.0.0.1:$shopPort";
@@ -365,7 +364,7 @@ check('confirmation: product name escaped', str_contains($mail['HTML'], 'Lampe &
 $pdf = $mail['Attachments'][0] ?? [];
 same('invoice attached', ['application/pdf', true], [$pdf['ContentType'] ?? '', ($pdf['Size'] ?? 0) > 1000]);
 $content = (string)@file_get_contents("http://127.0.0.1:$mailPort/api/v1/message/{$mail['ID']}/part/{$pdf['PartID']}");
-check('the attachment arrives undamaged', str_starts_with($content, '%PDF-') && $content === file_get_contents(row("SELECT pdf_path p FROM invoices WHERE order_id = {$order['id']}")['p']));
+check('the attachment arrives undamaged', str_starts_with($content, '%PDF-') && $content === file_get_contents("$shop/storage/invoices/" . row("SELECT pdf_path p FROM invoices WHERE order_id = {$order['id']}")['p']));
 check('the buyer may download the invoice', $guest->get("/order/$number/invoice")->status === 200 && str_starts_with($guest->body, '%PDF-'));
 foreach ([['a stranger', browser()], ['another customer', $anna]] as [$who, $other]) {
     check("$who does not get the invoice", !str_starts_with($other->get("/order/$number/invoice")->body, '%PDF-') && $other->status !== 200, $other->status);

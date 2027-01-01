@@ -9,11 +9,7 @@ use ShopRex\Core\Response;
 use ShopRex\Models\Cart;
 
 /**
- * Direct port of cart.php (display) + cart_action.php (mutations - add/
- * update/remove, dispatched by $_POST['action'], same single-endpoint
- * shape as the original so product/show.php's still-unrewritten-style
- * add-to-cart form and this controller's own update/remove forms all post
- * to the same place). Every mutation goes through Models\Cart's API only -
+ * Every mutation goes through Models\Cart's API only -
  * no $_SESSION['cart'] access here at all, closing the two encapsulation
  * breaks the original cart_action.php had (see Models\Cart's docblock).
  */
@@ -75,7 +71,7 @@ final class CartController extends Controller
      * shape so every "add to cart"/quantity-update/remove form on the site
      * can post to the same URL. Falls back to just redirecting to the cart
      * page for a GET request or an unrecognized action, rather than erroring.
-     * Direct port of cart_action.php.
+     *
      */
     public function handleAction(Request $request): Response
     {

@@ -3,9 +3,7 @@
 namespace ShopRex\Services;
 
 /**
- * Direct port of the VAT/tax functions in includes/functions.php
- * (vatIsEnabled/getAllTaxRates/getDefaultTaxRate/getTaxRatePercent/
- * getGrossPrice/formatTaxRateNumber). Depends on DiscountCalculator for
+ * Depends on DiscountCalculator for
  * getGrossPrice()'s "net = effective (discounted) price" step, matching
  * the original getGrossPrice() -> getEffectivePrice() call chain.
  */

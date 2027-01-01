@@ -9,22 +9,21 @@
  * header.php/footer.php.
  *
  * @var string $query         The current ?q= search term, redisplayed in
- *                             the search box; '' means no search has been
- *                             performed yet (shown as a plain prompt, not
- *                             an error or "no results").
+ * the search box; '' means no search has been
+ * performed yet (shown as a plain prompt, not
+ * an error or "no results").
  * @var int    $page          Current page number of the product results
  *                             (categories are never paginated - there's
- *                             usually only a handful of matches).
+ * usually only a handful of matches).
  * @var array  $categories    Categories whose name or description matched
  *                             $query - shown as a row of quick-link chips.
  * @var array  $products      The current page of matching products,
- *                             already translated into the current language
+ * already translated into the current language
  *                             (Services\TranslationOverlay), each carrying
- *                             primary_image/tax_rate_percent alongside its
- *                             normal columns.
+ * primary_image/tax_rate_percent alongside its
+ * normal columns.
  * @var int    $totalProducts Total matching products across all pages.
  * @var int    $totalPages    Total number of result pages.
- * Direct port of search.php's body.
  */
 ?>
 

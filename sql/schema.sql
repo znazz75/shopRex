@@ -100,7 +100,7 @@ CREATE TABLE products (
     max_order_quantity INT UNSIGNED NULL,
     weight_kg DECIMAL(8,2) NULL,
     status ENUM('active','draft','archived') NOT NULL DEFAULT 'active',
-    -- v2.00 - warranty/battery/hygiene disclosure fields (Admin -> Products
+    -- Warranty/battery/hygiene disclosure fields (Admin -> Products
     -- -> edit). statutory_warranty_months defaults to the EU minimum (24) -
     -- the app doesn't enforce jurisdiction-specific legal minimums, this is
     -- an editable starting default like the rest of the seeded legal
@@ -131,7 +131,7 @@ CREATE TABLE products (
 -- "base table = default language, translation table = everything else"
 -- split used for category_translations.intro_text). A NULL/blank field
 -- here falls back to the products column of the same name - see
--- applyProductTranslation() in includes/functions.php. One row per
+-- applyProductTranslation() in src/Services/. One row per
 -- (product, language).
 CREATE TABLE product_translations (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -182,15 +182,11 @@ CREATE TABLE product_options (
 ) ENGINE=InnoDB;
 
 -- Values for each option, e.g. "S","M","L" or "Red","Blue"
--- stock_quantity here is legacy/unused for stock purposes once a product
--- has product_variants rows (see below) - kept only so price_modifier has
--- somewhere to live; Admin -> Products -> edit no longer writes to it.
 CREATE TABLE product_option_values (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     product_option_id INT UNSIGNED NOT NULL,
     value VARCHAR(100) NOT NULL,
     price_modifier DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-    stock_quantity INT NOT NULL DEFAULT 0,
     sku_suffix VARCHAR(32) NULL,
     sort_order INT NOT NULL DEFAULT 0,
     FOREIGN KEY (product_option_id) REFERENCES product_options(id) ON DELETE CASCADE
@@ -226,7 +222,7 @@ CREATE TABLE product_option_value_translations (
 -- every option group the product has) - this is the real stock-tracking
 -- unit once a product has any options, replacing the old "stock per single
 -- option value, take the min() across the chosen ones" approximation (see
--- includes/Cart.php). A single-option-group product (e.g. just "Size") gets
+-- src/Models/Cart.php). A single-option-group product (e.g. just "Size") gets
 -- one variant per size, so "individual option" and "combination" share the
 -- same mechanism instead of two parallel ones.
 CREATE TABLE product_variants (
@@ -266,7 +262,7 @@ CREATE TABLE customers (
     -- Admin-configurable via Admin -> Numbering (Services\NumberSequenceService);
     -- NULL for any customer created before that feature existed - only new
     -- customers get one, existing rows are never backfilled.
-    customer_number VARCHAR(50) NULL UNIQUE,
+    customer_number VARCHAR(50) NOT NULL UNIQUE,
     first_name VARCHAR(100) NOT NULL,
     last_name VARCHAR(100) NOT NULL,
     email VARCHAR(190) NOT NULL UNIQUE,
@@ -306,7 +302,7 @@ CREATE TABLE customer_addresses (
 
 -- ------------------------------------------------------------
 -- Admin users (back office). Roles are enforced in application code
--- (see admin/includes/roles.php):
+-- (see src/Core/Auth/AdminAuth.php):
 --   super_admin - full access, incl. managing other admin accounts
 --   manager     - product/category/inventory ("article") management only
 -- The first super_admin is created by the install wizard, not here.
@@ -325,7 +321,7 @@ CREATE TABLE admin_users (
 -- ------------------------------------------------------------
 -- Brute-force throttle for login.php / admin/login.php / forgot_password.php.
 -- One row per failed attempt; see isRateLimited()/recordFailedLoginAttempt()/
--- clearLoginAttempts() in includes/functions.php. Rows aren't pruned
+-- clearLoginAttempts() in src/Services/. Rows aren't pruned
 -- automatically - they age out of every check's time window on their own,
 -- but an admin can safely TRUNCATE this table at any time.
 -- ------------------------------------------------------------
@@ -338,38 +334,12 @@ CREATE TABLE login_attempts (
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
--- Cart (persisted so a session survives across visits/devices)
--- ------------------------------------------------------------
-CREATE TABLE carts (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    session_id VARCHAR(190) NOT NULL,
-    customer_id INT UNSIGNED NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,
-    INDEX idx_carts_session (session_id)
-) ENGINE=InnoDB;
-
-CREATE TABLE cart_items (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    cart_id INT UNSIGNED NOT NULL,
-    product_id INT UNSIGNED NOT NULL,
-    option_value_id INT UNSIGNED NULL,
-    quantity INT NOT NULL DEFAULT 1,
-    unit_price DECIMAL(10,2) NOT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (cart_id) REFERENCES carts(id) ON DELETE CASCADE,
-    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
-    FOREIGN KEY (option_value_id) REFERENCES product_option_values(id) ON DELETE SET NULL
-) ENGINE=InnoDB;
-
--- ------------------------------------------------------------
 -- Shipping methods/providers (Admin -> Shipping). A customer picks one of
 -- the active methods at checkout; its cost is computed from
 -- shipping_weight_tiers against the cart's total weight (sum of each line's
 -- products.weight_kg * quantity, NULL weight treated as 0), unless a free
 -- shipping condition on the method itself is met first. See
--- Cart::calculateShippingForMethod() in includes/Cart.php for the exact
+-- Cart::calculateShippingForMethod() in src/Models/Cart.php for the exact
 -- algorithm, including how weight beyond the highest tier is handled.
 -- ------------------------------------------------------------
 CREATE TABLE shipping_methods (
@@ -456,13 +426,13 @@ CREATE TABLE orders (
     billing_country VARCHAR(100) NULL,
     customer_notes VARCHAR(500) NULL,
     admin_notes VARCHAR(500) NULL,
-    -- v2.00 - stamped the first time an admin transitions this order to
+    -- Stamped the first time an admin transitions this order to
     -- 'shipped' (Admin -> Orders). Models\WithdrawalRequest::calculateDeadline()
     -- uses this (falling back to created_at if never shipped) as a proxy
     -- for delivery date, since the app doesn't track real carrier
     -- delivery confirmation.
     shipped_at DATETIME NULL,
-    -- v3.10 - Services\PaymentReminderService. Stamped on every reminder
+    -- Services\PaymentReminderService. Stamped on every reminder
     -- send (manual or automatic) - one reminder per order, not recurring;
     -- also what stops the automatic sweep from re-sending one a manager
     -- already sent by hand.
@@ -481,7 +451,7 @@ CREATE TABLE orders (
 -- tax_amount are captured at checkout time (from the product's tax rate at
 -- that moment) so historical orders/invoices stay correct even if a tax
 -- rate is later edited or deleted. Grouping by tax_rate_percent gives the
--- per-rate VAT breakdown shown on the invoice (see includes/InvoiceGenerator.php).
+-- per-rate VAT breakdown shown on the invoice (see src/Services/InvoiceGenerator.php).
 CREATE TABLE order_items (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     order_id INT UNSIGNED NOT NULL,
@@ -490,14 +460,8 @@ CREATE TABLE order_items (
     option_summary VARCHAR(255) NULL,
     sku VARCHAR(64) NULL,
     -- Which stock pool this line was actually tracked against at the time
-    -- it was sold - a specific product_variants combination, a legacy
-    -- comma-separated list of product_option_values ids, or neither (a
-    -- plain product with no options). Needed so Services\OrderStockService
-    -- can restock the right pool when an order is later cancelled or
-    -- edited (Services\OrderEditingService) - NULL on any order placed
-    -- before this column existed, which restock/edit degrades gracefully
-    -- for by falling back to the plain product stock pool (see
-    -- OrderEditingService's docblock).
+    -- it was sold - a product_variants row, or none for a product without
+    -- options. Services\OrderStockService restocks the same one.
     product_variant_id INT UNSIGNED NULL,
     option_value_ids VARCHAR(255) NULL,
     quantity INT NOT NULL DEFAULT 1,
@@ -550,14 +514,10 @@ CREATE TABLE transactions (
 -- customer so the event is still visible here for review, but - critically -
 -- no matching UPDATE products SET stock_quantity=... was ever run for them,
 -- so they never affect real stock counts.
--- option_value_id is legacy (pre-variants) and no longer written by new
--- code - product_variant_id is its replacement for option-combination stock
--- changes; both are nullable and mutually exclusive in practice.
 -- ------------------------------------------------------------
 CREATE TABLE inventory_log (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     product_id INT UNSIGNED NOT NULL,
-    option_value_id INT UNSIGNED NULL,
     product_variant_id INT UNSIGNED NULL,
     change_qty INT NOT NULL,
     reason ENUM('restock','sale','return','adjustment','cancellation') NOT NULL,
@@ -594,7 +554,7 @@ CREATE TABLE order_edit_log (
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
--- v3.10 - general admin-action audit log (Services\AuditLogService),
+-- General admin-action audit log (Services\AuditLogService),
 -- distinct from the domain-specific order_edit_log/inventory_log above:
 -- written from a single choke point (Core\Router::dispatch()) for every
 -- mutating (POST) admin request, so it covers every admin controller
@@ -659,7 +619,7 @@ CREATE TABLE email_templates (
 
 -- ------------------------------------------------------------
 -- Generated PDF invoices (one per order, created at checkout - see
--- includes/InvoiceGenerator.php). Accessible to the owning customer
+-- src/Services/InvoiceGenerator.php). Accessible to the owning customer
 -- (account.php) and any admin (admin/order_view.php) via invoice_download.php.
 -- ------------------------------------------------------------
 CREATE TABLE invoices (
@@ -698,7 +658,7 @@ INSERT INTO settings (setting_key, setting_value) VALUES
     ('default_language', 'en'),
     ('vat_enabled', '1'),
     ('gdpr_inactivity_months', '24'),
-    -- v3.10 - Services\PaymentReminderService. Days-unpaid threshold before
+    -- Services\PaymentReminderService. Days-unpaid threshold before
     -- an order becomes eligible for a reminder; auto_send is off by
     -- default (a manager still always has the manual "Send Reminder Now"
     -- button on an order regardless of this setting).
@@ -814,7 +774,7 @@ INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
     ('invoice_resend', 'de', 'Ihre Rechnung zu {{shop_name}} Bestellung {{order_number}}',
      '<h2 style="margin-top:0;">Hier ist Ihre Rechnung, {{customer_name}}</h2><p>Wie gewünscht finden Sie anbei die Rechnung <strong>{{invoice_number}}</strong> zu Ihrer Bestellung <strong>{{order_number}}</strong>.</p>'),
 
-    -- v3.10 - Services\PaymentReminderService / Mailer::sendPaymentReminder().
+    -- Services\PaymentReminderService / Mailer::sendPaymentReminder().
     ('payment_reminder', 'en', 'Payment reminder: your {{shop_name}} order {{order_number}}',
      '<h2 style="margin-top:0;">Payment still pending, {{customer_name}}</h2><p>Order <strong>{{order_number}}</strong> from {{order_date}} (total <strong>{{order_total}}</strong>) has not been marked as paid yet - it has now been {{days_since_order}} day(s). Please arrange payment at your earliest convenience, or get in touch if you have already paid.</p>'),
     ('payment_reminder', 'de', 'Zahlungserinnerung: Ihre {{shop_name}} Bestellung {{order_number}}',
@@ -868,14 +828,13 @@ INSERT INTO menu_items (location, label, link_type, link_value, sort_order) VALU
     ('footer', 'Legal Notice', 'page', 'legal-notice', 2),
     ('footer', 'Privacy Policy', 'page', 'privacy-policy', 3),
     ('footer', 'Copyright', 'page', 'copyright', 4),
-    -- v2.00 additions - see the tables/seed data below.
     ('footer', 'Contact', 'custom', 'contact', 5),
     ('footer', 'Terms & Conditions', 'page', 'terms-conditions', 6),
     ('footer', 'Right of Withdrawal', 'page', 'right-of-withdrawal', 7);
 
 -- ------------------------------------------------------------
--- v3.10 - per-language menu item labels (mirrors category_translations
--- from v3.09, and the product_translations convention before that): the
+-- Per-language menu item labels (mirrors category_translations
+-- and product_translations): the
 -- default-language label always lives on menu_items.label itself; every
 -- other language's label is an optional row here, falling back to the
 -- default label where untranslated. See Services\MenuTreeService's
@@ -891,7 +850,7 @@ CREATE TABLE menu_item_translations (
 ) ENGINE=InnoDB;
 
 -- ================================================================
--- v2.00 additions - OOP rewrite + legal/compliance features. See
+-- Legal/compliance features. See
 -- CHANGELOG.md and claude_architecture.md for the full architecture writeup.
 -- ================================================================
 
@@ -1047,7 +1006,7 @@ INSERT INTO pages (slug, language, title, content, is_system) VALUES
 -- ------------------------------------------------------------
 -- New email templates (Admin -> Email Templates). Seeded en/de only -
 -- same fallback-to-English-for-fr gap the existing keys already have
--- (see includes/lang/fr.php vs. the email_templates table, unrelated
+-- (see lang/fr.php vs. the email_templates table, unrelated
 -- mechanisms - Mailer::getTemplate() falls back to 'en' when a language
 -- has no override for a key, so this isn't a regression).
 -- ------------------------------------------------------------
@@ -1091,7 +1050,7 @@ INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
     ('rma_ticket_status_update', 'de', 'Update zu Ihrer Mängelmeldung für Bestellung {{order_number}}',
      '<h2 style="margin-top:0;">Ihr RMA-Ticket-Status hat sich geändert</h2><p>Bestellung <strong>{{order_number}}</strong> hat jetzt den Status:</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;">{{status}}</p>{{resolution_notes}}');
 
--- French versions of all emails (since 3.13, also in upgrade-3.13.sql).
+-- French versions of all emails.
 INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
     ('_header', 'fr', NULL,
      '<div style="background:#1f2937;color:#fff;padding:20px 24px;"><h1 style="margin:0;font-size:20px;">{{shop_name}}</h1></div><div style="padding:24px;">'),
@@ -1173,7 +1132,7 @@ CREATE TABLE withdrawal_requests (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     -- Admin-configurable via Admin -> Numbering (Services\NumberSequenceService);
     -- NULL for any request submitted before that feature existed.
-    withdrawal_number VARCHAR(50) NULL UNIQUE,
+    withdrawal_number VARCHAR(50) NOT NULL UNIQUE,
     order_id INT UNSIGNED NOT NULL,
     customer_id INT UNSIGNED NULL,
     reason TEXT NULL,
@@ -1217,7 +1176,7 @@ CREATE TABLE rma_tickets (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     -- Admin-configurable via Admin -> Numbering (Services\NumberSequenceService);
     -- NULL for any ticket submitted before that feature existed.
-    rma_number VARCHAR(50) NULL UNIQUE,
+    rma_number VARCHAR(50) NOT NULL UNIQUE,
     order_id INT UNSIGNED NOT NULL,
     order_item_id INT UNSIGNED NOT NULL,
     customer_id INT UNSIGNED NULL,
@@ -1296,7 +1255,7 @@ CREATE TABLE number_sequences (
     start_value INT UNSIGNED NOT NULL DEFAULT 1,
     increment INT UNSIGNED NOT NULL DEFAULT 1,
     -- The live counter - the next number that will actually be issued.
-    -- Admin-editable (e.g. to skip ahead past legacy numbers), unlike
+    -- Admin-editable (e.g. to skip ahead past existing numbers), unlike
     -- start_value which only matters again on the next reset.
     next_value INT UNSIGNED NOT NULL DEFAULT 1,
     -- Only meaningful when date_format isn't '' - see

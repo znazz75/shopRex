@@ -11,7 +11,7 @@ use ShopRex\Core\Response;
  * Renders the admin back-office home page (the first screen after login) -
  * a mix of inventory health (product/low-stock counts, always shown) and
  * financial figures (revenue, order counts, recent orders, only shown to
- * Super Admins). Direct port of admin/index.php. It's its own controller
+ * Super Admins).   It's its own controller
  * rather than folded into another one because it's the one page every
  * admin lands on regardless of role, so it needs its own capability-gated
  * route ('dashboard', open to both roles) with extra internal gating for

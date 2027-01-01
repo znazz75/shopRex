@@ -11,10 +11,7 @@ use ShopRex\Support\Upload;
 /**
  * Manages a single product's photo gallery: uploading new images, editing
  * their captions, choosing which one is "primary" (shown first/used as
- * the thumbnail), deleting them, and drag-to-reorder. Direct port of
- * admin/product_images.php + admin/product_image_reorder.php, merged into
- * one controller because both legacy pages operated on the exact same
- * product_images table for the exact same product - keeping them together
+ * the thumbnail), deleting them, and drag-to-reorder.  keeping them together
  * avoids duplicating the "does this product exist" / "does this image
  * belong to this product" guard logic.
  */

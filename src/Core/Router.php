@@ -133,7 +133,7 @@ final class Router
 
             $response = $route->invoke($this->container, $request, $params);
 
-            // Admin action audit log (v3.10, see Services\AuditLogService's
+            // Admin action audit log (see Services\AuditLogService's
             // docblock for why this lives here instead of a logging call
             // in every admin controller): every mutating POST request
             // dispatched to a Controllers\Admin\* handler is recorded,

@@ -8,8 +8,7 @@ use ShopRex\Core\Response;
 
 /**
  * Handles the product list screen (search + delete) in the admin back
- * office. Direct port of admin/products.php (list + delete only -
- * product_edit.php is ProductEditController). Kept separate from
+ * office.   Kept separate from
  * ProductEditController because the list/search/delete flow and the
  * create/edit form are two very different concerns - this file stays a
  * short, simple "browse and remove" page while all the per-language

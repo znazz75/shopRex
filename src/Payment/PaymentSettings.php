@@ -13,9 +13,7 @@ use ShopRex\Services\SettingsRepository;
  * logic, and so an admin changing a key in Settings takes effect without a
  * code/config.php deploy.
  *
- * Direct port of the config helper functions at the top of
- * includes/PaymentGateway.php (paypalMode/paypalApiBase/paypalClientId/
- * paypalClientSecret/stripePublishableKey/stripeSecretKey) - all follow
+ * all follow
  * the "DB setting overrides config.php constant" pattern. Shared by
  * PayPalGateway/CreditCardGateway instead of duplicated as free functions.
  */

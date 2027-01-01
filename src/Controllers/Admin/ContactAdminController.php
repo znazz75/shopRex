@@ -7,10 +7,7 @@ use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 
 /**
- * New in v2.00 - admin side of Controllers\Storefront\ContactController.
- * No legacy procedural equivalent to port (the contact form itself is new),
- * so this follows the same index()+show()+save() shape the rest of Phase 8
- * uses rather than porting anything line-for-line.
+ * New in Admin side of Controllers\Storefront\ContactController.
  */
 final class ContactAdminController extends AdminCrudController
 {

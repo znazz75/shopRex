@@ -90,7 +90,7 @@ final class ProductOptionsWriter
                 $ids[$value] = $existing[$value];
                 $this->run('UPDATE product_option_values SET sort_order = ? WHERE id = ?', [count($ids) - 1, $ids[$value]]);
             } else {
-                $this->run('INSERT INTO product_option_values (product_option_id, value, stock_quantity, sort_order) VALUES (?, ?, ?, ?)', [$optionId, $value, $defaultStock, count($ids)]);
+                $this->run('INSERT INTO product_option_values (product_option_id, value, sort_order) VALUES (?, ?, ?)', [$optionId, $value, count($ids)]);
                 $ids[$value] = (int)$this->pdo->lastInsertId();
             }
         }

@@ -18,48 +18,47 @@
  *
  * @var array      $items                    Cart line items being ordered
  *                                             (name/option_label/quantity/
- *                                             line_total) - same shape as
- *                                             cart/index.php's $items.
+ * line_total) - same shape as
+ * cart/index.php's $items.
  * @var float      $subtotal                  Sum of every line item, before
- *                                             shipping/tax.
+ * shipping/tax.
  * @var float      $shipping                  Cost of $selectedShippingMethodId
- *                                             specifically (not necessarily
- *                                             the cheapest, unlike the cart
- *                                             page's summary).
+ * specifically (not necessarily
+ * the cheapest, unlike the cart
+ * page's summary).
  * @var float      $tax                       Total tax across all items.
  * @var array      $taxBreakdown              Map of tax rate percent => tax
- *                                             amount at that rate.
+ * amount at that rate.
  * @var float      $total                     subtotal + shipping + tax.
  * @var array      $shippingMethods           Every currently-active shipping
- *                                             method, each with its cost
- *                                             already computed for this
- *                                             cart's weight/subtotal/quantity.
+ * method, each with its cost
+ * already computed for this
+ * cart's weight/subtotal/quantity.
  * @var int        $selectedShippingMethodId  Which method is pre-selected -
- *                                             whatever was posted back when
- *                                             the shopper changed it (this
- *                                             page re-submits itself on
- *                                             method change), or the first
- *                                             available method otherwise.
+ * whatever was posted back when
+ * the shopper changed it (this
+ * page re-submits itself on
+ * method change), or the first
+ * available method otherwise.
  * @var array|null $customer                  Logged-in customer's row, used
- *                                             only to pre-fill the email/name
- *                                             fields - null for a guest
- *                                             checkout (guest checkout is
- *                                             allowed, this isn't a login gate).
+ * only to pre-fill the email/name
+ * fields - null for a guest
+ * checkout (guest checkout is
+ * allowed, this isn't a login gate).
  * @var array      $availablePaymentMethods   Which payment method keys
  *                                             ('bank_transfer'/'paypal'/
  *                                             'credit_card'/'invoice') are
- *                                             actually offered right now -
- *                                             each depends on a Settings
- *                                             toggle, and 'invoice'
- *                                             additionally requires this
- *                                             specific customer to have
- *                                             invoice-payment permission.
+ * actually offered right now -
+ * each depends on a Settings
+ * toggle, and 'invoice'
+ * additionally requires this
+ * specific customer to have
+ * invoice-payment permission.
  * @var bool       $cancelled                 True when redirected back here
- *                                             after backing out of an
- *                                             external payment gateway
+ * after backing out of an
+ * external payment gateway
  *                                             (PayPal/Stripe) - shows a
  *                                             "checkout was cancelled" notice.
- * Direct port of checkout.php's body.
  */
 ?>
 

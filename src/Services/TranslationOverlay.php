@@ -3,9 +3,7 @@
 namespace ShopRex\Services;
 
 /**
- * Direct port of the product/option translation overlay functions in
- * includes/functions.php (applyProductTranslation/applyOptionTranslations/
- * getProductTranslationsByLanguage/getOptionTranslationsForForm). See
+ * See
  * sql/schema.sql's docs on product_translations/product_option_translations/
  * product_option_value_translations for why this is a separate mechanism
  * from the UI-chrome i18n (Services\I18n) - a product's own row keeps

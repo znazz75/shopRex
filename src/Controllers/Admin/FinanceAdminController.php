@@ -9,7 +9,7 @@ use ShopRex\Services\AnnualReportGenerator;
 use ShopRex\Services\SettingsRepository;
 
 /**
- * Direct port of admin/finance.php - read-only reporting page, no forms.
+ * read-only reporting page, no forms.
  * Gives a super admin/manager a bird's-eye view of the shop's money:
  * total revenue, refunds, pending payments, average order value, a
  * 6-month revenue trend, the recent transaction ledger, and a breakdown
@@ -87,7 +87,7 @@ final class FinanceAdminController extends AdminCrudController
             'y'
         );
 
-        // v3.10 - orders eligible for (or already sent) a payment reminder:
+        // Orders eligible for (or already sent) a payment reminder:
         // same "pending, no-gateway-auto-capture method, not a test order,
         // past the configured days threshold" query
         // Services\PaymentReminderService::runAutomaticReminders() uses -

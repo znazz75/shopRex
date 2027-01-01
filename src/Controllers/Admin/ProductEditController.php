@@ -31,7 +31,7 @@ use ShopRex\Support\Slugger;
  * save (which is exactly why the "combo signature" matching described
  * below exists, instead of matching by id).
  *
- * Direct, line-cited port of admin/product_edit.php - the largest and
+ * the largest and
  * most complex file in the app (delete-and-recreate options/variants
  * every save, combo-signature stock carry-forward, positional translation
  * matching). See the architecture plan's risk list: ported method-for-
@@ -231,7 +231,7 @@ final class ProductEditController extends AdminCrudController
         // 'draft' (the safest option - never publishes something unintended).
         $status = in_array($request->post('status', ''), ['active', 'draft', 'archived'], true) ? $request->post('status') : 'draft';
 
-        // v2.00 - warranty/battery/hygiene fields. statutory_warranty_months
+        // Warranty/battery/hygiene fields. statutory_warranty_months
         // defaults to 24 (the EU statutory minimum) if not submitted;
         // manufacturer_warranty_months is optional (null = "manufacturer
         // offers no extra warranty beyond the statutory one"). contains_battery/

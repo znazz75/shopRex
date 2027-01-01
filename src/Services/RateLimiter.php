@@ -3,10 +3,7 @@
 namespace ShopRex\Services;
 
 /**
- * Direct port of the brute-force throttle functions in includes/functions.php
- * (loginAttemptIdentifier/isRateLimited/recordFailedLoginAttempt/
- * clearLoginAttempts), generalized into one class parameterized by table
- * name instead of four free functions hardcoded to `login_attempts` - the
+ * the
  * same class instantiated against a different table backs the Phase 6
  * contact-form rate limit (contact_message_attempts).
  *

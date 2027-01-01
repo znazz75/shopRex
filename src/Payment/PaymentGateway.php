@@ -11,7 +11,7 @@ namespace ShopRex\Payment;
  * PaymentGatewayFactory::make() able to hand back "a gateway" and have the
  * caller use it uniformly.
  *
- * Unchanged contract from includes/PaymentGateway.php: start($order,$items)
+ * start($order,$items)
  * returns ['redirect_url'=>?string, 'transaction_id'=>?string, 'status'=>'pending'|'completed'],
  * plus 'failed'=>true if an online payment could not be started.
  * $order/$items stay plain arrays here (not Models\Order/OrderItem) because

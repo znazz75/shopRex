@@ -37,8 +37,7 @@ $badgeClass = static fn (string $status): string => match ($status) {
   <tbody>
     <?php foreach ($tickets as $t): ?>
       <tr>
-        <?php /* rma_number is NULL for any ticket submitted before Admin -> Numbering existed. */ ?>
-        <td><?= e($t['rma_number'] ?? '-') ?></td>
+        <td><?= e($t['rma_number']) ?></td>
         <td><?= e($t['order_number']) ?></td>
         <td><?= e($t['product_name']) ?></td>
         <td><?= e(codeLabel($t['warranty_claim_type'])) ?></td>

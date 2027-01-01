@@ -22,7 +22,6 @@
  * @var string $name    Previously-submitted name, redisplayed after a
  *                       validation failure so it doesn't have to be retyped.
  * @var string $email   Previously-submitted email, same reason as $name.
- * New in v2.00.
  */
 ?>
 <div class="row justify-content-center">

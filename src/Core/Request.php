@@ -43,56 +43,21 @@ final class Request
         return $this->method() === 'POST';
     }
 
-    /**
-     * Path only, query string stripped, trailing slash normalized (except
-     * for the root "/" itself), leading "/shopRex" sub-directory prefix
-     * (or whatever base path the install lives under) stripped so route
-     * patterns never need to know about it.
-     *
-     * The prefix to strip is derived from SITE_URL's own path component,
-     * NOT dirname($_SERVER['SCRIPT_NAME']) - the latter looks right when
-     * every request is handled by one script at the install root, but
-     * admin/index.php lives one directory deeper than index.php while both
-     * front controllers dispatch against route patterns that already
-     * include "/admin" (e.g. "/admin/orders/{id}"). Under the .htaccess
-     * rewrite, SCRIPT_NAME for an admin request is ".../admin/index.php",
-     * so dirname() would strip "/shopRex/admin" instead of just
-     * "/shopRex" and every admin route pattern would stop matching.
-     * SITE_URL is the one thing both front controllers agree on.
-     */
+    /** Path as the routes know it: without query string, install folder (from SITE_URL) and trailing slash. */
     public function path(): string
     {
-        $uri = $_SERVER['REQUEST_URI'] ?? '/';
-        // PHP_URL_PATH strips off any "?query=string" so route matching
-        // never has to account for it.
-        $path = parse_url($uri, PHP_URL_PATH) ?: '/';
+        return self::currentPath();
+    }
 
-        // Figure out how much of the path is "the folder shopRex is
-        // installed under" (e.g. "/shopRex" for a subdirectory install, or
-        // "" if installed at the web root) so it can be chopped off before
-        // matching against route patterns like "/product/{slug}" that were
-        // never written with that subdirectory in mind. See the docblock
-        // above for why this comes from SITE_URL rather than SCRIPT_NAME.
-        $basePath = defined('SITE_URL') ? (string)parse_url(SITE_URL, PHP_URL_PATH) : '';
-        $basePath = rtrim($basePath, '/');
+    public static function currentPath(): string
+    {
+        $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+        $basePath = defined('SITE_URL') ? rtrim((string)parse_url(SITE_URL, PHP_URL_PATH), '/') : '';
         // Only whole folders: "/shop" is not the start of "/shop2".
         if ($basePath !== '' && ($path === $basePath || str_starts_with($path, $basePath . '/'))) {
             $path = substr($path, strlen($basePath));
         }
-        if ($path === '' ) {
-            $path = '/';
-        }
-        // Normalize away a trailing slash (e.g. "/product/foo/" ->
-        // "/product/foo") so a route only has to be registered once, not
-        // once with and once without the trailing slash - but never strip
-        // the root path itself down to an empty string.
-        if (strlen($path) > 1) {
-            $path = rtrim($path, '/');
-            if ($path === '') {
-                $path = '/';
-            }
-        }
-        return $path;
+        return rtrim($path, '/') ?: '/';
     }
 
     /** Reads one query-string ($_GET) value, or $default if it wasn't sent. */

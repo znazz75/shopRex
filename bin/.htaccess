@@ -1,8 +1,2 @@
-# Command line only - see bin/shoprex.
-<IfModule mod_authz_core.c>
-    Require all denied
-</IfModule>
-<IfModule !mod_authz_core.c>
-    Order allow,deny
-    Deny from all
-</IfModule>
+# Nothing in here is for browsers.
+Require all denied

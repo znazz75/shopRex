@@ -371,7 +371,7 @@ final class Mailer
             $rendered['html'],
             'invoice_resend',
             (int)$order['id'],
-            InvoiceGenerator::file($invoice) ?? $invoice['pdf_path'],
+            InvoiceGenerator::file($invoice) ?? INVOICE_DIR . $invoice['pdf_path'],
             $invoice['invoice_number'] . '.pdf'
         );
     }

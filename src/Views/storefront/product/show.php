@@ -15,57 +15,57 @@
  * to be a real, currently-available product.
  *
  * @var \ShopRex\Models\Product $product     The product being shown - already
- *                                             translation-overlaid for the
- *                                             current language (name/
- *                                             shortDescription/description
- *                                             reflect that, not necessarily
- *                                             the DB's default-language row).
+ * translation-overlaid for the
+ * current language (name/
+ * shortDescription/description
+ * reflect that, not necessarily
+ * the DB's default-language row).
  * @var array $images                        This product's photos, in
- *                                             display order (admin-chosen
+ * display order (admin-chosen
  *                                             "primary" image first).
  * @var array $options                       Option groups (e.g. "Size",
  *                                             "Color"), each with a
  *                                             'values' sub-array of
- *                                             selectable option_value rows
+ * selectable option_value rows
  *                                             (id/value/price_modifier).
- *                                             Empty for a product with no
- *                                             variants.
+ * Empty for a product with no
+ * variants.
  * @var array $variantStockByValueIds        Map of "id-id-id" (sorted,
- *                                             hyphen-joined option-value
- *                                             IDs - one per option group,
- *                                             matching Models\Cart::key()'s
- *                                             own key format) => remaining
- *                                             stock for that EXACT
- *                                             combination. Only meaningful
- *                                             when $options is non-empty;
- *                                             read by the inline <script>
- *                                             below to live-update
- *                                             availability as the visitor
- *                                             picks options - the server
- *                                             re-validates stock again on
- *                                             add-to-cart regardless.
+ * hyphen-joined option-value
+ * IDs - one per option group,
+ * matching Models\Cart::key()'s
+ * own key format) => remaining
+ * stock for that EXACT
+ * combination. Only meaningful
+ * when $options is non-empty;
+ * read by the inline <script>
+ * below to live-update
+ * availability as the visitor
+ * picks options - the server
+ * re-validates stock again on
+ * add-to-cart regardless.
  * @var array|null $discount                 The product's currently-active
- *                                             discount record (percent/
- *                                             fixed, within its date
- *                                             window), or null if none applies.
+ * discount record (percent/
+ * fixed, within its date
+ * window), or null if none applies.
  * @var array $categoryPath                  Breadcrumb trail from the
- *                                             product's category up to the
- *                                             root; empty if the product
- *                                             has no category.
+ * product's category up to the
+ * root; empty if the product
+ * has no category.
  * @var float $taxRatePct                    This product's VAT percentage
  *                                             (0 if VAT is off or no rate
- *                                             assigned) - used here only to
- *                                             compute the struck-through
+ * assigned) - used here only to
+ * compute the struck-through
  *                                             "was" price next to a discount.
  * @var float $grossCurrent                  The actual price to charge now,
- *                                             tax included, discount already
- *                                             applied.
+ * tax included, discount already
+ * applied.
  * @var bool $vatEnabled                     Whether the shop displays VAT-
- *                                             inclusive pricing at all
+ * inclusive pricing at all
  *                                             (Admin -> Settings) - controls
- *                                             the "prices incl. VAT" note.
+ * the "prices incl. VAT" note.
  *
- * Direct port of product.php's body (lines 76-298) - see
+ * see
  * Controllers\Storefront\ProductController::show() for the data prep.
  */
 ?>

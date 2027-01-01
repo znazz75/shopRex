@@ -10,8 +10,7 @@ use ShopRex\Services\I18n;
 /**
  * Lets a Super Admin customize the wording of every outgoing transactional
  * email (order confirmations, status updates, password resets, ...), per
- * language, overriding the built-in defaults. Direct port of
- * admin/email_templates.php. Exists as its own controller because email
+ * language, overriding the built-in defaults.   Exists as its own controller because email
  * template editing is a distinct concern from settings/pages - it has its
  * own storage table (email_templates) and its own per-key/per-language
  * addressing scheme (see templateKeysMeta()) rather than fitting the

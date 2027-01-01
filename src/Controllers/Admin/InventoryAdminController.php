@@ -7,7 +7,7 @@ use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 
 /**
- * Direct port of admin/inventory.php. Read-only stock overview (products
+ * Read-only stock overview (products
  * with no variants, and product variants separately, both sorted lowest-
  * stock-first) plus a manual stock adjustment form and the recent
  * inventory_log entries. Kept separate from ProductAdminController

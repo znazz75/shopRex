@@ -3,8 +3,6 @@
 namespace ShopRex\Services;
 
 /**
- * Direct port of getActiveDiscount()/getEffectivePrice()/
- * formatDiscountDateRange() from includes/functions.php.
  */
 final class DiscountCalculator
 {

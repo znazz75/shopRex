@@ -10,8 +10,9 @@ bumps the version by exactly `0.01` (`1.00` → `1.01` → `1.02` → … → `1
 
 ## [4.00] - 2027-01-01
 
-**Databases of earlier versions are not supported.** Install 4.00 with a new,
-empty database. From 4.00 on, databases are updated with one click.
+**Earlier versions can't be updated to 4.00.** Install it in a new folder with
+a new, empty database; neither older databases nor the old folder structure
+are supported. From 4.00 on, databases are updated with one click.
 
 ### Added
 
@@ -25,6 +26,16 @@ empty database. From 4.00 on, databases are updated with one click.
   Cropper.js are now in `assets/vendor/`. The shop works without internet
   access, and visitors' addresses no longer reach a CDN. The
   Content-Security-Policy allows only the shop's own server.
+- **New folder structure:** `index.php` also serves the back office, language
+  files are in `lang/`, all styles and scripts in `assets/`. Invoices, legal
+  documents and customers' photos are in `storage/`, which browsers can't
+  reach; `uploads/` only holds images.
+
+### Removed
+
+- `admin/cron/*.php`; use `bin/shoprex cron:gdpr` and `cron:reminders`.
+- Special cases for records, carts and paths of earlier versions, unused
+  tables, and access rules for Apache 2.2.
 
 ## [3.18] - 2027-01-01
 

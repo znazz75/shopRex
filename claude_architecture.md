@@ -63,13 +63,12 @@ sanctioned one-time exception for v2.00 (the OOP rewrite below).
 
 ## Architecture
 
-**Router, not physical files.** `index.php` (storefront) and
-`admin/index.php` are the only two web-accessible entry points; both are
-two-line front controllers that build a `Container` (`src/container.php`
-via `src/bootstrap.php`), register a route table
-(`src/routes/web.php`/`admin.php`), and hand off to `Core\App::run()`.
-Every other request either serves a real file/directory as-is (uploads,
-theme assets, admin assets — see the root `.htaccess`'s rewrite block) or
+**Router, not physical files.** `index.php` is the front controller for the
+storefront and, below `/admin`, for the back office. It builds a `Container`
+(`src/container.php` via `src/bootstrap.php`), registers one of the route
+tables (`src/routes/web.php`/`admin.php`) and hands off to `Core\App::run()`.
+Every other request either serves a real file as-is (uploads, assets, theme
+assets — see the root `.htaccess`'s rewrite block) or
 is dispatched by `Core\Router` to a `Controllers\Storefront\*`/
 `Controllers\Admin\*` action. Adding a page is one `$router->get(...)`/
 `->post(...)` line, not a new file. Clean URLs only (`/product/{slug}`,
@@ -77,7 +76,7 @@ is dispatched by `Core\Router` to a `Controllers\Storefront\*`/
 or `?slug=`/`?category=<id>`-style query strings anywhere, including
 internally-generated links (nav, breadcrumbs, emails, PDFs, redirects).
 
-**The command line is a third entry point, not a second implementation.**
+**The command line is a second entry point, not a second implementation.**
 `bin/shoprex` → `src/Cli/run.php` → `Cli\Application`, which holds the
 commands in `src/Cli/Commands/*`. A command calls `Cli\Kernel::get()`/
 `submit()`, which sends a request through the real Router and controllers.
@@ -118,7 +117,7 @@ style as before, via the global helpers in `view-helpers.php`),
 (`web.php`, `admin.php`). A hand-rolled PSR-4-ish autoloader
 (`spl_autoload_register` in `src/bootstrap.php`) maps `ShopRex\Foo\Bar` to
 `src/Foo/Bar.php` — no Composer. **`src/` is blocked from direct web
-access** (`src/.htaccess`, same posture as `config/`/`includes/`/`sql/`)
+access** (`src/.htaccess`, same posture as `config/`/`lang/`/`storage/`/`sql/`)
 since every file in it assumes it's reached through the front
 controller/autoloader, not requested directly.
 
@@ -159,15 +158,13 @@ second, always-storefront-flavored instance as `'ThemeManager.storefront'`
 (don't resolve `ThemeManager::class` for that picker on an admin
 controller — it's the fixed-layout, no-packages instance there). This is
 independent of the `THEMES` color-accent array (a plain array baked into
-`view-helpers.php`'s `getActiveTheme()` shim and
+`view-helpers.php`'s `getActiveTheme()` and
 `SettingsAdminController::colorThemes()` — just recolors CSS variables
 within whichever layout is active). Same auto-discovery pattern is used
-for languages (`includes/lang/*.php`, see below).
+for languages (`lang/*.php`, see below).
 
-**Tier-2 compatibility shim** (`src/view-helpers.php`, required once from
-`src/bootstrap.php`): a deliberate, permanent part of the view-authoring
-convention, not a migration crutch — every view (`src/Views/**/*.php`,
-old and new alike) is a plain `extract()`-into-scope template calling
+**View helpers** (`src/view-helpers.php`, required once from
+`src/bootstrap.php`): every view (`src/Views/**/*.php`) is a plain `extract()`-into-scope template calling
 global functions like `e()`, `__()`, `formatPrice()`, `csrfField()`,
 `getSetting()`, `getCategoryUrl()`, `resolveMenuUrl()`, `currentCustomer()`,
 `renderPagination()`, etc. — these delegate to the real `Services`/`Models`
@@ -175,13 +172,10 @@ classes (e.g. `getSetting()` → `Registry::container()->make(SettingsRepository
 Add a new one here rather than reaching into `Registry::container()`
 directly from a view.
 
-**No `includes/` directory** (v3.00): every class that used to live there
-(`Cart`, `Mailer`, `InvoiceGenerator`, `SimplePdf`, `ImageProcessor`,
-`GdprTools`/`GdprCleanup`, plus the standalone `functions.php`/`i18n.php`
-procedural files) has been ported into the `ShopRex\` namespace under
-`src/Models`/`src/Services` and is reached through the ordinary
-autoloader like everything else — see CHANGELOG.md's `[3.00]` entry for
-the full old-path → new-path mapping. `install.php` is the one deliberate
+**Folders**: `uploads/` holds what browsers may load directly (product images,
+branding), `storage/` what only the shop may hand out after checking who asks
+(invoices, legal documents, customers' photos). Both belong in a backup,
+together with `config/installed.php` and the database. `install.php` is the one deliberate
 exception to "everything goes through `src/`": it still can't use the
 `src/` autoloader/Container, because its whole job (creating
 `config/installed.php` and the database those depend on) has to work
@@ -190,28 +184,25 @@ its own small copies of `e()`/the CSRF helpers/`redirect()`. The setup
 itself (requirements, schema import, `config/installed.php`, first admin)
 is `Services\Installer`, which depends on nothing but `config/config.php`;
 `install.php` requires that one file directly, `bin/shoprex install` and
-`SettingsAdminController` use it through the autoloader. `includes/lang/*.php` is the only thing
-still under `includes/` — plain language-string data files, not code, see
-the i18n paragraph below.
+`SettingsAdminController` use it through the autoloader.
 
 **Database versions**: `sql/schema.sql` is the complete schema for a new
 shop and seeds the setting `db_version`. Later changes additionally ship as
 `sql/upgrade-X.XX.sql`, which `Services\Migrator` applies in order (Admin →
 Database update, or `bin/shoprex db:update`). While one is waiting,
-`Maintenance::guard()` closes the storefront, `admin/index.php` lets only
+`Maintenance::guard()` closes the storefront, `index.php` lets only
 signing in and the update page through, and the command line runs only
 commands marked `standalone`. Databases from before 4.00 have no
-`db_version` and are refused: such a site needs a fresh install; see CONTRIBUTING.md's "Versioning" section for
-the policy this establishes going forward from 3.00.
+`db_version` and are refused: such a site needs a fresh install; see CONTRIBUTING.md, "Versioning".
 
 **i18n** (`Services\I18n::boot()`/`::t()`/`::current()`, backed by
-`includes/lang/{en,de,fr}.php`): each lang file returns a flat
+`lang/{en,de,fr}.php`): each lang file returns a flat
 `'namespace.key' => 'string'` array (kept in exact key-set sync across
 all three — check with a quick `array_diff` of `array_keys()` before
 considering an i18n change done), `__('key', ['token' => $val])` looks up
 the current language and falls back to English. Two distinct language
 sets matter:
-- `I18n::availableLanguages()` — every `includes/lang/*.php` file that
+- `I18n::availableLanguages()` — every `lang/*.php` file that
   exists on disk.
 - `I18n::enabledLanguages()` — the subset an admin has actually enabled
   (Admin → Settings → Languages, backed by the `enabled_languages`
@@ -380,14 +371,14 @@ content-sniffed, same posture as product image uploads — see
 ## Maintenance
 
 `Services\Maintenance` decides what is open. `index.php` passes it to
-`Router::guard()`, which runs before every storefront route; `admin/index.php`
-and the command line don't, so they are never locked out. **A storefront route
+`Router::guard()`, which runs before every storefront route, but not for the back office and the command line, so
+they are never locked out. **A storefront route
 is closed unless it has `->duringMaintenance(...)`** in `src/routes/web.php`.
 Mark a new page only if it shows or sells no goods, creates no account and
 does nothing irreversible. Links to closed pages are hidden with
 `maintenanceMode() === 'off'` in the views. Texts are settings
 (`maintenance_<mode>_<title|text>_<language>`); an empty value means the
-standard text from `includes/lang/`.
+standard text from `lang/`.
 
 ## Security posture
 
@@ -397,7 +388,7 @@ it runs before the `src/` autoloader can be used — both read/write the
 same `$_SESSION['csrf_token']` key), prepared statements throughout, bcrypt
 password hashing, session-fixation defenses on login (`Session::regenerate()`
 + `Csrf::rotate()`), and `.htaccess` hardening (CSP + security headers,
-blocked direct access to `config/`/`includes/`/`sql/`/`src/`/`bin/`/`tests/`, blocked PHP
+blocked direct access to `config/`/`lang/`/`storage/`/`sql/`/`src/`/`bin/`/`tests/`, blocked PHP
 execution under `uploads/`, front-controller rewrite) are already in
 place — see README.md's "Security" section for specifics.
 `docs/SECURITY_AUDIT.md` has the full audit and what it fixed; treat that

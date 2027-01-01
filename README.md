@@ -90,9 +90,9 @@ list below.
    For real hosting, point your web server's document root at this folder
    **or at a subdirectory of it** (e.g. `https://example.com/shopRex/`) - both
    work with no code changes, see [Running in a subdirectory](#running-in-a-subdirectory).
-   Make sure `config/`, `includes/`, `sql/`, `src/`, `bin/`, and `tests/` are **not** web-accessible
+   Make sure `config/`, `lang/`, `sql/`, `src/`, `storage/`, `bin/`, and `tests/` are **not** web-accessible
    (or add a `.htaccess`/nginx rule blocking them) — everything the browser
-   needs lives in the project root, `assets/`, `admin/`, and `uploads/`.
+   needs lives in the project root, `assets/`, `themes/`, and `uploads/`.
 
 2. **Open the site in a browser.** Any page (storefront or admin) redirects
    to the installer, [install.php](install.php), on first run:
@@ -212,11 +212,11 @@ SHOPREX_INSTALL_DB_PASS=... SHOPREX_INSTALL_ADMIN_PASS=... bin/shoprex install \
 - **`.htaccess` hardening** (Apache only, see [Requirements](#requirements)):
   the project root sets `X-Frame-Options`, `X-Content-Type-Options`,
   `Referrer-Policy`, and a `Permissions-Policy` header, and blocks dotfiles;
-  `config/`, `includes/`, `sql/`, `src/`, `bin/`, `tests/`, and `admin/cron/` are fully
+  `config/`, `lang/`, `sql/`, `src/`, `bin/`, `tests/`, and `storage/` are fully
   denied from direct web access; `uploads/` blocks PHP execution (defense
-  in depth against a malicious file upload); `uploads/invoices/` is fully
-  denied (invoices are only ever served through the auth-checked
-  `/order/{orderNumber}/invoice` route).
+  in depth against a malicious file upload); invoices in
+  `storage/` only ever served through the access-checked
+  `/order/{orderNumber}/invoice` route.
 - **Force HTTPS**: whenever your configured Site URL (**Admin → Settings**)
   uses `https://`, every plain-HTTP request is 301-redirected to its HTTPS
   equivalent (`config/config.php`, aware of `X-Forwarded-Proto` behind a
@@ -265,7 +265,7 @@ A layout is a whole alternate page structure, not just colors - e.g. the
 built-in **Sidebar Filters** package moves the category tree into a
 persistent left sidebar instead of the default top breadcrumb/chip row.
 Packages live in `themes/<key>/` and are auto-discovered the same way
-`includes/lang/*.php` languages are - **to add one**, create a new
+`lang/*.php` languages are - **to add one**, create a new
 `themes/<key>/theme.json` (`{"name": "...", "description": "..."}`) and it
 appears in Admin → Settings → Layout automatically, no code changes needed.
 A package can override any of three template slots by dropping in a file
@@ -315,12 +315,12 @@ Ships trilingual (English + German + French) across **both** the storefront
 and the back office, and is built to take more languages without code
 changes to every page:
 
-- `includes/lang/en.php`, `de.php`, and `fr.php` each return a flat
+- `lang/en.php`, `de.php`, and `fr.php` each return a flat
   `'namespace.key' => 'string'` array (640 keys, kept in lockstep across all
   three); `__('key', ['token' => $value])` (`Services\I18n::t()`) looks up
   the current language, falls back to English for anything missing, and
   does `{token}` substitution.
-- **Add a language** by dropping a new `includes/lang/xx.php` file with the
+- **Add a language** by dropping a new `lang/xx.php` file with the
   same keys (a `_meta_name` entry sets its display name, e.g. `'Español'`)
   - it's auto-detected everywhere a language picker appears, no other
     changes needed. **Admin → Settings → Languages** shows this same
@@ -562,7 +562,7 @@ is created) in the order's language, and:
 - **emailed** as an attachment on the order confirmation email (a
   hand-built `multipart/mixed` MIME message in `Mailer::deliver()` - no
   library needed);
-- **stored** under `uploads/invoices/` (never web-accessible directly -
+- **stored** under `storage/invoices/` (never web-accessible directly -
   see [Security](#security)) and recorded in the `invoices` table;
 - **downloadable** by the customer from their order history
   (`/account`) and by any admin from
@@ -602,16 +602,11 @@ simple invoices, swap in a Composer package like `dompdf/dompdf` instead.
   sets how many months of inactivity trigger deletion (default 24).
   3 months before that threshold, a customer is emailed a warning
   (`account_deletion_warning` template) - logging in at any point cancels
-  it. `Services\GdprService::runInactivityCleanup()` does both steps
-  (`admin/cron/gdpr_cleanup.php` is the CLI entry point); run it daily via a real
-  system cron:
+  it. `Services\GdprService::runInactivityCleanup()` does both steps; run it daily via cron:
   ```bash
-  0 3 * * * php /path/to/shopRex/admin/cron/gdpr_cleanup.php
+  0 3 * * * php /path/to/shopRex/bin/shoprex cron:gdpr
   ```
-  [admin/cron/gdpr_cleanup.php](admin/cron/gdpr_cleanup.php) refuses to run
-  outside the CLI (a real cron job has no admin session to check, so
-  exposing this over HTTP would let anyone trigger deletions) - it's also
-  blocked by `admin/cron/.htaccess` as a second layer. Admins can also
+  Admins can also
   trigger it on demand from **Admin → Settings → Run Cleanup Now**. Test
   accounts (`is_test_account`) are never touched by any of this.
 - **Automated payment reminders**: **Admin → Settings → Payment Reminders**
@@ -620,11 +615,10 @@ simple invoices, swap in a Composer package like `dompdf/dompdf` instead.
   automatically or only ever by hand. Only applies to bank transfer /
   pay-on-invoice orders (PayPal/card orders settle via a gateway
   callback). `Services\PaymentReminderService::runAutomaticReminders()`
-  is the automatic side (`admin/cron/payment_reminders.php` is the CLI
-  entry point - safe to run daily regardless of the toggle, since the
+  is the automatic side (safe to run daily regardless of the toggle, since the
   service itself no-ops when it's off):
   ```bash
-  0 4 * * * php /path/to/shopRex/admin/cron/payment_reminders.php
+  0 4 * * * php /path/to/shopRex/bin/shoprex cron:reminders
   ```
   Online payments have a job of their own: it asks PayPal/Stripe about open
   payments, in case a customer closed the browser right after paying:
@@ -664,12 +658,11 @@ through `src/`).
 install.php           First-run setup wizard (see Setup above) - runs standalone, outside src/,
                        with its own small copies of e()/CSRF; shares src/Services/Installer.php with bin/shoprex
 config/                DB + site configuration; installed.php is generated, not committed
-includes/lang/en.php, de.php, fr.php   Translation strings (add a language: drop a new xx.php here) -
-                       the only thing left under includes/ (v3.00 removed every PHP class that used to live there)
+lang/en.php, de.php, fr.php   Translation strings (add a language: drop a new xx.php here)
 bin/shoprex            The command line (see Command line) - blocked from web access
 src/                   The OOP application - blocked from direct web access (src/.htaccess);
-                       reached only through index.php / admin/index.php
-src/bootstrap.php       Autoloader + config/database requires + Container wiring
+                       reached only through index.php
+src/bootstrap.php       Configuration + autoloader + container
 src/container.php       Builds the DI Container, binds every Core/Service/Payment class
 src/view-helpers.php    Global helper functions (e()/__()/formatPrice()/...) every view calls
 src/routes/web.php, admin.php   Route tables - add a page here, one line
@@ -690,19 +683,16 @@ src/Views/storefront/theme/<key>/   Theme package templates (see Frontend theme 
 src/Cli/                The command line: Application, Input/Output, Kernel (runs requests
                        through the normal controllers), Commands/ (one class per topic)
 src/Support/            Presentation-only static renderers (Pagination, menu tree renderers, ...)
-assets/                Storefront CSS/JS/images
-admin/assets/           Admin CSS/JS
-admin/cron/gdpr_cleanup.php  CLI-only entry point for the inactivity cleanup (see Data protection)
-admin/cron/payment_reminders.php  CLI-only entry point for automatic payment reminders (see above)
+assets/                CSS/JS/images; assets/vendor/ holds the libraries
 themes/                 Installable layout packages (see Frontend theme below) - themes/default/,
                        themes/sidebar/, and any you add; each is a theme.json + style.css (the
                        PHP templates themselves live under src/Views/storefront/theme/<key>/)
 tests/cli.php          End-to-end test in a temporary copy with its own database
 tests/web.php          The same over HTTP: sessions, permissions, checkout, payment, all emails (needs Mailpit)
 uploads/products/      Uploaded product images (originals + generated cropped derivatives)
-uploads/invoices/      Generated invoice PDFs (never web-accessible, see Security)
-uploads/legal_documents/   Uploaded/generated legal document PDFs
-uploads/rma/            RMA ticket defect-photo attachments
+storage/invoices/      Generated invoice PDFs (never web-accessible, see Security)
+storage/legal_documents/   Uploaded/generated legal document PDFs
+storage/rma/            RMA ticket defect-photo attachments
 sql/schema.sql         Database structure + default settings/pages/menu/tax rates/email templates/
                        a default shipping method
 sql/seed_demo.sql      Optional demo categories/products/menu links (installer checkbox)
