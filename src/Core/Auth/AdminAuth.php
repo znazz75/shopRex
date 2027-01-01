@@ -45,6 +45,8 @@ final class AdminAuth
         'dashboard'        => ['super_admin', 'manager', 'support'],
         'account'          => ['super_admin', 'manager', 'support'], // the own password and two-factor sign-in
         'products'         => ['super_admin', 'manager'],
+        'coupons'          => ['super_admin', 'manager'],
+        'reviews'          => ['super_admin', 'manager', 'support'],
         'categories'       => ['super_admin', 'manager'],
         'inventory'        => ['super_admin', 'manager'],
         'pages'            => ['super_admin', 'manager'],

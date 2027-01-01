@@ -230,6 +230,7 @@
           <?php endforeach; ?>
           <hr>
           <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.subtotal')) ?> (<?= e(__('cart.net_price')) ?>)</span><span><?= formatPrice($subtotal) ?></span></div>
+          <?php if ($coupon): ?><div class="d-flex justify-content-between mb-2 text-success"><span><?= e(__('coupon.discount', ['code' => $coupon['code']])) ?></span><span><?= $discount > 0 ? '-' . formatPrice($discount) : e(__('coupon.free_shipping')) ?></span></div><?php endif; ?>
           <?php // The shipping cost and grand total below carry id=""
                 // attributes specifically so the <script> at the bottom of
                 // this file can live-update them when the shopper picks a
@@ -265,7 +266,7 @@
     // when shipping method changes), so the new total is just that plus
     // whichever method's cost is now selected.
     var currencySymbol = <?= json_encode(currencySymbol(), JSON_HEX_TAG) ?>;
-    var fixedTotal = <?= json_encode(round($subtotal + $tax, 2)) ?>; // everything except shipping
+    var fixedTotal = <?= json_encode(round($subtotal - $discount + $tax, 2)) ?>; // everything except shipping
     var freeLabel = <?= json_encode(__('common.free'), JSON_HEX_TAG) ?>;
     function formatPrice(amount) {
       return currencySymbol + amount.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d)(?=,))/g, '.');

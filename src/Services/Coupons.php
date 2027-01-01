@@ -1,0 +1,102 @@
+<?php
+
+namespace ShopRex\Services;
+
+/**
+ * Coupon codes. A percentage or fixed amount refers to the prices including
+ * tax that the customer sees; it is spread over the lines in proportion, and
+ * each line's tax is worked out again from what is left. So the discount is
+ * exact to the cent also with several tax rates.
+ */
+final class Coupons
+{
+    public const TYPES = ['percent', 'fixed', 'shipping'];
+
+    public function __construct(private readonly \PDO $pdo)
+    {
+    }
+
+    public static function clean(string $code): string
+    {
+        return mb_strtoupper(trim($code));
+    }
+
+    public function find(string $code, bool $lock = false): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM coupons WHERE code = ?' . ($lock ? ' FOR UPDATE' : ''));
+        $stmt->execute([self::clean($code)]);
+        return $stmt->fetch() ?: null;
+    }
+
+    /** Why this coupon can't be used now (for the customer), or null if it can. $goods = value of the goods including tax. */
+    public function problem(?array $coupon, float $goods, ?int $customerId, ?string $email): ?string
+    {
+        $today = date('Y-m-d');
+        if (!$coupon || !$coupon['is_active'] || ($coupon['starts_at'] !== null && $coupon['starts_at'] > $today) || ($coupon['ends_at'] !== null && $coupon['ends_at'] < $today)) {
+            return __('coupon.invalid');
+        }
+        if ($coupon['max_uses'] !== null && $this->uses($coupon['code']) >= (int)$coupon['max_uses']) {
+            return __('coupon.used_up');
+        }
+        if ($coupon['once_per_customer'] && ($customerId || $email) && $this->uses($coupon['code'], $customerId, $email) > 0) {
+            return __('coupon.already_used');
+        }
+        if ($coupon['min_order_value'] !== null && round($goods, 2) < (float)$coupon['min_order_value']) {
+            return __('coupon.min_order', ['amount' => formatPrice((float)$coupon['min_order_value'])]);
+        }
+        return null;
+    }
+
+    /** Orders with this code that still stand. */
+    public function uses(string $code, ?int $customerId = null, ?string $email = null): int
+    {
+        $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.coupon_code = ? AND o.status <> 'cancelled' AND o.is_test_order = 0"
+            . ($customerId || $email ? ' AND (o.customer_id = ? OR o.guest_email = ? OR c.email = ?)' : ''));
+        $stmt->execute($customerId || $email ? [$code, $customerId, $email, $email] : [$code]);
+        return (int)$stmt->fetchColumn();
+    }
+
+    /**
+     * Sets discount_amount (net) and the reduced tax_amount of each line.
+     *
+     * @param array[] $lines With line_total (net), tax_rate and tax_amount before the discount
+     * @return float The whole discount, net
+     */
+    public static function apply(array &$lines, ?string $type, float $value): float
+    {
+        $gross = array_map(fn ($line) => (int)round(($line['line_total'] + $line['tax_amount']) * 100), $lines);
+        $sum = array_sum($gross);
+        $off = match ($type) {
+            'percent' => (int)round($sum * min(100.0, $value) / 100),
+            'fixed' => min($sum, (int)round($value * 100)),
+            default => 0,
+        };
+        $total = 0.0;
+        $given = $before = 0;
+        foreach ($lines as $i => &$line) {
+            // What the lines up to this one get together, less what they have: nothing is lost by rounding.
+            $before += $gross[$i];
+            $share = $sum > 0 ? (int)round($off * $before / $sum) - $given : 0;
+            $given += $share;
+            $line['discount_amount'] = 0.0;
+            if ($share > 0) {
+                $left = ($gross[$i] - $share) / 100;
+                $line['tax_amount'] = round($left * $line['tax_rate'] / (100 + $line['tax_rate']), 2);
+                $line['discount_amount'] = round($line['line_total'] - ($left - $line['tax_amount']), 2);
+                $total += $line['discount_amount'];
+            }
+        }
+        unset($line);
+        return round($total, 2);
+    }
+
+    /** "10 %", "5,00 €" or "free shipping". */
+    public static function describe(array $coupon): string
+    {
+        return match ($coupon['type']) {
+            'percent' => str_replace('.', I18n::current() === 'en' ? '.' : ',', (string)(float)$coupon['value']) . ' %',
+            'fixed' => formatPrice((float)$coupon['value']),
+            default => __('coupon.free_shipping'),
+        };
+    }
+}

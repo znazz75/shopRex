@@ -37,6 +37,16 @@ function formatPrice(float $amount): string
     return currencySymbol() . number_format($amount, 2, ',', '.');
 }
 
+/** Five stars, filled up to $rating in halves. */
+function ratingStars(float $rating): string
+{
+    $html = '';
+    for ($i = 1; $i <= 5; $i++) {
+        $html .= '<i class="bi bi-star' . ($rating >= $i - 0.25 ? '-fill' : ($rating >= $i - 0.75 ? '-half' : '')) . '"></i>';
+    }
+    return '<span class="text-warning text-nowrap" role="img" aria-label="' . e(__('review.stars', ['n' => str_replace('.', getCurrentLanguage() === 'en' ? '.' : ',', (string)round($rating, 1))])) . '">' . $html . '</span>';
+}
+
 /** Looks up a translated string by its 'namespace.key' for the current language, with token substitution (see Services\I18n::t()) - the main entry point templates use for every piece of user-facing text. */
 function __(string $key, array $vars = []): string
 {

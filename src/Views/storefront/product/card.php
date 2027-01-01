@@ -16,6 +16,7 @@ $grossCurrent = getGrossPrice($product);
     <img class="card-img-top" src="<?= e(getPrimaryImage($product)) ?>" alt="<?= e($product['name']) ?>">
     <div class="card-body d-flex flex-column">
       <h3 class="h6 mb-1"><?= e($product['name']) ?></h3>
+      <?php if ((int)$product['rating_count'] > 0 && getSetting('reviews_enabled', '1') === '1'): ?><div class="small mb-1"><?= ratingStars((float)$product['rating_average']) ?> <span class="text-secondary">(<?= (int)$product['rating_count'] ?>)</span></div><?php endif; ?>
       <p class="small text-secondary mb-2 flex-grow-1"><?= e($product['short_description']) ?></p>
       <div class="mb-1">
         <?php if ($discount): ?>

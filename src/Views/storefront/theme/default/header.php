@@ -104,6 +104,7 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
                     // login/register links. ?>
               <?php if ($customer): ?>
                 <li><a class="dropdown-item" href="<?= rtrim(SITE_URL, '/') ?>/account"><?= e(__('nav.my_account')) ?></a></li>
+                <?php if ($shopOpen): ?><li><a class="dropdown-item" href="<?= rtrim(SITE_URL, '/') ?>/account/wishlist"><?= e(__('wishlist.title')) ?></a></li><?php endif; ?>
                 <li><a class="dropdown-item" href="<?= rtrim(SITE_URL, '/') ?>/logout"><?= e(__('nav.logout')) ?></a></li>
               <?php else: ?>
                 <li><a class="dropdown-item" href="<?= rtrim(SITE_URL, '/') ?>/login"><?= e(__('nav.login')) ?></a></li>

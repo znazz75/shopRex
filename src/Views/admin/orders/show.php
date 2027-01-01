@@ -83,6 +83,7 @@
   <?php /* Order totals breakdown - these are the amounts frozen onto the order at checkout time (not recalculated live), so this always reflects what the customer actually paid even if tax rates/shipping prices change later. */ ?>
   <div style="max-width:280px;margin-left:auto;margin-top:14px;">
     <div style="display:flex;justify-content:space-between;"><span><?= e(__('common.subtotal')) ?></span><span><?= formatPrice((float)$order['subtotal']) ?></span></div>
+    <?php if ($order['coupon_code']): ?><div style="display:flex;justify-content:space-between;"><span><?= e(__('coupon.discount', ['code' => $order['coupon_code']])) ?></span><span><?= (float)$order['discount_total'] > 0 ? '-' . formatPrice((float)$order['discount_total']) : e(__('coupon.free_shipping')) ?></span></div><?php endif; ?>
     <div style="display:flex;justify-content:space-between;"><span><?= e(__('common.shipping')) ?><?= !empty($order['shipping_method_name']) ? ' (' . e($order['shipping_method_name']) . ')' : '' ?></span><span><?= formatPrice((float)$order['shipping_cost']) ?></span></div>
     <div style="display:flex;justify-content:space-between;"><span><?= e(__('common.tax')) ?></span><span><?= formatPrice((float)$order['tax_total']) ?></span></div>
     <div style="display:flex;justify-content:space-between;font-weight:700;border-top:1px solid var(--color-border);padding-top:6px;margin-top:6px;"><span><?= e(__('common.total')) ?></span><span><?= formatPrice((float)$order['total']) ?></span></div>

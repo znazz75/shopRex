@@ -44,7 +44,7 @@ final class OrderCommands
             }),
             new Command('order:show', 'Show an order with items, payments, invoice and history', ['order'], [], fn (Input $in, Kernel $k) => self::showOrder($k, self::order($k, $in->arg('order'))['id']), help: '<order> is an id or order number, here and in all other commands.'),
             new Command('order:create', 'Create an order by hand (like Admin -> Orders)', [], $new + ['paid' => 'Already paid', 'notes=' => 'Internal notes'], self::createOrder(...), help: "Needs --customer or --email, at least one --item, --payment and the address.\nSends no email. order:checkout does the same as a customer in the shop, including emails and invoice."),
-            new Command('order:checkout', 'Place an order the way a customer does (invoice, emails, online payment)', [], $new, self::checkout(...), help: "Uses the shop's cart and checkout, so stock limits and enabled payment methods apply.\nFor PayPal/credit card the payment link is printed."),
+            new Command('order:checkout', 'Place an order the way a customer does (invoice, emails, online payment)', [], $new + ['coupon=' => 'Coupon code'], self::checkout(...), help: "Uses the shop's cart and checkout, so stock limits and enabled payment methods apply.\nFor PayPal/credit card the payment link is printed."),
             new Command('order:update', 'Change status, payment status or notes', ['order'], ['status' . $status => 'Order status', 'payment-status=pending|paid|failed|refunded' => 'Payment status', 'carrier=' . implode('|', array_keys(\ShopRex\Models\Order::CARRIERS)) => 'Who delivers the parcel', 'tracking=' => 'Parcel number'] + $request, function (Input $in, Kernel $k) {
                 if (!$in->anyOf('status', 'payment-status', 'notes', 'notify', 'carrier', 'tracking')) {
                     throw CliError::usage('Nothing to change.');
@@ -166,7 +166,7 @@ final class OrderCommands
 
     private static function items(array $items): array
     {
-        return CatalogCommands::pick($items, ['id', 'product_id', 'product_name', 'option_summary', 'quantity', 'unit_price', 'total_price', 'tax_rate_percent']);
+        return CatalogCommands::pick($items, ['id', 'product_id', 'product_name', 'option_summary', 'quantity', 'unit_price', 'total_price', 'discount_amount', 'tax_rate_percent']);
     }
 
     private static function showOrder(Kernel $k, int|string $id): array
@@ -260,6 +260,12 @@ final class OrderCommands
             // The cart quietly reduces a quantity it can't deliver; an order placed by script should not.
             if ($added->messages('error')) {
                 throw new CliError($text . ': ' . implode(' ', $added->messages('error')));
+            }
+        }
+        if ($in->has('coupon')) {
+            $cart = $k->submit('/cart/coupon', ['code' => (string)$in->get('coupon')]) ? $k->get('/cart') : [];
+            if (!$cart['coupon']) {
+                throw new CliError($cart['couponProblem'] ?? __('coupon.invalid'));
             }
         }
         $before = $k->lastId('orders');

@@ -228,6 +228,13 @@ final class OrderEditingService
             throw new \RuntimeException(__('admin.orders.edit.no_items'));
         }
 
+        // The coupon counts for what the order contains now.
+        $pricedLines = array_column($finalLines, 'priced');
+        $newDiscount = Coupons::apply($pricedLines, $order->couponType, $order->couponValue);
+        foreach ($pricedLines as $i => $line) {
+            $finalLines[$i]['priced'] = $line;
+        }
+
         $removedRows = array_filter($existingRows, fn ($row) => !in_array((int)$row['id'], $submittedIds, true));
 
         // Block removing or reducing a line that already has RMA/withdrawal
@@ -263,11 +270,11 @@ final class OrderEditingService
             }
 
             $insertStmt = $this->pdo->prepare(
-                'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, quantity, unit_price, total_price, tax_rate_percent, tax_amount)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, quantity, unit_price, total_price, tax_rate_percent, discount_amount, tax_amount)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $updateStmt = $this->pdo->prepare(
-                'UPDATE order_items SET product_id=?, product_name=?, sku=?, option_summary=?, product_variant_id=?, option_value_ids=?, quantity=?, unit_price=?, total_price=?, tax_rate_percent=?, tax_amount=? WHERE id=?'
+                'UPDATE order_items SET product_id=?, product_name=?, sku=?, option_summary=?, product_variant_id=?, option_value_ids=?, quantity=?, unit_price=?, total_price=?, tax_rate_percent=?, discount_amount=?, tax_amount=? WHERE id=?'
             );
 
             foreach ($finalLines as $line) {
@@ -279,7 +286,7 @@ final class OrderEditingService
                 if ($line['order_item_id'] === null) {
                     $insertStmt->execute([
                         $order->id, $p['product_id'], $p['name'], $p['sku'], $p['option_label'],
-                        $p['variant_id'] ?: null, $optIdsStr, $p['quantity'], $p['unit_price'], $p['line_total'], $p['tax_rate'], $p['tax_amount'],
+                        $p['variant_id'] ?: null, $optIdsStr, $p['quantity'], $p['unit_price'], $p['line_total'], $p['tax_rate'], $p['discount_amount'], $p['tax_amount'],
                     ]);
                     $stockDecrementItems[] = $p;
                     $summaryParts[] = __('admin.orders.log.added', ['qty' => $p['quantity'], 'name' => $p['name']]);
@@ -289,7 +296,7 @@ final class OrderEditingService
                     $newQty = $p['quantity'];
                     $updateStmt->execute([
                         $p['product_id'], $p['name'], $p['sku'], $p['option_label'], $p['variant_id'] ?: null, $optIdsStr,
-                        $p['quantity'], $p['unit_price'], $p['line_total'], $p['tax_rate'], $p['tax_amount'], $line['order_item_id'],
+                        $p['quantity'], $p['unit_price'], $p['line_total'], $p['tax_rate'], $p['discount_amount'], $p['tax_amount'], $line['order_item_id'],
                     ]);
                     if (!$line['same_article']) {
                         // Swapped for something else: everything old goes back, everything new comes out.
@@ -337,7 +344,7 @@ final class OrderEditingService
                             $weightKg += $line['priced']['weight_kg'] * $line['priced']['quantity'];
                             $totalQty += $line['priced']['quantity'];
                         }
-                        $shippingCost = $this->cart->calculateShippingForMethod($newShippingMethodId, $weightKg, $newSubtotal, $totalQty);
+                        $shippingCost = $order->couponType === 'shipping' ? 0.0 : $this->cart->calculateShippingForMethod($newShippingMethodId, $weightKg, $newSubtotal, $totalQty);
                         $shippingMethodName = $name;
                     } else {
                         $newShippingMethodId = null;
@@ -350,10 +357,10 @@ final class OrderEditingService
 
             $newSubtotal = round($newSubtotal, 2);
             $newTax = round($newTax, 2);
-            $newTotal = round($newSubtotal + $shippingCost + $newTax, 2);
+            $newTotal = round($newSubtotal - $newDiscount + $shippingCost + $newTax, 2);
 
-            $this->pdo->prepare('UPDATE orders SET subtotal=?, shipping_cost=?, shipping_method_id=?, shipping_method_name=?, tax_total=?, total=? WHERE id=?')
-                ->execute([$newSubtotal, $shippingCost, $shippingMethodId, $shippingMethodName, $newTax, $newTotal, $order->id]);
+            $this->pdo->prepare('UPDATE orders SET subtotal=?, discount_total=?, shipping_cost=?, shipping_method_id=?, shipping_method_name=?, tax_total=?, total=? WHERE id=?')
+                ->execute([$newSubtotal, $newDiscount, $shippingCost, $shippingMethodId, $shippingMethodName, $newTax, $newTotal, $order->id]);
 
             // What is still to be paid (a payment already made keeps its amount).
             $this->pdo->prepare('UPDATE payments SET amount = ? WHERE order_id = ? AND status = "pending"')->execute([$newTotal, $order->id]);

@@ -708,6 +708,142 @@ $boss->post('/admin/products/import', ['confirm' => '1']);
 same('English notation, other columns untouched', ['1000.25', 'Neuer Artikel', 3], array_values(row("SELECT price, name, stock_quantity FROM products WHERE sku = 'NEU-1'")));
 mails();
 
+// ------------------------------- coupons, wishlist, reviews, order again
+$ruth = browser()->get('/register');
+$ruth->post('/register', ['first_name' => 'Ruth', 'last_name' => 'Probe', 'email' => 'ruth@example.com', 'password' => 'customer-password'])->follow();
+$book = (int)ok('product:create', '--name=Buch', '--sku=BUCH', '--price=10.70', '--price-mode=gross', '--stock=50', '--status=active', '--tax-rate=' . ok('tax:create', '--name=Sieben', '--rate=7')['id'])['id'];
+$pdo->exec("UPDATE products SET stock_quantity = 100 WHERE id = $lamp");
+ok('coupon:create', '--code=minus5', '--type=fixed', '--value=5', '--once');
+ok('coupon:create', '--code=ZEHN', '--value=10', '--max-uses=1');
+ok('coupon:create', '--code=FREI', '--type=shipping', '--min-order=30');
+ok('coupon:create', '--code=ALT', '--value=10', '--until=2020-01-01');
+ok('coupon:create', '--code=ALLES', '--value=100');
+$code = fn (Browser $b, string $code) => $b->get('/cart')->post('/cart/coupon', ['code' => $code])->follow();
+$place = function (Browser $b, string $email = 'ruth@example.com', string $method = 'bank_transfer') use ($address): array {
+    $b->get('/checkout')->post('/checkout', $address + ['email' => $email, 'payment_method' => $method]);
+    return lastOrder();
+};
+$sums = function (array $o): array { // the order must add up, line by line and as a whole
+    $i = row("SELECT SUM(total_price) net, SUM(discount_amount) off, SUM(tax_amount) tax FROM order_items WHERE order_id = {$o['id']}");
+    return [round($i['net'] - $o['subtotal'], 2), round($i['off'] - $o['discount_total'], 2), round($i['tax'] - $o['tax_total'], 2), round($o['subtotal'] - $o['discount_total'] + $o['shipping_cost'] + $o['tax_total'] - $o['total'], 2)];
+};
+$add($ruth, $lamp);
+$add($ruth, $book);
+check('coupon: unknown and expired refused', !$code($ruth, 'GIBTSNICHT')->has('GIBTSNICHT') && !$code($ruth, 'ALT')->has('text-success'));
+check('coupon: too little in the cart is explained', $code($ruth, 'FREI')->has('30,00') && !$ruth->has('text-success'));
+check('coupon: accepted, in small letters too', $code($ruth, ' minus5 ')->has('MINUS5') && $ruth->has('text-success'));
+mails();
+$first = $place($ruth);
+same('coupon: exactly 5.00 less, with two tax rates', round(11.90 + 10.70 - 5, 2), round($first['total'] - $first['shipping_cost'], 2));
+same('coupon: the order adds up', [0.0, 0.0, 0.0, 0.0], $sums($first));
+$mail = mails()[0] ?? [];
+check('coupon: in the confirmation email', str_contains(json_encode($mail, JSON_UNESCAPED_UNICODE), 'MINUS5'), array_keys($mail));
+$invoice = $pdfText($ruth->get('/order/' . $first['order_number'] . '/invoice')->body);
+check('coupon: on the invoice', str_contains($invoice, 'MINUS5') && str_contains($invoice, number_format((float)$first['total'], 2, ',', '.')), $invoice);
+check('coupon: in the admin area', $boss->get('/admin/orders/' . $first['id'])->has('MINUS5'));
+$add($ruth, $book);
+check('coupon: once per customer', !$code($ruth, 'MINUS5')->has('text-success'));
+$code($ruth, '');
+$guest = browser();
+$add($guest, $book);
+$code($guest, 'MINUS5');
+$countBefore = (int)row('SELECT COUNT(*) n FROM orders')['n'];
+$place($guest, 'ruth@example.com');
+same('coupon: nor as a guest with the same address', $countBefore, (int)row('SELECT COUNT(*) n FROM orders')['n']);
+check('coupon: says so, and is gone', $guest->follow()->status === 200 && !$guest->get('/cart')->has('MINUS5'));
+
+$code($ruth, 'ZEHN');
+$code($guest, 'ZEHN');
+$guest->get('/checkout');
+$last = $place($ruth);
+same('coupon: 10 % of 10.70', [9.63, [0.0, 0.0, 0.0, 0.0]], [round($last['total'] - $last['shipping_cost'], 2), $sums($last)]);
+$countBefore = (int)row('SELECT COUNT(*) n FROM orders')['n'];
+$guest->post('/checkout', $address + ['email' => 'gast@example.com', 'payment_method' => 'bank_transfer']);
+same('coupon: the last one was taken meanwhile', $countBefore, (int)row('SELECT COUNT(*) n FROM orders')['n']);
+ok('order:cancel', $last['id'], '--yes');
+check('coupon: a cancelled order gives it back', $code($guest, 'ZEHN')->has('text-success'));
+$back = $place($guest, 'gast@example.com', 'credit_card');
+$session = row("SELECT transaction_id t FROM payments WHERE order_id = {$back['id']}")['t'];
+same('coupon: card payment asks for the reduced amount', (int)round($back['total'] * 100), (int)(payment($session)['asked'] ?? 0));
+
+$add($ruth, $lamp);
+$add($ruth, $lamp);
+$add($ruth, $lamp);
+$code($ruth, 'FREI');
+$free = $place($ruth);
+same('coupon: free shipping', ['0.00', '0.00', 'FREI'], [$free['shipping_cost'], $free['discount_total'], $free['coupon_code']]);
+$add($ruth, $book);
+$code($ruth, 'ALLES');
+$nothing = $place($ruth);
+same('coupon: 100 % leaves the shipping', $nothing['shipping_cost'], $nothing['total']);
+
+// An order with a coupon is edited: the discount follows
+$line = row("SELECT * FROM order_items WHERE order_id = {$first['id']} AND product_id = $lamp");
+ok('order:items', $first['id'], '--remove=' . $line['id']);
+$edited = row("SELECT * FROM orders WHERE id = {$first['id']}");
+same('coupon: still 5.00 off after editing', [[0.0, 0.0, 0.0, 0.0], round(10.70 - 5, 2)], [$sums($edited), round($edited['total'] - $edited['shipping_cost'], 2)]);
+
+foreach (['code' => 'a b', 'value' => '101', 'min_order_value' => '-1', 'ends_at' => '2027-02-30', 'max_uses' => '0'] as $field => $bad) {
+    $boss->get('/admin/coupons')->post('/admin/coupons', [$field => $bad] + ['code' => 'NEU1', 'type' => 'percent', 'value' => '5', 'is_active' => '1']);
+    check("coupon form refuses $field = $bad", $boss->has('flash-error') && !row("SELECT 1 x FROM coupons WHERE code = 'NEU1'"));
+}
+$boss->get('/admin/coupons')->post('/admin/coupons', ['code' => 'zehn', 'type' => 'percent', 'value' => '5']);
+check('coupon codes are unique', $boss->has('flash-error'));
+$guesser = browser();
+$add($guesser, $book);
+for ($i = 0; $i < 21; $i++) {
+    $guesser->get('/cart')->post('/cart/coupon', ['code' => "RATEN$i"]);
+}
+check('coupon: no trying out codes', !$code($guesser, 'ALLES')->has('text-success'));
+$pdo->exec("DELETE FROM login_attempts WHERE identifier LIKE '%#coupon'");
+
+// Wishlist
+$visitor->get('/product/buch')->post('/account/wishlist', ['product_id' => $book]);
+check('wishlist needs an account', str_ends_with($visitor->location(), '/login'));
+$ruth->get('/product/buch')->post('/account/wishlist', ['product_id' => $book])->follow();
+check('wishlist: marked and listed', $ruth->has('bi-heart-fill') && $ruth->get('/account/wishlist')->has('/product/buch'));
+$ruth->post('/account/wishlist', ['product_id' => $book, 'remove' => '1', 'back' => 'list'])->follow();
+check('wishlist: removed', !$ruth->has('/product/buch'));
+$ruth->get('/product/buch')->post('/account/wishlist', ['product_id' => $book]);
+
+// Reviews
+$review = fn (Browser $b, array $f) => $b->get('/product/buch')->post('/product/buch/review', $f);
+same('review: not before the goods were sent', 403, $review($ruth, ['rating' => 5])->status);
+ok('order:update', $first['id'], '--status=shipped');
+same('review: not for others', 403, $review($anna, ['rating' => 1])->status);
+check('review: form offered', $ruth->get('/product/buch')->has('name="rating"') && !$visitor->get('/product/buch')->has('name="rating"'));
+$review($ruth, ['rating' => 9]);
+same('review: 1 to 5 stars', null, row('SELECT id FROM product_reviews')['id'] ?? null);
+$review($ruth, ['rating' => 4, 'review_text' => 'Gut <script>alert(1)</script>']);
+check('review: not shown before it was approved', !$visitor->get('/product/buch')->has('Ruth P.'));
+$reviewId = (int)row('SELECT id FROM product_reviews')['id'];
+check('review: dashboard counts it', $boss->get('/admin')->has('/admin/reviews'));
+$boss->get('/admin/reviews')->post("/admin/reviews/$reviewId", ['decision' => 'approved']);
+check('review: shown, escaped, without the full name', $visitor->get('/product/buch')->has('Ruth P.') && $visitor->has('Gut &lt;script&gt;') && !$visitor->has('Ruth Probe'));
+check('review: stars in the list', $visitor->get('/search?q=Buch')->has('bi-star-fill'));
+$review($ruth, ['rating' => 1, 'review_text' => 'Doch nicht']);
+same('review: a changed one waits again', ['pending', 0], [row('SELECT status s FROM product_reviews')['s'], (int)row("SELECT rating_count n FROM products WHERE id = $book")['n']]);
+ok('review:approve', $reviewId);
+same('review: average', '1.00', row("SELECT rating_average a FROM products WHERE id = $book")['a']);
+ok('setting:set', 'reviews_enabled', '0');
+check('review: can be switched off', !$visitor->get('/product/buch')->has('id="reviews"') && $review($ruth, ['rating' => 5])->status === 403);
+ok('setting:set', 'reviews_enabled', '1');
+
+// Order again
+$pdo->exec("UPDATE products SET stock_quantity = 0 WHERE id = $book");
+$ruth->get('/order/' . $free['order_number'])->post('/order/' . $free['order_number'] . '/again')->follow();
+check('order again: in the cart', $ruth->has('value="3"'));
+$ruth->get('/order/' . $nothing['order_number'])->post('/order/' . $nothing['order_number'] . '/again')->follow();
+check('order again: says what is sold out', $ruth->has('verfügbar: Buch') || $ruth->has('in part: Buch'), substr($ruth->body, (int)strpos($ruth->body, 'flash'), 300));
+same('order again: only your own', 404, $anna->get('/contact')->post('/order/' . $free['order_number'] . '/again')->status);
+
+// Data protection
+$data = $ruth->get('/account/export')->body;
+check('export: wishlist and review', str_contains($data, 'Doch nicht') && str_contains($data, '"wishlist"') && str_contains($data, 'MINUS5'));
+$ruth->get('/account/delete')->post('/account/delete', ['password' => 'customer-password', 'confirm' => '1']);
+same('deleted with the customer: review, stars, wishlist', [0, 0, 0], array_map(intval(...), array_values(row("SELECT (SELECT COUNT(*) FROM product_reviews), (SELECT rating_count FROM products WHERE id = $book), (SELECT COUNT(*) FROM wishlist_items)"))));
+mails();
+
 // ------------------------------- customer service, two-factor, own account
 require_once "$shop/src/Support/Totp.php";
 require_once "$shop/src/Support/QrCode.php";

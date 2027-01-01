@@ -34,6 +34,8 @@ $navItems = [
     '/admin'               => ['label' => __('admin.dashboard'), 'capability' => 'dashboard'],
     '/admin/products'      => ['label' => __('admin.products'), 'capability' => 'products'],
     '/admin/categories'    => ['label' => __('admin.categories'), 'capability' => 'categories'],
+    '/admin/coupons'       => ['label' => __('admin.coupons'), 'capability' => 'coupons'],
+    '/admin/reviews'       => ['label' => __('admin.reviews'), 'capability' => 'reviews'],
     '/admin/inventory'     => ['label' => __('admin.inventory'), 'capability' => 'inventory'],
     '/admin/pages'         => ['label' => __('admin.pages'), 'capability' => 'pages'],
     '/admin/menus'         => ['label' => __('admin.menus'), 'capability' => 'menus'],

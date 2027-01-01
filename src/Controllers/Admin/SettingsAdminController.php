@@ -287,6 +287,7 @@ final class SettingsAdminController extends AdminCrudController
         $this->settings->update('default_language', $lang);
         $this->settings->upsert('enabled_languages', implode(',', $submittedLangs));
 
+        $this->settings->update('reviews_enabled', $request->post('reviews_enabled') ? '1' : '0');
         $vatEnabled = $request->post('vat_enabled') ? '1' : '0';
         $this->settings->update('vat_enabled', $vatEnabled);
 

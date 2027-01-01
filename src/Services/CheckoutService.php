@@ -29,6 +29,7 @@ final class CheckoutService
         private readonly SettingsRepository $settings,
         private readonly NumberSequenceService $sequences,
         private readonly OrderStockService $stock,
+        private readonly Coupons $coupons,
     ) {
     }
 
@@ -120,8 +121,6 @@ final class CheckoutService
         // Shipping cost/method is always recomputed server-side from the
         // posted method id - never trust a client-submitted price.
         $shippingMethodId = (int)($post['shipping_method_id'] ?? 0);
-        $cartWeightKg = $this->cart->getWeightKg();
-        $totalQuantity = array_sum(array_column($items, 'quantity'));
         $shippingMethodName = null;
         $shippingCost = 0.0;
         if ($shippingMethodId) {
@@ -136,7 +135,7 @@ final class CheckoutService
             } else {
                 // The actual cost is computed server-side from the cart's
                 // real weight/subtotal/quantity, not accepted from the client.
-                $shippingCost = $this->cart->calculateShippingForMethod($shippingMethodId, $cartWeightKg, $subtotal, $totalQuantity);
+                $shippingCost = $this->cart->shippingCost($shippingMethodId);
             }
         } else {
             $shippingMethodId = null;
@@ -148,8 +147,12 @@ final class CheckoutService
             throw new CheckoutException(__('checkout.shipping_method_required'));
         }
 
+        if ($cart['coupon_problem']) {
+            $this->dropCoupon($cart['coupon_problem']);
+        }
         $tax = $cart['tax_total'];
-        $total = round($subtotal + $shippingCost + $tax, 2);
+        $coupon = $cart['coupon'];
+        $total = round($subtotal - $cart['discount'] + $shippingCost + $tax, 2);
 
         // Trial orders placed by an Admin -> Customers -> Test Users
         // account: no real gateway call, no stock decrement, excluded from
@@ -164,6 +167,14 @@ final class CheckoutService
             // order that was charged for stock that was never actually
             // reserved.
             $this->pdo->beginTransaction();
+            if ($coupon) {
+                // Locked, so that two customers can't both take the last one.
+                // First of all, as nothing may have been read before the wait.
+                $goods = array_sum(array_map(fn ($item) => round($item['line_total'] * (1 + $item['tax_rate'] / 100), 2), $items));
+                if ($problem = $this->coupons->problem($this->coupons->find($coupon['code'], lock: true), $goods, $customer ? (int)$customer['id'] : null, $email)) {
+                    $this->dropCoupon($problem);
+                }
+            }
             $this->stock->lock($items, $this->pdo);
 
             // Re-check stock for every line before committing to the order.
@@ -187,14 +198,14 @@ final class CheckoutService
 
             $stmt = $this->pdo->prepare(
                 'INSERT INTO orders (order_number, customer_id, guest_email, status, payment_method, payment_status, is_test_order, language,
-                                      subtotal, shipping_cost, shipping_method_id, shipping_method_name, tax_total, total,
+                                      subtotal, coupon_code, coupon_type, coupon_value, discount_total, shipping_cost, shipping_method_id, shipping_method_name, tax_total, total,
                                       shipping_name, shipping_address1, shipping_address2, shipping_city, shipping_postal_code, shipping_country,
                                       billing_same_as_shipping, customer_notes)
-                 VALUES (?, ?, ?, "pending", ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)'
+                 VALUES (?, ?, ?, "pending", ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)'
             );
             $stmt->execute([
                 $orderNumber, $customer['id'] ?? null, $email, $paymentMethod, $isTestOrder ? 1 : 0, I18n::current(),
-                $subtotal, $shippingCost, $shippingMethodId, $shippingMethodName, $tax, $total,
+                $subtotal, $coupon['code'] ?? null, $coupon['type'] ?? null, $coupon['value'] ?? 0, $cart['discount'], $shippingCost, $shippingMethodId, $shippingMethodName, $tax, $total,
                 $shippingName, $shippingAddress1, $shippingAddress2, $shippingCity, $shippingPostal, $shippingCountry,
                 $customerNotes,
             ]);
@@ -203,8 +214,8 @@ final class CheckoutService
             $orderId = (int)$this->pdo->lastInsertId();
 
             $itemStmt = $this->pdo->prepare(
-                'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, quantity, unit_price, total_price, tax_rate_percent, tax_amount)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, quantity, unit_price, total_price, tax_rate_percent, discount_amount, tax_amount)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             foreach ($items as $item) {
                 // product_variant_id/option_value_ids record which stock
@@ -219,7 +230,7 @@ final class CheckoutService
                     $item['variant_id'] ?: null,
                     !empty($item['option_value_ids']) ? implode(',', $item['option_value_ids']) : null,
                     $item['quantity'], $item['unit_price'], $item['line_total'],
-                    $item['tax_rate'], $item['tax_amount'],
+                    $item['tax_rate'], $item['discount_amount'], $item['tax_amount'],
                 ]);
             }
             // The actual stock decrement (oversell-safe guarded UPDATE +
@@ -246,6 +257,9 @@ final class CheckoutService
             // left behind - and is re-surfaced as a CheckoutException so the
             // controller can flash it and send the customer back to their cart.
             $this->pdo->rollBack();
+            if ($e instanceof CheckoutException) {
+                throw $e;
+            }
             // Only our own stock messages (plain RuntimeExceptions) are meant
             // for the customer. Anything else, like an SQL error, is logged.
             $reason = $e->getMessage();
@@ -470,6 +484,13 @@ final class CheckoutService
         }
 
         return $order;
+    }
+
+    /** The total would be higher than the one just shown, so the customer has to see it first. */
+    private function dropCoupon(string $reason): never
+    {
+        $this->cart->setCoupon('');
+        throw new CheckoutException(__('coupon.dropped', ['reason' => $reason]));
     }
 
     /** Generates the human-facing order number shown to customers/admins (e.g. "SR20260815-A1B2C3") - a date prefix plus 3 random bytes hex-encoded, not a sequential ID, so order numbers can't be easily guessed/enumerated in sequence. Public+static (pure, stateless) so Services\OrderEditingService's admin-created-order path can reuse the exact same scheme rather than a second implementation - order numbers stay date+random everywhere, deliberately never admin-configurable (see sql/schema.sql's number_sequences comment). */

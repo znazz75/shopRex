@@ -161,7 +161,7 @@ final class FinanceAdminController extends AdminCrudController
 
         $orders = $this->pdo->prepare(
             "SELECT o.order_number, o.created_at, COALESCE(c.email, o.guest_email) AS customer_email,
-                    o.subtotal, o.shipping_cost, o.tax_total, o.total
+                    o.subtotal - o.discount_total AS subtotal, o.shipping_cost, o.tax_total, o.total
              FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
              WHERE o.payment_status = 'paid' AND o.is_test_order = 0 AND o.created_at >= ? AND o.created_at < ?
              ORDER BY o.created_at ASC"

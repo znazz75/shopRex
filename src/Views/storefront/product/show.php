@@ -139,6 +139,7 @@
 
   <div class="col-lg-6">
     <h1 class="h3"><?= e($product->name) ?></h1>
+    <?php if ($reviewsEnabled && $product->ratingCount > 0): ?><p class="mb-2"><a class="text-decoration-none small" href="#reviews"><?= ratingStars((float)$product->ratingAverage) ?> (<?= $product->ratingCount ?>)</a></p><?php endif; ?>
     <p class="text-secondary"><?= e($product->shortDescription) ?></p>
     <?php // What the undiscounted price would look like with tax added -
           // only used to render the struck-through "was" price next to an
@@ -253,15 +254,46 @@
         <i class="bi bi-cart-plus me-1"></i> <?= e(__('product.add_to_cart')) ?>
       </button>
     </form>
-
-    <!-- Battery/warranty disclosure UI lands in Phase 6, together with the
-         schema columns, translations, and the rest of the legal/compliance
-         feature - see the approved architecture plan. -->
+    <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/account/wishlist" class="mt-2">
+      <?= csrfField() ?><input type="hidden" name="product_id" value="<?= (int)$product->id ?>">
+      <?php if ($onWishlist): ?><input type="hidden" name="remove" value="1"><?php endif; ?>
+      <button class="btn btn-link px-0" type="submit"><i class="bi bi-heart<?= $onWishlist ? '-fill' : '' ?> me-1"></i><?= e(__($onWishlist ? 'wishlist.remove' : 'wishlist.add')) ?></button>
+    </form>
 
     <h2 class="h5 mt-5"><?= e(__('product.description')) ?></h2>
     <p><?= nl2br(e($product->description)) ?></p>
   </div>
 </div>
+
+<?php if ($reviewsEnabled): ?>
+<section id="reviews" class="mt-5">
+  <h2 class="h5"><?= e(__('review.title')) ?></h2>
+  <p class="small text-secondary"><?= e(__('review.how_checked')) ?></p>
+  <?php if (!$reviews): ?><p class="text-secondary"><?= e(__('review.none')) ?></p><?php endif; ?>
+  <?php foreach ($reviews as $review): ?>
+    <div class="border-top py-3">
+      <?= ratingStars((float)$review['rating']) ?> <strong class="ms-1"><?= e($review['author_name']) ?></strong> <span class="small text-secondary ms-1"><?= e(formatLocalDate($review['created_at'])) ?></span>
+      <?php if ($review['review_text'] !== ''): ?><p class="mb-0 mt-1"><?= nl2br(e($review['review_text'])) ?></p><?php endif; ?>
+    </div>
+  <?php endforeach; ?>
+  <?php if ($mayReview): ?>
+  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/product/<?= urlencode($product->slug) ?>/review" class="card card-body mt-3" style="max-width:560px;">
+    <?= csrfField() ?>
+    <h3 class="h6"><?= e(__($ownReview ? 'review.change' : 'review.write')) ?></h3>
+    <?php if ($ownReview && $ownReview['status'] !== 'approved'): ?><p class="small text-secondary"><?= e(__($ownReview['status'] === 'pending' ? 'review.waiting' : 'review.rejected')) ?></p><?php endif; ?>
+    <label class="form-label" for="rating"><?= e(__('review.rating')) ?></label>
+    <select class="form-select mb-2" id="rating" name="rating" required>
+      <option value=""><?= e(__('review.choose_stars')) ?></option>
+      <?php for ($n = 5; $n >= 1; $n--): ?><option value="<?= $n ?>"<?= (int)($ownReview['rating'] ?? 0) === $n ? ' selected' : '' ?>><?= str_repeat('★', $n) . str_repeat('☆', 5 - $n) ?></option><?php endfor; ?>
+    </select>
+    <label class="form-label" for="review_text"><?= e(__('review.text')) ?></label>
+    <textarea class="form-control mb-2" id="review_text" name="review_text" rows="4" maxlength="2000"><?= e($ownReview['review_text'] ?? '') ?></textarea>
+    <p class="small text-secondary"><?= e(__('review.name_hint')) ?></p>
+    <div><button class="btn btn-primary" type="submit"><?= e(__('review.send')) ?></button></div>
+  </form>
+  <?php endif; ?>
+</section>
+<?php endif; ?>
 
 <?php // Always present (doesn't depend on $options) since it only concerns
       // the image gallery, which every product has. ?>

@@ -123,6 +123,9 @@ CREATE TABLE products (
     -- §312g Abs. 2 Nr. 3 BGB) - enforced server-side in
     -- Controllers\Storefront\WithdrawalController, not just hidden client-side.
     is_hygiene_product TINYINT(1) NOT NULL DEFAULT 0,
+    -- Kept up to date by Services\Reviews: approved reviews only
+    rating_average DECIMAL(3,2) NULL,
+    rating_count INT UNSIGNED NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL,
@@ -422,6 +425,12 @@ CREATE TABLE orders (
     -- so a later-renamed/deleted method doesn't corrupt past orders' display.
     shipping_method_id INT UNSIGNED NULL,
     shipping_method_name VARCHAR(150) NULL,
+    -- The coupon as it was when the order was placed (see Services\Coupons);
+    -- discount_total is net, and already left out of tax_total.
+    coupon_code VARCHAR(40) NULL,
+    coupon_type ENUM('percent','fixed','shipping') NULL,
+    coupon_value DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    discount_total DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     tax_total DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     total DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     shipping_name VARCHAR(150) NULL,
@@ -461,6 +470,7 @@ CREATE TABLE orders (
     INDEX idx_orders_status (status),
     INDEX idx_orders_payment_status (payment_status),
     INDEX idx_orders_is_test (is_test_order),
+    INDEX idx_orders_coupon (coupon_code),
     INDEX idx_orders_created (created_at)
 ) ENGINE=InnoDB;
 
@@ -485,6 +495,8 @@ CREATE TABLE order_items (
     unit_price DECIMAL(10,2) NOT NULL,
     total_price DECIMAL(10,2) NOT NULL,
     tax_rate_percent DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+    -- Net share of the coupon, tax_amount is what remains after it
+    discount_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     tax_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
     FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL,
@@ -907,7 +919,8 @@ INSERT INTO settings (setting_key, setting_value) VALUES
     ('assumed_delivery_days_after_shipment', '3'),
     -- Usual delivery time in working days; a product can have its own.
     ('delivery_days_min', '2'),
-    ('delivery_days_max', '4');
+    ('delivery_days_max', '4'),
+    ('reviews_enabled', '1');
 
 -- ------------------------------------------------------------
 -- New CMS pages (placeholder-labeled the same way as legal-notice/
@@ -1308,6 +1321,46 @@ INSERT INTO number_sequences (type, prefix, suffix, date_format, padding, start_
     ('invoice', 'INV-', '', 'Y', 6, 1, 1, 1),
     ('rma_ticket', 'RMA-', '', '', 5, 1, 1, 1),
     ('withdrawal_request', 'WD-', '', '', 5, 1, 1, 1);
+
+-- Coupon codes (Services\Coupons). How often one was used is counted from the orders.
+CREATE TABLE coupons (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    code VARCHAR(40) NOT NULL UNIQUE,
+    type ENUM('percent','fixed','shipping') NOT NULL,
+    value DECIMAL(10,2) NOT NULL DEFAULT 0.00, -- per cent, or an amount including tax
+    min_order_value DECIMAL(10,2) NULL, -- goods including tax
+    starts_at DATE NULL,
+    ends_at DATE NULL, -- last day
+    max_uses INT UNSIGNED NULL,
+    once_per_customer TINYINT(1) NOT NULL DEFAULT 0,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE wishlist_items (
+    customer_id INT UNSIGNED NOT NULL,
+    product_id INT UNSIGNED NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (customer_id, product_id),
+    FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- One review per customer and product, shown once approved (Services\Reviews).
+CREATE TABLE product_reviews (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    product_id INT UNSIGNED NOT NULL,
+    customer_id INT UNSIGNED NOT NULL,
+    author_name VARCHAR(110) NOT NULL,
+    rating TINYINT UNSIGNED NOT NULL,
+    review_text VARCHAR(2000) NOT NULL DEFAULT '',
+    status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_review (product_id, customer_id),
+    INDEX idx_review_status (status),
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
 
 -- Changing the email address of an account (Controllers\Storefront\ProfileController).
 INSERT INTO email_templates (template_key, language, subject, body_html) VALUES

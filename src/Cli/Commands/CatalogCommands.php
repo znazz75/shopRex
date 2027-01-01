@@ -22,6 +22,12 @@ final class CatalogCommands
     private const NUMBERS = ['stock' => true, 'low-stock' => true, 'max-per-order' => true, 'weight' => false, 'delivery-min' => true, 'delivery-max' => true, 'content' => false, 'warranty-months' => true, 'manufacturer-warranty-months' => true, 'price' => false, 'discount' => false];
     private const DATES = ['discount-from' => 'discount_starts_at', 'discount-until' => 'discount_ends_at', 'available-from' => 'available_from', 'available-until' => 'available_until'];
 
+    private const COUPON = [
+        'code=' => 'The code customers enter', 'type=percent|fixed|shipping' => 'Per cent, an amount including tax, or free shipping', 'value=' => 'Per cent or amount',
+        'min-order=' => 'Only from this value of goods including tax ("" = any)', 'from=' => 'First day, YYYY-MM-DD ("" = at once)', 'until=' => 'Last day ("" = no end)',
+        'max-uses=' => 'For this many orders ("" = any number)', 'once' => 'Only once per customer', 'active' => 'Can be used (--no-active switches it off)',
+    ];
+
     /** @return Command[] */
     public static function all(): array
     {
@@ -69,6 +75,14 @@ final class CatalogCommands
                 return $k->submit('/admin/products/delete', ['delete_id' => $id])->report();
             }, 'Delete this product'),
 
+            new Command('coupon:list', 'List the coupon codes', [], [], fn (Input $in, Kernel $k) => $k->get('/admin/coupons')['coupons']),
+            new Command('coupon:create', 'Create a coupon code', [], self::COUPON, fn (Input $in, Kernel $k) => self::saveCoupon($in, $k, null)),
+            new Command('coupon:update', 'Change a coupon code - only what you pass', ['coupon'], self::COUPON, fn (Input $in, Kernel $k) => self::saveCoupon($in, $k, $k->find('coupons', $in->arg('coupon'), ['code']))),
+            new Command('coupon:delete', 'Delete a coupon code; orders keep their discount', ['coupon'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/coupons', ['delete_id' => $k->find('coupons', $in->arg('coupon'), ['code'])['id']])->report(), 'Delete this coupon code'),
+            new Command('review:list', 'List product reviews', [], ['status=pending|approved|rejected' => 'Only this status'], fn (Input $in, Kernel $k) => $k->get('/admin/reviews', ['status' => (string)$in->get('status', '')])['reviews']),
+            new Command('review:approve', 'Show a review in the shop', ['review'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/reviews/' . (int)$in->arg('review'), ['decision' => 'approved'])->report()),
+            new Command('review:reject', 'Keep a review out of the shop', ['review'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/reviews/' . (int)$in->arg('review'), ['decision' => 'rejected'])->report()),
+            new Command('review:delete', 'Delete a review', ['review'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/reviews/' . (int)$in->arg('review'), ['decision' => 'delete'])->report(), 'Delete this review'),
             new Command('product:export', 'Save all products as a CSV file', [], ['output=' => 'File name (default: products.csv)'], fn (Input $in, Kernel $k) => SystemCommands::save($k->request('GET', '/admin/products/export')->orFail()->response->body(), (string)$in->get('output', 'products.csv'))),
             new Command('product:import', 'Create and change products from a CSV file', ['file'], ['dry-run' => 'Only show what would change'], function (Input $in, Kernel $k) {
                 $page = $k->submit('/admin/products/import', [], ['file' => Kernel::file($in->arg('file'))]);
@@ -458,5 +472,15 @@ final class CatalogCommands
         }
         $result = $k->submit('/admin/categories', $fields);
         return $result->report(['id' => (int)($category['id'] ?? $k->lastId('categories'))]);
+    }
+
+    private static function saveCoupon(Input $in, Kernel $k, ?array $coupon): array
+    {
+        $fields = $coupon ? array_map(strval(...), $coupon) : ['type' => 'percent', 'is_active' => '1'];
+        foreach (['once_per_customer', 'is_active'] as $switch) {
+            $fields[$switch] = ($fields[$switch] ?? '') === '1' ? '1' : '';
+        }
+        $result = $k->submit('/admin/coupons', $in->apply($fields, ['code' => 'code', 'type' => 'type', 'value' => 'value', 'min-order' => 'min_order_value', 'from' => 'starts_at', 'until' => 'ends_at', 'max-uses' => 'max_uses', 'once' => 'once_per_customer', 'active' => 'is_active']));
+        return $result->report(['id' => (int)($coupon['id'] ?? $k->lastId('coupons'))]);
     }
 }

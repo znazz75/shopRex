@@ -68,8 +68,13 @@ class Order extends Model
     // separately from shippingMethodId so the order still shows a sensible
     // method name even if that shipping method is later renamed or deleted.
     public ?string $shippingMethodName = null;
+    // The coupon as it was when the order was placed - see Services\Coupons.
+    public ?string $couponCode = null;
+    public ?string $couponType = null;
+    public float $couponValue = 0.0;
+    public float $discountTotal = 0.0; // net
     public float $taxTotal = 0.0;
-    // Grand total actually charged: subtotal + shippingCost + taxTotal.
+    // Grand total actually charged: subtotal - discountTotal + shippingCost + taxTotal.
     public float $total = 0.0;
     public ?string $shippingName = null;
     public ?string $shippingAddress1 = null;

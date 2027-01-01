@@ -18,6 +18,7 @@ use ShopRex\Controllers\Admin\AdminUserAdminController;
 use ShopRex\Controllers\Admin\AuditLogAdminController;
 use ShopRex\Controllers\Admin\CategoryAdminController;
 use ShopRex\Controllers\Admin\ContactAdminController;
+use ShopRex\Controllers\Admin\CouponAdminController;
 use ShopRex\Controllers\Admin\CustomerAdminController;
 use ShopRex\Controllers\Admin\DashboardController;
 use ShopRex\Controllers\Admin\EmailTemplateAdminController;
@@ -34,6 +35,7 @@ use ShopRex\Controllers\Admin\ProductAdminController;
 use ShopRex\Controllers\Admin\ProductCsvController;
 use ShopRex\Controllers\Admin\ProductEditController;
 use ShopRex\Controllers\Admin\ProductImageController;
+use ShopRex\Controllers\Admin\ReviewAdminController;
 use ShopRex\Controllers\Admin\RmaAdminController;
 use ShopRex\Controllers\Admin\SettingsAdminController;
 use ShopRex\Controllers\Admin\ShippingAdminController;
@@ -67,6 +69,10 @@ return function (Router $router, Container $container): void {
     $router->get('/admin/categories', [CategoryAdminController::class, 'index'])->capability('categories');
     $router->post('/admin/categories', [CategoryAdminController::class, 'save'])->capability('categories');
 
+    $router->get('/admin/coupons', [CouponAdminController::class, 'index'])->capability('coupons');
+    $router->post('/admin/coupons', [CouponAdminController::class, 'save'])->capability('coupons');
+    $router->get('/admin/reviews', [ReviewAdminController::class, 'index'])->capability('reviews');
+    $router->post('/admin/reviews/{id}', [ReviewAdminController::class, 'decide'])->capability('reviews');
     $router->get('/admin/tax-rates', [TaxRateAdminController::class, 'index'])->capability('settings');
     $router->post('/admin/tax-rates', [TaxRateAdminController::class, 'save'])->capability('settings');
 

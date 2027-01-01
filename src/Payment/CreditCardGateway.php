@@ -88,7 +88,7 @@ final class CreditCardGateway implements PaymentGateway, CapturableGateway, Refu
         $lines = [];
         foreach ($items as $item) {
             $name = ((int)$item['quantity'] > 1 ? (int)$item['quantity'] . ' × ' : '') . $item['product_name'];
-            $lines[] = [mb_substr($name, 0, 250), $cents($item['total_price'])];
+            $lines[] = [mb_substr($name, 0, 250), $cents((float)$item['total_price'] - (float)$item['discount_amount'])];
         }
         if ((float)$order['shipping_cost'] > 0) {
             $lines[] = [__('common.shipping'), $cents($order['shipping_cost'])];

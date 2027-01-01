@@ -42,7 +42,7 @@ final class GdprService
         $addresses = $addrStmt->fetchAll();
 
         $orderStmt = $this->pdo->prepare(
-            'SELECT id, order_number, status, payment_method, payment_status, subtotal, shipping_cost, tax_total, total,
+            'SELECT id, order_number, status, payment_method, payment_status, subtotal, coupon_code, discount_total, shipping_cost, tax_total, total,
                     shipping_name, shipping_address1, shipping_address2, shipping_city, shipping_postal_code, shipping_country,
                     customer_notes, created_at
              FROM orders WHERE customer_id = ? ORDER BY created_at DESC'
@@ -74,6 +74,8 @@ final class GdprService
             'profile'     => $customer,
             'addresses'   => $addresses,
             'orders'      => $orders,
+            'wishlist'    => array_column($this->rows('SELECT p.name FROM wishlist_items w JOIN products p ON p.id = w.product_id WHERE w.customer_id = ? ORDER BY w.created_at', [$customerId]), 'name'),
+            'reviews'     => $this->rows('SELECT p.name AS product, r.author_name, r.rating, r.review_text, r.status, r.created_at FROM product_reviews r JOIN products p ON p.id = r.product_id WHERE r.customer_id = ? ORDER BY r.id', [$customerId]),
             'withdrawals' => $this->rows(
                 'SELECT w.withdrawal_number, o.order_number, w.reason, w.status, w.requested_at FROM withdrawal_requests w JOIN orders o ON o.id = w.order_id
                  WHERE w.customer_id = ? ORDER BY w.id', [$customerId]
@@ -124,8 +126,12 @@ final class GdprService
             $this->pdo->prepare('DELETE FROM contact_messages WHERE customer_id = ? OR email = ?')->execute([$customerId, $email]);
             $this->pdo->prepare('DELETE FROM email_log WHERE recipient = ?')->execute([$email]);
 
-            // customer_addresses cascade-deletes via its FK.
+            // Addresses, wishlist and reviews go with the customer (foreign keys).
+            $reviewed = array_column($this->rows('SELECT product_id FROM product_reviews WHERE customer_id = ?', [$customerId]), 'product_id');
             $this->pdo->prepare('DELETE FROM customers WHERE id = ?')->execute([$customerId]);
+            foreach ($reviewed as $productId) {
+                (new Reviews($this->pdo, $this->settings))->recount((int)$productId);
+            }
 
             $this->pdo->commit();
         } catch (\Throwable $e) {

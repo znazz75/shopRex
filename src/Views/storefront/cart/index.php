@@ -150,6 +150,7 @@
         <div class="card-body">
           <h2 class="h5"><?= e(__('cart.summary')) ?></h2>
           <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.subtotal')) ?><?= vatIsEnabled() ? ' (' . e(__('cart.net_price')) . ')' : '' ?></span><span><?= formatPrice($subtotal) ?></span></div>
+          <?php if ($coupon): ?><div class="d-flex justify-content-between mb-2 text-success"><span><?= e(__('coupon.discount', ['code' => $coupon['code']])) ?></span><span><?= $discount > 0 ? '-' . formatPrice($discount) : e(__('coupon.free_shipping')) ?></span></div><?php endif; ?>
           <?php // $shipping is the cheapest qualifying method's cost; if more
                 // than one method currently qualifies, label it "from" since
                 // checkout may offer (and the shopper may pick) a pricier
@@ -166,8 +167,18 @@
             <div class="d-flex justify-content-between mb-2 small text-secondary"><span><?= e(__('cart.vat_amount', ['rate' => formatTaxRateNumber((float)$rate)])) ?></span><span><?= formatPrice($amount) ?></span></div>
           <?php endforeach; ?>
           <hr>
-          <div class="d-flex justify-content-between fw-bold fs-5 mb-3"><span><?= e(__('common.total')) ?></span><span><?= formatPrice($subtotal + $shipping + $tax) ?></span></div>
+          <div class="d-flex justify-content-between fw-bold fs-5 mb-3"><span><?= e(__('common.total')) ?></span><span><?= formatPrice($subtotal - $discount + $shipping + $tax) ?></span></div>
           <a class="btn btn-primary w-100" href="<?= rtrim(SITE_URL, '/') ?>/checkout"><?= e(__('cart.proceed_to_checkout')) ?></a>
+          <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/cart/coupon" class="mt-3">
+            <?= csrfField() ?>
+            <label class="form-label small" for="couponCode"><?= e(__('coupon.code')) ?></label>
+            <div class="input-group">
+              <input class="form-control" type="text" id="couponCode" name="code" maxlength="40" autocomplete="off" value="<?= e($couponCode) ?>"<?= $coupon ? ' readonly' : '' ?>>
+              <?php if (!$coupon): ?><button class="btn btn-outline-secondary" type="submit"><?= e(__('coupon.apply')) ?></button><?php endif; ?>
+              <?php if ($couponCode !== ''): ?><button class="btn btn-outline-danger" type="submit" name="code" value=""><?= e(__('coupon.remove')) ?></button><?php endif; ?>
+            </div>
+            <?php if ($couponProblem): ?><p class="small text-danger mt-1 mb-0"><?= e($couponProblem) ?></p><?php endif; ?>
+          </form>
         </div>
       </div>
     </div>

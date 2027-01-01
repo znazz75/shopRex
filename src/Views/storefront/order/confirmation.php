@@ -101,6 +101,7 @@
 <div class="card" style="max-width:360px;margin-left:auto;">
   <div class="card-body">
     <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.subtotal')) ?></span><span><?= formatPrice($order->subtotal) ?></span></div>
+    <?php if ($order->couponCode): ?><div class="d-flex justify-content-between mb-2"><span><?= e(__('coupon.discount', ['code' => $order->couponCode])) ?></span><span><?= $order->discountTotal > 0 ? '-' . formatPrice($order->discountTotal) : e(__('coupon.free_shipping')) ?></span></div><?php endif; ?>
     <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.shipping')) ?><?= $order->shippingMethodName ? ' (' . e($order->shippingMethodName) . ')' : '' ?></span><span><?= formatPrice($order->shippingCost) ?></span></div>
     <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.tax')) ?></span><span><?= formatPrice($order->taxTotal) ?></span></div>
     <hr>
@@ -120,6 +121,9 @@
   <p><i class="bi bi-truck me-1"></i><?= e(__('order.tracking')) ?>: <?= $tracking // escaped there ?></p>
 <?php endif; ?>
 <?php $viewer = currentCustomer(); $own = $viewer && $order->customerId === (int)$viewer['id']; ?>
+<?php if ($own && maintenanceMode() === 'off'): ?>
+  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order->orderNumber) ?>/again" class="mb-3"><?= csrfField() ?><button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-arrow-repeat me-1"></i><?= e(__('order.again')) ?></button></form>
+<?php endif; ?>
 <?php if ($order->status !== 'cancelled' && ($own || ($order->customerId === null && !currentAdmin()))): ?>
   <p class="d-flex gap-2 flex-wrap">
     <a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/withdrawal/<?= urlencode($order->orderNumber) ?>"><?= e(__('withdrawal.link')) ?></a>

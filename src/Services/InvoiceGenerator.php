@@ -29,7 +29,7 @@ final class InvoiceGenerator
     private const LABELS = [
         'en' => [
             'invoice' => 'Invoice', 'date' => 'Date', 'order_number' => 'Order number',
-            'billing_address' => 'Billing address', 'item' => 'Item', 'qty' => 'Qty',
+            'billing_address' => 'Billing address', 'item' => 'Item', 'discount' => 'Discount', 'qty' => 'Qty',
             'net_price' => 'Net Price', 'vat' => 'VAT', 'total' => 'Total',
             'subtotal' => 'Subtotal', 'shipping' => 'Shipping', 'grand_total' => 'Total',
             'vat_on' => 'VAT', 'test_notice' => 'TEST ORDER - NO REAL PAYMENT WAS PROCESSED',
@@ -38,7 +38,7 @@ final class InvoiceGenerator
         ],
         'de' => [
             'invoice' => 'Rechnung', 'date' => 'Datum', 'order_number' => 'Bestellnummer',
-            'billing_address' => 'Rechnungsadresse', 'item' => 'Artikel', 'qty' => 'Menge',
+            'billing_address' => 'Rechnungsadresse', 'item' => 'Artikel', 'discount' => 'Rabatt', 'qty' => 'Menge',
             'net_price' => 'Nettopreis', 'vat' => 'MwSt.', 'total' => 'Gesamt',
             'subtotal' => 'Zwischensumme', 'shipping' => 'Versand', 'grand_total' => 'Gesamtsumme',
             'vat_on' => 'MwSt.', 'test_notice' => 'TESTBESTELLUNG - ES WURDE KEINE ECHTE ZAHLUNG VERARBEITET',
@@ -51,7 +51,7 @@ final class InvoiceGenerator
         // SimplePdf's own docblock for the encoding this class relies on).
         'fr' => [
             'invoice' => 'Facture', 'date' => 'Date', 'order_number' => 'Numéro de commande',
-            'billing_address' => 'Adresse de facturation', 'item' => 'Article', 'qty' => 'Qté',
+            'billing_address' => 'Adresse de facturation', 'item' => 'Article', 'discount' => 'Remise', 'qty' => 'Qté',
             'net_price' => 'Prix net', 'vat' => 'TVA', 'total' => 'Total',
             'subtotal' => 'Sous-total', 'shipping' => 'Livraison', 'grand_total' => 'Total général',
             'vat_on' => 'TVA', 'test_notice' => "COMMANDE DE TEST - AUCUN PAIEMENT REEL N'A ETE TRAITE",
@@ -251,7 +251,7 @@ final class InvoiceGenerator
         // Make sure the whole totals block (subtotal + every tax line +
         // shipping + grand total) fits before starting it, rather than
         // letting it get split awkwardly across a page break partway through.
-        if ($y < $pageBottom + 100) {
+        if ($y < $pageBottom + 115) {
             $pdf->addPage();
             $y = $pdf->pageHeight() - $margin;
         }
@@ -261,6 +261,11 @@ final class InvoiceGenerator
         $pdf->text($colLabel, $y, $t['subtotal'] . ':', 10);
         $pdf->text($colTotal, $y, formatPrice((float)$order['subtotal']), 10);
         $y -= 15;
+        if ((float)$order['discount_total'] > 0) {
+            $pdf->text($colLabel, $y, $t['discount'] . ' (' . $order['coupon_code'] . '):', 10);
+            $pdf->text($colTotal, $y, '-' . formatPrice((float)$order['discount_total']), 10);
+            $y -= 15;
+        }
 
         // One line per distinct tax rate present in the order (e.g. an
         // order mixing 19% and 7% VAT items shows both separately).

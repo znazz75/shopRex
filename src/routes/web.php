@@ -24,6 +24,7 @@ use ShopRex\Controllers\Storefront\ProfileController;
 use ShopRex\Controllers\Storefront\RmaController;
 use ShopRex\Controllers\Storefront\SearchController;
 use ShopRex\Controllers\Storefront\WebhookController;
+use ShopRex\Controllers\Storefront\WishlistController;
 use ShopRex\Controllers\Storefront\WithdrawalController;
 use ShopRex\Core\Router;
 use ShopRex\Core\Container;
@@ -47,6 +48,7 @@ return function (Router $router, Container $container): void {
     $router->get('/category/{slug}', [CatalogController::class, 'category']);
 
     $router->get('/product/{slug}', [ProductController::class, 'show']);
+    $router->post('/product/{slug}/review', [ProductController::class, 'review']);
 
     $router->get('/search', [SearchController::class, 'index']);
 
@@ -59,6 +61,8 @@ return function (Router $router, Container $container): void {
     $router->post('/cart/add', [CartController::class, 'handleAction']);
     $router->post('/cart/update', [CartController::class, 'handleAction']);
     $router->post('/cart/remove', [CartController::class, 'handleAction']);
+    $router->post('/cart/coupon', [CartController::class, 'coupon']);
+    $router->post('/order/{orderNumber}/again', [CartController::class, 'again']);
 
     $router->get('/checkout', [CheckoutController::class, 'index']);
     $router->post('/checkout', [CheckoutController::class, 'process']);
@@ -98,6 +102,8 @@ return function (Router $router, Container $container): void {
     $router->get('/account/address', [ProfileController::class, 'address'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->post('/account/address', [ProfileController::class, 'saveAddress'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->post('/account/address/delete', [ProfileController::class, 'deleteAddress'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->get('/account/wishlist', [WishlistController::class, 'index']);
+    $router->post('/account/wishlist', [WishlistController::class, 'save']);
     $router->get('/account/export', [AccountController::class, 'export'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->get('/account/delete', [AccountController::class, 'confirmDelete']);
     $router->post('/account/delete', [AccountController::class, 'delete']);

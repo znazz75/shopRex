@@ -329,13 +329,13 @@ final class OrderAdminController extends AdminCrudController
                     $o['order_number'], $o['created_at'], $o['status'], $o['payment_method'], $o['payment_status'], $o['customer_email'],
                     $o['shipping_name'], $o['shipping_address1'], $o['shipping_address2'], $o['shipping_postal_code'], $o['shipping_city'], $o['shipping_country'],
                     $item['sku'] ?? '', $item['product_name'] ?? '', $item['option_summary'] ?? '', (int)($item['quantity'] ?? 0), (float)($item['unit_price'] ?? 0), (float)($item['tax_rate_percent'] ?? 0),
-                    (float)$o['subtotal'], (float)$o['shipping_cost'], (float)$o['tax_total'], (float)$o['total'], $o['tracking_number'],
+                    (float)$o['subtotal'], $o['coupon_code'], (float)$o['discount_total'], (float)$o['shipping_cost'], (float)$o['tax_total'], (float)$o['total'], $o['tracking_number'],
                 ];
             }
         }
         return Csv::download(Csv::write([
             'order_number', 'date', 'status', 'payment_method', 'payment_status', 'email', 'name', 'address1', 'address2', 'postal_code', 'city', 'country',
-            'sku', 'article', 'options', 'quantity', 'unit_price_net', 'tax_rate', 'order_subtotal', 'order_shipping', 'order_tax', 'order_total', 'tracking_number',
+            'sku', 'article', 'options', 'quantity', 'unit_price_net', 'tax_rate', 'order_subtotal', 'coupon', 'order_discount', 'order_shipping', 'order_tax', 'order_total', 'tracking_number',
         ], $rows), 'orders');
     }
 

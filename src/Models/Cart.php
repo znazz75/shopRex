@@ -2,7 +2,9 @@
 
 namespace ShopRex\Models;
 
+use ShopRex\Core\Auth\CustomerAuth;
 use ShopRex\Core\Session;
+use ShopRex\Services\Coupons;
 use ShopRex\Services\DiscountCalculator;
 use ShopRex\Services\I18n;
 use ShopRex\Services\TaxCalculator;
@@ -28,6 +30,7 @@ final class Cart
     // The $_SESSION array key everything is stored under, via the Session
     // wrapper - kept as a single constant so it's only ever written in one place.
     private const SESSION_KEY = 'cart';
+    private const COUPON_KEY = 'cart_coupon';
 
     /** Result of the last getItems() call: ['key' => ..., 'cart' => ...]. */
     private ?array $priced = null;
@@ -38,6 +41,7 @@ final class Cart
         private readonly TranslationOverlay $translations,
         private readonly DiscountCalculator $discounts,
         private readonly TaxCalculator $tax,
+        private readonly Coupons $coupons,
     ) {
     }
 
@@ -159,6 +163,18 @@ final class Cart
     public function clear(): void
     {
         $this->setLines([]);
+        $this->setCoupon('');
+    }
+
+    /** The code the customer entered ('' = none). Whether it applies is decided in getItems(), every time. */
+    public function setCoupon(string $code): void
+    {
+        $this->session->set(self::COUPON_KEY, Coupons::clean($code));
+    }
+
+    public function couponCode(): string
+    {
+        return (string)$this->session->get(self::COUPON_KEY, '');
     }
 
     public function isEmpty(): bool
@@ -336,7 +352,7 @@ final class Cart
     {
         // One page asks for this several times (items, weight, shipping), so
         // the result is kept until the cart changes or the request ends.
-        $cacheKey = md5(serialize($this->lines()) . I18n::current());
+        $cacheKey = md5(serialize($this->lines()) . I18n::current() . $this->couponCode());
         if (($this->priced['key'] ?? null) === $cacheKey) {
             return $this->priced['cart'];
         }
@@ -369,10 +385,22 @@ final class Cart
             $priced['key'] = $key;
             $items[] = $priced;
 
-            $subtotal += $priced['line_total'];
-            $taxTotal += $priced['tax_amount'];
-            if ($priced['tax_rate'] > 0) {
-                $taxBreakdown[$priced['tax_rate']] = ($taxBreakdown[$priced['tax_rate']] ?? 0) + $priced['tax_amount'];
+        }
+
+        // The coupon lowers the tax of each line, so it comes before the sums.
+        $coupon = $problem = null;
+        if ($items && $this->couponCode() !== '') {
+            $coupon = $this->coupons->find($this->couponCode());
+            $customer = CustomerAuth::current();
+            $problem = $this->coupons->problem($coupon, array_sum(array_column($items, 'line_total')) + array_sum(array_column($items, 'tax_amount')), $customer ? (int)$customer['id'] : null, $customer['email'] ?? null);
+            $coupon = $problem ? null : $coupon;
+        }
+        $discount = Coupons::apply($items, $coupon['type'] ?? null, (float)($coupon['value'] ?? 0));
+        foreach ($items as $item) {
+            $subtotal += $item['line_total'];
+            $taxTotal += $item['tax_amount'];
+            if ($item['tax_rate'] > 0) {
+                $taxBreakdown[$item['tax_rate']] = ($taxBreakdown[$item['tax_rate']] ?? 0) + $item['tax_amount'];
             }
         }
 
@@ -382,13 +410,16 @@ final class Cart
 
         if ($gone) {
             $this->setLines(array_diff_key($this->lines(), array_flip($gone)));
-            $cacheKey = md5(serialize($this->lines()) . I18n::current());
+            $cacheKey = md5(serialize($this->lines()) . I18n::current() . $this->couponCode());
         }
         $cart = [
             'items'         => $items,
             'subtotal'      => round($subtotal, 2),
             'tax_total'     => round($taxTotal, 2),
             'tax_breakdown' => $taxBreakdown,
+            'discount'      => $discount, // net; tax_total is what remains after it
+            'coupon'        => $coupon,
+            'coupon_problem' => $problem,
         ];
         $this->priced = ['key' => $cacheKey, 'cart' => $cart];
         return $cart;
@@ -446,6 +477,14 @@ final class Cart
         return $methods;
     }
 
+    /** What this method costs for this cart. */
+    public function shippingCost(int $methodId): float
+    {
+        $cart = $this->getItems();
+        return ($cart['coupon']['type'] ?? '') === 'shipping' ? 0.0
+            : $this->calculateShippingForMethod($methodId, $this->getWeightKg(), $cart['subtotal'], array_sum(array_column($cart['items'], 'quantity')));
+    }
+
     /** Works out what shipping actually costs for one method, given the cart's real weight/subtotal/quantity - this is the single source of truth CheckoutService::placeOrder() calls to price shipping server-side, never trusting a client-submitted shipping cost. */
     public function calculateShippingForMethod(int $methodId, float $cartWeightKg, float $subtotal, int $totalQuantity): float
     {
@@ -499,5 +538,32 @@ final class Cart
             $cost += $steps * (float)$method['extra_weight_step_price'];
         }
         return round($cost, 2);
+    }
+
+    /**
+     * Puts the articles of an earlier order into the cart again, as far as
+     * they can still be bought, at today's prices.
+     *
+     * @param array[] $orderItems order_items rows
+     * @return array{0: int, 1: string[]} How many lines were added, and the names of those missing or fewer
+     */
+    public function addAgain(array $orderItems): array
+    {
+        $added = 0;
+        $missing = [];
+        foreach ($orderItems as $row) {
+            $options = array_map('intval', array_filter(explode(',', (string)$row['option_value_ids'])));
+            $product = $row['product_id'] ? $this->priceLine((int)$row['product_id'], (int)$row['quantity'], $options) : null;
+            $inCart = $this->quantityFor($this->key((int)$row['product_id'], $options));
+            $quantity = $product && $product['purchasable'] ? min((int)$row['quantity'], $product['available_stock'] - $inCart, ($product['max_order_quantity'] ?? PHP_INT_MAX) - $inCart) : 0;
+            if ($quantity > 0) {
+                $this->add((int)$row['product_id'], $options, $quantity);
+                $added++;
+            }
+            if ($quantity < (int)$row['quantity']) {
+                $missing[] = $row['product_name'];
+            }
+        }
+        return [$added, $missing];
     }
 }

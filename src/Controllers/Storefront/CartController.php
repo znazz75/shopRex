@@ -3,6 +3,10 @@
 namespace ShopRex\Controllers\Storefront;
 
 use ShopRex\Core\Container;
+use ShopRex\Services\RateLimiter;
+use ShopRex\Services\Coupons;
+use ShopRex\Models\Order;
+use ShopRex\Core\Auth\CustomerAuth;
 use ShopRex\Core\Controller;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -37,15 +41,15 @@ final class CartController extends Controller
         $tax = $cart['tax_total'];
         $taxBreakdown = $cart['tax_breakdown'];
 
-        $cartWeightKg = $this->cart->getWeightKg();
-        $totalQuantity = array_sum(array_column($items, 'quantity'));
+        ['discount' => $discount, 'coupon' => $coupon, 'coupon_problem' => $couponProblem] = $cart;
+        $couponCode = $this->cart->couponCode();
         // Show the cheapest of the active shipping methods as a preview
         // figure on the cart page - the shopper doesn't choose a specific
         // method until checkout, so this is just "shipping starts at ...".
         $shipping = null;
         $activeShippingMethods = $this->cart->getActiveShippingMethods();
         foreach ($activeShippingMethods as $method) {
-            $cost = $this->cart->calculateShippingForMethod((int)$method['id'], $cartWeightKg, $subtotal, $totalQuantity);
+            $cost = $this->cart->shippingCost((int)$method['id']);
             if ($shipping === null || $cost < $shipping) {
                 $shipping = $cost;
             }
@@ -60,7 +64,7 @@ final class CartController extends Controller
         $pageTitle = __('cart.title');
 
         return $this->render('cart/index', compact(
-            'items', 'subtotal', 'tax', 'taxBreakdown', 'shipping',
+            'items', 'subtotal', 'discount', 'coupon', 'couponProblem', 'couponCode', 'tax', 'taxBreakdown', 'shipping',
             'activeShippingMethods', 'continueShoppingUrl', 'pageTitle'
         ));
     }
@@ -230,6 +234,56 @@ final class CartController extends Controller
             $this->flash('error', $msg);
         }
         $this->flash('success', __('cart.updated'));
+        return $this->redirect('/cart');
+    }
+
+    /** POST /cart/coupon - sets the coupon code, or removes it with an empty one. */
+    public function coupon(Request $request): Response
+    {
+        if ($csrfFailure = $this->requireCsrf()) {
+            return $csrfFailure;
+        }
+        $limiter = $this->container->make(RateLimiter::class);
+        $address = $limiter->addressIdentifier('coupon');
+        $code = mb_substr(Coupons::clean((string)$request->post('code', '')), 0, 40);
+        if ($code !== '' && $limiter->tooManyAttempts($address, 20)) { // no trying out codes
+            $this->flash('error', __('coupon.too_many'));
+            return $this->redirect('/cart');
+        }
+        $this->cart->setCoupon($code);
+        $cart = $this->cart->getItems();
+        if ($code === '') {
+            $this->flash('success', __('coupon.removed'));
+        } elseif ($cart['coupon']) {
+            $this->flash('success', __('coupon.applied', ['code' => $code]));
+        } elseif (!$this->container->make(Coupons::class)->find($code)) {
+            $limiter->recordFailedAttempt($address);
+            $this->cart->setCoupon('');
+            $this->flash('error', __('coupon.invalid'));
+        } // anything else is explained on the page: more goods may be all it needs
+        return $this->redirect('/cart');
+    }
+
+    /** POST /order/{orderNumber}/again - the customer's own order into the cart once more. */
+    public function again(Request $request): Response
+    {
+        if ($csrfFailure = $this->requireCsrf()) {
+            return $csrfFailure;
+        }
+        if ($guard = $this->requireCustomerLogin()) {
+            return $guard;
+        }
+        $order = Order::findByNumber((string)$request->routeParam('orderNumber', ''));
+        if (!$order || $order->customerId !== (int)CustomerAuth::current()['id']) {
+            return Response::error(__('order.not_found_text'), 404);
+        }
+        [$added, $missing] = $this->cart->addAgain($order->items());
+        if ($added) {
+            $this->flash('success', __('cart.added_again'));
+        }
+        if ($missing) {
+            $this->flash('error', __('cart.again_missing', ['names' => implode(', ', array_unique($missing))]));
+        }
         return $this->redirect('/cart');
     }
 

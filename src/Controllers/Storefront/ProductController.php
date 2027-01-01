@@ -3,6 +3,8 @@
 namespace ShopRex\Controllers\Storefront;
 
 use ShopRex\Core\Container;
+use ShopRex\Services\Reviews;
+use ShopRex\Core\Auth\CustomerAuth;
 use ShopRex\Core\Controller;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -122,11 +124,58 @@ final class ProductController extends Controller
             'variantStockByValueIds'  => $variantStockByValueIds,
             'discount'                => $discount,
             'categoryPath'            => $categoryPath,
+            ...$this->extras($product),
             'pageTitle'               => $pageTitle,
             'taxRatePct'              => $product->taxRatePercentValue($this->tax),
             'grossCurrent'            => $product->grossPrice($this->tax),
             'vatEnabled'              => $this->tax->vatEnabled(),
         ]);
         return Response::html($html);
+    }
+
+    /** Wishlist and reviews, as far as they concern this visitor. */
+    private function extras(Product $product): array
+    {
+        $reviews = $this->container->make(Reviews::class);
+        $customer = CustomerAuth::current();
+        $onWishlist = false;
+        if ($customer) {
+            $stmt = $this->pdo->prepare('SELECT 1 FROM wishlist_items WHERE customer_id = ? AND product_id = ?');
+            $stmt->execute([$customer['id'], $product->id]);
+            $onWishlist = (bool)$stmt->fetchColumn();
+        }
+        return [
+            'onWishlist'     => $onWishlist,
+            'reviewsEnabled' => $reviews->enabled(),
+            'reviews'        => $reviews->enabled() ? $reviews->approved($product->id) : [],
+            'mayReview'      => $customer && $reviews->mayWrite($product->id, (int)$customer['id']),
+            'ownReview'      => $customer ? $reviews->own($product->id, (int)$customer['id']) : null,
+        ];
+    }
+
+    /** POST /product/{slug}/review - from customers who have received the product. */
+    public function review(Request $request): Response
+    {
+        if ($csrfFailure = $this->requireCsrf()) {
+            return $csrfFailure;
+        }
+        if ($guard = $this->requireCustomerLogin()) {
+            return $guard;
+        }
+        $product = Product::findBySlug((string)$request->routeParam('slug', ''));
+        $reviews = $this->container->make(Reviews::class);
+        $customer = CustomerAuth::current();
+        if (!$product || !$reviews->mayWrite($product->id, (int)$customer['id'])) {
+            return Response::error(__('review.not_allowed'), 403);
+        }
+        $rating = (int)$request->post('rating', 0);
+        $text = trim((string)$request->post('review_text', ''));
+        if ($rating < 1 || $rating > 5 || mb_strlen($text) > Reviews::MAX_LENGTH) {
+            $this->flash('error', __($rating < 1 || $rating > 5 ? 'review.choose_stars' : 'validation.input_too_long'));
+        } else {
+            $reviews->save($product->id, $customer, $rating, $text);
+            $this->flash('success', __('review.thanks'));
+        }
+        return $this->redirect('/product/' . urlencode($product->slug) . '#reviews');
     }
 }

@@ -43,6 +43,9 @@ class Product extends Model
     public ?string $discountEndsAt = null;
     // Optional scheduling window during which this product is actually
     // orderable/visible - see isCurrentlyAvailable().
+    /** Approved reviews only - see Services\Reviews. */
+    public ?float $ratingAverage = null;
+    public int $ratingCount = 0;
     public ?string $availableFrom = null;
     public ?string $availableUntil = null;
     public ?int $taxRateId = null;

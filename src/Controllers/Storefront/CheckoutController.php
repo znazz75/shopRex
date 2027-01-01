@@ -55,6 +55,13 @@ final class CheckoutController extends Controller
             return $this->redirect('/cart');
         }
         $cart = $this->cart->getItems();
+        if ($cart['coupon_problem']) {
+            $this->cart->setCoupon('');
+            $this->flash('error', __('coupon.dropped', ['reason' => $cart['coupon_problem']]));
+            $cart = $this->cart->getItems();
+        }
+        $discount = $cart['discount'];
+        $coupon = $cart['coupon'];
         $items = $cart['items'];
         $subtotal = $cart['subtotal'];
 
@@ -63,14 +70,12 @@ final class CheckoutController extends Controller
             return $this->redirect('/cart');
         }
 
-        $cartWeightKg = $this->cart->getWeightKg();
-        $totalQuantity = array_sum(array_column($items, 'quantity'));
         // Each shipping method's cost can depend on cart weight/subtotal/
         // quantity (e.g. free shipping over a threshold, per-kg rates), so
         // it's computed per method here rather than being a flat stored price.
         $shippingMethods = $this->cart->getActiveShippingMethods();
         foreach ($shippingMethods as &$method) {
-            $method['cost'] = $this->cart->calculateShippingForMethod((int)$method['id'], $cartWeightKg, $subtotal, $totalQuantity);
+            $method['cost'] = $this->cart->shippingCost((int)$method['id']);
         }
         unset($method);
 
@@ -88,7 +93,7 @@ final class CheckoutController extends Controller
 
         $tax = $cart['tax_total'];
         $taxBreakdown = $cart['tax_breakdown'];
-        $total = $subtotal + $shipping + $tax;
+        $total = $subtotal - $discount + $shipping + $tax;
 
         $customer = CustomerAuth::current();
 
@@ -116,7 +121,7 @@ final class CheckoutController extends Controller
         $cancelled = (bool)$request->get('cancelled');
 
         return $this->render('checkout/index', compact(
-            'items', 'subtotal', 'shipping', 'tax', 'taxBreakdown', 'total',
+            'items', 'subtotal', 'discount', 'coupon', 'shipping', 'tax', 'taxBreakdown', 'total',
             'shippingMethods', 'selectedShippingMethodId', 'customer', 'addresses',
             'availablePaymentMethods', 'pageTitle', 'cancelled'
         ));

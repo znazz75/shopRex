@@ -98,7 +98,7 @@ final class DashboardController extends AdminCrudController
 
         // Requests waiting for an answer, for whoever may handle them
         $waiting = [];
-        foreach (['withdrawals' => "withdrawal_requests WHERE status IN ('submitted', 'under_review')", 'rma_tickets' => "rma_tickets WHERE status IN ('submitted', 'under_review')", 'contact_messages' => "contact_messages WHERE status = 'new'"] as $capability => $from) {
+        foreach (['withdrawals' => "withdrawal_requests WHERE status IN ('submitted', 'under_review')", 'rma_tickets' => "rma_tickets WHERE status IN ('submitted', 'under_review')", 'contact_messages' => "contact_messages WHERE status = 'new'", 'reviews' => "product_reviews WHERE status = 'pending'"] as $capability => $from) {
             if (AdminAuth::can($capability)) {
                 $waiting[$capability] = (int)$this->pdo->query("SELECT COUNT(*) FROM $from")->fetchColumn();
             }
