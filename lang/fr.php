@@ -1371,4 +1371,6 @@ return [
     'admin.nav.shop' => 'Configuration',
     'admin.nav.system' => 'Système',
     'admin.orders.type_label' => 'Type de commande',
+    'admin.login' => 'Connexion',
+    'admin.audit_log.do.login' => 'connecté',
 ];

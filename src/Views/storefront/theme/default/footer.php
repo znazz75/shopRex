@@ -39,7 +39,7 @@ $shopEmail = getSetting('shop_email', ADMIN_EMAIL);
                 // because these aren't real menu_items rows, they're derived
                 // from the legal_documents table instead. ?>
           <?php StorefrontMenuRenderer::renderFooterLegalDocuments($legalDocuments); ?>
-          <li><a class="link-light" href="<?= rtrim(SITE_URL, '/') ?>/withdrawal"><?= e(__('withdrawal.link')) ?></a></li>
+          <li><a class="link-light link-underline-opacity-0 link-underline-opacity-75-hover" href="<?= rtrim(SITE_URL, '/') ?>/withdrawal"><?= e(__('withdrawal.link')) ?></a></li>
         </ul>
       </div>
       <div class="col-lg-4">

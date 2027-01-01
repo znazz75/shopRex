@@ -62,7 +62,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
       <img src="<?= e($favicon) ?>" alt="" style="width:32px;height:32px;object-fit:contain;border:1px solid var(--color-border);border-radius:4px;padding:2px;">
     <?php endif; ?>
     <div class="form-group" style="margin-bottom:0;">
-      <input type="file" name="favicon" accept=".ico,.png">
+      <input type="file" name="favicon" aria-label="<?= e(__('admin.settings.favicon_upload')) ?>" accept=".ico,.png">
     </div>
     <button class="btn btn-sm" type="submit"><?= e(__('admin.settings.favicon_upload')) ?></button>
   </form>

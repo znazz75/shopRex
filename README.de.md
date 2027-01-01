@@ -42,7 +42,7 @@ unten.
 - Kategorien mit **unbegrenzter Verschachtelung** (Kategorie > Unterkategorie > Unterkategorie > ...), mit Breadcrumbs und Dropdown-Navigation
 - **Seitensuche** über Produkte und Kategorien hinweg (`/search`)
 - Produktdetailseite mit Optionsauswahl (z. B. Größe, Farbe), bestandsbewusstem „In den Warenkorb", einer **Mehrbild-Galerie** (Bootstrap-Carousel + Vorschaubilder) mit Bildunterschrift je Bild, und **zeitlich begrenzten Rabatt-Badges** mit angezeigtem Datumsbereich — siehe [Rabatte & Verfügbarkeitszeiträume](#rabatte--verfügbarkeitszeiträume)
-- **Konfigurierbare MwSt.** — Bruttopreise (inkl. Steuer) werden überall im Shop angezeigt; Warenkorb/Kasse weisen Nettopreis und Steuer getrennt aus — siehe [MwSt.](#mwst)
+- **Konfigurierbare MwSt.** — alle Preise enthalten die Steuer, von der Artikelliste bis zur Rechnung; Warenkorb, Kasse und Rechnung nennen die enthaltene Steuer je Satz — siehe [MwSt.](#mwst)
 - Sitzungsbasierter Warenkorb (hinzufügen/ändern/entfernen, Live-Bestandsprüfung) mit einem **„Weiter einkaufen"-Button**, der zum zuletzt angesehenen Produkt zurückführt
 - Kasse mit **PayPal**, **Kreditkarte** (Stripe Checkout) oder **Vorkasse per Überweisung**
 - Eine **PDF-Rechnung** wird an der Kasse erzeugt, in der Sprache des Kunden, mit MwSt.-Aufschlüsselung, als E-Mail-Anhang versendet und im Kundenkonto gespeichert — siehe [Rechnungen](#rechnungen)
@@ -79,7 +79,7 @@ unten.
 - **Bestellverwaltung** — Status- und Zahlungsstatus-Updates, Kundenbenachrichtigungen, Rechnungsdownload/**erneuter E-Mail-Versand**, Testbestellungs-Badges/Filter, **eine Bestellung manuell anlegen** (bestehender Kunde oder Gast, mit serverseitig neu berechnetem Preis/Steuer/Versand/Bestand) und **die Artikel einer bestehenden Bestellung bearbeiten** (auch bei einer bereits bezahlten/in Rechnung gestellten Bestellung — Buchhaltungsjournal und Rechnung bleiben dabei konsistent, und jede Änderung wird protokolliert) — alles für Manager und Super Admin verfügbar. Für mehrere Bestellungen auf einmal: Status setzen, **Lieferscheine** oder eine **Packliste** drucken. Das **Stornieren einer Bestellung** (niemals ein echtes Löschen — der Bestand wird zurückgebucht, die Bestellzeile bleibt aus buchhalterischen Gründen erhalten) und das **Erstatten** über PayPal/Stripe sind dem Super Admin vorbehalten.
 - **Kontaktnachrichten** — Posteingang für das Kontaktformular im Shop, mit Statusverfolgung — Super Admin und Kundendienst
 - **Widerrufe** — Widerrufe mit Selbstbedienung prüfen/genehmigen/ablehnen, optional mit Kundenbenachrichtigung per E-Mail — Super Admin und Kundendienst
-- **RMA-Tickets** — Mängelmeldungen prüfen, Lösungshinweise erfassen, optional mit Kundenbenachrichtigung per E-Mail — Super Admin und Kundendienst
+- **Reklamationen** — Mängelmeldungen prüfen, Lösungshinweise erfassen, optional mit Kundenbenachrichtigung per E-Mail — Super Admin und Kundendienst
 - **Rechtsdokumente** — die oben verlinkten Dokumente pro Typ/Sprache verwalten, PDF hochladen oder aus eingegebenem Text generieren — nur Super Admin
 
 ## Voraussetzungen
@@ -381,7 +381,9 @@ ohne Codeänderungen auf jeder Seite aufzunehmen:
   gemerkt (`getCurrentLanguage()`/`languageSwitchUrl()`). Bis eine Wahl
   getroffen wurde, legt **Admin → Einstellungen → Sprache** die
   Standardsprache fest (`default_language`), die selbst eine aktivierte
-  Sprache sein muss.
+  Sprache sein muss. Beim Umstellen tauschen die Namen von Artikeln,
+  Kategorien und Menüpunkten den Platz mit ihren Übersetzungen. Auch die
+  Installation fragt danach (`bin/shoprex install --language=de`).
 - Auch Daten werden pro Sprache formatiert (`formatLocalDate()`: `Aug 25, 2026` /
   `25.08.2026` / `25 août 2026`) - PHPs `date()` ist nicht locale-fähig,
   daher braucht eine Sprache mit ausgeschriebenen (nicht-englischen)
@@ -559,12 +561,11 @@ Standard für neue Produkte markiert.
   **Brutto**-Preis (inkl. Steuer) (`getGrossPrice()` in
   `src/view-helpers.php`, delegiert an `Services\TaxCalculator`), mit dem
   Hinweis „Preise inkl. MwSt.".
-- **Warenkorb/Kasse**: zeigt den **Netto**-Preis plus eine nach Satz
-  aufgeschlüsselte MwSt.-Zeile (ein Warenkorb mit Artikeln zu zwei
-  unterschiedlichen Sätzen zeigt zwei MwSt.-Zeilen) -
-  `tax_total`/`tax_breakdown` von `Cart::getItems()`. Netto + Steuer
-  ergeben immer denselben Gesamtbetrag wie die im Shop gezeigten
-  Bruttopreise.
+- **Warenkorb, Kasse, Bestellungen, E-Mails und Rechnung** verwenden
+  dieselben Bruttopreise und nennen die im Gesamtbetrag **enthaltene**
+  MwSt., eine Zeile je Satz. Der Versand wird wie die Ware besteuert: bei
+  zwei Sätzen anteilig nach deren Wert. Der Nettopreis wird mit vier
+  Nachkommastellen gespeichert, damit jeder Bruttopreis genau getroffen wird.
 - Jede Zeile in `order_items` erfasst ihren `tax_rate_percent`/`tax_amount`
   zum Zeitpunkt der Bestellung, sodass historische Bestellungen/Rechnungen
   auch dann korrekt bleiben, wenn Sie später einen Steuersatz ändern oder
@@ -635,7 +636,8 @@ mit einer Referenz der `{{Platzhalter}}` beim Bearbeiten jeder Vorlage:
 | Vorlage | Wird gesendet, wenn |
 |---|---|
 | `_header` / `_footer` | Umschließt jede der unten genannten E-Mails (gemeinsames Branding) |
-| `order_confirmation` | Eine Bestellung aufgegeben wird (Kasse) - enthält die automatisch erzeugte, nicht editierbare Artikeltabelle sowie die PDF-Rechnung als Anhang |
+| `order_confirmation` | Eine Bestellung aufgegeben wird (Kasse) - enthält die automatisch erzeugte, nicht editierbare Artikeltabelle die PDF-Rechnung als Anhang sowie die Seiten „AGB“ und „Widerrufsrecht“ des Shops |
+| `order_notify_shop` | Eine Bestellung aufgegeben wird - an den Shop, mit Link dorthin und dem Kunden als Antwortadresse |
 | `order_status_update` | Admin → Bestellungen → ein Admin aktiviert „Kunden per E-Mail informieren" bei einer Statusänderung |
 | `registration_welcome` | Ein Kunde sich registriert |
 | `password_reset` | Anfrage „Passwort vergessen" (`/forgot-password` / `/reset-password`) |
@@ -645,7 +647,7 @@ mit einer Referenz der `{{Platzhalter}}` beim Bearbeiten jeder Vorlage:
 | `withdrawal_request_received` / `withdrawal_request_notify_shop` | Ein Widerruf wird eingereicht - an den Kunden / an den Shop |
 | `withdrawal_request_approved` / `withdrawal_request_rejected` | Entscheidung über einen Widerruf mit Benachrichtigung des Kunden |
 | `rma_ticket_received` / `rma_ticket_notify_shop` | Ein Defekt wird gemeldet - an den Kunden / an den Shop |
-| `rma_ticket_status_update` | Statusänderung eines RMA-Tickets mit Benachrichtigung des Kunden |
+| `rma_ticket_status_update` | Statusänderung einer Reklamation mit Benachrichtigung des Kunden |
 | `account_deletion_warning` | Die DSGVO-Inaktivitätsbereinigung, 3 Monate bevor ein ruhendes Konto gelöscht wird - siehe [Datenschutz (DSGVO)](#datenschutz-dsgvo) |
 
 Eine Sprache ohne eigene Fassung eines Schlüssels fällt auf die englische
@@ -795,7 +797,7 @@ tests/web.php          Dasselbe über HTTP: Sitzungen, Rechte, Kasse, Zahlung, a
 uploads/products/      Hochgeladene Produktbilder (Originale + erzeugte zugeschnittene Derivate)
 storage/invoices/      Erzeugte Rechnungs-PDFs (nie über den Browser erreichbar, siehe Sicherheit)
 storage/legal_documents/   Hochgeladene/generierte Rechtsdokument-PDFs
-storage/rma/            Fotoanhänge zu RMA-Tickets
+storage/rma/            Fotos zu Reklamationen
 sql/schema.sql         Datenbankstruktur + Standardwerte für Einstellungen/Seiten/Menü/Steuersätze/
                        E-Mail-Vorlagen/eine Standard-Versandmethode
 sql/seed_demo.sql      Optionale Demo-Kategorien/-Produkte/-Menülinks (Checkbox im Installer)

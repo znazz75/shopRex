@@ -1376,4 +1376,6 @@ return [
     'admin.nav.shop' => 'Shop setup',
     'admin.nav.system' => 'System',
     'admin.orders.type_label' => 'Kind of order',
+    'admin.login' => 'Sign-in',
+    'admin.audit_log.do.login' => 'signed in',
 ];

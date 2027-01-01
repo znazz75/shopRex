@@ -335,10 +335,25 @@ non-test order in one year for `FinanceAdminController::annualReport()` —
 unlike an invoice, it's never saved to disk/a DB row, just regenerated
 fresh per request, and unlike invoice/email text it's fine to use `__()`
 directly since it's always generated live inside an admin's own request.
-`InvoiceGenerator` finally prints the Company/Legal settings
-(`company_legal_name`/`vat_id`/`company_registration_number`) under the shop name,
-skipping the block entirely when all three are blank rather than printing
-empty lines.
+`Support\ShopDetails` lists who runs the shop (`company_legal_name`,
+`company_address`, `tax_number`, `vat_id`, ...) for the invoice and the
+footer of the emails; empty settings are left out.
+
+**Amounts**: only `products.price` is net (four decimals). Everything else -
+cart, `orders`, `order_items`, coupons, invoices - includes tax.
+`Services\TaxCalculator` is the only place that calculates it: `breakdown()`
+for a cart, `ofOrder()` for a stored order, `contained()` for one amount.
+
+**Default language**: products, categories, options and menu items carry
+their text in it, the `*_translations` tables hold the others.
+`Services\DefaultLanguage::change()` swaps them.
+
+**Texts in tables** that are shown to people are language keys
+(`transactions.note`: `finance.note.*`), translated when shown.
+
+**Error pages**: `Core\ErrorPage` puts a 4xx of the shop into the normal
+layout (`storefront/error.php`); a 5xx and the back office get a page without
+any dependency.
 
 **Legal/compliance domain**: `Models\CustomerRequest`
 (abstract) is the shared base for `WithdrawalRequest` (order-level, fixed

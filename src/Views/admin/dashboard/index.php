@@ -28,8 +28,8 @@
  */
 ?>
 <div class="page-header"><h1><?= e(__('admin.dashboard')) ?></h1></div>
-<?php if ($failedEmails): ?>
-  <div class="flash flash-error"><?= e(__('admin.dashboard.failed_emails', ['n' => $failedEmails])) ?><?php if (adminCan(currentAdmin(), 'settings')): ?> <a href="<?= rtrim(SITE_URL, '/') ?>/admin/settings#email"><?= e(__('admin.dashboard.failed_emails_settings')) ?></a><?php endif; ?></div>
+<?php if ($failedEmails && adminCan(currentAdmin(), 'settings')): ?>
+  <div class="flash flash-error"><?= e(__('admin.dashboard.failed_emails', ['n' => $failedEmails])) ?> <a href="<?= rtrim(SITE_URL, '/') ?>/admin/settings#email"><?= e(__('admin.dashboard.failed_emails_settings')) ?></a></div>
 <?php endif; ?>
 
 <div class="stat-grid">

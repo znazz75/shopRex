@@ -47,6 +47,12 @@ For the back office:
 - **Coupons** (per cent, amount, free shipping; period, minimum value, number
   of uses) and **approval of reviews**.
 
+- **Email to the shop** for every new order.
+- **Language of a new shop** is chosen during installation; menu and sample
+  products come in English, German and French. Changing the default language
+  later swaps the names with their translations.
+- **Address and tax number** of the shop, for invoices and emails.
+
 - **Mail server (SMTP)** in the settings, with a test email. Until now, only
   PHP's `mail()` was available.
 - **A better editor** for pages and email templates, with tables, images and an
@@ -63,6 +69,21 @@ All of it also works on the command line.
 
 ### Changed
 
+- **All prices include VAT**, also in cart, orders, emails, invoice and
+  reports, which state the VAT contained. Shipping is taxed too. A discount
+  applies to the price the customer sees.
+- **Checkout:** the button says that the order has to be paid for, with links
+  to terms, right of withdrawal and privacy next to it. The confirmation email
+  contains terms and right of withdrawal.
+- **Prices in the style of the language:** 1,67 € or €1.67.
+- **Invoice and annual report** have aligned columns; long names wrap.
+- **On phones**, the cart is always in reach and no longer cut off, and the
+  menu of the back office opens with a button.
+- **Menu of the back office** in groups, orders first. The audit log and the
+  notes of bookings are in words and in the chosen language.
+- **"Page not found"** comes with menu and search.
+- Thanks for an order appear once; later the page shows the order.
+- "RMA tickets" are now called defect reports. Clearer wording in many places.
 - **No files from other servers:** all libraries are included, see
   [docs/LIBRARIES.md](docs/LIBRARIES.md). The shop works without internet
   access, and visitors' addresses no longer reach a CDN. The
@@ -89,6 +110,10 @@ All of it also works on the command line.
   statutory and the manufacturer's warranty with its notes, and that a product
   contains a battery, with a link to the page about returning it. The battery
   notice also appears in the cart and at the checkout.
+- **Gross prices are met exactly:** 9.99 could turn into 9.98.
+- Hard to read colors in the dark and the Ocean scheme, and fields and buttons
+  without a name for screen readers.
+- Customer service saw links on the dashboard it may not open.
 - **VAT rates with decimals:** a rate like 5.5 % appeared as 5 % in the sums of
   cart, checkout and invoice, and was added to a real 5 %. The amounts charged
   were right.

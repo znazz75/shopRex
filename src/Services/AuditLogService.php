@@ -38,6 +38,9 @@ final class AuditLogService
     {
         $parts = array_slice(array_values(array_filter(explode('/', $path), fn ($part) => $part !== '')), 1);
         $section = ['admins' => 'admin_accounts', 'images' => 'products'][$parts[0] ?? ''] ?? str_replace('-', '_', $parts[0] ?? 'dashboard');
+        if ($section === 'login') {
+            return __('admin.audit_log.do.login');
+        }
         $words = array_values(array_filter(array_slice($parts, 1), fn ($part) => !ctype_digit($part)));
         $number = ctype_digit($parts[1] ?? '') && $section !== 'products' ? ' ' . $parts[1] : '';
         $action = 'admin.audit_log.do.' . (end($words) ?: 'save');

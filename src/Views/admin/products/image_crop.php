@@ -23,8 +23,8 @@ $saveUrl = rtrim(SITE_URL, '/') . '/admin/images/' . (int)$image['id'] . '/crop'
 
 <div class="card">
   <p><strong><?= e($image['product_name']) ?></strong></p>
-  <div style="max-width:720px;">
-    <img id="cropTarget" src="<?= e(UPLOAD_URL . $image['image_path']) ?>" style="max-width:100%;display:block;">
+  <div style="max-width:720px;overflow:hidden;">
+    <img id="cropTarget" src="<?= e(UPLOAD_URL . $image['image_path']) ?>" alt="<?= e($image['product_name']) ?>" style="max-width:100%;display:block;">
   </div>
 
   <?php /* crop_x/y/w/h start empty - JS fills them in right before submit (see the submit listener below) with whatever rectangle the admin actually selected in the Cropper.js widget; this form never has real values in these fields until that moment. */ ?>

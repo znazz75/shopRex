@@ -1371,4 +1371,6 @@ return [
     'admin.nav.shop' => 'Shop einrichten',
     'admin.nav.system' => 'System',
     'admin.orders.type_label' => 'Art der Bestellung',
+    'admin.login' => 'Anmeldung',
+    'admin.audit_log.do.login' => 'angemeldet',
 ];

@@ -37,7 +37,7 @@ list below.
 - Categories with **unlimited nesting** (category > subcategory > subcategory > ...), with breadcrumbs and a hover-dropdown nav
 - **Site search** across both products and categories (`/search`)
 - Product detail page with option selection (e.g. Size, Color), stock-aware "Add to cart", a **multi-image gallery** (Bootstrap carousel + thumbnails) with a per-image caption, and **time-limited discount badges** with the date range shown — see [Discounts & availability windows](#discounts--availability-windows)
-- **Configurable VAT** — gross (tax-included) prices shown everywhere on the storefront; the cart/checkout break out the net price and tax separately — see [VAT](#vat)
+- **Configurable VAT** — all prices include tax, from the product list to the invoice; cart, checkout and invoice state the tax contained, per rate — see [VAT](#vat)
 - Session-based shopping cart (add/update/remove, live stock checks) with a **"Continue Shopping" button** that returns to the last product you viewed
 - Checkout with **PayPal**, **credit card** (Stripe Checkout), or **online bank transfer**
 - A **PDF invoice** is generated at checkout, in the customer's language, with a VAT breakdown, emailed as an attachment, and stored in their account — see [Invoices](#invoices)
@@ -75,7 +75,7 @@ list below.
 - **Order management** — status + payment status updates, customer notifications, invoice download/**resend by email**, test-order badges/filter, **manually create an order** (existing customer or guest, with server-recalculated price/tax/shipping/stock), and **edit an existing order's line items** (even an already-paid/invoiced one — the ledger and invoice both stay in sync, and an audit trail records every change) — all available to Manager and Super Admin. For several orders at once: set the status, print **delivery notes** or a **packing list**. **Cancelling an order** (never a real delete — it restocks every item and keeps the order row for accounting records) and **refunding** through PayPal/Stripe are reserved for Super Admin.
 - **Contact Messages** — inbox for the storefront contact form, with status tracking — Super Admin and Customer service
 - **Withdrawals** — review/approve/reject self-service withdrawal requests, with an optional customer notification email — Super Admin and Customer service
-- **RMA Tickets** — review defect reports, record resolution notes, with an optional customer notification email — Super Admin and Customer service
+- **Defect reports** — review defect reports, record resolution notes, with an optional customer notification email — Super Admin and Customer service
 - **Legal Documents** — manage the per-type/per-language documents linked above, upload a PDF or generate one from typed text — Super Admin only
 
 ## Requirements
@@ -352,7 +352,9 @@ changes to every page:
   `$_SESSION['language']` for the rest of the visit (`getCurrentLanguage()`/
   `languageSwitchUrl()`). Until they pick one, **Admin → Settings → Language**
   sets the default (`default_language`), which must itself be an enabled
-  language.
+  language. Changing it swaps the names of products, categories and menu
+  items with their translations. The installer asks for it too
+  (`bin/shoprex install --language=de`).
 - Dates are formatted per-language too (`formatLocalDate()`: `Aug 25, 2026` /
   `25.08.2026` / `25 août 2026`) - PHP's `date()` isn't locale-aware, so a
   language wanting spelled-out (non-English) month names needs its names
@@ -513,10 +515,11 @@ is written. The stock of products with variants isn't part of it.
   the **gross** (tax-included) price (`getGrossPrice()` in
   `src/view-helpers.php`, delegating to `Services\TaxCalculator`), with a
   "Prices include VAT" note.
-- **Cart/checkout**: show the **net** price plus a VAT line broken out by
-  rate (a cart with items at two different rates shows two VAT lines) -
-  `Cart::getItems()`'s `tax_total`/`tax_breakdown`. Net + tax always sums to
-  the same total as the gross prices shown on the storefront.
+- **Cart, checkout, orders, emails and invoice** use the same gross prices
+  and state the VAT **contained** in the total, one line per rate. Shipping is
+  taxed like the goods: with two rates it is split in proportion to their
+  value. The net price is stored with four decimals, so that every gross
+  price can be met exactly.
 - Each `order_items` row captures its `tax_rate_percent`/`tax_amount` at
   checkout time, so historical orders/invoices stay correct even if you
   later edit or delete a tax rate.
@@ -577,7 +580,8 @@ reference shown while editing each one:
 | Template | Sent when |
 |---|---|
 | `_header` / `_footer` | Wraps every email below (shared branding) |
-| `order_confirmation` | An order is placed (checkout) - includes the itemized order table (auto-generated, not part of the editable body) and the invoice PDF as an attachment |
+| `order_confirmation` | An order is placed (checkout) - includes the itemized order table (auto-generated, not part of the editable body) the invoice PDF as an attachment, and the shop's pages "Terms & Conditions" and "Right of Withdrawal" |
+| `order_notify_shop` | An order is placed - to the shop, with a link to it and the customer as reply address |
 | `order_status_update` | Admin → Orders → an admin ticks "Email the customer" while changing status |
 | `registration_welcome` | A customer registers |
 | `password_reset` | Forgot-password request (`/forgot-password` / `/reset-password`) |
@@ -587,7 +591,7 @@ reference shown while editing each one:
 | `withdrawal_request_received` / `withdrawal_request_notify_shop` | A withdrawal is submitted - to the customer / to the shop |
 | `withdrawal_request_approved` / `withdrawal_request_rejected` | Admin → Withdrawals → decision with "Email the customer" ticked |
 | `rma_ticket_received` / `rma_ticket_notify_shop` | A defect is reported - to the customer / to the shop |
-| `rma_ticket_status_update` | Admin → RMA Tickets → status change with "Email the customer" ticked |
+| `rma_ticket_status_update` | Admin → Defect reports → status change with "Email the customer" ticked |
 | `account_deletion_warning` | The GDPR inactivity cleanup, 3 months before a dormant account is erased - see [Data protection (GDPR)](#data-protection-gdpr) |
 
 A language with no override for a given key falls back to the English
@@ -720,7 +724,7 @@ tests/web.php          The same over HTTP: sessions, permissions, checkout, paym
 uploads/products/      Uploaded product images (originals, cropped versions, and smaller copies in thumbs/)
 storage/invoices/      Generated invoice PDFs (never web-accessible, see Security)
 storage/legal_documents/   Uploaded/generated legal document PDFs
-storage/rma/            RMA ticket defect-photo attachments
+storage/rma/            Photos attached to defect reports
 sql/schema.sql         Database structure + default settings/pages/menu/tax rates/email templates/
                        a default shipping method
 sql/seed_demo.sql      Optional demo categories/products/menu links (installer checkbox)

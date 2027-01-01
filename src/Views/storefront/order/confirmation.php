@@ -52,7 +52,7 @@
   </div>
 <?php endif; ?>
 
-<p><?= e(__('order.number')) ?>: <strong><?= e($order->orderNumber) ?></strong></p>
+<?php if ($justOrdered): ?><p><?= e(__('order.number')) ?>: <strong><?= e($order->orderNumber) ?></strong></p><?php endif; ?>
 <p><?= e(__('order.status')) ?>: <span class="badge text-bg-secondary"><?= e(codeLabel($order->status)) ?></span>
    &middot; <?= e(__('order.payment')) ?>: <span class="badge text-bg-secondary"><?= e(codeLabel($order->paymentStatus)) ?></span></p>
 
@@ -115,7 +115,7 @@
       // re-checks ownership/admin access again independently when this
       // link is followed, so nothing here needs to be trusted for security. ?>
 <?php if ($invoiceExists): ?>
-  <p><a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order->orderNumber) ?>/invoice"><i class="bi bi-file-earmark-pdf me-1"></i><?= e(__('order.invoice_download')) ?></a></p>
+  <p class="mt-4"><a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order->orderNumber) ?>/invoice"><i class="bi bi-file-earmark-pdf me-1"></i><?= e(__('order.invoice_download')) ?></a></p>
 <?php endif; ?>
 <?php if ($tracking = \ShopRex\Models\Order::trackingHtml($order->trackingCarrier, $order->trackingNumber)): ?>
   <p><i class="bi bi-truck me-1"></i><?= e(__('order.tracking')) ?>: <?= $tracking // escaped there ?></p>
