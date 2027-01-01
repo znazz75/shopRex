@@ -24,7 +24,7 @@ $badgeClass = static fn (string $status): string => match ($status) {
 <div class="page-header"><h1><?= e(__('admin.rma_tickets')) ?></h1></div>
 
 <form class="toolbar" method="get">
-  <select name="status" onchange="this.form.submit()">
+  <select name="status" onchange="this.form.submit()" aria-label="<?= e(__('common.status')) ?>">
     <option value=""><?= e(__('admin.contact_messages.all_statuses')) ?></option>
     <?php foreach ($statuses as $s): ?>
       <option value="<?= e($s) ?>" <?= $statusFilter === $s ? 'selected' : '' ?>><?= e(codeLabel($s)) ?></option>
@@ -33,7 +33,7 @@ $badgeClass = static fn (string $status): string => match ($status) {
 </form>
 
 <table class="data-table">
-  <thead><tr><th><?= e(__('admin.numbering.type_rma_ticket')) ?></th><th><?= e(__('admin.dashboard.order_number')) ?></th><th><?= e(__('admin.products.name')) ?></th><th><?= e(__('admin.rma_tickets.claim_type')) ?></th><th><?= e(__('common.status')) ?></th><th><?= e(__('common.date')) ?></th><th></th></tr></thead>
+  <thead><tr><th><?= e(__('admin.numbering.one_rma_ticket')) ?></th><th><?= e(__('admin.dashboard.order_number')) ?></th><th><?= e(__('admin.products.name')) ?></th><th><?= e(__('admin.rma_tickets.claim_type')) ?></th><th><?= e(__('common.status')) ?></th><th><?= e(__('common.date')) ?></th><th></th></tr></thead>
   <tbody>
     <?php foreach ($tickets as $t): ?>
       <tr>

@@ -35,12 +35,12 @@ final class Pagination
         $link = function (int $page) use ($queryParams): string {
             return '?' . http_build_query(array_merge($queryParams, ['page' => $page]));
         };
-        echo '<nav aria-label="Pagination"><ul class="pagination justify-content-center">';
+        echo '<nav aria-label="' . e(__('pagination.label')) . '"><ul class="pagination justify-content-center">';
         // "Previous" arrow - disabled (still rendered, but not a real link
         // visually) when already on page 1; max(1, ...) keeps the target
         // page number from ever going below 1 even though the link is
         // disabled anyway.
-        echo '<li class="page-item' . ($currentPage <= 1 ? ' disabled' : '') . '"><a class="page-link" href="' . e($link(max(1, $currentPage - 1))) . '">&laquo;</a></li>';
+        echo '<li class="page-item' . ($currentPage <= 1 ? ' disabled' : '') . '"><a class="page-link" href="' . e($link(max(1, $currentPage - 1))) . '" aria-label="' . e(__('pagination.previous')) . '">&laquo;</a></li>';
 
         // Only show a window of up to 5 page numbers centered on the
         // current page (2 before, 2 after), rather than every page number -
@@ -58,7 +58,7 @@ final class Pagination
             }
         }
         for ($p = $start; $p <= $end; $p++) {
-            echo '<li class="page-item' . ($p === $currentPage ? ' active' : '') . '"><a class="page-link" href="' . e($link($p)) . '">' . $p . '</a></li>';
+            echo '<li class="page-item' . ($p === $currentPage ? ' active" aria-current="page' : '') . '"><a class="page-link" href="' . e($link($p)) . '">' . $p . '</a></li>';
         }
         if ($end < $totalPages) {
             // Same idea as above, mirrored for the tail end: show a gap
@@ -72,7 +72,7 @@ final class Pagination
 
         // "Next" arrow - same disabled/clamped logic as "Previous" above,
         // mirrored for the end of the list.
-        echo '<li class="page-item' . ($currentPage >= $totalPages ? ' disabled' : '') . '"><a class="page-link" href="' . e($link(min($totalPages, $currentPage + 1))) . '">&raquo;</a></li>';
+        echo '<li class="page-item' . ($currentPage >= $totalPages ? ' disabled' : '') . '"><a class="page-link" href="' . e($link(min($totalPages, $currentPage + 1))) . '" aria-label="' . e(__('pagination.next')) . '">&raquo;</a></li>';
         echo '</ul></nav>';
     }
 }

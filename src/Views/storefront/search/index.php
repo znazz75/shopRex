@@ -32,8 +32,8 @@
 </h1>
 
 <form class="d-flex gap-2 mb-4" method="get" style="max-width:420px;">
-  <input class="form-control" type="search" name="q" placeholder="<?= e(__('nav.search_placeholder')) ?>" value="<?= e($query) ?>">
-  <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i></button>
+  <input class="form-control" type="search" name="q" aria-label="<?= e(__('nav.search_placeholder')) ?>" placeholder="<?= e(__('nav.search_placeholder')) ?>" value="<?= e($query) ?>">
+  <button class="btn btn-primary" type="submit" aria-label="<?= e(__('common.search')) ?>"><i class="bi bi-search"></i></button>
 </form>
 
 <?php // Three-way branch: (1) no search performed yet - just a prompt to

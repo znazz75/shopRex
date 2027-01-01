@@ -3,13 +3,13 @@
 namespace ShopRex\Core;
 
 /**
- * Turns a bare error (Response::error()) into a small readable page with a
- * way back. Deliberately without theme, menu and cart: those need the very
- * database or code that may just have failed.
+ * Turns a bare error (Response::error()) into a readable page with a way
+ * back. In the shop it comes with menu and search - except after a crash
+ * (5xx), because those need the very database or code that just failed.
  */
 final class ErrorPage
 {
-    public static function render(Response $error): Response
+    public static function render(Response $error, ?Container $container = null): Response
     {
         $status = $error->status();
         try {
@@ -23,6 +23,19 @@ final class ErrorPage
             $title = 'Something went wrong';
             $text = 'Please try again in a few minutes.';
             $back = 'Home page';
+        }
+        // Not for missing pictures and the like: nobody sees that page.
+        $inShop = !str_starts_with(currentPath() . '/', '/admin/') && pathinfo(currentPath(), PATHINFO_EXTENSION) === '';
+        if ($container && $status < 500 && $inShop) {
+            $level = ob_get_level();
+            try {
+                return Response::html($container->make(Renderer::class)->render('error', ['pageTitle' => $title, 'errorText' => $text, 'noIndex' => true]), $status);
+            } catch (\Throwable $e) {
+                error_log('shopRex: ' . $e);
+                while (ob_get_level() > $level) {
+                    ob_end_clean();
+                }
+            }
         }
         $home = rtrim(SITE_URL, '/') . (str_starts_with(currentPath() . '/', '/admin/') ? '/admin' : '/');
         return Response::html(

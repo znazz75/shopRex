@@ -14,7 +14,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/contact-messages';
 
 <?php /* Auto-submits on change, same pattern as the Orders list filter - no separate "Apply" button needed. */ ?>
 <form class="toolbar" method="get">
-  <select name="status" onchange="this.form.submit()">
+  <select name="status" onchange="this.form.submit()" aria-label="<?= e(__('common.status')) ?>">
     <option value=""><?= e(__('admin.contact_messages.all_statuses')) ?></option>
     <?php foreach ($statuses as $s): ?>
       <option value="<?= e($s) ?>" <?= $statusFilter === $s ? 'selected' : '' ?>><?= e(codeLabel($s)) ?></option>

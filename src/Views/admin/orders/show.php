@@ -67,7 +67,7 @@
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.order_view.items')) ?></h2>
   <table class="data-table">
-    <thead><tr><th><?= e(__('admin.products')) ?></th><th><?= e(__('admin.order_view.qty')) ?></th><th><?= e(__('admin.order_view.unit_price')) ?></th><th><?= e(__('common.total')) ?></th></tr></thead>
+    <thead><tr><th><?= e(__('admin.product')) ?></th><th><?= e(__('admin.order_view.qty')) ?></th><th><?= e(__('admin.order_view.unit_price')) ?></th><th><?= e(__('common.total')) ?></th></tr></thead>
     <tbody>
     <?php /* option_summary is a human-readable string of any chosen product options (e.g. "Size: L, Color: Red") - only shown as a second line when the item actually has options. */ ?>
     <?php foreach ($items as $item): ?>
@@ -288,9 +288,9 @@
     var idx = editItemRowIndex++;
     row.innerHTML =
       '<input type="hidden" name="order_item_id[]" value="' + (orderItemId || '') + '">' +
-      '<div class="form-group"><label><?= e(__("admin.orders.create.product")) ?></label><select name="product_id[]" id="editLineProduct' + idx + '">' + editProductOptionsHtml + '</select></div>' +
-      '<div class="form-group"><label><?= e(__("admin.orders.create.quantity")) ?></label><input type="number" min="1" name="quantity[]" value="' + (quantity || 1) + '"></div>' +
-      '<div class="form-group"><label><?= e(__("admin.orders.create.option_value_ids")) ?></label><input type="text" name="option_value_ids[]" placeholder="<?= e(__("admin.orders.create.option_value_ids_placeholder")) ?>" value="' + (optionValueIds || '') + '"></div>' +
+      '<div class="form-group"><label><?= e(__("admin.orders.create.product")) ?></label><select aria-label="<?= e(__("admin.orders.create.product")) ?>" name="product_id[]" id="editLineProduct' + idx + '">' + editProductOptionsHtml + '</select></div>' +
+      '<div class="form-group"><label><?= e(__("admin.orders.create.quantity")) ?></label><input aria-label="<?= e(__("admin.orders.create.quantity")) ?>" type="number" min="1" name="quantity[]" value="' + (quantity || 1) + '"></div>' +
+      '<div class="form-group"><label><?= e(__("admin.orders.create.option_value_ids")) ?></label><input aria-label="<?= e(__("admin.orders.create.option_value_ids")) ?>" type="text" name="option_value_ids[]" placeholder="<?= e(__("admin.orders.create.option_value_ids_placeholder")) ?>" value="' + (optionValueIds || '') + '"></div>' +
       '<div class="form-group"><button type="button" class="btn btn-sm btn-danger" onclick="this.closest(\'.form-grid\').remove()"><?= e(__("common.delete")) ?></button></div>';
     container.appendChild(row);
     if (orderItemId && !productId) {

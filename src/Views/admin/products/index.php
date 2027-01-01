@@ -20,7 +20,7 @@
 </div>
 
 <form class="toolbar" method="get">
-  <input type="text" name="q" placeholder="<?= e(__('admin.products.search_placeholder')) ?>" value="<?= e($search) ?>">
+  <input type="text" name="q" aria-label="<?= e(__('admin.products.search_placeholder')) ?>" placeholder="<?= e(__('admin.products.search_placeholder')) ?>" value="<?= e($search) ?>">
   <button class="btn btn-secondary" type="submit"><?= e(__('common.search')) ?></button>
 </form>
 

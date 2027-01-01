@@ -165,7 +165,7 @@ final class OrderEditingService
             // Finance's transaction list isn't missing an entry a live
             // checkout/status-save would always have written.
             if ($paymentStatus === 'paid' && !$isTestOrder) {
-                $this->pdo->prepare('INSERT INTO transactions (order_id, type, amount, note, created_by) VALUES (?, "sale", ?, "Order created manually by admin", ?)')
+                $this->pdo->prepare('INSERT INTO transactions (order_id, type, amount, note, created_by) VALUES (?, "sale", ?, "finance.note.order_created", ?)')
                     ->execute([$orderId, $total, $adminId]);
             }
 
@@ -367,7 +367,7 @@ final class OrderEditingService
             // edits ARE allowed on paid orders, with this reconciling entry
             // as the safeguard).
             if ($order->paymentStatus === 'paid' && !$order->isTestOrder && abs($newTotal - $oldTotal) >= 0.01) {
-                $this->pdo->prepare('INSERT INTO transactions (order_id, type, amount, note, created_by) VALUES (?, "adjustment", ?, "Order items edited by admin", ?)')
+                $this->pdo->prepare('INSERT INTO transactions (order_id, type, amount, note, created_by) VALUES (?, "adjustment", ?, "finance.note.items_edited", ?)')
                     ->execute([$order->id, round($newTotal - $oldTotal, 2), $adminId]);
             }
 
@@ -447,7 +447,7 @@ final class OrderEditingService
                 $this->pdo->prepare('UPDATE orders SET payment_status = "refunded" WHERE id = ?')->execute([$order->id]);
                 $this->pdo->prepare('UPDATE payments SET status = "refunded" WHERE order_id = ?')->execute([$order->id]);
                 if (!$order->isTestOrder && Order::booked($order->id, $this->pdo) != 0) {
-                    $this->pdo->prepare('INSERT INTO transactions (order_id, type, amount, note, created_by) VALUES (?, "refund", ?, "Order cancelled by admin", ?)')
+                    $this->pdo->prepare('INSERT INTO transactions (order_id, type, amount, note, created_by) VALUES (?, "refund", ?, "finance.note.order_cancelled", ?)')
                         ->execute([$order->id, -Order::booked($order->id, $this->pdo), $adminId]);
                 }
             }

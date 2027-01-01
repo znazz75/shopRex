@@ -54,7 +54,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/products/' . $productId . '/images';
             <?= csrfField() ?>
             <input type="hidden" name="action" value="update_description">
             <input type="hidden" name="image_id" value="<?= (int)$img['id'] ?>">
-            <input type="text" name="description" value="<?= e($img['description'] ?? '') ?>" placeholder="<?= e(__('admin.product_images.description_caption')) ?>" onblur="this.form.requestSubmit()">
+            <input type="text" name="description" aria-label="<?= e(__('admin.product_images.description_caption')) ?>" value="<?= e($img['description'] ?? '') ?>" placeholder="<?= e(__('admin.product_images.description_caption')) ?>" onblur="this.form.requestSubmit()">
           </form>
           <?php /* cropped_path is set once an admin has used the separate crop tool (image_crop.php) on this image - shown here just so it's obvious which images still need cropping, without having to open each one. */ ?>
           <div style="font-size:12px;color:var(--color-muted);">

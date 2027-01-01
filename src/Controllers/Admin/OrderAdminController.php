@@ -234,9 +234,9 @@ final class OrderAdminController extends AdminCrudController
                 $wasPaid = $before['payment_status'] === 'paid';
                 $booked = Order::booked($id, $this->pdo); // less than the total after a partial refund
                 $entry = match (true) {
-                    $newPaymentStatus === 'paid' => ['sale', $order['total'], 'Marked paid by admin'],
-                    $wasPaid && $newPaymentStatus === 'refunded' => ['refund', -$booked, 'Refund recorded by admin'],
-                    $wasPaid => ['adjustment', -$booked, 'Payment status set back by admin'],
+                    $newPaymentStatus === 'paid' => ['sale', $order['total'], 'finance.note.marked_paid'],
+                    $wasPaid && $newPaymentStatus === 'refunded' => ['refund', -$booked, 'finance.note.refund_recorded'],
+                    $wasPaid => ['adjustment', -$booked, 'finance.note.payment_reset'],
                     default => null,
                 };
                 if ($entry && empty($order['is_test_order'])) {

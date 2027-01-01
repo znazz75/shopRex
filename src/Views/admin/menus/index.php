@@ -68,9 +68,9 @@
         <label for="link_type"><?= e(__('admin.menus.link_type')) ?></label>
         <?php /* Changing this shows/hides the matching one of the three "link value" inputs below (see toggleLinkValueField() in the <script> block at the bottom) - only one of them is ever actually used, based on this choice. */ ?>
         <select id="link_type" name="link_type" onchange="toggleLinkValueField()">
-          <option value="custom" <?= ($editItem['link_type'] ?? 'custom') === 'custom' ? 'selected' : '' ?>><?= e(__('admin.menus.custom_url')) ?></option>
-          <option value="category" <?= ($editItem['link_type'] ?? '') === 'category' ? 'selected' : '' ?>><?= e(__('admin.products.category')) ?></option>
-          <option value="page" <?= ($editItem['link_type'] ?? '') === 'page' ? 'selected' : '' ?>><?= e(__('admin.pages')) ?></option>
+          <option value="custom" <?= ($editItem['link_type'] ?? 'custom') === 'custom' ? 'selected' : '' ?>><?= e(__('admin.menus.link_custom')) ?></option>
+          <option value="category" <?= ($editItem['link_type'] ?? '') === 'category' ? 'selected' : '' ?>><?= e(__('admin.menus.link_category')) ?></option>
+          <option value="page" <?= ($editItem['link_type'] ?? '') === 'page' ? 'selected' : '' ?>><?= e(__('admin.menus.link_page')) ?></option>
         </select>
       </div>
       <div class="form-group">

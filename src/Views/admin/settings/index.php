@@ -225,7 +225,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
   </div>
 
   <div class="card">
-    <h2 style="margin-top:0;"><?= e(__('admin.settings.email_heading')) ?></h2>
+    <h2 id="email" style="margin-top:0;"><?= e(__('admin.settings.email_heading')) ?></h2>
     <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.settings.email_hint')) ?></p>
     <div class="form-grid">
       <div class="form-group"><label for="smtp_host"><?= e(__('admin.settings.smtp_host')) ?></label><input type="text" id="smtp_host" name="smtp_host" autocomplete="off" placeholder="smtp.example.com" value="<?= e($current['smtp_host'] ?? '') ?>"></div>

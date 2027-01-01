@@ -38,9 +38,7 @@
   <div class="alert alert-warning"><i class="bi bi-flask me-1"></i><strong><?= e(__('nav.test_mode_title')) ?></strong> &mdash; <?= e(__('order.test_banner')) ?></div>
 <?php endif; ?>
 
-<?php if (!$paymentCancelled): ?>
-<div class="alert alert-success"><i class="bi bi-check-circle me-1"></i> <?= e(__('order.thank_you')) ?></div>
-<?php endif; ?>
+<h1 class="h3 mb-3"><?php if ($justOrdered): ?><i class="bi bi-check-circle text-success me-2"></i><?= e(__('order.thank_you')) ?><?php else: ?><?= e($pageTitle) ?><?php endif; ?></h1>
 
 <?php // PayPal/card orders whose payment was cancelled, interrupted or
       // couldn't be started - nothing is shipped before it has arrived. ?>
@@ -111,7 +109,7 @@
   </div>
 </div>
 
-<p class="mt-4"><?= e(__('order.confirmation_email_sent', ['email' => $order->customerEmail])) ?></p>
+<?php if ($justOrdered): ?><p class="mt-4"><?= e(__('order.confirmation_email_sent', ['email' => $order->customerEmail])) ?></p><?php endif; ?>
 <?php // Only offer the invoice download once a PDF actually exists for
       // this order (see $invoiceExists above) - OrderController::downloadInvoice()
       // re-checks ownership/admin access again independently when this

@@ -164,6 +164,7 @@ final class CheckoutController extends Controller
         // this order - OrderController uses it to show a guest their own
         // order without requiring an account (see Models\Order::isAccessibleBy()).
         $this->request->session()->set('last_order_id', $result->order->id);
+        $this->request->session()->set('thank_for_order', $result->order->id); // once, see OrderController::confirmation()
         if ($customer && $request->post('save_address')) {
             $address = AddressBook::clean([
                 'full_name' => $request->post('shipping_name'), 'address_line1' => $request->post('shipping_address1'), 'address_line2' => $request->post('shipping_address2'),

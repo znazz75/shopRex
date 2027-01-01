@@ -33,12 +33,12 @@
 
 <?php /* Plain GET search form - the query lands in $_GET['q'] and the page reloads with $search/$customers already filtered server-side; no JS/AJAX involved. */ ?>
 <form class="toolbar" method="get">
-  <input type="text" name="q" placeholder="<?= e(__('admin.customers.search_placeholder')) ?>" value="<?= e($search) ?>">
+  <input type="text" name="q" aria-label="<?= e(__('admin.customers.search_placeholder')) ?>" placeholder="<?= e(__('admin.customers.search_placeholder')) ?>" value="<?= e($search) ?>">
   <button class="btn btn-secondary" type="submit"><?= e(__('common.search')) ?></button>
 </form>
 
 <table class="data-table">
-  <thead><tr><th><?= e(__('admin.numbering.type_customer')) ?></th><th><?= e(__('admin.products.name')) ?></th><th><?= e(__('common.email')) ?></th><th><?= e(__('admin.customers.phone')) ?></th><th><?= e(__('admin.orders')) ?></th><th><?= e(__('admin.customers.lifetime_value')) ?></th><th><?= e(__('common.status')) ?></th><th><?= e(__('admin.customers.joined')) ?></th><th></th></tr></thead>
+  <thead><tr><th><?= e(__('admin.numbering.one_customer')) ?></th><th><?= e(__('admin.products.name')) ?></th><th><?= e(__('common.email')) ?></th><th><?= e(__('admin.customers.phone')) ?></th><th><?= e(__('admin.orders')) ?></th><th><?= e(__('admin.customers.lifetime_value')) ?></th><th><?= e(__('common.status')) ?></th><th><?= e(__('admin.customers.joined')) ?></th><th></th></tr></thead>
   <tbody>
   <?php foreach ($customers as $c): ?>
     <tr>

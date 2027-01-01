@@ -156,7 +156,7 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
             <select id="tax_rate_id" name="tax_rate_id" onchange="syncPriceMode()">
               <?php foreach ($taxRates as $tr): ?>
                 <option value="<?= (int)$tr['id'] ?>" data-rate="<?= e($tr['rate']) ?>" <?= (int)$currentTaxRateId === (int)$tr['id'] ? 'selected' : '' ?>>
-                  <?= e($tr['name']) ?> (<?= e($tr['rate']) ?>%)<?= $tr['is_default'] ? ' - ' . e(__('admin.product_edit.default')) : '' ?>
+                  <?= e($tr['name']) ?> (<?= e(formatTaxRateNumber((float)$tr['rate'])) ?> %)<?= $tr['is_default'] ? ' - ' . e(__('admin.product_edit.default')) : '' ?>
                 </option>
               <?php endforeach; ?>
             </select>
@@ -351,9 +351,9 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
             <div data-lang-panel="<?= e($code) ?>" <?= $code === $defaultLang ? '' : 'style="display:none;"' ?>>
               <label><?= e(__('admin.product_edit.option_name', ['n' => $i + 1])) ?><?= $code === $defaultLang ? '' : ' (' . e($label) . ')' ?></label>
               <?php if ($code === $defaultLang): ?>
-                <input type="text" name="option_name[]" placeholder="<?= e(__('admin.product_edit.option_name_placeholder')) ?>" value="<?= e($existing['name'] ?? '') ?>" oninput="scheduleVariantRegen()">
+                <input type="text" name="option_name[]" aria-label="<?= e(__('admin.product_edit.option_name', ['n' => $i + 1])) ?>" placeholder="<?= e(__('admin.product_edit.option_name_placeholder')) ?>" value="<?= e($existing['name'] ?? '') ?>" oninput="scheduleVariantRegen()">
               <?php else: ?>
-                <input type="text" name="option_name_translations[<?= e($code) ?>][<?= $i ?>]" placeholder="<?= e(__('admin.product_edit.option_name_placeholder')) ?>" value="<?= e($optionTranslationsForForm['names'][$i][$code] ?? '') ?>">
+                <input type="text" name="option_name_translations[<?= e($code) ?>][<?= $i ?>]" aria-label="<?= e(__('admin.product_edit.option_name', ['n' => $i + 1])) ?>" placeholder="<?= e(__('admin.product_edit.option_name_placeholder')) ?>" value="<?= e($optionTranslationsForForm['names'][$i][$code] ?? '') ?>">
               <?php endif; ?>
             </div>
           <?php endforeach; ?>
@@ -364,10 +364,10 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
             <div data-lang-panel="<?= e($code) ?>" <?= $code === $defaultLang ? '' : 'style="display:none;"' ?>>
               <label><?= e(__('admin.product_edit.option_values')) ?><?= $code === $defaultLang ? '' : ' (' . e($label) . ')' ?></label>
               <?php if ($code === $defaultLang): ?>
-                <input type="text" name="option_values[]" placeholder="<?= e(__('admin.product_edit.option_values_placeholder')) ?>"
+                <input type="text" name="option_values[]" aria-label="<?= e(__('admin.product_edit.option_values')) ?>" placeholder="<?= e(__('admin.product_edit.option_values_placeholder')) ?>"
                        value="<?= $existing ? e(implode(', ', array_column($existing['values'], 'value'))) : '' ?>" oninput="scheduleVariantRegen()">
               <?php else: ?>
-                <input type="text" name="option_values_translations[<?= e($code) ?>][<?= $i ?>]" placeholder="<?= e(__('admin.product_edit.option_values_placeholder')) ?>" value="<?= e($optionTranslationsForForm['values'][$i][$code] ?? '') ?>">
+                <input type="text" name="option_values_translations[<?= e($code) ?>][<?= $i ?>]" aria-label="<?= e(__('admin.product_edit.option_values')) ?>" placeholder="<?= e(__('admin.product_edit.option_values_placeholder')) ?>" value="<?= e($optionTranslationsForForm['values'][$i][$code] ?? '') ?>">
               <?php endif; ?>
             </div>
           <?php endforeach; ?>
@@ -485,7 +485,7 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
       row.innerHTML =
         '<div class="form-group" style="margin-bottom:0;">' + escapeHtml(label) + '</div>' +
         '<div class="form-group" style="margin-bottom:0;">' +
-        '<input type="number" min="0" name="variant_stock[]" value="' + escapeHtml(String(stockVal)) + '">' +
+        '<input type="number" min="0" name="variant_stock[]" aria-label="' + escapeHtml(label) + '" value="' + escapeHtml(String(stockVal)) + '">' +
         '<input type="hidden" name="variant_combo[]" value="' + escapeHtml(comboKey) + '">' +
         '<input type="hidden" name="variant_stock_was[]" value="' + escapeHtml(String(Object.prototype.hasOwnProperty.call(initialVariantStock, comboKey) ? initialVariantStock[comboKey] : '')) + '">' +
         '</div>';

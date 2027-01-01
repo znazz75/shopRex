@@ -92,15 +92,15 @@
         // text filter needs the explicit Apply button since typing shouldn't
         // reload the page on every keystroke. ?>
   <form class="d-flex gap-2 flex-wrap" method="get">
-    <input type="text" class="form-control form-control-sm" name="q" placeholder="<?= e(__('shop.filter_placeholder')) ?>" value="<?= e($search) ?>" style="max-width:220px;">
-    <select name="sort" class="form-select form-select-sm" style="max-width:200px;" onchange="this.form.submit()">
+    <input type="text" class="form-control form-control-sm" name="q" aria-label="<?= e(__('shop.filter_placeholder')) ?>" placeholder="<?= e(__('shop.filter_placeholder')) ?>" value="<?= e($search) ?>" style="max-width:220px;">
+    <select name="sort" aria-label="<?= e(__('shop.sort_label')) ?>" class="form-select form-select-sm" style="max-width:200px;" onchange="this.form.submit()">
       <option value="newest" <?= $sort === 'newest' ? 'selected' : '' ?>><?= e(__('shop.sort_newest')) ?></option>
       <option value="price_asc" <?= $sort === 'price_asc' ? 'selected' : '' ?>><?= e(__('shop.sort_price_asc')) ?></option>
       <option value="price_desc" <?= $sort === 'price_desc' ? 'selected' : '' ?>><?= e(__('shop.sort_price_desc')) ?></option>
       <option value="name_asc" <?= $sort === 'name_asc' ? 'selected' : '' ?>><?= e(__('shop.sort_name_asc')) ?></option>
       <option value="name_desc" <?= $sort === 'name_desc' ? 'selected' : '' ?>><?= e(__('shop.sort_name_desc')) ?></option>
     </select>
-    <select name="per_page" class="form-select form-select-sm" style="max-width:130px;" onchange="this.form.submit()">
+    <select name="per_page" aria-label="<?= e(__('shop.per_page_label')) ?>" class="form-select form-select-sm" style="max-width:130px;" onchange="this.form.submit()">
       <?php // PER_PAGE_OPTIONS (Services\PerPageResolver::OPTIONS) is the
             // fixed list of allowed page sizes, e.g. ['12','24','48','all'] -
             // 'all' disables pagination entirely for that request. ?>

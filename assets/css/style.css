@@ -1,19 +1,17 @@
 /**
- * Slim custom layer on top of Bootstrap 5 (loaded from CDN in header.php).
- * --shop-accent is set inline per-request from the active theme (see
- * src/view-helpers.php getActiveTheme() / Admin -> Settings) - Bootstrap's
- * compiled CSS bakes component colors into fixed values rather than exposing
- * them as runtime variables, so the rules below explicitly recolor the
- * handful of Bootstrap classes this project actually uses.
+ * Slim custom layer on top of Bootstrap 5. --shop-accent comes from the chosen
+ * colour scheme (Support\ColorThemes, set in header.php). Bootstrap has its
+ * blue built in, so the rules below recolour what this shop uses.
  */
 
 :root {
   --shop-accent: #0d6efd;
 }
 
-a {
-  color: var(--shop-accent);
-}
+a, a:hover { color: var(--shop-accent); }
+.btn-link { --bs-btn-color: var(--shop-accent); --bs-btn-hover-color: var(--shop-accent); --bs-btn-active-color: var(--shop-accent); }
+.pagination { --bs-pagination-active-bg: var(--shop-accent); --bs-pagination-active-border-color: var(--shop-accent); --bs-pagination-hover-color: var(--shop-accent); }
+.dropdown-menu { --bs-dropdown-link-active-bg: var(--shop-accent); }
 
 .btn-primary {
   background-color: var(--shop-accent) !important;
@@ -42,7 +40,7 @@ a {
 .shop-navbar .navbar-brand {
   flex: 0 1 auto;
   min-width: 0;
-  max-width: calc(100% - 5rem); /* leaves room for the menu button */
+  max-width: calc(100% - 9rem); /* leaves room for the cart and the menu button */
   white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.2;
@@ -81,7 +79,33 @@ a {
 .gallery-thumb.active, .gallery-thumb:hover { border-color: var(--shop-accent); opacity: 1; }
 .carousel-caption-static { background: var(--bs-tertiary-bg); border-radius: .5rem; padding: .5rem 1rem; font-size: .9rem; margin-top: .5rem; }
 
+/* Dark scheme: its accent colour is light, so text on it is dark; greyed text is readable */
+[data-bs-theme=dark] .btn-primary,
+[data-bs-theme=dark] .btn-outline-primary:hover,
+[data-bs-theme=dark] .badge.bg-primary { color: #000 !important; }
+[data-bs-theme=dark] .pagination { --bs-pagination-active-color: #000; }
+[data-bs-theme=dark] .dropdown-menu { --bs-dropdown-link-active-color: #000; }
+[data-bs-theme=dark] .text-secondary { color: #adb5bd !important; }
+[data-bs-theme=dark] .btn-outline-secondary { --bs-btn-color: #ced4da; --bs-btn-border-color: #8a939b; }
+
+/* Cart in the navigation bar */
+.shop-cart { position: relative; text-decoration: none; padding: .25rem .4rem; }
+.shop-cart .badge { position: absolute; top: -.1rem; left: 1.25rem; font-size: .7rem; }
+
 /* Cart / checkout */
+/* On phones each line becomes a small block instead of a table that is cut off */
+@media (max-width: 575.98px) {
+  .cart-table, .cart-table tbody { display: block; }
+  .cart-table thead { display: none; }
+  .cart-table tr { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; gap: .35rem .75rem; align-items: center; padding: .9rem 0; border-bottom: 1px solid var(--bs-border-color); }
+  .cart-table td { padding: 0; border: 0; }
+  .cart-table td:nth-child(1) { grid-area: 1 / 1 / 4 / 2; align-self: start; }
+  .cart-table td:nth-child(2) { grid-area: 1 / 2; overflow-wrap: anywhere; }
+  .cart-table td:nth-child(3) { grid-area: 2 / 2; }
+  .cart-table td:nth-child(4) { grid-area: 3 / 2; }
+  .cart-table td:nth-child(5) { grid-area: 3 / 3; }
+  .cart-table td:nth-child(6) { grid-area: 1 / 3; align-self: start; }
+}
 .cart-thumb { width: 60px; height: 60px; object-fit: cover; border-radius: .35rem; }
 .payment-option { cursor: pointer; }
 .payment-option .form-check-input { margin-top: .3rem; }

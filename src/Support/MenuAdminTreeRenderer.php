@@ -40,7 +40,7 @@ final class MenuAdminTreeRenderer
             echo '<div class="menu-item-row">';
             echo '<span class="drag-handle">&#10021;</span>';
             echo '<span class="label">' . e($node['label']);
-            echo ' <small style="color:var(--color-muted);">(' . e($node['link_type']) . ')</small>';
+            echo ' <small style="color:var(--color-muted);">(' . e(__('admin.menus.link_' . $node['link_type'])) . ')</small>';
             if (!$node['is_active']) {
                 echo ' <span class="badge badge-cancelled">' . e(__('admin.menus.inactive')) . '</span>';
             }

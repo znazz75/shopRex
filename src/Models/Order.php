@@ -248,7 +248,7 @@ class Order extends Model
 
         // Test orders never touch the financial ledger.
         if (!$this->isTestOrder) {
-            $pdo->prepare('INSERT INTO transactions (order_id, type, amount, note) VALUES (?, "sale", ?, "Payment captured")')
+            $pdo->prepare('INSERT INTO transactions (order_id, type, amount, note) VALUES (?, "sale", ?, "finance.note.payment_captured")')
                 ->execute([$this->id, $this->total]);
         }
     }

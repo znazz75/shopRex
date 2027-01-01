@@ -341,6 +341,8 @@ foreach (["/search?q=%27%20OR%201=1--%20", '/search?q[]=x', '/search?sort=price;
 check('search text is escaped', !$guest->get('/search?q=%3Cscript%3Ealert(1)%3C/script%3E')->has('<script>alert(1)'));
 check('product name is escaped', $guest->get($lampUrl)->has('Lampe &lt;b&gt;&quot;Süß&quot; &amp; Co') && !$guest->has('Lampe <b>'));
 same('unknown page', 404, $guest->get('/nowhere')->status);
+check('unknown page: with menu and search, not for search engines', $guest->has('id="mainNavCollapse"') && $guest->has('action="' . $GLOBALS['base'] . '/search"') && $guest->has('content="noindex"'));
+check('missing picture: short answer without the layout', $guest->get('/uploads/products/thumbs/400/nothing.jpg')->status === 404 && !$guest->has('mainNavCollapse'));
 same('wrong method', 405, $guest->get('/cart/add')->status);
 same('HEAD', [200, ''], [$guest->get('/', [CURLOPT_NOBODY => true, CURLOPT_CUSTOMREQUEST => 'HEAD'])->status, $guest->body]);
 same('hidden product', 404, $guest->get('/product/' . row("SELECT slug FROM products WHERE id = $hidden")['slug'])->status);
@@ -375,11 +377,12 @@ $number = $order['order_number'] ?? '';
 same('order: 2 x 11.90 + 5.90 shipping', [23.8, 5.90, 29.7, 8], [(float)($order['subtotal'] ?? 0), (float)($order['shipping_cost'] ?? 0), (float)($order['total'] ?? 0), stock($lamp)]);
 same('VAT contained in goods and shipping: 3.80 + 0.94', [4.74, 0.94], [(float)$order['tax_total'], (float)$order['shipping_tax']]);
 $guest->follow();
-check('confirmation page', $guest->status === 200 && $guest->has($number));
+check('confirmation page', $guest->status === 200 && $guest->has($number) && $guest->has('Vielen Dank für Ihre Bestellung'));
 $price = number_format((float)$order['total'], 2, ',', '.') . "\u{A0}CHF";
 check('order page: VAT below the total', $guest->has('enthaltene MwSt. 19 %') && $guest->has("4,74\u{A0}CHF"));
 check('English writes prices the other way round', $guest->get("/order/$number?lang=en")->has("CHF\u{A0}29.70") && $guest->has('incl. VAT 19%'));
 $guest->get("/order/$number?lang=de");
+check('thanks only on the first visit, then the page of the order', !$guest->has('Vielen Dank für Ihre Bestellung') && $guest->has(">Bestellung $number</h1>") && !$guest->has('Bestellbestätigung'));
 $mails = mails();
 $notice = mailTo('laden@example.com', "Neue Bestellung $number von Eva Größe", $mails);
 check('the shop hears about a new order: what, where to, and can reply', str_contains($notice['Text'], 'Lampe') && str_contains($notice['Text'], $price) && str_contains($notice['HTML'], '/admin/orders/' . $order['id']) && ($notice['ReplyTo'][0]['Address'] ?? '') === 'gast@example.com' && !str_contains($notice['Text'], 'antworten Sie einfach'), $notice['Text']);
@@ -649,9 +652,9 @@ $page = $visitor->get('/product/honig?lang=de');
 check('warranty on the product page', $page->has('24 Monate gesetzliche Gewährleistung') && !$page->has('Herstellergarantie') && !$page->has('Batterie.'));
 ok('product:update', 'HONIG', '--battery', '--manufacturer-warranty-months=36', '--manufacturer-warranty-notes=Nur mit <Kassenbon>');
 $page = $visitor->get('/product/honig');
-check('battery notice with the way to return it', $page->has('Dieses Produkt enthält eine Batterie.') && $page->has('/page/battery-return"'));
+check('battery notice with the way to return it', $page->has('Dieser Artikel enthält eine Batterie.') && $page->has('/page/battery-return"'));
 check("manufacturer's warranty with its notes", $page->has('36 Monate Herstellergarantie') && $page->has('Nur mit &lt;Kassenbon&gt;'));
-check('battery notice in the cart and at the checkout', $visitor->get('/cart')->has('Dieses Produkt enthält eine Batterie.') && $visitor->get('/checkout')->has('Dieses Produkt enthält eine Batterie.'));
+check('battery notice in the cart and at the checkout', $visitor->get('/cart')->has('Dieser Artikel enthält eine Batterie.') && $visitor->get('/checkout')->has('Dieser Artikel enthält eine Batterie.'));
 $pdo->exec("UPDATE pages SET slug = 'battery-moved' WHERE slug = 'battery-return'");
 check('no link to a page the shop deleted', $visitor->get('/product/honig')->has('enthält eine Batterie.') && !$visitor->has('So geben Sie sie zurück'));
 $pdo->exec("UPDATE pages SET slug = 'battery-return' WHERE slug = 'battery-moved'");
@@ -702,6 +705,9 @@ $pdo->prepare('UPDATE orders SET shipping_name = ? WHERE id = ?')->execute(['=HY
 $boss->get('/admin/orders/export?lang=de');
 $rows = array_column($csv($boss->body), null, 'order_number');
 same('orders as CSV: comma, no formulas', [str_replace('.', ',', (string)(float)$two[0]['total']), "'=HYPERLINK(\"http://x\")"], [$rows[$two[0]['order_number']]['order_total'] ?? '', $rows[$two[0]['order_number']]['name'] ?? '']);
+check('notes of the bookings are in words', !$boss->get('/admin/finance')->has('finance.note.') && !$boss->has('by admin'));
+$boss->get('/admin/audit-log');
+check('audit log in words, the address on top of it', !$boss->has('admin.audit_log.do.') && preg_match('~<td title="POST /admin/orders/\\d+[^"]*">[^<]*\\d+: [^<]+</td>~u', $boss->body) === 1 && !$boss->has('<td>super_admin</td>'));
 $boss->get('/admin/finance/export');
 $sum = array_sum(array_map(fn ($r) => (float)str_replace(',', '.', $r['amount']), $csv($boss->body)));
 $parts = array_sum(array_map(fn ($r) => (float)str_replace(',', '.', $r['net_goods']) + (float)str_replace(',', '.', $r['net_shipping']) + (float)str_replace(',', '.', $r['tax']), $csv($boss->body)));
@@ -939,6 +945,10 @@ $service->get('/admin/login')->post('/admin/login', ['username' => 'service', 'p
 foreach (['' => 200, '/orders' => 200, "/orders/{$own['id']}" => 200, '/withdrawals' => 200, '/rma-tickets' => 200, '/contact-messages' => 200, '/account' => 200, '/orders/create' => 302, '/products' => 302, '/finance' => 302, '/customers' => 302, '/settings' => 302, '/admins' => 302, '/maintenance' => 302] as $path => $expected) {
     same("customer service: /admin$path", $expected, $service->get("/admin$path")->status);
 }
+$service->get("/admin/orders/{$own['id']}");
+$service->get('/admin/orders');
+check('customer service: menu with its own groups only', substr_count($service->body, 'class="admin-nav-group"') === 2 && preg_match('~/admin/orders" class="active" aria-current="page">~', $service->body) === 1);
+check('customer service: no links to closed pages on the dashboard', !preg_match('~href="[^"]*/admin/(products|settings)~', $service->get('/admin')->body));
 $service->get("/admin/orders/{$own['id']}");
 check('customer service sees orders without forms to change them', !$service->has('name="payment_status"') && !$service->has('editItemRows') && !$service->has('/cancel"') && !$service->has('/refund"'));
 $before = row("SELECT status, payment_status FROM orders WHERE id = {$own['id']}");
@@ -1331,7 +1341,7 @@ same('no page loads anything from other servers', [], array_values(array_filter(
 $base = "http://127.0.0.1:$shopPort";
 $boss = browser();
 $boss->get('/admin/login')->post('/admin/login', ['username' => 'boss', 'password' => 'second-password']);
-check('the dashboard warns about them', $boss->get('/admin')->has('bin/shoprex email:log --failed'), $boss->status);
+check('the dashboard warns about them', $boss->get('/admin')->has('nicht gesendet werden konnten: ') && $boss->has('/admin/settings#email"'), $boss->status);
 
 // ------------------------------------------------- shop name, installer
 $long = 'Gartenbedarf und Blumenhandel Sonnenblumenweg Nord Inhaberin Eva Mustermann und Tochter';

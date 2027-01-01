@@ -56,7 +56,14 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
   <nav class="navbar shop-navbar navbar-expand-lg navbar-dark sticky-top shadow-sm" style="background-color:<?= e($theme['navbar_bg']) ?>;">
     <div class="container">
       <a class="navbar-brand fw-bold" href="<?= rtrim(SITE_URL, '/') ?>/"><?= e($shopName) ?></a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavCollapse" aria-controls="mainNavCollapse" aria-expanded="false" aria-label="Toggle navigation">
+      <?php // Outside the collapsing menu, so that a phone shows it without opening the menu. ?>
+      <?php if ($shopOpen): $cartItemCount = getCartItemCount(); ?>
+      <a class="shop-cart text-white order-lg-last ms-auto ms-lg-3 me-3 me-lg-0" href="<?= rtrim(SITE_URL, '/') ?>/cart" aria-label="<?= e(__('nav.cart')) ?><?= $cartItemCount > 0 ? ' (' . $cartItemCount . ')' : '' ?>">
+        <i class="bi bi-cart3 fs-5"></i>
+        <?php if ($cartItemCount > 0): ?><span class="badge rounded-pill bg-danger"><?= $cartItemCount ?></span><?php endif; ?>
+      </a>
+      <?php endif; ?>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavCollapse" aria-controls="mainNavCollapse" aria-expanded="false" aria-label="<?= e(__('nav.menu')) ?>">
         <span class="navbar-toggler-icon"></span>
       </button>
       <div class="collapse navbar-collapse" id="mainNavCollapse">
@@ -70,8 +77,8 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
         </ul>
         <?php if ($shopOpen): ?>
         <form class="shop-search d-flex me-lg-2 mb-2 mb-lg-0" role="search" method="get" action="<?= rtrim(SITE_URL, '/') ?>/search">
-          <input class="form-control form-control-sm" type="search" name="q" placeholder="<?= e(__('nav.search_placeholder')) ?>" value="<?= e($searchQuery) ?>">
-          <button class="btn btn-sm btn-outline-light ms-2" type="submit"><i class="bi bi-search"></i></button>
+          <input class="form-control form-control-sm" type="search" name="q" aria-label="<?= e(__('nav.search_placeholder')) ?>" placeholder="<?= e(__('nav.search_placeholder')) ?>" value="<?= e($searchQuery) ?>">
+          <button class="btn btn-sm btn-outline-light ms-2" type="submit" aria-label="<?= e(__('common.search')) ?>"><i class="bi bi-search"></i></button>
         </form>
         <?php endif; ?>
         <ul class="navbar-nav align-items-lg-center gap-lg-2 ms-lg-auto">
@@ -113,20 +120,6 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
               <?php endif; ?>
             </ul>
           </li>
-          <?php if ($shopOpen): ?>
-          <li class="nav-item">
-            <a class="nav-link position-relative" href="<?= rtrim(SITE_URL, '/') ?>/cart">
-              <i class="bi bi-cart3 fs-5"></i>
-              <?php // getCartItemCount() sums line-item quantities from
-                    // the session cart (Models\Cart); only show the little
-                    // red badge once there's at least 1 item. ?>
-              <?php $cartItemCount = getCartItemCount(); ?>
-              <?php if ($cartItemCount > 0): ?>
-                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"><?= $cartItemCount ?></span>
-              <?php endif; ?>
-            </a>
-          </li>
-          <?php endif; ?>
         </ul>
       </div>
     </div>
@@ -150,6 +143,6 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
   <?php foreach (getFlashes() as $flash): ?>
     <div class="alert alert-<?= e($flash['type'] === 'error' ? 'danger' : ($flash['type'] === 'success' ? 'success' : 'info')) ?> alert-dismissible fade show" role="alert">
       <?= e($flash['message']) ?>
-      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="<?= e(__('common.close')) ?>"></button>
     </div>
   <?php endforeach; ?>

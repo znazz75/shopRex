@@ -61,9 +61,14 @@ final class OrderController extends Controller
         $invoiceExists = (bool)$invoiceStmt->fetch();
 
         $paymentCancelled = $request->get('payment', '') === 'cancelled' && $order->canPayOnline();
-        $pageTitle = __('order.confirmation_title');
+        // Thanks are for the first visit; later this is simply the page of the order.
+        $justOrdered = !$paymentCancelled && $request->session()->get('thank_for_order') === $order->id;
+        if ($justOrdered) {
+            $request->session()->remove('thank_for_order');
+        }
+        $pageTitle = $justOrdered ? __('order.confirmation_title') : __('order.heading', ['number' => $order->orderNumber]);
 
-        return $this->render('order/confirmation', compact('order', 'items', 'invoiceExists', 'paymentCancelled', 'pageTitle'));
+        return $this->render('order/confirmation', compact('order', 'items', 'invoiceExists', 'paymentCancelled', 'justOrdered', 'pageTitle'));
     }
 
     /**

@@ -130,7 +130,7 @@
         <td><?= e(codeLabel($t['type'])) ?></td>
         <?php /* Color-codes the amount: negative (refunds/deductions) in the error color, positive (payments) in the success color - a quick visual cue on top of the sign itself. */ ?>
         <td style="color: <?= $t['amount'] < 0 ? 'var(--color-error)' : 'var(--color-success)' ?>;"><?= formatPrice((float)$t['amount']) ?></td>
-        <td><?= e($t['note']) ?></td>
+        <td><?= e(__((string)$t['note'])) ?></td>
         <?php /* Some ledger entries are system-generated (e.g. an automatic gateway callback) rather than performed by a named admin, hence the fallback label. */ ?>
         <td><?= e($t['created_by_name'] ?? __('admin.finance.system')) ?></td>
       </tr>

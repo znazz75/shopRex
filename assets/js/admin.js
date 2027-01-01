@@ -65,3 +65,13 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 });
+
+// Phones: open and close the menu
+(function () {
+  var button = document.querySelector('.admin-menu-button');
+  if (!button) return;
+  button.addEventListener('click', function () {
+    var open = document.getElementById('adminMenu').classList.toggle('open');
+    button.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+})();

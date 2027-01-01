@@ -38,8 +38,8 @@
       <div id="tierRows">
         <?php foreach ($editTiers as $tier): ?>
           <div class="form-grid tier-row" style="align-items:end;">
-            <div class="form-group"><label><?= e(__('admin.shipping.up_to_weight')) ?></label><input type="number" step="0.01" min="0" name="tier_up_to[]" value="<?= e($tier['up_to_weight_kg']) ?>"></div>
-            <div class="form-group"><label><?= e(__('admin.shipping.tier_price')) ?></label><input type="number" step="0.01" min="0" name="tier_price[]" value="<?= e($tier['price']) ?>"></div>
+            <div class="form-group"><label><?= e(__('admin.shipping.up_to_weight')) ?></label><input aria-label="<?= e(__('admin.shipping.up_to_weight')) ?>" type="number" step="0.01" min="0" name="tier_up_to[]" value="<?= e($tier['up_to_weight_kg']) ?>"></div>
+            <div class="form-group"><label><?= e(__('admin.shipping.tier_price')) ?></label><input aria-label="<?= e(__('admin.shipping.tier_price')) ?>" type="number" step="0.01" min="0" name="tier_price[]" value="<?= e($tier['price']) ?>"></div>
             <div class="form-group"><button type="button" class="btn btn-sm btn-secondary" onclick="removeTierRow(this)"><?= e(__('common.delete')) ?></button></div>
           </div>
         <?php endforeach; ?>
@@ -116,8 +116,8 @@
     row.className = 'form-grid tier-row';
     row.style.alignItems = 'end';
     row.innerHTML =
-      '<div class="form-group"><label><?= e(__('admin.shipping.up_to_weight')) ?></label><input type="number" step="0.01" min="0" name="tier_up_to[]"></div>' +
-      '<div class="form-group"><label><?= e(__('admin.shipping.tier_price')) ?></label><input type="number" step="0.01" min="0" name="tier_price[]"></div>' +
+      '<div class="form-group"><label><?= e(__('admin.shipping.up_to_weight')) ?></label><input aria-label="<?= e(__('admin.shipping.up_to_weight')) ?>" type="number" step="0.01" min="0" name="tier_up_to[]"></div>' +
+      '<div class="form-group"><label><?= e(__('admin.shipping.tier_price')) ?></label><input aria-label="<?= e(__('admin.shipping.tier_price')) ?>" type="number" step="0.01" min="0" name="tier_price[]"></div>' +
       '<div class="form-group"><button type="button" class="btn btn-sm btn-secondary" onclick="removeTierRow(this)"><?= e(__('common.delete')) ?></button></div>';
     container.appendChild(row);
   }

@@ -33,6 +33,18 @@ final class AuditLogService
     {
     }
 
+    /** What happened, in words: "Bestellungen 6: storniert" for /admin/orders/6/cancel. */
+    public static function describe(string $path): string
+    {
+        $parts = array_slice(array_values(array_filter(explode('/', $path), fn ($part) => $part !== '')), 1);
+        $section = ['admins' => 'admin_accounts', 'images' => 'products'][$parts[0] ?? ''] ?? str_replace('-', '_', $parts[0] ?? 'dashboard');
+        $words = array_values(array_filter(array_slice($parts, 1), fn ($part) => !ctype_digit($part)));
+        $number = ctype_digit($parts[1] ?? '') && $section !== 'products' ? ' ' . $parts[1] : '';
+        $action = 'admin.audit_log.do.' . (end($words) ?: 'save');
+        $text = __($action);
+        return __("admin.$section") . $number . ': ' . ($text === $action ? end($words) : $text);
+    }
+
     /**
      * Called from Router::dispatch() for every POST request dispatched to
      * an admin controller. Silently no-ops when nobody is logged in (e.g.

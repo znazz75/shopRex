@@ -23,39 +23,49 @@
 // Who's logged in right now (or null - but this file is only ever reached
 // past the login-required capability gate, so in practice it's always set).
 $admin = currentAdmin();
-// Every sidebar nav link, in display order. 'capability' is the string
-// checked against Core\Auth\AdminAuth::CAPABILITIES (via adminCan() below)
-// to decide whether the currently logged-in admin's role is allowed to
-// see that link at all - a 'manager' role only has a handful of these
-// capabilities, so most of this list is invisible to them (see the
-// adminCan() check in the foreach further down, and claude_architecture.md's "two
-// roles" section for the full capability list).
-$navItems = [
-    '/admin'               => ['label' => __('admin.dashboard'), 'capability' => 'dashboard'],
-    '/admin/products'      => ['label' => __('admin.products'), 'capability' => 'products'],
-    '/admin/categories'    => ['label' => __('admin.categories'), 'capability' => 'categories'],
-    '/admin/coupons'       => ['label' => __('admin.coupons'), 'capability' => 'coupons'],
-    '/admin/reviews'       => ['label' => __('admin.reviews'), 'capability' => 'reviews'],
-    '/admin/inventory'     => ['label' => __('admin.inventory'), 'capability' => 'inventory'],
-    '/admin/pages'         => ['label' => __('admin.pages'), 'capability' => 'pages'],
-    '/admin/menus'         => ['label' => __('admin.menus'), 'capability' => 'menus'],
-    '/admin/email-templates' => ['label' => __('admin.email_templates'), 'capability' => 'settings'],
-    '/admin/tax-rates'     => ['label' => __('admin.tax_rates'), 'capability' => 'settings'],
-    '/admin/numbering'     => ['label' => __('admin.numbering'), 'capability' => 'settings'],
-    '/admin/shipping'      => ['label' => __('admin.shipping'), 'capability' => 'shipping'],
-    '/admin/orders'        => ['label' => __('admin.orders'), 'capability' => 'orders_view'],
-    '/admin/finance'       => ['label' => __('admin.finance'), 'capability' => 'finance'],
-    '/admin/customers'     => ['label' => __('admin.customers'), 'capability' => 'customers'],
-    '/admin/admins'        => ['label' => __('admin.admin_accounts'), 'capability' => 'admins'],
-    '/admin/settings'      => ['label' => __('admin.settings'), 'capability' => 'settings'],
-    '/admin/maintenance'   => ['label' => __('admin.maintenance'), 'capability' => 'maintenance'],
-    '/admin/update'        => ['label' => __('admin.update'), 'capability' => 'update'],
-    '/admin/contact-messages' => ['label' => __('admin.contact_messages'), 'capability' => 'contact_messages'],
-    '/admin/withdrawals'      => ['label' => __('admin.withdrawals'), 'capability' => 'withdrawals'],
-    '/admin/rma-tickets'      => ['label' => __('admin.rma_tickets'), 'capability' => 'rma_tickets'],
-    '/admin/legal-documents'  => ['label' => __('admin.legal_documents'), 'capability' => 'legal_documents'],
-    '/admin/audit-log'        => ['label' => __('admin.audit_log'), 'capability' => 'audit_log'],
+// The menu: group => [address => [name, capability]]. What the role may not
+// open (Core\Auth\AdminAuth::CAPABILITIES) is left out, and so is a group
+// without any entry left.
+$navGroups = [
+    '' => [
+        '/admin' => ['admin.dashboard', 'dashboard'],
+    ],
+    'sales' => [
+        '/admin/orders' => ['admin.orders', 'orders_view'],
+        '/admin/customers' => ['admin.customers', 'customers'],
+        '/admin/contact-messages' => ['admin.contact_messages', 'contact_messages'],
+        '/admin/withdrawals' => ['admin.withdrawals', 'withdrawals'],
+        '/admin/rma-tickets' => ['admin.rma_tickets', 'rma_tickets'],
+        '/admin/finance' => ['admin.finance', 'finance'],
+    ],
+    'range' => [
+        '/admin/products' => ['admin.products', 'products'],
+        '/admin/categories' => ['admin.categories', 'categories'],
+        '/admin/inventory' => ['admin.inventory', 'inventory'],
+        '/admin/coupons' => ['admin.coupons', 'coupons'],
+        '/admin/reviews' => ['admin.reviews', 'reviews'],
+    ],
+    'content' => [
+        '/admin/pages' => ['admin.pages', 'pages'],
+        '/admin/menus' => ['admin.menus', 'menus'],
+        '/admin/legal-documents' => ['admin.legal_documents', 'legal_documents'],
+        '/admin/email-templates' => ['admin.email_templates', 'settings'],
+    ],
+    'shop' => [
+        '/admin/settings' => ['admin.settings', 'settings'],
+        '/admin/shipping' => ['admin.shipping', 'shipping'],
+        '/admin/tax-rates' => ['admin.tax_rates', 'settings'],
+        '/admin/numbering' => ['admin.numbering', 'settings'],
+        '/admin/maintenance' => ['admin.maintenance', 'maintenance'],
+    ],
+    'system' => [
+        '/admin/admins' => ['admin.admin_accounts', 'admins'],
+        '/admin/audit-log' => ['admin.audit_log', 'audit_log'],
+        '/admin/update' => ['admin.update', 'update'],
+    ],
 ];
+$navGroups = array_filter(array_map(fn ($group) => array_filter($group, fn ($item) => adminCan($admin, $item[1])), $navGroups));
+$navItems = array_merge(...array_values($navGroups));
 // Highlights the *closest-matching* nav entry rather than an exact string
 // match, since most sections have detail/edit routes one or more segments
 // deeper than their list page (e.g. /admin/orders/5) - a plain === would
@@ -68,7 +78,7 @@ $navItems = [
 // (rather than reuses) the same stripping logic as Core\Request::path()
 // because a plain view template has no Request object in scope, only
 // $_SERVER directly.
-$requestPath = currentPath();
+$requestPath = preg_replace('#^/admin/images/#', '/admin/products/', currentPath()); // pictures belong to the products
 $currentNavPath = null;
 // Walk every nav link and keep the LONGEST one that is either an exact
 // match or a path-prefix of the current URL. Checking every candidate
@@ -106,11 +116,17 @@ $availableLangs = getEnabledLanguages();
 <div class="admin-layout">
   <aside class="admin-sidebar">
     <div class="admin-logo"><?= e($shopName) ?> <span>Admin</span></div>
+    <?php /* Phones only: the menu opens below this button, which also names the current section. */ ?>
+    <button class="admin-menu-button" type="button" aria-expanded="false" aria-controls="adminMenu">
+      <span aria-hidden="true">&#9776;</span> <?= e(__('nav.menu')) ?><?= isset($navItems[$currentNavPath]) ? ': ' . e(__($navItems[$currentNavPath][0])) : '' ?>
+    </button>
+    <div class="admin-menu" id="adminMenu">
     <nav>
-      <?php foreach ($navItems as $path => $item): ?>
-        <?php /* Skip (don't render) any link the logged-in admin's role isn't allowed to use - e.g. a 'manager' never sees "Finance" or "Admin Accounts". */ ?>
-        <?php if (!adminCan($admin, $item['capability'])) continue; ?>
-        <a href="<?= rtrim(SITE_URL, '/') ?><?= e($path) ?>" class="<?= $currentNavPath === $path ? 'active' : '' ?>"><?= e($item['label']) ?></a>
+      <?php foreach ($navGroups as $group => $items): ?>
+        <?php if ($group !== ''): ?><div class="admin-nav-group"><?= e(__("admin.nav.$group")) ?></div><?php endif; ?>
+        <?php foreach ($items as $path => [$label]): ?>
+          <a href="<?= rtrim(SITE_URL, '/') ?><?= e($path) ?>"<?= $currentNavPath === $path ? ' class="active" aria-current="page"' : '' ?>><?= e(__($label)) ?></a>
+        <?php endforeach; ?>
       <?php endforeach; ?>
     </nav>
     <?php /* Only bother showing a language switcher when there's more than one enabled language to switch to. */ ?>
@@ -131,6 +147,7 @@ $availableLangs = getEnabledLanguages();
       &middot; <a href="<?= rtrim(SITE_URL, '/') ?>/" target="_blank"><?= e(__('admin.view_shop')) ?></a>
     </div>
     <div class="admin-user" style="opacity:.5;font-size:11px;">shopRex v<?= e(SHOPREX_VERSION) ?></div>
+    </div>
   </aside>
   <main class="admin-main">
     <?php /* On every page, so that nobody forgets to open the shop again. */ ?>

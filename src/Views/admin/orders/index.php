@@ -17,13 +17,13 @@
 
 <?php /* Both dropdowns auto-submit the form on change (onchange="this.form.submit()") - there's no separate "Apply" button, picking a filter value immediately reloads the page with the new query string. */ ?>
 <form class="toolbar" method="get">
-  <select name="status" onchange="this.form.submit()">
+  <select name="status" onchange="this.form.submit()" aria-label="<?= e(__('common.status')) ?>">
     <option value=""><?= e(__('admin.orders.all_statuses')) ?></option>
     <?php foreach ($statuses as $s): ?>
       <option value="<?= $s ?>" <?= $statusFilter === $s ? 'selected' : '' ?>><?= e(__('admin.orders.status_' . $s)) ?></option>
     <?php endforeach; ?>
   </select>
-  <select name="type" onchange="this.form.submit()">
+  <select name="type" aria-label="<?= e(__('admin.orders.type_label')) ?>" onchange="this.form.submit()">
     <option value="all" <?= $typeFilter === 'all' ? 'selected' : '' ?>><?= e(__('admin.orders.all_orders')) ?></option>
     <option value="real" <?= $typeFilter === 'real' ? 'selected' : '' ?>><?= e(__('admin.orders.real_only')) ?></option>
     <option value="test" <?= $typeFilter === 'test' ? 'selected' : '' ?>><?= e(__('admin.orders.test_only')) ?></option>

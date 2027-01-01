@@ -136,7 +136,7 @@ final class FinanceAdminController extends AdminCrudController
             $share = (float)$t['total'] ? (float)$t['amount'] / (float)$t['total'] : 0.0;
             $tax = round((float)$t['tax_total'] * $share, 2);
             $shipping = round((float)$t['shipping_net'] * $share, 2);
-            $rows[] = [$t['created_at'], $t['type'], $t['order_number'], $t['invoice_number'], $t['shipping_name'], $t['payment_method'], round((float)$t['amount'] - $tax - $shipping, 2), $shipping, $tax, $t['rates'], (float)$t['amount'], (string)getSetting('currency', 'EUR'), $t['note']];
+            $rows[] = [$t['created_at'], $t['type'], $t['order_number'], $t['invoice_number'], $t['shipping_name'], $t['payment_method'], round((float)$t['amount'] - $tax - $shipping, 2), $shipping, $tax, $t['rates'], (float)$t['amount'], (string)getSetting('currency', 'EUR'), __((string)$t['note'])];
         }
         return Csv::download(Csv::write(['date', 'type', 'order_number', 'invoice_number', 'name', 'payment_method', 'net_goods', 'net_shipping', 'tax', 'tax_rates', 'amount', 'currency', 'note'], $rows), 'bookings');
     }

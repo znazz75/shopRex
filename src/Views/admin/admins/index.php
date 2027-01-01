@@ -67,7 +67,7 @@
       <td><?= e($a['username']) ?><?= (int)$a['id'] === (int)$me['id'] ? ' <small style="color:var(--color-muted);">(' . e(__('admin.admins.you')) . ')</small>' : '' ?></td>
       <td><?= e($a['email']) ?></td>
       <td><?= e(adminRoleLabel($a['role'])) ?></td>
-      <td><span class="badge badge-<?= $a['status'] === 'active' ? 'completed' : 'cancelled' ?>"><?= e($a['status']) ?></span><?= $a['totp_secret'] !== null ? ' <span class="badge badge-completed">2FA</span>' : '' ?></td>
+      <td><span class="badge badge-<?= $a['status'] === 'active' ? 'completed' : 'cancelled' ?>"><?= e(codeLabel($a['status'])) ?></span><?= $a['totp_secret'] !== null ? ' <span class="badge badge-completed">2FA</span>' : '' ?></td>
       <td><?= $a['last_login'] ? e(formatLocalDate($a['last_login'], true)) : e(__('admin.admins.never')) ?></td>
       <td>
         <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/admins?edit=<?= (int)$a['id'] ?>"><?= e(__('common.edit')) ?></a>

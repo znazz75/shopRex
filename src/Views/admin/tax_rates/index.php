@@ -42,7 +42,7 @@
   <?php foreach ($rates as $r): ?>
     <tr>
       <td><?= e($r['name']) ?></td>
-      <td><?= e($r['rate']) ?>%</td>
+      <td><?= e(formatTaxRateNumber((float)$r['rate'])) ?> %</td>
       <?php /* Only one rate at a time is the shop's default (auto-applied to products without an explicit rate); the badge is blank for every other row. */ ?>
       <td><?= $r['is_default'] ? '<span class="badge badge-completed">' . e(__('admin.tax_rates.default_col')) . '</span>' : '' ?></td>
       <td><?= (int)$r['product_count'] ?></td>

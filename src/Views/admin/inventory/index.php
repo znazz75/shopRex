@@ -22,7 +22,7 @@ $adjustUrl = rtrim(SITE_URL, '/') . '/admin/inventory/adjust';
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.inventory.stock_levels')) ?></h2>
   <table class="data-table">
-    <thead><tr><th><?= e(__('admin.products')) ?></th><th><?= e(__('admin.dashboard.sku')) ?></th><th><?= e(__('admin.dashboard.stock')) ?></th><th><?= e(__('admin.dashboard.threshold')) ?></th><th><?= e(__('admin.inventory.adjust')) ?></th></tr></thead>
+    <thead><tr><th><?= e(__('admin.product')) ?></th><th><?= e(__('admin.dashboard.sku')) ?></th><th><?= e(__('admin.dashboard.stock')) ?></th><th><?= e(__('admin.dashboard.threshold')) ?></th><th><?= e(__('admin.inventory.adjust')) ?></th></tr></thead>
     <tbody>
     <?php /* Stock badge turns red/"low" once quantity drops to or below this product's own configured threshold - same rule the dashboard's low-stock widget uses. */ ?>
     <?php foreach ($products as $p): ?>
@@ -36,8 +36,8 @@ $adjustUrl = rtrim(SITE_URL, '/') . '/admin/inventory/adjust';
           <form method="post" action="<?= e($adjustUrl) ?>" style="display:flex;gap:6px;">
             <?= csrfField() ?>
             <input type="hidden" name="product_id" value="<?= (int)$p['id'] ?>">
-            <input type="number" name="change_qty" placeholder="<?= e(__('admin.inventory.qty_placeholder')) ?>" style="width:90px;padding:6px;border:1px solid var(--color-border);border-radius:6px;" required>
-            <select name="reason" style="padding:6px;border:1px solid var(--color-border);border-radius:6px;">
+            <input type="number" name="change_qty" aria-label="<?= e(__('admin.inventory.qty_placeholder')) ?>" placeholder="<?= e(__('admin.inventory.qty_placeholder')) ?>" style="width:90px;padding:6px;border:1px solid var(--color-border);border-radius:6px;" required>
+            <select name="reason" aria-label="<?= e(__('admin.inventory.reason')) ?>" style="padding:6px;border:1px solid var(--color-border);border-radius:6px;">
               <option value="restock"><?= e(__('admin.inventory.reason_restock')) ?></option>
               <option value="return"><?= e(__('admin.inventory.reason_return')) ?></option>
               <option value="adjustment"><?= e(__('admin.inventory.reason_adjustment')) ?></option>
@@ -56,7 +56,7 @@ $adjustUrl = rtrim(SITE_URL, '/') . '/admin/inventory/adjust';
   <h2 style="margin-top:0;"><?= e(__('admin.inventory.variant_stock')) ?></h2>
   <p style="color:var(--color-muted);font-size:13px;margin-top:0;"><?= e(__('admin.inventory.variant_stock_hint')) ?></p>
   <table class="data-table">
-    <thead><tr><th><?= e(__('admin.products')) ?></th><th><?= e(__('admin.product_edit.options_legend')) ?></th><th><?= e(__('admin.dashboard.sku')) ?></th><th><?= e(__('admin.dashboard.stock')) ?></th><th><?= e(__('admin.inventory.adjust')) ?></th></tr></thead>
+    <thead><tr><th><?= e(__('admin.product')) ?></th><th><?= e(__('admin.product_edit.options_legend')) ?></th><th><?= e(__('admin.dashboard.sku')) ?></th><th><?= e(__('admin.dashboard.stock')) ?></th><th><?= e(__('admin.inventory.adjust')) ?></th></tr></thead>
     <tbody>
     <?php /* combo_label is the human-readable option combination this row represents, e.g. "Size: L / Color: Red" - each row is one exact combination, tracked and adjusted independently of every other combination of the same product. */ ?>
     <?php foreach ($variants as $v): ?>
@@ -71,8 +71,8 @@ $adjustUrl = rtrim(SITE_URL, '/') . '/admin/inventory/adjust';
             <?= csrfField() ?>
             <input type="hidden" name="product_id" value="<?= (int)$v['product_id'] ?>">
             <input type="hidden" name="variant_id" value="<?= (int)$v['id'] ?>">
-            <input type="number" name="change_qty" placeholder="<?= e(__('admin.inventory.qty_placeholder')) ?>" style="width:90px;padding:6px;border:1px solid var(--color-border);border-radius:6px;" required>
-            <select name="reason" style="padding:6px;border:1px solid var(--color-border);border-radius:6px;">
+            <input type="number" name="change_qty" aria-label="<?= e(__('admin.inventory.qty_placeholder')) ?>" placeholder="<?= e(__('admin.inventory.qty_placeholder')) ?>" style="width:90px;padding:6px;border:1px solid var(--color-border);border-radius:6px;" required>
+            <select name="reason" aria-label="<?= e(__('admin.inventory.reason')) ?>" style="padding:6px;border:1px solid var(--color-border);border-radius:6px;">
               <option value="restock"><?= e(__('admin.inventory.reason_restock')) ?></option>
               <option value="return"><?= e(__('admin.inventory.reason_return')) ?></option>
               <option value="adjustment"><?= e(__('admin.inventory.reason_adjustment')) ?></option>
@@ -90,7 +90,7 @@ $adjustUrl = rtrim(SITE_URL, '/') . '/admin/inventory/adjust';
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.inventory.recent_movements')) ?></h2>
   <table class="data-table">
-    <thead><tr><th><?= e(__('common.date')) ?></th><th><?= e(__('admin.products')) ?></th><th><?= e(__('admin.inventory.change')) ?></th><th><?= e(__('admin.inventory.reason')) ?></th><th><?= e(__('admin.inventory.reference')) ?></th></tr></thead>
+    <thead><tr><th><?= e(__('common.date')) ?></th><th><?= e(__('admin.product')) ?></th><th><?= e(__('admin.inventory.change')) ?></th><th><?= e(__('admin.inventory.reason')) ?></th><th><?= e(__('admin.inventory.reference')) ?></th></tr></thead>
     <tbody>
     <?php foreach ($recentLog as $log): ?>
       <tr>

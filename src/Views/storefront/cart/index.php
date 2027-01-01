@@ -67,7 +67,7 @@
         <?= csrfField() ?>
         <input type="hidden" name="action" value="update">
         <div class="table-responsive">
-          <table class="table align-middle">
+          <table class="table align-middle cart-table">
             <thead>
               <tr>
                 <th></th><th><?= e(__('cart.product')) ?></th>
@@ -99,7 +99,7 @@
                           // only (caps the number spinner) - the server
                           // re-validates against real stock/limits on submit
                           // regardless of what value is posted here. ?>
-                    <input class="form-control form-control-sm" type="number" min="0" max="<?= (int)($item['max_order_quantity'] ?? 99) ?>" style="width:80px;"
+                    <input class="form-control form-control-sm" type="number" min="0" max="<?= (int)($item['max_order_quantity'] ?? 99) ?>" style="width:80px;" aria-label="<?= e(__('cart.quantity_of', ['name' => $item['name']])) ?>"
                            name="quantity[<?= e($item['key']) ?>]" value="<?= (int)$item['quantity'] ?>">
                     <?php if ($item['max_order_quantity']): ?>
                       <br><small class="text-secondary"><?= e(__('product.max_order_quantity_note', ['n' => $item['max_order_quantity']])) ?></small>
@@ -116,7 +116,7 @@
                           // nesting a second <form> inside the first (which
                           // HTML doesn't allow) or submitting every row's
                           // quantities along with it. ?>
-                    <button class="btn btn-sm btn-outline-danger" form="remove-<?= e($item['key']) ?>" type="submit">
+                    <button class="btn btn-sm btn-outline-danger" form="remove-<?= e($item['key']) ?>" type="submit" aria-label="<?= e(__('cart.remove_item', ['name' => $item['name']])) ?>">
                       <i class="bi bi-trash"></i>
                     </button>
                   </td>

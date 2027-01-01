@@ -44,7 +44,7 @@
                   // has actually been generated for this order (e.g. after
                   // payment) - see $invoicesByOrder above. ?>
             <?php if (isset($invoicesByOrder[$order['id']])): ?>
-              <a class="btn btn-sm btn-outline-secondary" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order['order_number']) ?>/invoice"><i class="bi bi-file-earmark-pdf"></i></a>
+              <a class="btn btn-sm btn-outline-secondary" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order['order_number']) ?>/invoice" aria-label="<?= e(__('order.invoice_download')) ?>" title="<?= e(__('order.invoice_download')) ?>"><i class="bi bi-file-earmark-pdf"></i></a>
             <?php endif; ?>
           </td>
         </tr>

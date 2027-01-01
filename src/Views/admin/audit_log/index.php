@@ -45,11 +45,10 @@
     <tr>
       <td><?= e(formatLocalDate($entry['created_at'], true)) ?></td>
       <td><?= e($entry['username']) ?></td>
-      <td><?= e($entry['role']) ?></td>
-      <?php /* "POST /admin/orders/123/cancel" - this app's clean-URL routing already says exactly what happened, no separate free-text summary needed. */ ?>
-      <td><code><?= e($entry['method']) ?> <?= e($entry['path']) ?></code></td>
+      <td><?= e(adminRoleLabel($entry['role'])) ?></td>
+      <td title="<?= e($entry['method'] . ' ' . $entry['path']) ?>"><?= e(\ShopRex\Services\AuditLogService::describe($entry['path'])) ?></td>
       <?php /* Color-codes the status the same way the Finance ledger color-codes amounts - a quick visual cue for "this action was denied/failed" (4xx/5xx) vs succeeded. */ ?>
-      <td style="color: <?= (int)$entry['status_code'] >= 400 ? 'var(--color-error)' : 'var(--color-success)' ?>;"><?= (int)$entry['status_code'] ?></td>
+      <td style="color: <?= (int)$entry['status_code'] >= 400 ? 'var(--color-error)' : 'var(--color-success)' ?>;"><?= e((int)$entry['status_code'] >= 400 ? __('admin.audit_log.failed', ['code' => (int)$entry['status_code']]) : __('admin.audit_log.ok')) ?></td>
     </tr>
   <?php endforeach; ?>
   <?php if (empty($entries)): ?><tr><td colspan="5"><?= e(__('admin.audit_log.none')) ?></td></tr><?php endif; ?>

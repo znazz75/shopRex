@@ -13,4 +13,5 @@
  *                         for the full explanation of why it's in scope here).
  */
 ?>
+<h1 class="h3 mb-3"><?= e($pageTitle) ?></h1>
 <p><?= e(__('order.not_found_text')) ?></p>

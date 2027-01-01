@@ -43,7 +43,7 @@ final class App
             $response = Response::error('', 500);
         }
         if ($response->isError()) {
-            $response = ErrorPage::render($response);
+            $response = ErrorPage::render($response, $this->container);
         }
         $response->send();
     }

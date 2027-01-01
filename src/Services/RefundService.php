@@ -135,7 +135,7 @@ final class RefundService
         $all = (float)$row['kept'] < 0.01;
         $entry = $all ? $booked : min((float)$row['amount'], max(0.0, $booked - (float)$row['kept']));
         if ($row['payment_status'] === 'paid' && $entry >= 0.01) {
-            $this->pdo->prepare('INSERT INTO transactions (order_id, type, amount, note, created_by) VALUES (?, "refund", ?, "Refund through the payment provider", ?)')
+            $this->pdo->prepare('INSERT INTO transactions (order_id, type, amount, note, created_by) VALUES (?, "refund", ?, "finance.note.provider_refund", ?)')
                 ->execute([$orderId, -round($entry, 2), $adminId]);
         }
         if ($all) {

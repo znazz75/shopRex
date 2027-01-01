@@ -29,7 +29,7 @@
 ?>
 <div class="page-header"><h1><?= e(__('admin.dashboard')) ?></h1></div>
 <?php if ($failedEmails): ?>
-  <div class="flash flash-error"><?= e(__('admin.dashboard.failed_emails', ['n' => $failedEmails])) ?></div>
+  <div class="flash flash-error"><?= e(__('admin.dashboard.failed_emails', ['n' => $failedEmails])) ?><?php if (adminCan(currentAdmin(), 'settings')): ?> <a href="<?= rtrim(SITE_URL, '/') ?>/admin/settings#email"><?= e(__('admin.dashboard.failed_emails_settings')) ?></a><?php endif; ?></div>
 <?php endif; ?>
 
 <div class="stat-grid">
@@ -83,11 +83,11 @@
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.dashboard.low_stock_alerts')) ?></h2>
   <table class="data-table">
-    <thead><tr><th><?= e(__('admin.products')) ?></th><th><?= e(__('admin.dashboard.sku')) ?></th><th><?= e(__('admin.dashboard.stock')) ?></th><th><?= e(__('admin.dashboard.threshold')) ?></th></tr></thead>
+    <thead><tr><th><?= e(__('admin.product')) ?></th><th><?= e(__('admin.dashboard.sku')) ?></th><th><?= e(__('admin.dashboard.stock')) ?></th><th><?= e(__('admin.dashboard.threshold')) ?></th></tr></thead>
     <tbody>
     <?php foreach ($lowStock as $p): ?>
       <tr>
-        <td><a href="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$p['id'] ?>/edit"><?= e($p['name']) ?></a></td>
+        <td><?php if (adminCan(currentAdmin(), 'products')): ?><a href="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$p['id'] ?>/edit"><?= e($p['name']) ?></a><?php else: ?><?= e($p['name']) ?><?php endif; ?></td>
         <td><?= e($p['sku']) ?></td>
         <td><span class="badge badge-low"><?= (int)$p['stock_quantity'] ?></span></td>
         <td><?= (int)$p['stock_threshold'] ?></td>
