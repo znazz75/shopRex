@@ -1,0 +1,52 @@
+[
+ {
+  "besucher": 250,
+  "median": 14.540535,
+  "p95": 4459.119312999997,
+  "max": 7888.066666,
+  "seiten": 3425,
+  "anfragen": 8351,
+  "bestellt": 66,
+  "gescheitert": 0,
+  "je": {
+   "Startseite": {
+    "anzahl": 821,
+    "median": 14.936178,
+    "p95": 7095.421674
+   },
+   "Kategorie": {
+    "anzahl": 821,
+    "median": 14.976344,
+    "p95": 30.966287
+   },
+   "Artikel": {
+    "anzahl": 821,
+    "median": 15.993332,
+    "p95": 25.146393
+   },
+   "Suche": {
+    "anzahl": 153,
+    "median": 13.838153,
+    "p95": 19.348522199999998
+   },
+   "Warenkorb": {
+    "anzahl": 606,
+    "median": 10.9655755,
+    "p95": 18.103090249999997
+   },
+   "Kasse": {
+    "anzahl": 71,
+    "median": 16.593714,
+    "p95": 23.182951999999997
+   },
+   "Bestellung": {
+    "anzahl": 132,
+    "median": 25.434055,
+    "p95": 88.90893634999999
+   }
+  },
+  "proSekunde": 22.832700843926165,
+  "fehler": 0,
+  "browser": "108 ms"
+ }
+]

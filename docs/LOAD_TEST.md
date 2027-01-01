@@ -28,6 +28,23 @@ transfer. The shop then books the stock, creates the invoice and sends the
 email. Visitors who are done start again. Each step lasted 120 seconds, and
 all its visitors arrived within the first 8 seconds.
 
+## shopRex 4.00: one run with 250 visitors
+
+Same day, same server and Apache setting as run B, 120 seconds. Raw numbers:
+[load-test-4.00.json](load-test-4.00.json).
+
+| Visitors | Page requests/s | Median | 95 % within | Slowest | Errors | Orders | Failed orders | CPU |
+|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| 250 | 22.8 | 15 ms | 4,459 ms | 7,888 ms | 0% | 66 | 0 | 28 % |
+
+All 66 orders got their invoice and their email. Every page but the home page
+answered 95 % of its requests within 90 ms. The home page took up to 7.9
+seconds in the first rush, longer than with 3.15: since 4.00, Bootstrap and
+the icons come from the shop itself, so the simulated visitors fetch six files
+instead of three from this server. All 250 came within 8 seconds, and for a
+moment all 140 Apache processes were busy. Browsers keep these files, the
+simulated visitors don't.
+
 ## Run B: 140 Apache processes
 
 `MaxRequestWorkers 140`, `ListenBacklog 2048`, `KeepAliveTimeout 1`
