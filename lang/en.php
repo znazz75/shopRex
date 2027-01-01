@@ -1292,6 +1292,7 @@ return [
     'admin.reviews.approve' => 'Publish',
     'admin.reviews.reject' => 'Reject',
     'admin.reviews.confirm_delete' => 'Delete this review for good?',
+    'admin.reviews.comment' => 'Text',
     'admin.reviews.none' => 'No reviews.',
     'admin.reviews.done' => 'Saved.',
     'admin.reviews.not_found' => 'Review not found.',

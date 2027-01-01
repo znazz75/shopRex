@@ -25,7 +25,7 @@
 </form>
 
 <?php /* The gross-price and tax-rate columns only make sense when VAT is charged at all (see vatIsEnabled()) - some shops legally don't charge VAT, so those two columns (and their matching <td>s per row below, plus the colspan on the empty-state row) are entirely omitted rather than shown empty. */ ?>
-<table class="data-table">
+<table class="data-table data-table-wide">
   <thead><tr><th></th><th><?= e(__('admin.products.name')) ?></th><th><?= e(__('admin.dashboard.sku')) ?></th><th><?= e(__('admin.products.category')) ?></th><th><?= e(__('admin.products.price_net')) ?></th><?php if (vatIsEnabled()): ?><th><?= e(__('admin.products.price_gross')) ?></th><th><?= e(__('admin.products.tax')) ?></th><?php endif; ?><th><?= e(__('admin.products.discount')) ?></th><th><?= e(__('admin.products.availability')) ?></th><th><?= e(__('admin.dashboard.stock')) ?></th><th><?= e(__('common.status')) ?></th><th></th></tr></thead>
   <tbody>
   <?php foreach ($products as $p): ?>

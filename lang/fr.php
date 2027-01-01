@@ -1287,6 +1287,7 @@ return [
     'admin.reviews.approve' => 'Publier',
     'admin.reviews.reject' => 'Refuser',
     'admin.reviews.confirm_delete' => 'Supprimer définitivement cet avis ?',
+    'admin.reviews.comment' => 'Texte',
     'admin.reviews.none' => 'Aucun avis.',
     'admin.reviews.done' => 'Enregistré.',
     'admin.reviews.not_found' => 'Avis introuvable.',

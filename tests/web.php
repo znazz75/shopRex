@@ -1011,6 +1011,10 @@ check('an order that was never shipped can be withdrawn from after 60 days', $gu
 $mail = mailTo('Gast2@example.com', $bought['order_number']);
 check('confirmation names item, number and time', str_contains($mail['Text'], 'Lampe') && str_contains($mail['Text'], 'WD-') && preg_match('/ist am \d\d\.\d\d\.\d{4} \d\d:\d\d/', $mail['Text']), $mail['Text']);
 check('back office shows it', $boss->get('/admin/withdrawals')->status === 200 && $boss->has($bought['order_number']));
+mails();
+$id = (int)row('SELECT id FROM withdrawal_requests ORDER BY id DESC LIMIT 1')['id'];
+$boss->get("/admin/withdrawals/$id")->post("/admin/withdrawals/$id", ['status' => 'approved', 'admin_notes' => '', 'notify_customer' => '1']);
+check('guests are addressed by name in the decision', str_contains(mails()[0]['HTML'] ?? '', row("SELECT shipping_name n FROM orders WHERE id = {$bought['id']}")['n']));
 $pdo->exec("UPDATE orders SET shipped_at = NOW() - INTERVAL 60 DAY WHERE id = (SELECT id FROM (SELECT MAX(o.id) id FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.email = 'lena.neu@example.com') x)");
 $lenaOrder = row("SELECT o.order_number n FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.email = 'lena.neu@example.com'")['n'];
 check('too late after delivery', $lena->get("/withdrawal/$lenaOrder")->has('alert-warning'));

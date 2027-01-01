@@ -1287,6 +1287,7 @@ return [
     'admin.reviews.approve' => 'Veröffentlichen',
     'admin.reviews.reject' => 'Ablehnen',
     'admin.reviews.confirm_delete' => 'Diese Bewertung endgültig löschen?',
+    'admin.reviews.comment' => 'Text',
     'admin.reviews.none' => 'Keine Bewertungen.',
     'admin.reviews.done' => 'Gespeichert.',
     'admin.reviews.not_found' => 'Bewertung nicht gefunden.',

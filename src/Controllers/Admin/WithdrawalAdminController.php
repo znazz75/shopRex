@@ -126,7 +126,7 @@ final class WithdrawalAdminController extends AdminCrudController
         // admin's typed line breaks into <br> tags - both needed since
         // these values get interpolated into an HTML email template.
         $rendered = Mailer::render($templateKey, $lang, [
-            'customer_name' => e($order['customer_first_name'] ?? ''),
+            'customer_name' => e($order['customer_first_name'] ?? $order['shipping_name']),
             'order_number'  => e($order['order_number']),
             'admin_notes'   => nl2br(e($adminNotes)),
         ]);

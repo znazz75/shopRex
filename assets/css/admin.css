@@ -25,7 +25,7 @@ a:hover { text-decoration: underline; }
 .admin-user { padding: 16px 20px; border-top: 1px solid #1f2937; font-size: 13px; }
 .admin-user a { color: #9ca3af; }
 
-.admin-main { flex: 1; padding: 28px 32px; max-width: 1200px; }
+.admin-main { flex: 1; min-width: 0; padding: 28px 32px; max-width: 1200px; }
 
 .flash { padding: 12px 16px; border-radius: var(--radius); margin-bottom: 16px; }
 .flash-success { background: #dcfce7; color: #166534; }
@@ -33,7 +33,7 @@ a:hover { text-decoration: underline; }
 .flash-info { background: #dbeafe; color: #1e40af; }
 
 .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
-.page-header h1 { margin: 0; font-size: 24px; }
+.page-header h1 { margin: 0 auto 0 0; font-size: 24px; }
 
 .card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius); padding: 20px; margin-bottom: 20px; }
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
@@ -79,6 +79,11 @@ input, select, button { font-family: inherit; }
 
 /* Phones and small tablets: the menu moves to the top as a strip to swipe
    through, and wide tables scroll on their own instead of the whole page. */
+/* Wide lists scroll inside the page on smaller screens */
+@media (max-width: 1400px) {
+  table.data-table-wide { display: block; overflow-x: auto; }
+}
+
 @media (max-width: 800px) {
   .admin-layout { flex-direction: column; }
   .admin-sidebar { width: 100%; padding: 12px 0 8px; }

@@ -18,7 +18,7 @@ $badges = ['pending' => 'pending', 'approved' => 'completed', 'rejected' => 'can
   </select>
 </form>
 <table class="data-table">
-  <thead><tr><th><?= e(__('order.item')) ?></th><th><?= e(__('review.rating')) ?></th><th><?= e(__('review.text')) ?></th><th><?= e(__('common.status')) ?></th><th><?= e(__('common.date')) ?></th><th></th></tr></thead>
+  <thead><tr><th><?= e(__('order.item')) ?></th><th><?= e(__('review.rating')) ?></th><th><?= e(__('admin.reviews.comment')) ?></th><th><?= e(__('common.status')) ?></th><th><?= e(__('common.date')) ?></th><th></th></tr></thead>
   <tbody>
   <?php foreach ($reviews as $r): ?>
     <tr>
