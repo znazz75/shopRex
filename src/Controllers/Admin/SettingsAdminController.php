@@ -6,6 +6,7 @@ use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Core\ThemeManager;
+use ShopRex\Services\DefaultLanguage;
 use ShopRex\Services\GdprService;
 use ShopRex\Services\I18n;
 use ShopRex\Services\Installer;
@@ -59,6 +60,7 @@ final class SettingsAdminController extends AdminCrudController
             'shop_email'          => __('admin.settings.shop_email'),
             'currency'            => __('admin.settings.currency'),
             'currency_symbol'     => __('admin.settings.currency_symbol'),
+            'default_country'     => __('admin.settings.default_country'),
             'bank_account_holder' => __('admin.settings.bank_account_holder'),
             'bank_iban'           => __('admin.settings.bank_iban'),
             'bank_bic'            => __('admin.settings.bank_bic'),
@@ -319,6 +321,7 @@ final class SettingsAdminController extends AdminCrudController
         // - otherwise fall back to the first enabled one so the site never
         // ends up defaulting to a language nobody can see.
         $lang = in_array($request->post('default_language', ''), $submittedLangs, true) ? $request->post('default_language') : $submittedLangs[0];
+        DefaultLanguage::change($this->pdo, (string)$this->settings->get('default_language', 'en'), $lang);
         $this->settings->update('default_language', $lang);
         $this->settings->upsert('enabled_languages', implode(',', $submittedLangs));
 

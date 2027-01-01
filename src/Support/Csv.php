@@ -21,7 +21,7 @@ final class Csv
             yield from $rows;
         })() as $row) {
             fputcsv($file, array_map(fn ($v) => match (true) {
-                is_float($v) => str_replace('.', $comma ? ',' : '.', rtrim(rtrim(number_format($v, 3, '.', ''), '0'), '.')),
+                is_float($v) => str_replace('.', $comma ? ',' : '.', rtrim(rtrim(number_format($v, 4, '.', ''), '0'), '.')),
                 is_int($v), $v === null => (string)$v,
                 default => self::guard((string)$v),
             }, $row), $comma ? ';' : ',', '"', '');

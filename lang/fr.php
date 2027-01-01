@@ -110,13 +110,13 @@ return [
     'checkout.payment_method'                      => 'Moyen de paiement',
     'checkout.paypal'                                => 'PayPal',
     'checkout.credit_card'                             => 'Carte bancaire',
-    'checkout.bank_transfer'                             => 'Virement bancaire',
+    'checkout.bank_transfer' => 'Virement bancaire (paiement à l\'avance)',
     'checkout.bank_transfer_note'                          => "Vous recevrez nos coordonnées bancaires par e-mail après la commande. Votre commande sera expédiée dès réception du paiement.",
     'checkout.invoice'                                       => 'Paiement sur facture',
     'checkout.invoice_note'                                    => "Vous recevrez une facture avec votre colis ; merci de régler dans le délai indiqué. Cette option n'est disponible que si elle a été activée pour votre compte.",
     'checkout.no_payment_methods'                                => "Aucun moyen de paiement n'est disponible actuellement. Veuillez nous contacter pour passer votre commande.",
     'checkout.order_notes'                                   => 'Remarques sur la commande (facultatif)',
-    'checkout.place_order'                                     => 'Valider la commande',
+    'checkout.place_order' => 'Commander avec obligation de paiement',
 
     // ---- Order confirmation ----
     'order.test_banner'   => "COMMANDE TEST - passée avec un compte de test. Aucun paiement réel n'a été traité et elle n'apparaît pas dans les rapports financiers ni n'affecte les stocks.",
@@ -1305,4 +1305,8 @@ return [
     'admin.finance.annual_report.tax' => 'dont TVA',
     'admin.settings.company_address' => 'Adresse',
     'admin.settings.tax_number' => 'Numéro fiscal',
+    'checkout.default_country' => 'Allemagne',
+    'checkout.legal_note' => 'Votre commande est soumise à nos {terms}. Veuillez également consulter : {withdrawal}, {privacy}.',
+    'admin.settings.default_country' => 'Pays prérempli lors de la commande (vide : Allemagne)',
+    'admin.email_templates.key_order_notify_shop' => 'Nouvelle commande (à la boutique)',
 ];

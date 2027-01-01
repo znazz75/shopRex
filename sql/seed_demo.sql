@@ -22,9 +22,9 @@ INSERT INTO categories (id, parent_id, name, slug, description) VALUES
 -- to demonstrate the "clearly show the date range" requirement.
 -- All three use tax_rate_id 1 ("Standard", 19% - see schema.sql's tax_rates seed).
 INSERT INTO products (id, category_id, sku, name, slug, short_description, description, price, tax_rate_id, discount_type, discount_value, discount_starts_at, discount_ends_at, stock_quantity, status) VALUES
-    (1, 3, 'TSHIRT-001', 'Classic T-Shirt', 'classic-t-shirt', 'Soft cotton t-shirt for everyday wear.', 'A classic fit t-shirt made from 100% combed cotton. Available in several sizes and colors.', 2.49, 1, 'none', NULL, NULL, NULL, 50, 'active'),
-    (2, 1, 'HOODIE-001', 'Comfy Hoodie', 'comfy-hoodie', 'Warm fleece hoodie with front pocket.', 'Stay warm with this heavyweight fleece hoodie featuring a kangaroo pocket and adjustable drawstring hood.', 2.90, 1, 'percent', 20.00, NULL, NULL, 30, 'active'),
-    (3, 5, 'CAP-001', 'Baseball Cap', 'baseball-cap', 'Adjustable cotton baseball cap.', 'One-size-fits-all adjustable baseball cap with embroidered logo.', 1.90, 1, 'fixed', 0.50, NOW(), DATE_ADD(NOW(), INTERVAL 14 DAY), 100, 'active');
+    (1, 3, 'TSHIRT-001', 'Classic T-Shirt', 'classic-t-shirt', 'Soft cotton t-shirt for everyday wear.', 'A classic fit t-shirt made from 100% combed cotton. Available in several sizes and colors.', 2.5126, 1, 'none', NULL, NULL, NULL, 50, 'active'),
+    (2, 1, 'HOODIE-001', 'Comfy Hoodie', 'comfy-hoodie', 'Warm fleece hoodie with front pocket.', 'Stay warm with this heavyweight fleece hoodie featuring a kangaroo pocket and adjustable drawstring hood.', 3.3529, 1, 'percent', 20.00, NULL, NULL, 30, 'active'),
+    (3, 5, 'CAP-001', 'Baseball Cap', 'baseball-cap', 'Adjustable cotton baseball cap.', 'One-size-fits-all adjustable baseball cap with embroidered logo.', 2.5126, 1, 'fixed', 0.50, NOW(), DATE_ADD(NOW(), INTERVAL 14 DAY), 100, 'active');
 
 INSERT INTO product_options (id, product_id, name, sort_order) VALUES
     (1, 1, 'Size', 1),
@@ -72,6 +72,18 @@ INSERT INTO product_variant_values (product_variant_id, product_option_value_id)
 INSERT INTO menu_items (location, label, link_type, link_value, sort_order) VALUES
     ('main', 'Apparel', 'category', '1', 3),
     ('main', 'Accessories', 'category', '5', 4);
+INSERT INTO menu_item_translations (menu_item_id, language, label)
+    SELECT m.id, t.language, t.label FROM menu_items m JOIN (
+        SELECT 'Apparel' AS name, 'de' AS language, 'Kleidung' AS label UNION ALL SELECT 'Apparel', 'fr', 'Vêtements'
+        UNION ALL SELECT 'Accessories', 'de', 'Accessoires' UNION ALL SELECT 'Accessories', 'fr', 'Accessoires'
+    ) t ON t.name = m.label WHERE m.link_type = 'category';
+
+INSERT INTO category_translations (category_id, language, name) VALUES
+    (1, 'de', 'Kleidung'), (1, 'fr', 'Vêtements'),
+    (2, 'de', 'Herren'), (2, 'fr', 'Hommes'),
+    (3, 'de', 'T-Shirts'), (3, 'fr', 'T-shirts'),
+    (4, 'de', 'Damen'), (4, 'fr', 'Femmes'),
+    (5, 'de', 'Accessoires'), (5, 'fr', 'Accessoires');
 
 -- German/French translations for the demo products and their options - the
 -- point of this file is to show the shop working out of the box, and that
@@ -79,9 +91,8 @@ INSERT INTO menu_items (location, label, link_type, link_value, sort_order) VALU
 -- README.md's "Language coverage" note); without these rows, switching to
 -- DE/FR silently falls back to the English text everywhere via
 -- Services\TranslationOverlay, which looked like the feature was untested
--- rather than just untranslated. Category names stay English-only by
--- design (see category_translations' comment in schema.sql) - only
--- products/options/option-values are translated this way.
+-- rather than just untranslated. Services\DefaultLanguage swaps them with
+-- the English texts if the shop gets another default language.
 INSERT INTO product_translations (product_id, language, name, short_description, description) VALUES
     (1, 'de', 'Klassisches T-Shirt', 'Weiches Baumwoll-T-Shirt für den Alltag.', 'Ein klassisch geschnittenes T-Shirt aus 100 % gekämmter Baumwolle. Erhältlich in mehreren Größen und Farben.'),
     (1, 'fr', 'T-shirt classique', 'T-shirt en coton doux pour un usage quotidien.', 'Un t-shirt de coupe classique en coton peigné 100 %. Disponible en plusieurs tailles et couleurs.'),

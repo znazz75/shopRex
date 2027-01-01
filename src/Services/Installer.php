@@ -38,11 +38,11 @@ final class Installer
      * explicit "this is my shop, I'm reinstalling it": then only the
      * configuration is written and the database isn't touched at all. An
      * installation that was interrupted before its admin account existed can
-     * simply be repeated.
+     * simply be repeated. $language becomes the shop's default language.
      *
      * @return string[] Error messages; empty on success.
      */
-    public static function setUpDatabase(string $host, string $port, string $name, string $user, string $pass, string $siteUrl, bool $demo, bool $keepData = false): array
+    public static function setUpDatabase(string $host, string $port, string $name, string $user, string $pass, string $siteUrl, bool $demo, bool $keepData = false, string $language = 'en'): array
     {
         $errors = [];
         if ($host === '' || $name === '' || $user === '') {
@@ -98,6 +98,10 @@ final class Installer
             // that the import really produced a usable database.
             if (!$pdo->query("SHOW TABLES LIKE 'admin_users'")->fetchColumn()) {
                 return ['Schema import failed: ' . implode(' / ', $sqlErrors ?: ['unknown error'])];
+            }
+            // The files are in English
+            if (is_file(dirname(__DIR__, 2) . '/lang/' . basename($language) . '.php')) {
+                DefaultLanguage::change($pdo, (string)$pdo->query("SELECT setting_value FROM settings WHERE setting_key = 'default_language'")->fetchColumn(), $language);
             }
         } catch (\PDOException $e) {
             return ['Could not connect: ' . $e->getMessage()];

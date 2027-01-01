@@ -358,6 +358,7 @@ final class CheckoutService
         $this->cart->clear();
         try {
             Mailer::sendOrderConfirmation($order->toRow(), $orderItems);
+            Mailer::sendNewOrderNotice($order->toRow(), $orderItems);
         } catch (\Throwable $e) {
             // The order exists and may be paid already - don't answer with an error page.
             error_log('Order confirmation for ' . $order->orderNumber . ' failed: ' . $e);

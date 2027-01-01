@@ -1,0 +1,20 @@
+<?php
+
+namespace ShopRex\Support;
+
+use ShopRex\Services\I18n;
+
+/** Who runs the shop, from Admin -> Settings -> Company / Legal. For invoices and below every email to customers. */
+final class ShopDetails
+{
+    /** @return string[] One line each; fields nobody filled in are left out. */
+    public static function lines(string $lang): array
+    {
+        $setting = fn (string $key): string => trim((string)getSetting($key, ''));
+        $lines = [$setting('company_legal_name'), ...explode("\n", $setting('company_address')), $setting('shop_email')];
+        foreach (['tax_number', 'vat_id', 'company_registration_number'] as $key) {
+            $lines[] = $setting($key) !== '' ? I18n::t("admin.settings.$key", [], $lang) . ': ' . $setting($key) : '';
+        }
+        return array_values(array_filter(array_map('trim', $lines)));
+    }
+}

@@ -13,7 +13,7 @@
  * @var array       $templateKeys  Every email template this shop sends, keyed by an internal id, each with a 'label', 'tokens' (the {{placeholder}} names available in that email, e.g. {{customer_name}}), and 'has_subject' (some templates, like a plain notification, might not need a customizable subject line).
  * @var string|null $editKey       Which template is currently being edited (a key into $templateKeys), or null when showing the list view instead.
  * @var array|null  $current       The template+language combination's saved override (subject/body_html), or null/empty when it's still using the built-in default - only meaningful when $editKey is set.
- * @var array       $existing      Map of template key => language code => true, marking every (template, language) pair that HAS a saved customization - used by the list view to show "Customized" vs "Using default" badges.
+ * @var array       $existing      Map of template key => language code => whether the text was changed.
  * @var array       $errors        Validation error messages to show above the page.
  */
 $base = rtrim(SITE_URL, '/') . '/admin/email-templates';
@@ -68,11 +68,10 @@ $base = rtrim(SITE_URL, '/') . '/admin/email-templates';
   <table class="data-table">
     <thead><tr><th><?= e(__('admin.email_templates.template')) ?></th><th><?= e(__('common.status')) ?></th><th></th></tr></thead>
     <tbody>
-    <?php /* $existing[$key][$lang] being set at all (regardless of its value) means this template+language has a saved override; its absence means the shop's built-in default wording is still being used - the badge just reflects which of those two is true. */ ?>
     <?php foreach ($templateKeys as $key => $meta): ?>
       <tr>
         <td><?= e($meta['label']) ?></td>
-        <td><?= isset($existing[$key][$lang]) ? '<span class="badge badge-completed">' . e(__('admin.email_templates.customized')) . '</span>' : '<span class="badge badge-pending">' . e(__('admin.email_templates.using_default')) . '</span>' ?></td>
+        <td><?= !empty($existing[$key][$lang]) ? '<span class="badge badge-completed">' . e(__('admin.email_templates.customized')) . '</span>' : '<span class="badge badge-pending">' . e(__('admin.email_templates.using_default')) . '</span>' ?></td>
         <td><a class="btn btn-sm btn-secondary" href="<?= e($base) ?>?key=<?= urlencode($key) ?>&amp;lang=<?= e($lang) ?>"><?= e(__('common.edit')) ?></a></td>
       </tr>
     <?php endforeach; ?>

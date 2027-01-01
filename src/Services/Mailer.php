@@ -2,6 +2,9 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Registry;
+use ShopRex\Models\Page;
+use ShopRex\Support\ShopDetails;
 use PHPMailer\PHPMailer\Exception as MailException;
 use PHPMailer\PHPMailer\PHPMailer;
 
@@ -232,14 +235,18 @@ final class Mailer
         // having to remember to pass it in - merged in first so an
         // explicit entry in $vars (if any) would still win via array_merge's
         // "later array wins" rule, though no caller currently overrides it.
-        $vars = array_merge(['shop_name' => e((string)getSetting('shop_name', SITE_NAME))], $vars);
+        $vars = array_merge([
+            'shop_name' => e((string)getSetting('shop_name', SITE_NAME)),
+            'shop_details' => implode('<br>', array_map(e(...), ShopDetails::lines($language))),
+        ], $vars);
 
         $template = self::getTemplate($key, $language);
         // '_header'/'_footer' are special template_key rows (not a real
         // email on their own) shared by every message - editable once in
         // Admin -> Email Templates rather than duplicated into each template.
         $header = self::getTemplate('_header', $language)['body_html'] ?? '';
-        $footer = self::getTemplate('_footer', $language)['body_html'] ?? '';
+        // The shop itself needs neither "just reply to this email" nor its own address.
+        $footer = str_ends_with($key, '_notify_shop') ? '</div>' : self::getTemplate('_footer', $language)['body_html'] ?? '';
 
         // Token values are HTML-escaped for the body; a subject line is plain
         // text, so entities are turned back into characters - and line
@@ -344,6 +351,7 @@ final class Mailer
             'order_number'          => $order['order_number'],
             'order_items_table'     => self::renderOrderItemsTable($order, $items),
             'bank_transfer_details' => $bankDetails,
+            'legal_info'            => self::legalInfo($lang),
         ]);
 
         // Attach the order's invoice PDF if one has already been generated
@@ -491,6 +499,37 @@ final class Mailer
             'login_url'     => rtrim(SITE_URL, '/') . '/login',
         ]);
         return self::send($customer['email'], $rendered['subject'], $rendered['html'], 'account_deletion_warning');
+    }
+
+    /** Terms and right of withdrawal in full: the customer has to get them in a form they can keep. */
+    private static function legalInfo(string $lang): string
+    {
+        $html = '';
+        foreach (['terms-conditions', 'right-of-withdrawal'] as $slug) {
+            $page = Page::findForSlugAndLanguage($slug, $lang, Registry::container()->make(SettingsRepository::class));
+            if ($page && trim(strip_tags($page->content)) !== '') {
+                $html .= '<div style="border-top:1px solid #e5e7eb;margin-top:24px;padding-top:12px;color:#555;font-size:12px;"><h2 style="font-size:15px;">' . e($page->title) . '</h2>' . $page->content . '</div>';
+            }
+        }
+        return $html;
+    }
+
+    /** Tells the shop about a new order, in its own language. "Reply" goes to the customer. */
+    public static function sendNewOrderNotice(array $order, array $items): bool
+    {
+        return I18n::withLanguage(self::shopLanguage(), fn () => self::notifyShop('order_notify_shop', [
+            'order_number'      => e($order['order_number']),
+            'customer_name'     => e(trim($order['shipping_name'] ?? '')),
+            'customer_email'    => e($order['customer_email']),
+            'shipping_address'  => implode('<br>', array_map(e(...), array_filter([
+                $order['shipping_name'] ?? '', $order['shipping_address1'] ?? '', $order['shipping_address2'] ?? '',
+                trim(($order['shipping_postal_code'] ?? '') . ' ' . ($order['shipping_city'] ?? '')), $order['shipping_country'] ?? '',
+            ]))),
+            'payment_method'    => e(I18n::label((string)$order['payment_method'])) . (empty($order['is_test_order']) ? '' : ' - <strong>' . e(__('nav.test_mode_title')) . '</strong>'),
+            'customer_notes'    => empty($order['customer_notes']) ? '' : '<p><strong>' . e(__('admin.order_view.customer_notes')) . ':</strong><br>' . nl2br(e($order['customer_notes'])) . '</p>',
+            'order_items_table' => self::renderOrderItemsTable($order, $items),
+            'order_url'         => e(rtrim(SITE_URL, '/') . '/admin/orders/' . (int)$order['id']),
+        ], $order['customer_email'], (int)$order['id']));
     }
 
     /** Notifies the shop itself (new contact message, withdrawal, warranty ticket) - in the shop's language, not in the one the customer happens to browse in. "Reply" goes to the customer. */

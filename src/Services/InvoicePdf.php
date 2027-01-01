@@ -25,7 +25,6 @@ final class InvoicePdf
             'subtotal' => 'Subtotal', 'shipping' => 'Shipping', 'grand_total' => 'Total',
             'contained_vat' => 'Includes VAT {rate}%: {tax} (net {net})', 'delivery' => 'Unless stated otherwise, the month of delivery is the month of this invoice.', 'test_notice' => 'TEST ORDER - NO REAL PAYMENT WAS PROCESSED',
             'thank_you' => 'Thank you for your order!',
-            'tax_number' => 'Tax number', 'vat_id' => 'VAT ID', 'company_reg' => 'Company registration no.',
         ],
         'de' => [
             'invoice' => 'Rechnung', 'date' => 'Datum', 'order_number' => 'Bestellnummer',
@@ -34,7 +33,6 @@ final class InvoicePdf
             'subtotal' => 'Zwischensumme', 'shipping' => 'Versand', 'grand_total' => 'Gesamtsumme',
             'contained_vat' => 'Enthaltene MwSt. {rate} %: {tax} (netto {net})', 'delivery' => 'Liefermonat ist, soweit nicht anders angegeben, der Monat dieser Rechnung.', 'test_notice' => 'TESTBESTELLUNG - ES WURDE KEINE ECHTE ZAHLUNG VERARBEITET',
             'thank_you' => 'Vielen Dank für Ihre Bestellung!',
-            'tax_number' => 'Steuernummer', 'vat_id' => 'USt-IdNr.', 'company_reg' => 'Handelsregisternummer',
         ],
         // Accented characters here (é, è, à, ç, ...) are all within
         'fr' => [
@@ -50,7 +48,6 @@ final class InvoicePdf
             // label here, which is normal mixed-case text and keeps its
             // accents, e.g. 'Numéro de commande' below).
             'thank_you' => 'Merci pour votre commande !',
-            'tax_number' => 'N° fiscal', 'vat_id' => 'N° TVA', 'company_reg' => 'N° RCS',
         ],
     ];
 
@@ -117,13 +114,8 @@ final class InvoicePdf
         $this->y -= 10;
 
         // Who sells, from Admin -> Settings -> Company; empty fields are left out.
-        $setting = fn (string $key): string => trim((string)getSetting($key, ''));
-        $lines = [$setting('company_legal_name'), ...explode("\n", $setting('company_address')), $setting('shop_email')];
-        foreach (['tax_number' => 'tax_number', 'vat_id' => 'vat_id', 'company_registration_number' => 'company_reg'] as $key => $label) {
-            $lines[] = $setting($key) !== '' ? $this->labels[$label] . ': ' . $setting($key) : '';
-        }
         $this->y -= 14;
-        foreach (array_filter(array_map('trim', $lines)) as $line) {
+        foreach (\ShopRex\Support\ShopDetails::lines($this->language) as $line) {
             foreach ($this->pdf->wrapText($line, $this->width - 2 * self::MARGIN, 9) as $text) {
                 $this->pdf->text(self::MARGIN, $this->y, $text, 9, false, [0.35, 0.35, 0.35]);
                 $this->y -= 12;

@@ -109,13 +109,13 @@ return [
     'checkout.payment_method'                      => 'Payment Method',
     'checkout.paypal'                                => 'PayPal',
     'checkout.credit_card'                             => 'Credit Card',
-    'checkout.bank_transfer'                             => 'Online Bank Transfer',
+    'checkout.bank_transfer' => 'Bank transfer (payment in advance)',
     'checkout.bank_transfer_note'                          => "You will receive our bank details by email after placing the order. Your order will be shipped once payment has been received.",
     'checkout.invoice'                                       => 'Purchase on Invoice',
     'checkout.invoice_note'                                    => "You'll receive an invoice with your shipment; please pay within the stated term. This option is only available because it's been enabled for your account.",
     'checkout.no_payment_methods'                                => 'No payment methods are currently available. Please contact us to place your order.',
     'checkout.order_notes'                                   => 'Order notes (optional)',
-    'checkout.place_order'                                     => 'Place Order',
+    'checkout.place_order' => 'Order and pay',
 
     // ---- Order confirmation ----
     'order.test_banner'   => 'TEST ORDER - placed with a test account. No real payment was processed and it will not appear in financial reports or affect stock counts.',
@@ -1310,4 +1310,8 @@ return [
     'admin.finance.annual_report.tax' => 'incl. VAT',
     'admin.settings.company_address' => 'Address',
     'admin.settings.tax_number' => 'Tax number',
+    'checkout.default_country' => 'Germany',
+    'checkout.legal_note' => 'Your order is subject to our {terms}. Please also note: {withdrawal}, {privacy}.',
+    'admin.settings.default_country' => 'Country filled in at the checkout (empty: Germany)',
+    'admin.email_templates.key_order_notify_shop' => 'New order (to the shop)',
 ];

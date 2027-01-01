@@ -661,6 +661,7 @@ CREATE TABLE email_templates (
     language VARCHAR(5) NOT NULL,
     subject VARCHAR(255) NULL,
     body_html LONGTEXT NULL,
+    is_customized TINYINT(1) NOT NULL DEFAULT 0, -- somebody saved a text of their own
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uniq_template_lang (template_key, language)
 ) ENGINE=InnoDB;
@@ -809,28 +810,35 @@ INSERT INTO pages (slug, language, title, content, is_system) VALUES
 INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
     ('_header', 'en', NULL, '<div style="background:#1f2937;color:#fff;padding:20px 24px;"><h1 style="margin:0;font-size:20px;">{{shop_name}}</h1></div><div style="padding:24px;">'),
     ('_header', 'de', NULL, '<div style="background:#1f2937;color:#fff;padding:20px 24px;"><h1 style="margin:0;font-size:20px;">{{shop_name}}</h1></div><div style="padding:24px;">'),
-    ('_footer', 'en', NULL, '<p style="margin-top:24px;color:#666;font-size:13px;">If you have any questions, just reply to this email.</p></div>'),
-    ('_footer', 'de', NULL, '<p style="margin-top:24px;color:#666;font-size:13px;">Bei Fragen antworten Sie einfach auf diese E-Mail.</p></div>'),
+    ('_footer', 'en', NULL, '<p style="margin-top:24px;color:#666;font-size:13px;">If you have any questions, just reply to this email.</p><p style="margin-top:12px;color:#666;font-size:12px;">{{shop_details}}</p></div>'),
+    ('_footer', 'de', NULL, '<p style="margin-top:24px;color:#666;font-size:13px;">Bei Fragen antworten Sie einfach auf diese E-Mail.</p><p style="margin-top:12px;color:#666;font-size:12px;">{{shop_details}}</p></div>'),
 
     ('order_confirmation', 'en', 'Your {{shop_name}} order {{order_number}} has been received',
-     '<h2 style="margin-top:0;">Thanks for your order, {{customer_name}}!</h2><p>We''ve received order <strong>{{order_number}}</strong> and will process it shortly. You''ll receive another email as soon as it ships.</p>{{order_items_table}}{{bank_transfer_details}}'),
-    ('order_confirmation', 'de', 'Ihre {{shop_name}} Bestellung {{order_number}} ist eingegangen',
-     '<h2 style="margin-top:0;">Vielen Dank für Ihre Bestellung, {{customer_name}}!</h2><p>Wir haben Ihre Bestellung <strong>{{order_number}}</strong> erhalten und werden sie in Kürze bearbeiten. Sobald sie versendet wird, erhalten Sie eine weitere E-Mail.</p>{{order_items_table}}{{bank_transfer_details}}'),
+     '<h2 style="margin-top:0;">Thanks for your order, {{customer_name}}!</h2><p>We''ve received order <strong>{{order_number}}</strong> and will process it shortly. You''ll receive another email as soon as it ships.</p>{{order_items_table}}{{bank_transfer_details}}{{legal_info}}'),
+    ('order_confirmation', 'de', 'Ihre Bestellung {{order_number}} bei {{shop_name}} ist eingegangen',
+     '<h2 style="margin-top:0;">Vielen Dank für Ihre Bestellung, {{customer_name}}!</h2><p>Wir haben Ihre Bestellung <strong>{{order_number}}</strong> erhalten und werden sie in Kürze bearbeiten. Sobald sie versendet wird, erhalten Sie eine weitere E-Mail.</p>{{order_items_table}}{{bank_transfer_details}}{{legal_info}}'),
+
+    ('order_notify_shop', 'en', 'New order {{order_number}} from {{customer_name}}',
+     '<h2 style="margin-top:0;">New order</h2><p><a href="{{order_url}}">{{order_number}}</a></p><p>{{shipping_address}}<br>{{customer_email}}</p><p><strong>Payment:</strong> {{payment_method}}</p>{{customer_notes}}{{order_items_table}}'),
+    ('order_notify_shop', 'de', 'Neue Bestellung {{order_number}} von {{customer_name}}',
+     '<h2 style="margin-top:0;">Neue Bestellung</h2><p><a href="{{order_url}}">{{order_number}}</a></p><p>{{shipping_address}}<br>{{customer_email}}</p><p><strong>Zahlung:</strong> {{payment_method}}</p>{{customer_notes}}{{order_items_table}}'),
+    ('order_notify_shop', 'fr', 'Nouvelle commande {{order_number}} de {{customer_name}}',
+     '<h2 style="margin-top:0;">Nouvelle commande</h2><p><a href="{{order_url}}">{{order_number}}</a></p><p>{{shipping_address}}<br>{{customer_email}}</p><p><strong>Paiement:</strong> {{payment_method}}</p>{{customer_notes}}{{order_items_table}}'),
 
     ('invoice_resend', 'en', 'Your invoice for {{shop_name}} order {{order_number}}',
      '<h2 style="margin-top:0;">Here is your invoice, {{customer_name}}</h2><p>As requested, please find attached invoice <strong>{{invoice_number}}</strong> for order <strong>{{order_number}}</strong>.</p>'),
-    ('invoice_resend', 'de', 'Ihre Rechnung zu {{shop_name}} Bestellung {{order_number}}',
+    ('invoice_resend', 'de', 'Ihre Rechnung zur Bestellung {{order_number}} bei {{shop_name}}',
      '<h2 style="margin-top:0;">Hier ist Ihre Rechnung, {{customer_name}}</h2><p>Wie gewünscht finden Sie anbei die Rechnung <strong>{{invoice_number}}</strong> zu Ihrer Bestellung <strong>{{order_number}}</strong>.</p>'),
 
     -- Services\PaymentReminderService / Mailer::sendPaymentReminder().
     ('payment_reminder', 'en', 'Payment reminder: your {{shop_name}} order {{order_number}}',
-     '<h2 style="margin-top:0;">Payment still pending, {{customer_name}}</h2><p>Order <strong>{{order_number}}</strong> from {{order_date}} (total <strong>{{order_total}}</strong>) has not been marked as paid yet - it has now been {{days_since_order}} day(s). Please arrange payment at your earliest convenience, or get in touch if you have already paid.</p>'),
-    ('payment_reminder', 'de', 'Zahlungserinnerung: Ihre {{shop_name}} Bestellung {{order_number}}',
-     '<h2 style="margin-top:0;">Zahlung steht noch aus, {{customer_name}}</h2><p>Bestellung <strong>{{order_number}}</strong> vom {{order_date}} (Gesamtbetrag <strong>{{order_total}}</strong>) wurde bisher nicht als bezahlt vermerkt - das sind mittlerweile {{days_since_order}} Tag(e). Bitte veranlassen Sie die Zahlung zeitnah, oder melden Sie sich bei uns, falls Sie bereits bezahlt haben.</p>'),
+     '<h2 style="margin-top:0;">Payment still pending, {{customer_name}}</h2><p>Order <strong>{{order_number}}</strong> from {{order_date}} (total <strong>{{order_total}}</strong>) has not been marked as paid yet. Days since the order: {{days_since_order}}. Please arrange payment at your earliest convenience, or get in touch if you have already paid.</p>'),
+    ('payment_reminder', 'de', 'Zahlungserinnerung: Ihre Bestellung {{order_number}} bei {{shop_name}}',
+     '<h2 style="margin-top:0;">Zahlung steht noch aus, {{customer_name}}</h2><p>Bestellung <strong>{{order_number}}</strong> vom {{order_date}} (Gesamtbetrag <strong>{{order_total}}</strong>) wurde bisher nicht als bezahlt vermerkt. Tage seit der Bestellung: {{days_since_order}}. Bitte veranlassen Sie die Zahlung zeitnah, oder melden Sie sich bei uns, falls Sie bereits bezahlt haben.</p>'),
 
     ('order_status_update', 'en', 'Update on your {{shop_name}} order {{order_number}}',
      '<h2 style="margin-top:0;">Your order status has changed</h2><p>Order <strong>{{order_number}}</strong> is now:</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;color:#1f2937;">{{status}}</p>{{tracking}}{{admin_notes}}'),
-    ('order_status_update', 'de', 'Update zu Ihrer {{shop_name}} Bestellung {{order_number}}',
+    ('order_status_update', 'de', 'Neues zu Ihrer Bestellung {{order_number}} bei {{shop_name}}',
      '<h2 style="margin-top:0;">Ihr Bestellstatus hat sich geändert</h2><p>Bestellung <strong>{{order_number}}</strong> hat jetzt den Status:</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;color:#1f2937;">{{status}}</p>{{tracking}}{{admin_notes}}'),
 
     ('registration_welcome', 'en', 'Welcome to {{shop_name}}, {{customer_name}}!',
@@ -840,12 +848,12 @@ INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
 
     ('password_reset', 'en', 'Reset your {{shop_name}} password',
      '<h2 style="margin-top:0;">Password reset requested</h2><p>Hi {{customer_name}}, click the link below to choose a new password. This link expires in 1 hour.</p><p><a href="{{reset_link}}">Reset my password</a></p><p style="color:#666;font-size:13px;">If you didn''t request this, you can safely ignore this email.</p>'),
-    ('password_reset', 'de', 'Setzen Sie Ihr {{shop_name}} Passwort zurück',
+    ('password_reset', 'de', 'Setzen Sie Ihr Passwort bei {{shop_name}} zurück',
      '<h2 style="margin-top:0;">Passwort zurücksetzen angefordert</h2><p>Hallo {{customer_name}}, klicken Sie auf den folgenden Link, um ein neues Passwort zu wählen. Dieser Link ist 1 Stunde gültig.</p><p><a href="{{reset_link}}">Mein Passwort zurücksetzen</a></p><p style="color:#666;font-size:13px;">Falls Sie dies nicht angefordert haben, können Sie diese E-Mail ignorieren.</p>'),
 
     ('account_deletion_warning', 'en', 'Your {{shop_name}} account will be deleted soon',
      '<h2 style="margin-top:0;">Your account is scheduled for deletion</h2><p>Hi {{customer_name}}, your account has been inactive for a while. In line with our data retention policy, it will be automatically deleted on <strong>{{deletion_date}}</strong> unless you sign in before then. Orders are kept without your personal details, as the law requires.</p><p><a href="{{login_url}}">Sign in to keep your account</a></p>'),
-    ('account_deletion_warning', 'de', 'Ihr {{shop_name}} Konto wird bald gelöscht',
+    ('account_deletion_warning', 'de', 'Ihr Konto bei {{shop_name}} wird bald gelöscht',
      '<h2 style="margin-top:0;">Ihr Konto wird demnächst gelöscht</h2><p>Hallo {{customer_name}}, Ihr Konto war längere Zeit inaktiv. Gemäß unserer Datenaufbewahrungsrichtlinie wird es am <strong>{{deletion_date}}</strong> automatisch gelöscht, sofern Sie sich nicht vorher anmelden. Bestellungen bleiben ohne Ihre persönlichen Daten erhalten, wie es das Gesetz verlangt.</p><p><a href="{{login_url}}">Jetzt anmelden, um Ihr Konto zu behalten</a></p>');
 
 -- ------------------------------------------------------------
@@ -897,6 +905,17 @@ CREATE TABLE menu_item_translations (
     UNIQUE KEY uniq_menu_item_lang (menu_item_id, language)
 ) ENGINE=InnoDB;
 
+INSERT INTO menu_item_translations (menu_item_id, language, label) VALUES
+    (1, 'de', 'Startseite'), (1, 'fr', 'Accueil'),
+    (2, 'de', 'Über uns'), (2, 'fr', 'À propos de nous'),
+    (3, 'de', 'Über uns'), (3, 'fr', 'À propos de nous'),
+    (4, 'de', 'Impressum'), (4, 'fr', 'Mentions légales'),
+    (5, 'de', 'Datenschutz'), (5, 'fr', 'Confidentialité'),
+    (6, 'de', 'Urheberrecht'), (6, 'fr', 'Droits d''auteur'),
+    (7, 'de', 'Kontakt'), (7, 'fr', 'Contact'),
+    (8, 'de', 'AGB'), (8, 'fr', 'CGV'),
+    (9, 'de', 'Widerrufsrecht'), (9, 'fr', 'Droit de rétractation');
+
 -- ================================================================
 -- Legal/compliance features. See
 -- CHANGELOG.md and claude_architecture.md for the full architecture writeup.
@@ -914,6 +933,8 @@ INSERT INTO settings (setting_key, setting_value) VALUES
     ('company_registration_number', ''),
     ('company_legal_name', ''),
     ('company_address', ''),
+    -- Filled in at the checkout; empty: see checkout.default_country in lang/
+    ('default_country', ''),
     ('tax_number', ''),
     -- Right-of-withdrawal deadline = shipped_at (or created_at if never
     -- shipped) + assumed_delivery_days_after_shipment + withdrawal_period_days.
@@ -1098,33 +1119,33 @@ INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
     ('rma_ticket_received', 'de', 'Wir haben Ihre Mängelmeldung zu Bestellung {{order_number}} erhalten',
      '<h2 style="margin-top:0;">Mängelmeldung erhalten</h2><p>Hallo {{customer_name}}, wir haben Ihre Meldung zu <strong>{{product_name}}</strong> aus Bestellung {{order_number}} erhalten und melden uns bei Ihnen.</p>'),
     ('rma_ticket_notify_shop', 'en', 'Defect report for order {{order_number}}',
-     '<h2 style="margin-top:0;">New RMA ticket</h2><p>Order <strong>{{order_number}}</strong>, product: {{product_name}}, claim type: {{warranty_claim_type}}</p><p>{{defect_description}}</p>'),
+     '<h2 style="margin-top:0;">New defect report</h2><p>Order <strong>{{order_number}}</strong>, product: {{product_name}}, claim type: {{warranty_claim_type}}</p><p>{{defect_description}}</p>'),
     ('rma_ticket_notify_shop', 'de', 'Mängelmeldung zu Bestellung {{order_number}}',
-     '<h2 style="margin-top:0;">Neues RMA-Ticket</h2><p>Bestellung <strong>{{order_number}}</strong>, Produkt: {{product_name}}, Garantieart: {{warranty_claim_type}}</p><p>{{defect_description}}</p>'),
+     '<h2 style="margin-top:0;">Neue Mängelmeldung</h2><p>Bestellung <strong>{{order_number}}</strong>, Artikel: {{product_name}}, Anspruch: {{warranty_claim_type}}</p><p>{{defect_description}}</p>'),
     ('rma_ticket_status_update', 'en', 'Update on your defect report for order {{order_number}}',
-     '<h2 style="margin-top:0;">Your RMA ticket status has changed</h2><p>Order <strong>{{order_number}}</strong> is now:</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;">{{status}}</p>{{resolution_notes}}'),
-    ('rma_ticket_status_update', 'de', 'Update zu Ihrer Mängelmeldung für Bestellung {{order_number}}',
-     '<h2 style="margin-top:0;">Ihr RMA-Ticket-Status hat sich geändert</h2><p>Bestellung <strong>{{order_number}}</strong> hat jetzt den Status:</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;">{{status}}</p>{{resolution_notes}}');
+     '<h2 style="margin-top:0;">News on your defect report</h2><p>Your report for order <strong>{{order_number}}</strong> now has the status:</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;">{{status}}</p>{{resolution_notes}}'),
+    ('rma_ticket_status_update', 'de', 'Neues zu Ihrer Mängelmeldung für Bestellung {{order_number}}',
+     '<h2 style="margin-top:0;">Neues zu Ihrer Mängelmeldung</h2><p>Ihre Meldung zu Bestellung <strong>{{order_number}}</strong> hat jetzt den Status:</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;">{{status}}</p>{{resolution_notes}}');
 
 -- French versions of all emails.
 INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
     ('_header', 'fr', NULL,
      '<div style="background:#1f2937;color:#fff;padding:20px 24px;"><h1 style="margin:0;font-size:20px;">{{shop_name}}</h1></div><div style="padding:24px;">'),
     ('_footer', 'fr', NULL,
-     '<p style="margin-top:24px;color:#666;font-size:13px;">Pour toute question, répondez simplement à cet e-mail.</p></div>'),
-    ('order_confirmation', 'fr', 'Votre commande {{shop_name}} {{order_number}} a bien été reçue',
-     '<h2 style="margin-top:0;">Merci pour votre commande, {{customer_name}} !</h2><p>Nous avons reçu votre commande <strong>{{order_number}}</strong> et la traiterons rapidement. Vous recevrez un autre e-mail dès son expédition.</p>{{order_items_table}}{{bank_transfer_details}}'),
-    ('invoice_resend', 'fr', 'Votre facture pour la commande {{shop_name}} {{order_number}}',
+     '<p style="margin-top:24px;color:#666;font-size:13px;">Pour toute question, répondez simplement à cet e-mail.</p><p style="margin-top:12px;color:#666;font-size:12px;">{{shop_details}}</p></div>'),
+    ('order_confirmation', 'fr', 'Votre commande {{order_number}} chez {{shop_name}} a bien été reçue',
+     '<h2 style="margin-top:0;">Merci pour votre commande, {{customer_name}} !</h2><p>Nous avons reçu votre commande <strong>{{order_number}}</strong> et la traiterons rapidement. Vous recevrez un autre e-mail dès son expédition.</p>{{order_items_table}}{{bank_transfer_details}}{{legal_info}}'),
+    ('invoice_resend', 'fr', 'Votre facture pour la commande {{order_number}} chez {{shop_name}}',
      '<h2 style="margin-top:0;">Voici votre facture, {{customer_name}}</h2><p>Comme demandé, vous trouverez ci-joint la facture <strong>{{invoice_number}}</strong> de votre commande <strong>{{order_number}}</strong>.</p>'),
-    ('payment_reminder', 'fr', 'Rappel de paiement : votre commande {{shop_name}} {{order_number}}',
-     '<h2 style="margin-top:0;">Paiement en attente, {{customer_name}}</h2><p>La commande <strong>{{order_number}}</strong> du {{order_date}} (montant total <strong>{{order_total}}</strong>) n''est pas encore enregistrée comme payée - cela fait maintenant {{days_since_order}} jour(s). Merci d''effectuer le paiement dès que possible, ou de nous contacter si vous avez déjà payé.</p>'),
-    ('order_status_update', 'fr', 'Des nouvelles de votre commande {{shop_name}} {{order_number}}',
+    ('payment_reminder', 'fr', 'Rappel de paiement : votre commande {{order_number}} chez {{shop_name}}',
+     '<h2 style="margin-top:0;">Paiement en attente, {{customer_name}}</h2><p>La commande <strong>{{order_number}}</strong> du {{order_date}} (montant total <strong>{{order_total}}</strong>) n''est pas encore enregistrée comme payée. Jours écoulés depuis la commande : {{days_since_order}}. Merci d''effectuer le paiement dès que possible, ou de nous contacter si vous avez déjà payé.</p>'),
+    ('order_status_update', 'fr', 'Des nouvelles de votre commande {{order_number}} chez {{shop_name}}',
      '<h2 style="margin-top:0;">Le statut de votre commande a changé</h2><p>La commande <strong>{{order_number}}</strong> a maintenant le statut :</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;color:#1f2937;">{{status}}</p>{{tracking}}{{admin_notes}}'),
     ('registration_welcome', 'fr', 'Bienvenue chez {{shop_name}}, {{customer_name}} !',
      '<h2 style="margin-top:0;">Bienvenue, {{customer_name}} !</h2><p>Votre compte chez {{shop_name}} a été créé. Vous pouvez vous connecter à tout moment pour consulter vos commandes et les données de votre compte.</p><p><a href="{{account_url}}">Accéder à mon compte</a></p>'),
-    ('password_reset', 'fr', 'Réinitialisez votre mot de passe {{shop_name}}',
+    ('password_reset', 'fr', 'Réinitialisez votre mot de passe chez {{shop_name}}',
      '<h2 style="margin-top:0;">Réinitialisation du mot de passe</h2><p>Bonjour {{customer_name}}, cliquez sur le lien ci-dessous pour choisir un nouveau mot de passe. Ce lien est valable 1 heure.</p><p><a href="{{reset_link}}">Réinitialiser mon mot de passe</a></p><p style="color:#666;font-size:13px;">Si vous n''êtes pas à l''origine de cette demande, vous pouvez ignorer cet e-mail.</p>'),
-    ('account_deletion_warning', 'fr', 'Votre compte {{shop_name}} sera bientôt supprimé',
+    ('account_deletion_warning', 'fr', 'Votre compte chez {{shop_name}} sera bientôt supprimé',
      '<h2 style="margin-top:0;">La suppression de votre compte est prévue</h2><p>Bonjour {{customer_name}}, votre compte est inactif depuis longtemps. Conformément à notre politique de conservation des données, il sera supprimé automatiquement le <strong>{{deletion_date}}</strong>, sauf si vous vous connectez d''ici là. Les commandes sont conservées sans vos données personnelles, comme la loi l''exige.</p><p><a href="{{login_url}}">Me connecter pour conserver mon compte</a></p>'),
     ('contact_form_notify_shop', 'fr', 'Nouveau message de {{name}}',
      '<h2 style="margin-top:0;">Nouveau message du formulaire de contact</h2><p><strong>De :</strong> {{name}} ({{email}})</p><p><strong>Objet :</strong> {{subject}}</p><p>{{message}}</p>'),

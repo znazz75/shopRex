@@ -35,8 +35,9 @@ final class EmailTemplateAdminController extends AdminCrudController
     {
         return [
             '_header'                  => ['label' => __('admin.email_templates.key_header'), 'tokens' => ['shop_name'], 'has_subject' => false],
-            '_footer'                  => ['label' => __('admin.email_templates.key_footer'), 'tokens' => ['shop_name'], 'has_subject' => false],
-            'order_confirmation'       => ['label' => __('admin.email_templates.key_order_confirmation'), 'tokens' => ['shop_name', 'customer_name', 'order_number', 'order_items_table', 'bank_transfer_details'], 'has_subject' => true],
+            '_footer'                  => ['label' => __('admin.email_templates.key_footer'), 'tokens' => ['shop_name', 'shop_details'], 'has_subject' => false],
+            'order_confirmation'       => ['label' => __('admin.email_templates.key_order_confirmation'), 'tokens' => ['shop_name', 'customer_name', 'order_number', 'order_items_table', 'bank_transfer_details', 'legal_info'], 'has_subject' => true],
+            'order_notify_shop'        => ['label' => __('admin.email_templates.key_order_notify_shop'), 'tokens' => ['shop_name', 'order_number', 'customer_name', 'customer_email', 'shipping_address', 'payment_method', 'customer_notes', 'order_items_table', 'order_url'], 'has_subject' => true],
             'invoice_resend'           => ['label' => __('admin.email_templates.key_invoice_resend'), 'tokens' => ['shop_name', 'customer_name', 'order_number', 'invoice_number'], 'has_subject' => true],
             'order_status_update'      => ['label' => __('admin.email_templates.key_order_status_update'), 'tokens' => ['shop_name', 'order_number', 'status', 'tracking', 'admin_notes'], 'has_subject' => true],
             'registration_welcome'     => ['label' => __('admin.email_templates.key_registration_welcome'), 'tokens' => ['shop_name', 'customer_name', 'account_url'], 'has_subject' => true],
@@ -92,12 +93,10 @@ final class EmailTemplateAdminController extends AdminCrudController
             $current = $stmt->fetch() ?: ['template_key' => $editKey, 'language' => $lang, 'subject' => '', 'body_html' => ''];
         }
 
-        // Builds a [template_key][language] => true lookup so the list view can
-        // show which languages already have a custom override saved, without
-        // running a query per cell.
+        // [template_key][language] => whether somebody changed it
         $existing = [];
-        foreach ($this->pdo->query('SELECT template_key, language FROM email_templates')->fetchAll() as $row) {
-            $existing[$row['template_key']][$row['language']] = true;
+        foreach ($this->pdo->query('SELECT template_key, language, is_customized FROM email_templates')->fetchAll() as $row) {
+            $existing[$row['template_key']][$row['language']] = (bool)$row['is_customized'];
         }
 
         return $this->render('email_templates/index', [
@@ -141,8 +140,8 @@ final class EmailTemplateAdminController extends AdminCrudController
         // (template_key, language) presumably being a unique constraint in
         // the schema.
         $stmt = $this->pdo->prepare(
-            'INSERT INTO email_templates (template_key, language, subject, body_html) VALUES (?, ?, ?, ?)
-             ON DUPLICATE KEY UPDATE subject = VALUES(subject), body_html = VALUES(body_html)'
+            'INSERT INTO email_templates (template_key, language, subject, body_html, is_customized) VALUES (?, ?, ?, ?, 1)
+             ON DUPLICATE KEY UPDATE is_customized = is_customized OR NOT (BINARY subject <=> BINARY VALUES(subject) AND BINARY body_html <=> BINARY VALUES(body_html)), subject = VALUES(subject), body_html = VALUES(body_html)'
         );
         $stmt->execute([$key, $postLang, $subject, $body]);
 

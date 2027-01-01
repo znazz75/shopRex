@@ -233,7 +233,6 @@ function mailApi(string $path, string $method = 'GET'): ?array
 /** Emails that arrived in Mailpit since the last call, oldest first; each is checked for what every email must have. */
 function mails(): array
 {
-    global $base;
     static $seen = [];
     $mails = [];
     foreach (array_reverse(mailApi('messages?limit=500')['messages'] ?? []) as $summary) {
@@ -263,7 +262,7 @@ function mails(): array
         same($what . 'sender', ['Müller & Söhne, "Laden"', 'laden@example.com'], [$mail['From']['Name'], $mail['From']['Address']]);
         check($what . 'date and message id', isset($mail['HeaderList']['Date'], $mail['HeaderList']['Message-Id']));
         preg_match_all('/href="([^"]*)"/', $mail['HTML'], $links);
-        same($what . 'links lead to the shop', [], array_values(array_filter($links[1], fn ($l) => !str_starts_with($l, $base . '/') && !str_starts_with($l, 'https://www.dhl.de/'))));
+        same($what . 'links lead to the shop', [], array_values(array_filter($links[1], fn ($l) => !preg_match('~^http://127\.0\.0\.1:\d+/~', $l) && !str_starts_with($l, 'https://www.dhl.de/'))));
     }
     return $mails;
 }
@@ -381,8 +380,12 @@ $price = number_format((float)$order['total'], 2, ',', '.') . "\u{A0}CHF";
 check('order page: VAT below the total', $guest->has('enthaltene MwSt. 19 %') && $guest->has("4,74\u{A0}CHF"));
 check('English writes prices the other way round', $guest->get("/order/$number?lang=en")->has("CHF\u{A0}29.70") && $guest->has('incl. VAT 19%'));
 $guest->get("/order/$number?lang=de");
-$mail = mailTo('gast@example.com', $number);
+$mails = mails();
+$notice = mailTo('laden@example.com', "Neue Bestellung $number von Eva Größe", $mails);
+check('the shop hears about a new order: what, where to, and can reply', str_contains($notice['Text'], 'Lampe') && str_contains($notice['Text'], $price) && str_contains($notice['HTML'], '/admin/orders/' . $order['id']) && ($notice['ReplyTo'][0]['Address'] ?? '') === 'gast@example.com' && !str_contains($notice['Text'], 'antworten Sie einfach'), $notice['Text']);
+$mail = mailTo('gast@example.com', $number, $mails);
 check('confirmation: product, total, bank details', str_contains($mail['Text'], 'Lampe <b>"Süß" & Co') && str_contains($mail['Text'], $price) && str_contains($mail['Text'], 'enthaltene MwSt. 19 %') && str_contains($mail['Text'], 'Musterbank'), $mail['Text']);
+check('confirmation: terms, right of withdrawal and who sells', str_contains($mail['Text'], 'Allgemeine Geschäftsbedingungen') && str_contains($mail['Text'], 'Muster-Widerrufsformular') && str_ends_with(trim($mail['Text']), 'laden@example.com'), substr($mail['Text'], -300));
 check('confirmation: product name escaped', str_contains($mail['HTML'], 'Lampe &lt;b&gt;'));
 $pdf = $mail['Attachments'][0] ?? [];
 same('invoice attached', ['application/pdf', true], [$pdf['ContentType'] ?? '', ($pdf['Size'] ?? 0) > 1000]);
@@ -487,7 +490,7 @@ $eva->get('/checkout')->post('/checkout', $address + ['email' => 'eva@example.co
 $own = lastOrder();
 $number = $own['order_number'];
 same('order in French', 'fr', $own['language']);
-$mail = mailTo('eva@example.com', "Votre commande Müller & Söhne, \"Laden\" $number");
+$mail = mailTo('eva@example.com', "Votre commande $number chez Müller & Söhne, \"Laden\"");
 check('French confirmation', str_contains($mail['Text'], 'Merci pour votre commande') && !preg_match('/Zwischensumme|Subtotal|Menge/', $mail['Text']), $mail['Text']);
 $eva->get('/?lang=de');
 check('own order visible', $eva->get('/account')->has($number));
@@ -1217,7 +1220,7 @@ $make = require $argv[1] . '/src/bootstrap.php'; $make(false);
 foreach (db()->query('SELECT template_key k, language l FROM email_templates WHERE template_key NOT LIKE "\\_%"') as $t) {
     $vars = [];
     foreach (['customer_name', 'name', 'order_number', 'invoice_number', 'order_date', 'order_total', 'days_since_order', 'status', 'subject', 'message', 'reason', 'product_name', 'warranty_claim_type', 'defect_description', 'deletion_date', 'admin_notes', 'resolution_notes', 'email', 'order_items_table', 'bank_transfer_details', 'request_number', 'submitted_at', 'withdrawal_items', 'customer_email', 'shop_email'] as $v) { $vars[$v] = '#' . $v . '#'; }
-    foreach (['account_url', 'reset_link', 'login_url', 'confirm_link'] as $v) { $vars[$v] = SITE_URL . '/' . $v; }
+    foreach (['account_url', 'reset_link', 'login_url', 'confirm_link', 'order_url'] as $v) { $vars[$v] = SITE_URL . '/' . $v; }
     $r = ShopRex\Services\Mailer::render($t['k'], $t['l'], $vars);
     ShopRex\Services\Mailer::send($t['k'] . '.' . $t['l'] . '@example.com', $r['subject'], $r['html'], $t['k']);
 }
@@ -1229,7 +1232,7 @@ foreach (mails() as $mail) {
     $all[$key][$language] = $mail['Subject'];
 }
 $incomplete = array_filter($all, fn ($languages) => count(array_unique($languages)) < 3);
-same(count($all) . ' emails exist in three languages', [18, []], [count($all), $incomplete]);
+same(count($all) . ' emails exist in three languages', [19, []], [count($all), $incomplete]);
 $html = mailApi('message/' . $mail['ID'] . '/html-check');
 check('email programs support the layout (' . round($html['Total']['Supported'] ?? 0) . ' %)', ($html['Total']['Supported'] ?? 0) > 80, $html['Total'] ?? null);
 
@@ -1261,6 +1264,7 @@ for ($round = 0; $round < 4; $round++) {
 }
 same('32 orders for the same products, 8 at a time: none fails', [$before[0] - 32, $before[1] - 32, $before[2] + 32], [stock($lamp), stock($cup), (int)row('SELECT COUNT(*) n FROM orders')['n']]);
 
+mails(); // while the address of the shop is still the one they link to
 // ------------------------------------------------- email server is down
 $downPort = freePort();
 $shopServer($downPort, "$mailpit sendmail -S 127.0.0.1:" . freePort());

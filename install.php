@@ -149,9 +149,10 @@ if ($step === 'database' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     // visitor typed if validation fails, instead of clearing the form.
     // Deliberately excludes $pass - never echo a submitted password back
     // into the page, even the visitor's own.
-    $old = compact('host', 'port', 'name', 'user', 'siteUrl');
+    $language = (string)($_POST['language'] ?? 'en');
+    $old = compact('host', 'port', 'name', 'user', 'siteUrl', 'language');
 
-    $errors = Installer::setUpDatabase($host, $port, $name, $user, $pass, $siteUrl, $installDemo, $keepData);
+    $errors = Installer::setUpDatabase($host, $port, $name, $user, $pass, $siteUrl, $installDemo, $keepData, $language);
     if (!$errors) {
         // A redirect (not just changing $step) so a page refresh on the next
         // step doesn't resubmit this database setup form.
@@ -264,6 +265,16 @@ $requirementsOk = !in_array(false, array_column($requirements, 'ok'), true);
         <div class="form-grid">
           <div class="form-group"><label for="db_user">Database user</label><input type="text" id="db_user" name="db_user" required value="<?= e($old['user'] ?? 'root') ?>"></div>
           <div class="form-group"><label for="db_pass">Database password</label><input type="password" id="db_pass" name="db_pass"></div>
+        </div>
+        <div class="form-group">
+          <label for="language">Default language of the shop</label>
+          <select id="language" name="language">
+            <?php $browserLanguage = substr($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '', 0, 2); ?>
+            <?php foreach (glob(__DIR__ . '/lang/*.php') as $file): $code = basename($file, '.php'); ?>
+              <option value="<?= e($code) ?>" <?= $code === ($old['language'] ?? (is_file(__DIR__ . "/lang/$browserLanguage.php") && ctype_alpha($browserLanguage) ? $browserLanguage : 'en')) ? 'selected' : '' ?>><?= e((include $file)['_meta_name'] ?? $code) ?></option>
+            <?php endforeach; ?>
+          </select>
+          <small style="color:var(--color-muted);">For visitors who haven't chosen one. Can be changed in Admin &rarr; Settings.</small>
         </div>
         <div class="form-group">
           <label><input type="checkbox" name="install_demo" value="1" style="width:auto;" checked> Install demo content (sample categories &amp; products)</label>

@@ -77,7 +77,7 @@
           <legend class="h5"><?= e(__('checkout.contact')) ?></legend>
           <div class="mb-3">
             <label class="form-label" for="email"><?= e(__('common.email')) ?></label>
-            <input class="form-control" type="email" id="email" name="email" required value="<?= e($customer['email'] ?? '') ?>">
+            <input class="form-control" type="email" id="email" name="email" autocomplete="email" required value="<?= e($customer['email'] ?? '') ?>">
           </div>
         </div>
       </fieldset>
@@ -105,30 +105,30 @@
           <div class="row g-3 mb-3">
             <div class="col-md-6">
               <label class="form-label" for="shipping_name"><?= e(__('checkout.full_name')) ?></label>
-              <input class="form-control" type="text" id="shipping_name" name="shipping_name" required
+              <input class="form-control" type="text" id="shipping_name" name="shipping_name" autocomplete="name" required
                      value="<?= e($saved['full_name'] ?? trim(($customer['first_name'] ?? '') . ' ' . ($customer['last_name'] ?? ''))) ?>">
             </div>
             <div class="col-md-6">
               <label class="form-label" for="shipping_country"><?= e(__('checkout.country')) ?></label>
-              <input class="form-control" type="text" id="shipping_country" name="shipping_country" required value="<?= e($saved['country'] ?? 'Germany') ?>">
+              <input class="form-control" type="text" id="shipping_country" name="shipping_country" autocomplete="country-name" required value="<?= e($saved['country'] ?? (getSetting('default_country', '') ?: __('checkout.default_country'))) ?>">
             </div>
           </div>
           <div class="mb-3">
             <label class="form-label" for="shipping_address1"><?= e(__('checkout.address1')) ?></label>
-            <input class="form-control" type="text" id="shipping_address1" name="shipping_address1" required value="<?= e($saved['address_line1'] ?? '') ?>">
+            <input class="form-control" type="text" id="shipping_address1" name="shipping_address1" autocomplete="address-line1" required value="<?= e($saved['address_line1'] ?? '') ?>">
           </div>
           <div class="mb-3">
             <label class="form-label" for="shipping_address2"><?= e(__('checkout.address2')) ?></label>
-            <input class="form-control" type="text" id="shipping_address2" name="shipping_address2" value="<?= e($saved['address_line2'] ?? '') ?>">
+            <input class="form-control" type="text" id="shipping_address2" name="shipping_address2" autocomplete="address-line2" value="<?= e($saved['address_line2'] ?? '') ?>">
           </div>
           <div class="row g-3">
             <div class="col-md-6">
               <label class="form-label" for="shipping_postal_code"><?= e(__('checkout.postal_code')) ?></label>
-              <input class="form-control" type="text" id="shipping_postal_code" name="shipping_postal_code" required value="<?= e($saved['postal_code'] ?? '') ?>">
+              <input class="form-control" type="text" id="shipping_postal_code" name="shipping_postal_code" autocomplete="postal-code" required value="<?= e($saved['postal_code'] ?? '') ?>">
             </div>
             <div class="col-md-6">
               <label class="form-label" for="shipping_city"><?= e(__('checkout.city')) ?></label>
-              <input class="form-control" type="text" id="shipping_city" name="shipping_city" required value="<?= e($saved['city'] ?? '') ?>">
+              <input class="form-control" type="text" id="shipping_city" name="shipping_city" autocomplete="address-level2" required value="<?= e($saved['city'] ?? '') ?>">
             </div>
           </div>
           <?php if ($customer): ?>
@@ -249,6 +249,7 @@
                 // it's still visible as a clear dead-end instead of just
                 // vanishing - matches the warning box shown above in the
                 // payment-method fieldset. ?>
+          <p class="small text-secondary"><?= strtr(e(__('checkout.legal_note')), $legalLinks) ?></p>
           <button class="btn btn-primary w-100" type="submit" <?= empty($availablePaymentMethods) ? 'disabled' : '' ?>><?= e(__('checkout.place_order')) ?></button>
         </div>
       </div>

@@ -9,6 +9,8 @@ use ShopRex\Core\Controller;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Models\Cart;
+use ShopRex\Models\Page;
+use ShopRex\Services\I18n;
 use ShopRex\Models\Order;
 use ShopRex\Services\AddressBook;
 use ShopRex\Services\CheckoutException;
@@ -116,12 +118,17 @@ final class CheckoutController extends Controller
         }
 
         $pageTitle = __('checkout.title');
+        $legalLinks = [];
+        foreach (['{terms}' => 'terms-conditions', '{withdrawal}' => 'right-of-withdrawal', '{privacy}' => 'privacy-policy'] as $token => $slug) {
+            $page = Page::findForSlugAndLanguage($slug, I18n::current(), $this->settings);
+            $legalLinks[$token] = $page ? '<a href="' . e(rtrim(SITE_URL, '/') . '/page/' . $slug) . '" target="_blank">' . e($page->title) . '</a>' : '';
+        }
         $cancelled = (bool)$request->get('cancelled');
 
         return $this->render('checkout/index', compact(
             'items', 'subtotal', 'discount', 'coupon', 'shipping', 'taxes', 'total',
             'shippingMethods', 'selectedShippingMethodId', 'customer', 'addresses',
-            'availablePaymentMethods', 'pageTitle', 'cancelled'
+            'availablePaymentMethods', 'pageTitle', 'cancelled', 'legalLinks'
         ));
     }
 

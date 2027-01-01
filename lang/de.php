@@ -110,13 +110,13 @@ return [
     'checkout.payment_method'                      => 'Zahlungsmethode',
     'checkout.paypal'                                => 'PayPal',
     'checkout.credit_card'                             => 'Kreditkarte',
-    'checkout.bank_transfer'                             => 'Online-Überweisung',
+    'checkout.bank_transfer' => 'Vorkasse (Überweisung)',
     'checkout.bank_transfer_note'                          => 'Sie erhalten unsere Bankverbindung per E-Mail, nachdem Sie die Bestellung aufgegeben haben. Ihre Bestellung wird versendet, sobald die Zahlung eingegangen ist.',
     'checkout.invoice'                                       => 'Kauf auf Rechnung',
     'checkout.invoice_note'                                    => 'Sie erhalten mit Ihrer Lieferung eine Rechnung; bitte zahlen Sie innerhalb der angegebenen Frist. Diese Option steht Ihnen zur Verfügung, weil sie für Ihr Konto freigeschaltet wurde.',
     'checkout.no_payment_methods'                                => 'Derzeit ist keine Zahlungsart verfügbar. Bitte kontaktieren Sie uns, um Ihre Bestellung aufzugeben.',
     'checkout.order_notes'                                   => 'Bestellhinweise (optional)',
-    'checkout.place_order'                                     => 'Bestellung aufgeben',
+    'checkout.place_order' => 'Zahlungspflichtig bestellen',
 
     // ---- Order confirmation ----
     'order.test_banner'   => 'TESTBESTELLUNG - mit einem Testkonto aufgegeben. Es wurde keine echte Zahlung verarbeitet; sie erscheint nicht in Finanzberichten und wirkt sich nicht auf den Lagerbestand aus.',
@@ -1305,4 +1305,8 @@ return [
     'admin.finance.annual_report.tax' => 'enth. MwSt.',
     'admin.settings.company_address' => 'Anschrift',
     'admin.settings.tax_number' => 'Steuernummer',
+    'checkout.default_country' => 'Deutschland',
+    'checkout.legal_note' => 'Für Ihre Bestellung gelten: {terms}. Bitte beachten Sie auch: {withdrawal}, {privacy}.',
+    'admin.settings.default_country' => 'Land, das an der Kasse vorausgefüllt ist (leer: Deutschland)',
+    'admin.email_templates.key_order_notify_shop' => 'Neue Bestellung (an den Shop)',
 ];

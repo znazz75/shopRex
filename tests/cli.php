@@ -70,6 +70,12 @@ fails('Unknown option --foo', 'product:list', '--foo');
 fails('Too many arguments', 'version', 'x');
 
 // --------------------------------------------------------------- settings
+$menu = fn () => array_column(ok('menu:list'), 'label');
+check('English starter texts', in_array('Home', $menu(), true));
+ok('setting:set', 'default_language', 'de');
+same('the starter texts follow the default language', [true, 'Klassisches T-Shirt', 'Größe', 'Standardversand', 'Kleidung'], [in_array('Startseite', $menu(), true), row('SELECT name FROM products WHERE id = 1')['name'], row('SELECT name FROM product_options WHERE id = 1')['name'], row('SELECT name FROM shipping_methods WHERE id = 1')['name'], row('SELECT name FROM categories WHERE id = 1')['name']]);
+ok('setting:set', 'default_language', 'en');
+same('and back again, nothing lost', ['Classic T-Shirt', 'Klassisches T-Shirt', 'Standard Shipping'], [row('SELECT name FROM products WHERE id = 1')['name'], row("SELECT name FROM product_translations WHERE product_id = 1 AND language = 'de'")['name'], row('SELECT name FROM shipping_methods WHERE id = 1')['name']]);
 ok('setting:set', 'default_language', 'de');
 same('messages follow the shop language', true, str_contains(json_encode(ok('setting:set', 'shop_name', "Müller's Laden"), JSON_UNESCAPED_UNICODE), 'gespeichert'));
 same('one setting leaves the others alone', 'Musterbank', ok('setting:get', 'bank_name'));
@@ -346,7 +352,8 @@ mails();
 $stockBefore = (int)row("SELECT stock_quantity s FROM products WHERE id = $chair")['s'];
 $order = ok('order:checkout', '--customer=eva@example.com', '--item=STUHL-1:2', '--item=HEMD:1:M,Blau', '--payment=bank_transfer', '--shipping-method=Express', ...$address);
 $mail = mails();
-same('order confirmation', 1, count($mail));
+same('order confirmation, and a notice to the shop', 2, count($mail));
+usort($mail, fn ($a, $b) => str_contains($b, 'application/pdf') <=> str_contains($a, 'application/pdf'));
 check('no injected link', !str_contains(explode('text/html', $mail[0], 2)[1] ?? '', "<a href='http://evil.example'>"));
 check('invoice attached', str_contains($mail[0], 'application/pdf'));
 same('total: 2 x 119 + 29.75 + 3.50 for the option + shipping', round(238 + 25 * (1 + (float)row("SELECT COALESCE((SELECT rate FROM tax_rates WHERE id = p.tax_rate_id), 0) r FROM products p WHERE id = $shirt")['r'] / 100) + 3.5 + 14.9, 2), (float)$order['total']);
