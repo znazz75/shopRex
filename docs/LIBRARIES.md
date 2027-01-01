@@ -7,9 +7,9 @@ For browsers, in `assets/vendor/`:
 
 | Library | Version | License | Source | Used for |
 |---|---|---|---|---|
-| `bootstrap` | 5.3.3 | MIT | <https://github.com/twbs/bootstrap> | storefront layout |
-| `bootstrap-icons` | 1.11.3 | MIT | <https://github.com/twbs/icons> | storefront icons |
-| `cropperjs` | 1.6.2 | MIT | <https://github.com/fengyuanchen/cropperjs> | cropping product images |
+| `bootstrap` | 5.3.9 | MIT | <https://github.com/twbs/bootstrap> | storefront layout |
+| `bootstrap-icons` | 1.13.2 | MIT | <https://github.com/twbs/icons> | storefront icons |
+| `cropperjs` | 1.7.1 | MIT | <https://github.com/fengyuanchen/cropperjs> | cropping product images |
 | `sortablejs` | 1.15.7 | MIT | <https://github.com/SortableJS/Sortable> | sorting menus and product images |
 | `suneditor` | 3.4.3 | MIT | <https://github.com/JiHong88/SunEditor> | editor for pages and email templates |
 
