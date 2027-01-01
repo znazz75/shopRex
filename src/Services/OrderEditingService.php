@@ -124,6 +124,7 @@ final class OrderEditingService
 
         $this->pdo->beginTransaction();
         try {
+            $this->stock->lock($priced, $this->pdo);
             $orderNumber = CheckoutService::generateOrderNumber();
 
             $stmt = $this->pdo->prepare(
@@ -251,6 +252,10 @@ final class OrderEditingService
 
         $this->pdo->beginTransaction();
         try {
+            $this->stock->lock([
+                ...array_map(fn ($row) => $this->toStockShape($row), [...$removedRows, ...array_filter(array_column($finalLines, 'old'))]),
+                ...array_column($finalLines, 'priced'),
+            ], $this->pdo);
             foreach ($removedRows as $row) {
                 $this->pdo->prepare('DELETE FROM order_items WHERE id = ?')->execute([(int)$row['id']]);
                 $stockRestockItems[] = $this->toStockShape($row);
@@ -428,6 +433,7 @@ final class OrderEditingService
 
             $stockItems = array_map(fn ($row) => $this->toStockShape($row), $items);
             if ($stockItems) {
+                $this->stock->lock($stockItems, $this->pdo);
                 $this->stock->restockForItems($stockItems, $order->orderNumber, $order->isTestOrder, $this->pdo, 'cancellation');
             }
 
@@ -472,7 +478,9 @@ final class OrderEditingService
         $stmt->execute([$order->orderNumber]);
         $log = $stmt->fetch();
         if ((int)$log['entries'] > 0 && (int)$log['net'] === 0) {
-            $this->stock->decrementForItems(array_map(fn ($row) => $this->toStockShape($row), $order->items()), $order->orderNumber, $order->isTestOrder, $this->pdo);
+            $items = array_map(fn ($row) => $this->toStockShape($row), $order->items());
+            $this->stock->lock($items, $this->pdo);
+            $this->stock->decrementForItems($items, $order->orderNumber, $order->isTestOrder, $this->pdo);
         }
     }
 

@@ -167,6 +167,9 @@ Each of these has already caused a real bug or cost time.
 - Emails and invoices use the language of the *order*. `__()` uses the
   language of whoever is clicking, which is wrong in an email an admin sends.
 - An order is never deleted, only cancelled, and its stock is returned once.
+- Whoever changes stock calls `OrderStockService::lock()` first in the
+  transaction, before writing `order_items`. Otherwise simultaneous orders
+  for the same product block each other and one fails.
 - Order numbers are random on purpose: guests open their order with them.
   Don't make them sequential.
 - Language files hold plain text. `e()` escapes it, so writing `&amp;` there

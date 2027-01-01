@@ -171,9 +171,21 @@ final class Browser
         return '';
     }
 
-    private function request(string $path, array $options): self
+    /** Like post(), but only prepared, to send several at the same moment. */
+    public function prepare(string $path, array $data): CurlHandle
+    {
+        $this->options($path, [CURLOPT_NOBODY => false, CURLOPT_POST => true, CURLOPT_CUSTOMREQUEST => 'POST', CURLOPT_POSTFIELDS => http_build_query($data + ['csrf_token' => $this->token()])]);
+        return $this->curl;
+    }
+
+    private function options(string $path, array $options): void
     {
         curl_setopt_array($this->curl, $options + [CURLOPT_URL => $this->base . $path, CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_TIMEOUT => 30, CURLOPT_HTTPHEADER => [], CURLOPT_REFERER => '']);
+    }
+
+    private function request(string $path, array $options): self
+    {
+        $this->options($path, $options);
         $answer = (string)curl_exec($this->curl);
         $size = curl_getinfo($this->curl, CURLINFO_HEADER_SIZE);
         $this->status = curl_getinfo($this->curl, CURLINFO_RESPONSE_CODE);
@@ -599,6 +611,34 @@ $incomplete = array_filter($all, fn ($languages) => count(array_unique($language
 same(count($all) . ' emails exist in three languages', [16, []], [count($all), $incomplete]);
 $html = mailApi('message/' . $mail['ID'] . '/html-check');
 check('email programs support the layout (' . round($html['Total']['Supported'] ?? 0) . ' %)', ($html['Total']['Supported'] ?? 0) > 80, $html['Total'] ?? null);
+
+// ------------------------------------------------- orders at the same moment
+$cup = (int)ok('product:create', '--name=Tasse', '--sku=TASSE', '--price=5', '--stock=500', '--weight=1', '--status=active')['id'];
+ok('stock:adjust', 'LAMPE', '500');
+$manyPort = freePort();
+putenv('PHP_CLI_SERVER_WORKERS=8');
+$shopServer($manyPort, $sendmail);
+putenv('PHP_CLI_SERVER_WORKERS');
+$before = [stock($lamp), stock($cup), (int)row('SELECT COUNT(*) n FROM orders')['n']];
+for ($round = 0; $round < 4; $round++) {
+    $multi = curl_multi_init();
+    $waiting = [];
+    for ($i = 0; $i < 8; $i++) {
+        $visitor = new Browser("http://127.0.0.1:$manyPort");
+        // The same two products, every other cart the other way round
+        foreach ($i % 2 ? [$lamp, $cup] : [$cup, $lamp] as $product) {
+            $add($visitor, $product);
+        }
+        $waiting[] = $visitor->get('/checkout');
+        curl_multi_add_handle($multi, $visitor->prepare('/checkout', $address + ['email' => "zugleich$round$i@example.com", 'payment_method' => 'bank_transfer']));
+    }
+    do {
+        curl_multi_exec($multi, $running);
+        curl_multi_select($multi, 0.1);
+    } while ($running);
+    curl_multi_close($multi);
+}
+same('32 orders for the same products, 8 at a time: none fails', [$before[0] - 32, $before[1] - 32, $before[2] + 32], [stock($lamp), stock($cup), (int)row('SELECT COUNT(*) n FROM orders')['n']]);
 
 // ------------------------------------------------- email server is down
 $downPort = freePort();

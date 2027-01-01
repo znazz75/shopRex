@@ -166,6 +166,7 @@ final class CheckoutService
             // order that was charged for stock that was never actually
             // reserved.
             $this->pdo->beginTransaction();
+            $this->stock->lock($items, $this->pdo);
 
             // Re-check stock for every line before committing to the order.
             // This still isn't the whole story: available_stock was read

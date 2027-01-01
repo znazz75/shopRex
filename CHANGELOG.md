@@ -8,6 +8,16 @@ bumps the version by exactly `0.01` (`1.00` → `1.01` → `1.02` → … → `1
 → `1.11` → …), tracked in the [VERSION](VERSION) file and mirrored in the
 `SHOPREX_VERSION` constant in `config/config.php`.
 
+## [3.15] - 2027-01-01
+
+### Fixed
+- Orders for the same product placed at the same moment could fail with
+  "please try again later", although enough was in stock (the database ended
+  a deadlock by refusing one of them). In a test with 8 orders at a time, 7
+  of 32 failed; now none does. The products are reserved first and always in
+  the same order, also when an order is created, edited or cancelled in the
+  back office.
+
 ## [3.14] - 2027-01-01
 
 Tested in Edge, Chrome, Brave, Opera, Vivaldi, Firefox

@@ -10,13 +10,39 @@ namespace ShopRex\Services;
  * implementation, rather than a second copy of the guarded-UPDATE +
  * rowCount() pattern that could drift out of sync with it.
  *
- * Both methods here must be called from WITHIN a transaction the caller
- * already opened - neither begins or commits one itself, matching how
+ * All methods here must be called from WITHIN a transaction the caller
+ * already opened - none begins or commits one itself, matching how
  * this logic worked inline inside CheckoutService::placeOrder() before
  * this extraction.
  */
 final class OrderStockService
 {
+    /**
+     * Reserves the rows whose stock is about to change, always in the same
+     * order. Call it first in the transaction, before any order_items row is
+     * written: that insert alone takes a shared lock on the product (foreign
+     * key), and two orders for the same product would then wait for each
+     * other when they change its stock - MySQL ends that deadlock by failing
+     * one of the two orders.
+     */
+    public function lock(array $items, \PDO $pdo): void
+    {
+        $ids = [
+            'products' => array_column($items, 'product_id'),
+            'product_variants' => array_column($items, 'variant_id'),
+            'product_option_values' => array_merge([], ...array_map(
+                fn ($item) => empty($item['variant_id']) ? (array)($item['option_value_ids'] ?? []) : [],
+                array_values($items)
+            )),
+        ];
+        foreach ($ids as $table => $list) {
+            $list = array_values(array_unique(array_filter(array_map('intval', $list))));
+            if ($list) {
+                $pdo->prepare("SELECT id FROM $table WHERE id IN (" . implode(',', array_fill(0, count($list), '?')) . ') ORDER BY id FOR UPDATE')->execute($list);
+            }
+        }
+    }
+
     /**
      * Decrements stock for a set of priced order line items (see
      * Models\Cart::priceLine()'s return shape - each entry needs
