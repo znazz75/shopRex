@@ -85,35 +85,55 @@
       <fieldset class="card mb-4">
         <div class="card-body">
           <legend class="h5"><?= e(__('checkout.shipping_address')) ?></legend>
+          <?php $saved = $addresses[0] ?? []; // the default address ?>
+          <?php if (count($addresses) > 1): ?>
+          <div class="mb-3">
+            <label class="form-label" for="saved_address"><?= e(__('profile.addresses')) ?></label>
+            <select class="form-select" id="saved_address">
+              <?php foreach ($addresses as $a): ?>
+                <option value="<?= e(json_encode(['shipping_name' => $a['full_name'], 'shipping_address1' => $a['address_line1'], 'shipping_address2' => (string)$a['address_line2'], 'shipping_postal_code' => $a['postal_code'], 'shipping_city' => $a['city'], 'shipping_country' => $a['country']])) ?>"><?= e("{$a['full_name']}, {$a['address_line1']}, {$a['postal_code']} {$a['city']}") ?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+          <script>
+            document.getElementById('saved_address').addEventListener('change', function () {
+              var values = JSON.parse(this.value);
+              Object.keys(values).forEach(function (id) { document.getElementById(id).value = values[id]; });
+            });
+          </script>
+          <?php endif; ?>
           <div class="row g-3 mb-3">
             <div class="col-md-6">
               <label class="form-label" for="shipping_name"><?= e(__('checkout.full_name')) ?></label>
               <input class="form-control" type="text" id="shipping_name" name="shipping_name" required
-                     value="<?= e(trim(($customer['first_name'] ?? '') . ' ' . ($customer['last_name'] ?? ''))) ?>">
+                     value="<?= e($saved['full_name'] ?? trim(($customer['first_name'] ?? '') . ' ' . ($customer['last_name'] ?? ''))) ?>">
             </div>
             <div class="col-md-6">
               <label class="form-label" for="shipping_country"><?= e(__('checkout.country')) ?></label>
-              <input class="form-control" type="text" id="shipping_country" name="shipping_country" required value="Germany">
+              <input class="form-control" type="text" id="shipping_country" name="shipping_country" required value="<?= e($saved['country'] ?? 'Germany') ?>">
             </div>
           </div>
           <div class="mb-3">
             <label class="form-label" for="shipping_address1"><?= e(__('checkout.address1')) ?></label>
-            <input class="form-control" type="text" id="shipping_address1" name="shipping_address1" required>
+            <input class="form-control" type="text" id="shipping_address1" name="shipping_address1" required value="<?= e($saved['address_line1'] ?? '') ?>">
           </div>
           <div class="mb-3">
             <label class="form-label" for="shipping_address2"><?= e(__('checkout.address2')) ?></label>
-            <input class="form-control" type="text" id="shipping_address2" name="shipping_address2">
+            <input class="form-control" type="text" id="shipping_address2" name="shipping_address2" value="<?= e($saved['address_line2'] ?? '') ?>">
           </div>
           <div class="row g-3">
             <div class="col-md-6">
               <label class="form-label" for="shipping_postal_code"><?= e(__('checkout.postal_code')) ?></label>
-              <input class="form-control" type="text" id="shipping_postal_code" name="shipping_postal_code" required>
+              <input class="form-control" type="text" id="shipping_postal_code" name="shipping_postal_code" required value="<?= e($saved['postal_code'] ?? '') ?>">
             </div>
             <div class="col-md-6">
               <label class="form-label" for="shipping_city"><?= e(__('checkout.city')) ?></label>
-              <input class="form-control" type="text" id="shipping_city" name="shipping_city" required>
+              <input class="form-control" type="text" id="shipping_city" name="shipping_city" required value="<?= e($saved['city'] ?? '') ?>">
             </div>
           </div>
+          <?php if ($customer): ?>
+          <div class="form-check mt-3"><input class="form-check-input" type="checkbox" id="save_address" name="save_address" value="1" <?= $addresses ? '' : 'checked' ?>><label class="form-check-label" for="save_address"><?= e(__('checkout.save_address')) ?></label></div>
+          <?php endif; ?>
         </div>
       </fieldset>
 

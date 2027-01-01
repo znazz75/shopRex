@@ -23,6 +23,7 @@
 
 <h1 class="h3 mb-3"><?= e(__('account.title')) ?></h1>
 <p class="text-secondary"><?= e(__('account.signed_in_as', ['name' => $customer['first_name'] . ' ' . $customer['last_name'], 'email' => $customer['email']])) ?></p>
+<p><a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/profile"><i class="bi bi-person-gear me-1"></i><?= e(__('profile.title')) ?></a></p>
 
 <h2 class="h5 mt-4"><?= e(__('account.order_history')) ?></h2>
 <?php if (empty($orders)): ?>

@@ -30,10 +30,24 @@ final class CustomerCommands
                 }
                 return ['messages' => ['Customer created.'], 'id' => (int)$k->find('customers', trim($in->need('email')), ['email'])['id']];
             }, help: "Without --test this is a normal registration including the welcome email.\ncustomer:reset-password sends the customer a link to choose a password."),
-            new Command('customer:update', 'Block a customer, allow purchase on invoice, set a password', ['customer'], ['status=active|blocked' => 'A blocked customer cannot sign in', 'invoice' => 'Allow purchase on invoice', 'password=' => 'New password; "-" reads it from standard input'], function (Input $in, Kernel $k) {
-                $id = self::customer($k, $in->arg('customer'))['id'];
-                if (!$in->anyOf('status', 'invoice', 'password')) {
+            new Command('customer:update', 'Change details, block a customer, allow purchase on invoice, set a password', ['customer'], ['first-name=' => 'First name', 'last-name=' => 'Last name', 'phone=' => 'Phone number', 'email=' => 'Email address (takes effect at once, no confirmation email)', 'status=active|blocked' => 'A blocked customer cannot sign in', 'invoice' => 'Allow purchase on invoice', 'password=' => 'New password; "-" reads it from standard input'], function (Input $in, Kernel $k) {
+                $customer = self::customer($k, $in->arg('customer'));
+                $id = $customer['id'];
+                if (!$in->anyOf('status', 'invoice', 'password', 'first-name', 'last-name', 'phone', 'email')) {
                     throw CliError::usage('Nothing to change.');
+                }
+                if ($in->anyOf('first-name', 'last-name', 'phone')) {
+                    $k->actAsCustomer((int)$id);
+                    $k->submit('/account/profile', $in->apply(['first_name' => $customer['first_name'], 'last_name' => $customer['last_name'], 'phone' => (string)$customer['phone']], ['first-name' => 'first_name', 'last-name' => 'last_name', 'phone' => 'phone']));
+                }
+                if ($in->has('email')) {
+                    if (!filter_var($in->get('email'), FILTER_VALIDATE_EMAIL) || strlen((string)$in->get('email')) > 190) {
+                        throw new CliError(__('validation.valid_email_required'));
+                    }
+                    if ($k->rows('SELECT id FROM customers WHERE email = ? AND id <> ?', [$in->get('email'), $id])) {
+                        throw new CliError(__('validation.email_already_exists'));
+                    }
+                    $k->pdo()->prepare('UPDATE customers SET email = ?, pending_email = NULL, pending_email_token = NULL WHERE id = ?')->execute([$in->get('email'), $id]);
                 }
                 if ($in->has('password')) {
                     if (strlen((string)$in->get('password')) < 8) {
@@ -50,6 +64,21 @@ final class CustomerCommands
                 }
                 return 'Customer updated.';
             }),
+            new Command('address:list', 'Saved delivery addresses of a customer', ['customer'], [], function (Input $in, Kernel $k) {
+                $k->actAsCustomer((int)self::customer($k, $in->arg('customer'))['id']);
+                return CatalogCommands::pick($k->get('/account/profile')['addresses'], ['id', 'full_name', 'address_line1', 'address_line2', 'postal_code', 'city', 'country', 'is_default']);
+            }),
+            new Command('address:save', 'Add a delivery address, or change one with --id', ['customer'], ['id=' => 'Address to change', 'name=' => 'Full name', 'address1=' => 'Street and number', 'address2=' => 'Second line', 'postal-code=' => 'Postal code', 'city=' => 'City', 'country=' => 'Country', 'default' => 'Make it the default address'], function (Input $in, Kernel $k) {
+                $customer = self::customer($k, $in->arg('customer'));
+                $k->actAsCustomer((int)$customer['id']);
+                $current = $in->has('id') ? self::address($k, $customer, $in->need('id')) : [];
+                return $k->submit('/account/address', $in->apply($current, ['name' => 'full_name', 'address1' => 'address_line1', 'address2' => 'address_line2', 'postal-code' => 'postal_code', 'city' => 'city', 'country' => 'country', 'default' => 'is_default']))->report();
+            }),
+            new Command('address:delete', 'Delete a saved delivery address', ['customer', 'address'], [], function (Input $in, Kernel $k) {
+                $customer = self::customer($k, $in->arg('customer'));
+                $k->actAsCustomer((int)$customer['id']);
+                return $k->submit('/account/address/delete', ['id' => self::address($k, $customer, $in->arg('address'))['id']])->report();
+            }, 'Delete this address'),
             new Command('customer:reset-password', 'Email the customer a link to choose a new password', ['customer'], [], function (Input $in, Kernel $k) {
                 $customer = self::customer($k, $in->arg('customer'));
                 $k->actAsCustomer(null);
@@ -95,6 +124,12 @@ final class CustomerCommands
     public static function customer(Kernel $k, string $value): array
     {
         return $k->find('customers', $value, ['email', 'customer_number']);
+    }
+
+    private static function address(Kernel $k, array $customer, string $id): array
+    {
+        return $k->rows('SELECT * FROM customer_addresses WHERE customer_id = ? AND id = ?', [$customer['id'], $id])[0]
+            ?? throw new CliError("This customer has no address $id.");
     }
 
     private static function admin(Kernel $k, string $value): array

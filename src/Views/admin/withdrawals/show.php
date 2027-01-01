@@ -27,7 +27,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/withdrawals/' . (int)$withdrawal->id;
   <p><strong><?= e(__('admin.numbering.type_withdrawal_request')) ?>:</strong> <?= e($withdrawal->withdrawalNumber) ?></p>
   <p><strong><?= e(__('common.email')) ?>:</strong> <?= e($order['customer_email'] ?? '') ?></p>
   <?php /* isPastDeadline() compares deadlineAt (computed at request-creation time from Models\WithdrawalRequest::calculateDeadline() - the fixed legal cooling-off window) against now - purely informational here, it doesn't stop the admin from still approving/rejecting a late request below. */ ?>
-  <p><strong><?= e(__('admin.withdrawals.deadline')) ?>:</strong> <?= e(formatLocalDate($withdrawal->deadlineAt)) ?>
+  <p><strong><?= e(__('admin.withdrawals.deadline')) ?>:</strong> <?= $withdrawal->deadlineAt ? e(formatLocalDate($withdrawal->deadlineAt)) : '–' ?>
     <?= $withdrawal->isPastDeadline() ? '<span class="badge badge-cancelled">' . e(__('admin.withdrawals.past_deadline')) . '</span>' : '' ?>
   </p>
   <?php /* Reason is optional (a customer isn't legally required to justify a withdrawal) so only shown when they provided one. */ ?>

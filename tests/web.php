@@ -453,11 +453,11 @@ check('French confirmation', str_contains($mail['Text'], 'Merci pour votre comma
 $eva->get('/?lang=de');
 check('own order visible', $eva->get('/account')->has($number));
 check('export', is_array(json_decode($eva->get('/account/export')->body, true)));
-foreach (['withdrawal', 'rma'] as $page) {
-    check("$page of someone else's order", $anna->get("/account/orders/$number/$page")->status !== 200 || !$anna->has($number), $anna->status);
+foreach (['/withdrawal/%s', '/account/orders/%s/rma'] as $page) {
+    check("$page of someone else's order", $anna->get(sprintf($page, $number))->status !== 200 || !$anna->has($number), $anna->status);
 }
 $pdo->exec("UPDATE orders SET status = 'completed', shipped_at = NOW() WHERE id = {$own['id']}");
-$eva->get("/account/orders/$number/withdrawal")->post("/account/orders/$number/withdrawal", ['items' => [(int)row("SELECT id FROM order_items WHERE order_id = {$own['id']}")['id']], 'reason' => "Zu groß\n<i>wirklich</i>"]);
+$eva->get("/withdrawal/$number")->post("/withdrawal/$number", ['items' => [(int)row("SELECT id FROM order_items WHERE order_id = {$own['id']}")['id']], 'reason' => "Zu groß\n<i>wirklich</i>"]);
 $mails = mails();
 mailTo('eva@example.com', $number, $mails);
 $mail = mailTo('laden@example.com', $number, $mails);
@@ -589,6 +589,68 @@ same('saving a product keeps its variants', $old, $ids());
 $boss->get('/admin/pages')->post('/admin/pages', ['id' => '', 'language' => 'de', 'title' => 'Über Größen', 'slug' => '', 'content' => '<p>Größentabelle</p>']);
 $slug = row("SELECT slug FROM pages WHERE title = 'Über Größen'")['slug'];
 same('page without an address gets one from its title', [true, 200], [$slug !== 'n-a', browser()->get("/page/$slug?lang=de")->status]);
+// ------------------------------------------- profile, guest withdrawal
+$lena = browser();
+$lena->get('/register?lang=de')->post('/register', ['first_name' => 'Lena', 'last_name' => 'Alt', 'email' => 'lena@example.com', 'password' => 'lenas-password'])->follow();
+mails();
+same('profile needs a login', 302, browser()->get('/account/profile')->status);
+$lena->get('/account/profile')->post('/account/profile', ['first_name' => '<b>Lena</b>', 'last_name' => 'Neu', 'phone' => '0123'])->follow();
+check('details saved and escaped', $lena->has('value="Neu"') && $lena->has('&lt;b&gt;Lena') && !$lena->has('<b>Lena'));
+$lena->post('/account/profile', ['first_name' => '', 'last_name' => 'X']);
+same('empty name refused', 'Neu', row("SELECT last_name n FROM customers WHERE email = 'lena@example.com'")['n']);
+$lena->post('/account/address', ['full_name' => 'Lena Neu', 'address_line1' => 'Gasse 5', 'postal_code' => '54321', 'city' => 'Altort', 'country' => 'Austria'])->follow();
+$lenaAddress = (int)row("SELECT id FROM customer_addresses ORDER BY id DESC LIMIT 1")['id'];
+$anna->get('/account/profile')->post('/account/address', ['id' => $lenaAddress, 'full_name' => 'Hack', 'address_line1' => 'x', 'postal_code' => '1', 'city' => 'x', 'country' => 'x']);
+$anna->post('/account/address/delete', ['id' => $lenaAddress]);
+same("someone else's address is safe", ['Lena Neu', 302], [row("SELECT full_name n FROM customer_addresses WHERE id = $lenaAddress")['n'] ?? '', $anna->get("/account/address?id=$lenaAddress")->status]);
+$add($lena, $lamp);
+check('checkout is filled in', $lena->get('/checkout')->has('value="Gasse 5"') && $lena->has('value="Austria"'));
+$lena->post('/checkout', $address + ['email' => 'lena@example.com', 'payment_method' => 'bank_transfer', 'save_address' => '1']);
+same('address saved at the checkout', 2, (int)row('SELECT COUNT(*) n FROM customer_addresses a JOIN customers c ON c.id = a.customer_id WHERE c.email = "lena@example.com"')['n']);
+mails();
+$other = browser()->get('/login');
+$other->post('/login', ['email' => 'lena@example.com', 'password' => 'lenas-password']);
+$lena->get('/account/profile')->post('/account/password', ['current_password' => 'falsch', 'new_password' => 'lenas-second', 'new_password_confirm' => 'lenas-second']);
+check('wrong current password refused', $lena->has('alert-danger') && $other->get('/account')->status === 200);
+$lena->post('/account/password', ['current_password' => 'lenas-password', 'new_password' => 'lenas-second', 'new_password_confirm' => 'lenas-second'])->follow();
+same('password changed, other devices signed out', [200, 302], [$lena->get('/account')->status, $other->get('/account')->status]);
+$lena->get('/account/profile')->post('/account/email', ['email' => 'eva@example.com', 'current_password' => 'lenas-second'])->follow();
+same('an address in use gets no email', 0, count(mails()));
+$lena->post('/account/email', ['email' => 'lena.neu@example.com', 'current_password' => 'falsch']);
+same('email change needs the password', 0, count(mails()));
+$lena->get('/account/profile')->post('/account/email', ['email' => 'lena.neu@example.com', 'current_password' => 'lenas-second']);
+$mail = mailTo('lena.neu@example.com', 'E-Mail-Adresse');
+preg_match('~/account/email/confirm\?token=\w+~', $mail['Text'], $link);
+$scanner = browser()->get($link[0]);
+same('opening the link changes nothing yet', 1, (int)row("SELECT COUNT(*) n FROM customers WHERE email = 'lena@example.com'")['n']);
+$scanner->post('/account/email/confirm', ['token' => substr($link[0], -64)]);
+same('confirmed', 1, (int)row("SELECT COUNT(*) n FROM customers WHERE email = 'lena.neu@example.com'")['n']);
+mailTo('lena@example.com', 'E-Mail-Adresse');
+check('the link works once', browser()->get($link[0])->has('alert-danger'));
+
+$stranger = browser()->get('/?lang=de');
+$add($stranger, $lamp);
+$stranger->get('/checkout')->post('/checkout', $address + ['email' => 'Gast2@example.com', 'payment_method' => 'bank_transfer']);
+$bought = lastOrder();
+mails();
+$guest2 = browser()->get('/withdrawal?lang=de');
+check('withdrawal link on every page', browser()->get('/')->has('/withdrawal"'));
+$guest2->post('/withdrawal', ['order_number' => $bought['order_number'], 'email' => 'falsch@example.com']);
+check('wrong email address', $guest2->has('alert-danger') && $guest2->get("/withdrawal/{$bought['order_number']}")->status === 302);
+$guest2->get('/withdrawal')->post('/withdrawal', ['order_number' => $bought['order_number'], 'email' => 'gast2@example.com'])->follow();
+check('order found', $guest2->status === 200 && $guest2->has('Lampe') && $guest2->has('noch nicht versendet'));
+check('this does not open the order itself', $guest2->get("/order/{$bought['order_number']}")->status === 403);
+$pdo->exec("UPDATE orders SET created_at = NOW() - INTERVAL 60 DAY WHERE id = {$bought['id']}");
+$guest2->get("/withdrawal/{$bought['order_number']}")->post("/withdrawal/{$bought['order_number']}", ['items' => [(int)row("SELECT id FROM order_items WHERE order_id = {$bought['id']}")['id']]])->follow();
+check('an order that was never shipped can be withdrawn from after 60 days', $guest2->has('übermittelt'), $guest2->body);
+$mail = mailTo('Gast2@example.com', $bought['order_number']);
+check('confirmation names item, number and time', str_contains($mail['Text'], 'Lampe') && str_contains($mail['Text'], 'WD-') && preg_match('/ist am \d\d\.\d\d\.\d{4} \d\d:\d\d/', $mail['Text']), $mail['Text']);
+check('back office shows it', $boss->get('/admin/withdrawals')->status === 200 && $boss->has($bought['order_number']));
+$pdo->exec("UPDATE orders SET shipped_at = NOW() - INTERVAL 60 DAY WHERE id = (SELECT id FROM (SELECT MAX(o.id) id FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.email = 'lena.neu@example.com') x)");
+$lenaOrder = row("SELECT o.order_number n FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.email = 'lena.neu@example.com'")['n'];
+check('too late after delivery', $lena->get("/withdrawal/$lenaOrder")->has('alert-warning'));
+mails();
+
 // ------------------------------------------------------- database update
 file_put_contents("$shop/sql/upgrade-99.01.sql", 'ALTER TABLE products ADD COLUMN test_a INT NULL;');
 same('update waiting: shop closed', [503, 503], [browser()->get('/')->status, browser()->get('/cart')->status]);
@@ -642,9 +704,9 @@ check('own text, escaped, with line breaks', $visitor->has('Umbau &lt;b&gt;heute
 check('no links to closed pages', !preg_match('~href="[^"]*/(cart|register|search|category/|product/)|action="[^"]*/search~', preg_replace('~<footer.*~s', '', $visitor->body)) && $visitor->has('/login'));
 check('other languages keep their standard text', $visitor->get('/?lang=fr')->has('Nous revenons bientôt'));
 same('only these pages stay open', [
-    'GET /account', 'GET /account/export', 'GET /account/orders/{orderNumber}/rma', 'GET /account/orders/{orderNumber}/withdrawal', 'GET /checkout/capture', 'GET /contact', 'GET /forgot-password',
-    'GET /legal/{type}', 'GET /login', 'GET /logout', 'GET /order/{orderNumber}', 'GET /order/{orderNumber}/invoice', 'GET /page/{slug}', 'GET /reset-password',
-    'POST /account/orders/{orderNumber}/rma', 'POST /account/orders/{orderNumber}/withdrawal', 'POST /contact', 'POST /forgot-password', 'POST /login', 'POST /order/{orderNumber}/pay', 'POST /reset-password',
+    'GET /account', 'GET /account/address', 'GET /account/email/confirm', 'GET /account/export', 'GET /account/orders/{orderNumber}/rma', 'GET /account/profile', 'GET /checkout/capture', 'GET /contact', 'GET /forgot-password',
+    'GET /legal/{type}', 'GET /login', 'GET /logout', 'GET /order/{orderNumber}', 'GET /order/{orderNumber}/invoice', 'GET /page/{slug}', 'GET /reset-password', 'GET /withdrawal', 'GET /withdrawal/{orderNumber}',
+    'POST /account/address', 'POST /account/address/delete', 'POST /account/email', 'POST /account/email/confirm', 'POST /account/orders/{orderNumber}/rma', 'POST /account/password', 'POST /account/profile', 'POST /contact', 'POST /forgot-password', 'POST /login', 'POST /order/{orderNumber}/pay', 'POST /reset-password', 'POST /withdrawal', 'POST /withdrawal/{orderNumber}',
 ], $openPages($visitor));
 same('unknown address stays unknown', 404, $visitor->get('/nowhere')->status);
 $orders = (int)row('SELECT COUNT(*) n FROM orders')['n'];
@@ -693,8 +755,8 @@ $script = <<<'PHP'
 $make = require $argv[1] . '/src/bootstrap.php'; $make(false);
 foreach (db()->query('SELECT template_key k, language l FROM email_templates WHERE template_key NOT LIKE "\\_%"') as $t) {
     $vars = [];
-    foreach (['customer_name', 'name', 'order_number', 'invoice_number', 'order_date', 'order_total', 'days_since_order', 'status', 'subject', 'message', 'reason', 'product_name', 'warranty_claim_type', 'defect_description', 'deletion_date', 'admin_notes', 'resolution_notes', 'email', 'order_items_table', 'bank_transfer_details'] as $v) { $vars[$v] = '#' . $v . '#'; }
-    foreach (['account_url', 'reset_link', 'login_url'] as $v) { $vars[$v] = SITE_URL . '/' . $v; }
+    foreach (['customer_name', 'name', 'order_number', 'invoice_number', 'order_date', 'order_total', 'days_since_order', 'status', 'subject', 'message', 'reason', 'product_name', 'warranty_claim_type', 'defect_description', 'deletion_date', 'admin_notes', 'resolution_notes', 'email', 'order_items_table', 'bank_transfer_details', 'request_number', 'submitted_at', 'withdrawal_items', 'customer_email', 'shop_email'] as $v) { $vars[$v] = '#' . $v . '#'; }
+    foreach (['account_url', 'reset_link', 'login_url', 'confirm_link'] as $v) { $vars[$v] = SITE_URL . '/' . $v; }
     $r = ShopRex\Services\Mailer::render($t['k'], $t['l'], $vars);
     ShopRex\Services\Mailer::send($t['k'] . '.' . $t['l'] . '@example.com', $r['subject'], $r['html'], $t['k']);
 }
@@ -706,7 +768,7 @@ foreach (mails() as $mail) {
     $all[$key][$language] = $mail['Subject'];
 }
 $incomplete = array_filter($all, fn ($languages) => count(array_unique($languages)) < 3);
-same(count($all) . ' emails exist in three languages', [16, []], [count($all), $incomplete]);
+same(count($all) . ' emails exist in three languages', [18, []], [count($all), $incomplete]);
 $html = mailApi('message/' . $mail['ID'] . '/html-check');
 check('email programs support the layout (' . round($html['Total']['Supported'] ?? 0) . ' %)', ($html['Total']['Supported'] ?? 0) > 80, $html['Total'] ?? null);
 

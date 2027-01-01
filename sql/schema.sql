@@ -259,9 +259,7 @@ CREATE TABLE product_variant_values (
 -- GDPR inactivity automation (see admin/cron/gdpr_cleanup.php).
 CREATE TABLE customers (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    -- Admin-configurable via Admin -> Numbering (Services\NumberSequenceService);
-    -- NULL for any customer created before that feature existed - only new
-    -- customers get one, existing rows are never backfilled.
+    -- Format: Admin -> Numbering (Services\NumberSequenceService).
     customer_number VARCHAR(50) NOT NULL UNIQUE,
     first_name VARCHAR(100) NOT NULL,
     last_name VARCHAR(100) NOT NULL,
@@ -278,6 +276,10 @@ CREATE TABLE customers (
     can_pay_on_invoice TINYINT(1) NOT NULL DEFAULT 0,
     password_reset_token VARCHAR(64) NULL,
     password_reset_expires_at DATETIME NULL,
+    -- A new address counts only once the link sent to it was opened.
+    pending_email VARCHAR(190) NULL,
+    pending_email_token VARCHAR(64) NULL,
+    pending_email_expires_at DATETIME NULL,
     last_login_at DATETIME NULL,
     deletion_warning_sent_at DATETIME NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -288,12 +290,10 @@ CREATE TABLE customers (
 CREATE TABLE customer_addresses (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     customer_id INT UNSIGNED NOT NULL,
-    type ENUM('shipping','billing') NOT NULL DEFAULT 'shipping',
     full_name VARCHAR(150) NOT NULL,
     address_line1 VARCHAR(200) NOT NULL,
     address_line2 VARCHAR(200) NULL,
     city VARCHAR(100) NOT NULL,
-    state VARCHAR(100) NULL,
     postal_code VARCHAR(20) NOT NULL,
     country VARCHAR(100) NOT NULL,
     is_default TINYINT(1) NOT NULL DEFAULT 0,
@@ -1021,13 +1021,13 @@ INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
      '<h2 style="margin-top:0;">Danke für Ihre Nachricht, {{name}}!</h2><p>Wir haben Ihre Nachricht erhalten und melden uns so schnell wie möglich bei Ihnen.</p>'),
 
     ('withdrawal_request_received', 'en', 'We received your withdrawal request for order {{order_number}}',
-     '<h2 style="margin-top:0;">Withdrawal request received</h2><p>Hi {{customer_name}}, we''ve received your request to withdraw from order <strong>{{order_number}}</strong>. We''ll review it and get back to you shortly.</p>'),
+     '<h2 style="margin-top:0;">Withdrawal received</h2><p>Hi {{customer_name}}, we have received your withdrawal from order <strong>{{order_number}}</strong> on {{submitted_at}}. It covers:</p>{{withdrawal_items}}<p>Reason given: {{reason}}</p><p>Your withdrawal has the number {{request_number}}. We will get back to you shortly about the return and the refund.</p>'),
     ('withdrawal_request_received', 'de', 'Wir haben Ihren Widerruf zu Bestellung {{order_number}} erhalten',
-     '<h2 style="margin-top:0;">Widerruf erhalten</h2><p>Hallo {{customer_name}}, wir haben Ihren Widerruf zur Bestellung <strong>{{order_number}}</strong> erhalten und melden uns in Kürze bei Ihnen.</p>'),
+     '<h2 style="margin-top:0;">Widerruf erhalten</h2><p>Hallo {{customer_name}}, Ihr Widerruf zur Bestellung <strong>{{order_number}}</strong> ist am {{submitted_at}} bei uns eingegangen. Er umfasst:</p>{{withdrawal_items}}<p>Angegebener Grund: {{reason}}</p><p>Ihr Widerruf hat die Nummer {{request_number}}. Wegen Rücksendung und Erstattung melden wir uns in Kürze bei Ihnen.</p>'),
     ('withdrawal_request_notify_shop', 'en', 'Withdrawal request for order {{order_number}}',
-     '<h2 style="margin-top:0;">New withdrawal request</h2><p>Order <strong>{{order_number}}</strong> - reason given: {{reason}}</p>'),
+     '<h2 style="margin-top:0;">New withdrawal</h2><p>Order <strong>{{order_number}}</strong>, withdrawal {{request_number}} from {{customer_name}} ({{customer_email}}), received on {{submitted_at}}:</p>{{withdrawal_items}}<p>Reason given: {{reason}}</p>'),
     ('withdrawal_request_notify_shop', 'de', 'Widerruf zu Bestellung {{order_number}}',
-     '<h2 style="margin-top:0;">Neuer Widerruf</h2><p>Bestellung <strong>{{order_number}}</strong> - angegebener Grund: {{reason}}</p>'),
+     '<h2 style="margin-top:0;">Neuer Widerruf</h2><p>Bestellung <strong>{{order_number}}</strong>, Widerruf {{request_number}} von {{customer_name}} ({{customer_email}}), eingegangen am {{submitted_at}}:</p>{{withdrawal_items}}<p>Angegebener Grund: {{reason}}</p>'),
     ('withdrawal_request_approved', 'en', 'Your withdrawal request for order {{order_number}} was approved',
      '<h2 style="margin-top:0;">Withdrawal approved</h2><p>Hi {{customer_name}}, your withdrawal for order <strong>{{order_number}}</strong> has been approved. {{admin_notes}}</p>'),
     ('withdrawal_request_approved', 'de', 'Ihr Widerruf zu Bestellung {{order_number}} wurde genehmigt',
@@ -1075,9 +1075,9 @@ INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
     ('contact_form_confirmation', 'fr', 'Nous avons reçu votre message - {{shop_name}}',
      '<h2 style="margin-top:0;">Merci pour votre message, {{name}} !</h2><p>Nous avons bien reçu votre message et vous répondrons dès que possible.</p>'),
     ('withdrawal_request_received', 'fr', 'Nous avons reçu votre rétractation pour la commande {{order_number}}',
-     '<h2 style="margin-top:0;">Rétractation reçue</h2><p>Bonjour {{customer_name}}, nous avons reçu votre demande de rétractation pour la commande <strong>{{order_number}}</strong>. Nous l''examinerons et reviendrons vers vous rapidement.</p>'),
+     '<h2 style="margin-top:0;">Rétractation reçue</h2><p>Bonjour {{customer_name}}, nous avons reçu votre rétractation pour la commande <strong>{{order_number}}</strong> le {{submitted_at}}. Elle concerne :</p>{{withdrawal_items}}<p>Motif indiqué : {{reason}}</p><p>Votre rétractation porte le numéro {{request_number}}. Nous reviendrons vers vous rapidement au sujet du retour et du remboursement.</p>'),
     ('withdrawal_request_notify_shop', 'fr', 'Rétractation pour la commande {{order_number}}',
-     '<h2 style="margin-top:0;">Nouvelle rétractation</h2><p>Commande <strong>{{order_number}}</strong> - motif indiqué : {{reason}}</p>'),
+     '<h2 style="margin-top:0;">Nouvelle rétractation</h2><p>Commande <strong>{{order_number}}</strong>, rétractation {{request_number}} de {{customer_name}} ({{customer_email}}), reçue le {{submitted_at}} :</p>{{withdrawal_items}}<p>Motif indiqué : {{reason}}</p>'),
     ('withdrawal_request_approved', 'fr', 'Votre rétractation pour la commande {{order_number}} a été acceptée',
      '<h2 style="margin-top:0;">Rétractation acceptée</h2><p>Bonjour {{customer_name}}, votre rétractation pour la commande <strong>{{order_number}}</strong> a été acceptée. {{admin_notes}}</p>'),
     ('withdrawal_request_rejected', 'fr', 'Votre rétractation pour la commande {{order_number}} a été refusée',
@@ -1130,8 +1130,7 @@ CREATE TABLE contact_message_attempts (
 -- ------------------------------------------------------------
 CREATE TABLE withdrawal_requests (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    -- Admin-configurable via Admin -> Numbering (Services\NumberSequenceService);
-    -- NULL for any request submitted before that feature existed.
+    -- Format: Admin -> Numbering (Services\NumberSequenceService).
     withdrawal_number VARCHAR(50) NOT NULL UNIQUE,
     order_id INT UNSIGNED NOT NULL,
     customer_id INT UNSIGNED NULL,
@@ -1142,7 +1141,8 @@ CREATE TABLE withdrawal_requests (
     -- rather than recomputed later, so a later change to the
     -- withdrawal_period_days/assumed_delivery_days_after_shipment settings
     -- never retroactively moves an already-submitted request's deadline.
-    deadline_at DATETIME NOT NULL,
+    -- NULL if the order hadn't been shipped yet.
+    deadline_at DATETIME NULL,
     admin_notes VARCHAR(500) NULL,
     processed_by INT UNSIGNED NULL,
     processed_at DATETIME NULL,
@@ -1174,8 +1174,7 @@ CREATE TABLE withdrawal_request_items (
 -- ------------------------------------------------------------
 CREATE TABLE rma_tickets (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    -- Admin-configurable via Admin -> Numbering (Services\NumberSequenceService);
-    -- NULL for any ticket submitted before that feature existed.
+    -- Format: Admin -> Numbering (Services\NumberSequenceService).
     rma_number VARCHAR(50) NOT NULL UNIQUE,
     order_id INT UNSIGNED NOT NULL,
     order_item_id INT UNSIGNED NOT NULL,
@@ -1272,3 +1271,18 @@ INSERT INTO number_sequences (type, prefix, suffix, date_format, padding, start_
     ('invoice', 'INV-', '', 'Y', 6, 1, 1, 1),
     ('rma_ticket', 'RMA-', '', '', 5, 1, 1, 1),
     ('withdrawal_request', 'WD-', '', '', 5, 1, 1, 1);
+
+-- Changing the email address of an account (Controllers\Storefront\ProfileController).
+INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
+    ('email_change_confirm', 'en', 'Confirm your new email address',
+     '<h2 style="margin-top:0;">Confirm your new email address</h2><p>Hi {{customer_name}}, please confirm that this is the new email address of your account at {{shop_name}}. The link is valid for 24 hours.</p><p style="text-align:center;margin:24px 0;"><a href="{{confirm_link}}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Confirm address</a></p><p>If you did not ask for this, ignore this email. Nothing changes.</p>'),
+    ('email_change_confirm', 'de', 'Bestätigen Sie Ihre neue E-Mail-Adresse',
+     '<h2 style="margin-top:0;">Bestätigen Sie Ihre neue E-Mail-Adresse</h2><p>Hallo {{customer_name}}, bitte bestätigen Sie, dass dies die neue E-Mail-Adresse Ihres Kontos bei {{shop_name}} ist. Der Link gilt 24 Stunden.</p><p style="text-align:center;margin:24px 0;"><a href="{{confirm_link}}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Adresse bestätigen</a></p><p>Haben Sie das nicht veranlasst, ignorieren Sie diese E-Mail. Es ändert sich nichts.</p>'),
+    ('email_change_confirm', 'fr', 'Confirmez votre nouvelle adresse e-mail',
+     '<h2 style="margin-top:0;">Confirmez votre nouvelle adresse e-mail</h2><p>Bonjour {{customer_name}}, veuillez confirmer que ceci est la nouvelle adresse e-mail de votre compte chez {{shop_name}}. Le lien est valable 24 heures.</p><p style="text-align:center;margin:24px 0;"><a href="{{confirm_link}}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Confirmer l''adresse</a></p><p>Si vous n''êtes pas à l''origine de cette demande, ignorez cet e-mail. Rien ne change.</p>'),
+    ('email_changed', 'en', 'The email address of your account was changed',
+     '<h2 style="margin-top:0;">The email address of your account was changed</h2><p>Hi {{customer_name}}, your account at {{shop_name}} now uses a different email address. This address no longer works for signing in.</p><p>If this wasn''t you, please contact us at once: {{shop_email}}</p>'),
+    ('email_changed', 'de', 'Die E-Mail-Adresse Ihres Kontos wurde geändert',
+     '<h2 style="margin-top:0;">Die E-Mail-Adresse Ihres Kontos wurde geändert</h2><p>Hallo {{customer_name}}, Ihr Konto bei {{shop_name}} verwendet jetzt eine andere E-Mail-Adresse. Mit dieser Adresse können Sie sich nicht mehr anmelden.</p><p>Waren Sie das nicht, melden Sie sich bitte sofort bei uns: {{shop_email}}</p>'),
+    ('email_changed', 'fr', 'L''adresse e-mail de votre compte a été modifiée',
+     '<h2 style="margin-top:0;">L''adresse e-mail de votre compte a été modifiée</h2><p>Bonjour {{customer_name}}, votre compte chez {{shop_name}} utilise désormais une autre adresse e-mail. Cette adresse ne permet plus de se connecter.</p><p>Si ce n''était pas vous, contactez-nous immédiatement : {{shop_email}}</p>');

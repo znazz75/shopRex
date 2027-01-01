@@ -20,6 +20,7 @@ use ShopRex\Controllers\Storefront\LegalDocumentController;
 use ShopRex\Controllers\Storefront\OrderController;
 use ShopRex\Controllers\Storefront\PageController;
 use ShopRex\Controllers\Storefront\ProductController;
+use ShopRex\Controllers\Storefront\ProfileController;
 use ShopRex\Controllers\Storefront\RmaController;
 use ShopRex\Controllers\Storefront\SearchController;
 use ShopRex\Controllers\Storefront\WithdrawalController;
@@ -85,6 +86,15 @@ return function (Router $router, Container $container): void {
     // Logged-in customer's account area (order history, GDPR data export/
     // account deletion).
     $router->get('/account', [AccountController::class, 'index'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->get('/account/profile', [ProfileController::class, 'show'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->post('/account/profile', [ProfileController::class, 'save'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->post('/account/password', [ProfileController::class, 'password'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->post('/account/email', [ProfileController::class, 'requestEmail'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->get('/account/email/confirm', [ProfileController::class, 'confirmEmail'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->post('/account/email/confirm', [ProfileController::class, 'changeEmail'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->get('/account/address', [ProfileController::class, 'address'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->post('/account/address', [ProfileController::class, 'saveAddress'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->post('/account/address/delete', [ProfileController::class, 'deleteAddress'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->get('/account/export', [AccountController::class, 'export'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->get('/account/delete', [AccountController::class, 'confirmDelete']);
     $router->post('/account/delete', [AccountController::class, 'delete']);
@@ -95,8 +105,10 @@ return function (Router $router, Container $container): void {
     // Legal/compliance domain: a customer requesting to withdraw an
     // order (right of withdrawal / "Widerrufsrecht") or open a warranty
     // (RMA) ticket for one of their orders.
-    $router->get('/account/orders/{orderNumber}/withdrawal', [WithdrawalController::class, 'show'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
-    $router->post('/account/orders/{orderNumber}/withdrawal', [WithdrawalController::class, 'submit'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->get('/withdrawal', [WithdrawalController::class, 'lookup'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->post('/withdrawal', [WithdrawalController::class, 'find'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->get('/withdrawal/{orderNumber}', [WithdrawalController::class, 'show'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->post('/withdrawal/{orderNumber}', [WithdrawalController::class, 'submit'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->get('/account/orders/{orderNumber}/rma', [RmaController::class, 'show'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->post('/account/orders/{orderNumber}/rma', [RmaController::class, 'submit'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
 

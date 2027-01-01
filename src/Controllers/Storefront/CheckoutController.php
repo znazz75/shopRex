@@ -10,6 +10,7 @@ use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Models\Cart;
 use ShopRex\Models\Order;
+use ShopRex\Services\AddressBook;
 use ShopRex\Services\CheckoutException;
 use ShopRex\Services\CheckoutService;
 use ShopRex\Services\SettingsRepository;
@@ -28,6 +29,7 @@ final class CheckoutController extends Controller
     private readonly \PDO $pdo; // Raw DB handle (currently unused directly in this controller's own queries, but kept available for the container-provided pattern shared with sibling controllers).
     private readonly CheckoutService $checkout; // Where the actual "create the order, charge/redirect to the gateway, verify a capture" logic lives - this controller is a thin HTTP-facing wrapper around it.
     private readonly SettingsRepository $settings; // Used here to check which payment methods are currently enabled for display.
+    private readonly AddressBook $addresses;
 
     public function __construct(Request $request, Container $container)
     {
@@ -36,6 +38,7 @@ final class CheckoutController extends Controller
         $this->pdo = $container->make(\PDO::class);
         $this->checkout = $container->make(CheckoutService::class);
         $this->settings = $container->make(SettingsRepository::class);
+        $this->addresses = $container->make(AddressBook::class);
     }
 
     /**
@@ -94,6 +97,7 @@ final class CheckoutController extends Controller
         // customer's account to have that permission (see
         // SettingsRepository::customerCanPayOnInvoice()), so it's not a
         // simple on/off setting like the other three.
+        $addresses = $customer ? $this->addresses->all((int)$customer['id']) : [];
         $availablePaymentMethods = [];
         if ($this->settings->isPaymentMethodEnabled('bank_transfer')) {
             $availablePaymentMethods[] = 'bank_transfer';
@@ -113,7 +117,7 @@ final class CheckoutController extends Controller
 
         return $this->render('checkout/index', compact(
             'items', 'subtotal', 'shipping', 'tax', 'taxBreakdown', 'total',
-            'shippingMethods', 'selectedShippingMethodId', 'customer',
+            'shippingMethods', 'selectedShippingMethodId', 'customer', 'addresses',
             'availablePaymentMethods', 'pageTitle', 'cancelled'
         ));
     }
@@ -152,6 +156,13 @@ final class CheckoutController extends Controller
         // this order - OrderController uses it to show a guest their own
         // order without requiring an account (see Models\Order::isAccessibleBy()).
         $this->request->session()->set('last_order_id', $result->order->id);
+        if ($customer && $request->post('save_address')) {
+            $address = AddressBook::clean([
+                'full_name' => $request->post('shipping_name'), 'address_line1' => $request->post('shipping_address1'), 'address_line2' => $request->post('shipping_address2'),
+                'postal_code' => $request->post('shipping_postal_code'), 'city' => $request->post('shipping_city'), 'country' => $request->post('shipping_country'),
+            ]);
+            $this->addresses->save((int)$customer['id'], null, $address, false);
+        }
 
         // A redirect-based gateway (PayPal/Stripe) sends the shopper off-site
         // to approve payment before landing back on capture() below; the

@@ -35,7 +35,7 @@ final class GdprService
         }
 
         $addrStmt = $this->pdo->prepare(
-            'SELECT type, full_name, address_line1, address_line2, city, state, postal_code, country, is_default
+            'SELECT full_name, address_line1, address_line2, postal_code, city, country, is_default
              FROM customer_addresses WHERE customer_id = ?'
         );
         $addrStmt->execute([$customerId]);

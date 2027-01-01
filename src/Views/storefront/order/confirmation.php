@@ -116,11 +116,13 @@
 <?php if ($invoiceExists): ?>
   <p><a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order->orderNumber) ?>/invoice"><i class="bi bi-file-earmark-pdf me-1"></i><?= e(__('order.invoice_download')) ?></a></p>
 <?php endif; ?>
-<?php $viewer = currentCustomer(); // Withdrawal and warranty need an account, so guests don't get these links. ?>
-<?php if ($viewer && $order->customerId === (int)$viewer['id'] && $order->status !== 'cancelled'): ?>
+<?php $viewer = currentCustomer(); $own = $viewer && $order->customerId === (int)$viewer['id']; ?>
+<?php if ($order->status !== 'cancelled' && ($own || ($order->customerId === null && !currentAdmin()))): ?>
   <p class="d-flex gap-2 flex-wrap">
-    <a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/orders/<?= urlencode($order->orderNumber) ?>/withdrawal"><?= e(__('withdrawal.title')) ?></a>
+    <a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/withdrawal/<?= urlencode($order->orderNumber) ?>"><?= e(__('withdrawal.link')) ?></a>
+    <?php if ($own): // warranty claims need an account ?>
     <a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/orders/<?= urlencode($order->orderNumber) ?>/rma"><?= e(__('rma.title')) ?></a>
+    <?php endif; ?>
   </p>
 <?php endif; ?>
 <?php if (maintenanceMode() === 'off'): ?>

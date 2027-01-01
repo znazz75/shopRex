@@ -12,6 +12,7 @@ use ShopRex\Models\WithdrawalRequest;
 use ShopRex\Services\I18n;
 use ShopRex\Services\Mailer;
 use ShopRex\Services\NumberSequenceService;
+use ShopRex\Services\RateLimiter;
 use ShopRex\Services\SettingsRepository;
 
 /**
@@ -26,6 +27,7 @@ final class WithdrawalController extends Controller
 {
     private readonly \PDO $pdo; // Raw DB handle for the item-listing query below.
     private readonly SettingsRepository $settings; // Read here for whatever setting WithdrawalRequest::calculateDeadline() needs (the withdrawal window length).
+    private readonly RateLimiter $rateLimiter;
     private readonly NumberSequenceService $sequences; // Issues each new request's withdrawal_number (Admin -> Numbering).
 
     public function __construct(Request $request, Container $container)
@@ -33,145 +35,127 @@ final class WithdrawalController extends Controller
         parent::__construct($request, $container);
         $this->pdo = $container->make(\PDO::class);
         $this->settings = $container->make(SettingsRepository::class);
+        $this->rateLimiter = $container->make(RateLimiter::class);
         $this->sequences = $container->make(NumberSequenceService::class);
     }
 
-    /** Shows the withdrawal form for one order: which items are eligible, the calculated deadline, and any existing request already on file for it. */
+    /** GET /withdrawal - buyers without an account name their order here. Anyone may open it. */
+    public function lookup(Request $request): Response
+    {
+        return $this->lookupForm((string)$request->get('order', ''), (string)(CustomerAuth::current()['email'] ?? ''), null);
+    }
+
+    /** POST /withdrawal - order number and email address together open the order's withdrawal form for this session. */
+    public function find(Request $request): Response
+    {
+        if ($csrfFailure = $this->requireCsrf()) {
+            return $csrfFailure;
+        }
+        $number = trim((string)$request->post('order_number', ''));
+        $email = trim((string)$request->post('email', ''));
+        $attempt = $this->rateLimiter->identifierFor('withdrawal ' . $number);
+        $address = $this->rateLimiter->addressIdentifier('withdrawal');
+        if ($this->rateLimiter->tooManyAttempts($attempt) || $this->rateLimiter->tooManyAttempts($address, 20)) {
+            return $this->lookupForm($number, $email, __('auth.too_many_attempts'));
+        }
+        $order = Order::findByNumber($number);
+        if (!$order || $email === '' || strcasecmp((string)$order->customerEmail, $email) !== 0) {
+            $this->rateLimiter->recordFailedAttempt($attempt);
+            $this->rateLimiter->recordFailedAttempt($address);
+            return $this->lookupForm($number, $email, __('withdrawal.not_found'));
+        }
+        $session = $request->session();
+        $session->set('withdrawal_orders', array_slice([...(array)$session->get('withdrawal_orders', []), $order->id], -10));
+        return $this->redirect('/withdrawal/' . rawurlencode($order->orderNumber));
+    }
+
+    /** GET /withdrawal/{orderNumber} */
     public function show(Request $request): Response
     {
-        if ($guard = $this->requireCustomerLogin()) {
-            return $guard;
+        $order = $this->accessibleOrder($request);
+        if (!$order) {
+            return $this->redirect('/withdrawal?order=' . rawurlencode((string)$request->routeParam('orderNumber', '')));
         }
-        [$order, $errorResponse] = $this->loadOwnedOrder($request);
-        if ($errorResponse) {
-            return $errorResponse;
-        }
-
-        $existing = WithdrawalRequest::findByOrder($order->id);
         $deadline = WithdrawalRequest::calculateDeadline($order, $this->settings);
-        $items = $this->allItemRows($order);
-
         return $this->render('withdrawal/show', [
-            'order' => $order, 'items' => $items, 'existing' => $existing,
-            'deadline' => $deadline, 'pastDeadline' => new \DateTimeImmutable() > $deadline,
+            'order' => $order, 'items' => $this->allItemRows($order), 'existing' => WithdrawalRequest::findByOrder($order->id),
+            'deadline' => $deadline, 'pastDeadline' => $deadline !== null && new \DateTimeImmutable() > $deadline,
             'pageTitle' => __('withdrawal.title'),
         ]);
     }
 
-    /**
-     * Validates and creates a withdrawal request for the order's selected
-     * items, then emails both the customer (confirmation) and the shop
-     * (notification). Every validation here is re-derived server-side
-     * (deadline, item eligibility) rather than trusted from the submitted
-     * form - see the SECURITY comment below for why.
-     */
+    /** POST /withdrawal/{orderNumber} */
     public function submit(Request $request): Response
     {
-        if ($guard = $this->requireCustomerLogin()) {
-            return $guard;
-        }
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
-        [$order, $errorResponse] = $this->loadOwnedOrder($request);
-        if ($errorResponse) {
-            return $errorResponse;
+        $order = $this->accessibleOrder($request);
+        if (!$order) {
+            return $this->redirect('/withdrawal');
         }
-
-        // An order can only have one withdrawal request - block a second
-        // submission rather than creating a duplicate.
+        $back = '/withdrawal/' . rawurlencode($order->orderNumber);
         if (WithdrawalRequest::findByOrder($order->id)) {
             $this->flash('error', __('withdrawal.already_submitted'));
-            return $this->redirect('/account/orders/' . urlencode($order->orderNumber) . '/withdrawal');
+            return $this->redirect($back);
         }
-
-        // SECURITY: never trust the client-submitted deadline check or item
-        // selection - re-derive both server-side, same posture as
-        // checkout's shipping-cost re-derivation and the cart's option-
-        // value ownership check.
         $deadline = WithdrawalRequest::calculateDeadline($order, $this->settings);
-        if (new \DateTimeImmutable() > $deadline) {
+        if ($deadline !== null && new \DateTimeImmutable() > $deadline) {
             $this->flash('error', __('withdrawal.past_deadline'));
-            return $this->redirect('/account/orders/' . urlencode($order->orderNumber) . '/withdrawal');
+            return $this->redirect($back);
         }
-
-        // Build the set of item ids that are actually allowed to be
-        // withdrawn (array_filter keeps only non-hygiene items, array_column
-        // then pulls out just their ids), then intersect that against
-        // whatever ids the customer's checkboxes submitted - array_intersect
-        // means any submitted id that ISN'T in the eligible set (e.g. a
-        // hygiene product's id tampered into the form) is silently dropped
-        // rather than accepted. array_values() re-indexes the result from 0
-        // since array_intersect() preserves the original (non-sequential) keys.
-        $eligibleIds = array_column(array_filter($this->allItemRows($order), fn ($row) => !$row['is_hygiene_product']), 'id');
-        $submittedIds = array_map('intval', (array)$request->post('items', []));
-        $validIds = array_values(array_intersect($submittedIds, $eligibleIds));
-
-        if (!$validIds) {
+        // Never trust the ids: only items of this order that may be returned
+        $eligible = array_column(array_filter($this->allItemRows($order), fn ($row) => !$row['is_hygiene_product']), null, 'id');
+        $chosen = array_intersect_key($eligible, array_flip(array_map('intval', array_filter((array)$request->post('items', []), 'is_scalar'))));
+        if (!$chosen) {
             $this->flash('error', __('withdrawal.select_at_least_one_item'));
-            return $this->redirect('/account/orders/' . urlencode($order->orderNumber) . '/withdrawal');
+            return $this->redirect($back);
         }
 
-        $reason = trim((string)$request->post('reason', ''));
-        $customer = CustomerAuth::current();
-        $withdrawal = WithdrawalRequest::createFor($order, $customer, $reason, $validIds, $this->pdo, $this->settings, $this->sequences);
+        $reason = mb_substr(trim((string)$request->post('reason', '')), 0, 2000);
+        $customer = $order->customerId !== null ? ['id' => $order->customerId] : null;
+        $withdrawal = WithdrawalRequest::createFor($order, $customer, $reason, array_keys($chosen), $this->pdo, $this->settings, $this->sequences);
+        $this->notify($order, $withdrawal, $chosen, $reason);
+        $this->flash('success', __('withdrawal.submitted'));
+        return $this->redirect($back);
+    }
 
-        // From here on, the withdrawal request itself already exists and
-        // is the part that actually matters - the two notification emails
-        // are best-effort. Both do their own DB writes (template lookup +
-        // email_log insert) against a PDO connection configured to throw
-        // on any SQL error (config/database.php), so wrapping this in one
-        // try/catch means a failed query here can't turn into an uncaught
-        // 500 that leaves the customer with no confirmation their request
-        // was actually received, or tempts them into resubmitting -
-        // WithdrawalRequest::findByOrder() above already blocks a genuine
-        // second submission, so a resubmit after a scary error page would
-        // just fail anyway, with no way to tell the request in fact went through.
+    /** The confirmation repeats what was declared and when it arrived. A failing email must not undo the withdrawal. */
+    private function notify(Order $order, WithdrawalRequest $withdrawal, array $items, string $reason): void
+    {
         try {
-            $lang = I18n::current();
-            $received = Mailer::render('withdrawal_request_received', $lang, [
-                'customer_name' => e($customer['first_name'] ?? ''), 'order_number' => e($order->orderNumber),
-            ]);
-            Mailer::send($customer['email'] ?? $order->customerEmail, $received['subject'], $received['html'], 'withdrawal_request_received', $order->id);
-
-            Mailer::notifyShop('withdrawal_request_notify_shop', [
-                'order_number' => e($order->orderNumber), 'reason' => nl2br(e($reason ?: '–')),
-            ], $customer['email'] ?? null, $order->id);
+            $list = '<ul>' . implode('', array_map(fn ($item) => '<li>' . (int)$item['quantity'] . ' x ' . e($item['product_name'])
+                . ($item['option_summary'] ? ' (' . e($item['option_summary']) . ')' : '') . '</li>', $items)) . '</ul>';
+            $vars = [
+                'order_number' => e($order->orderNumber), 'request_number' => e($withdrawal->withdrawalNumber), 'withdrawal_items' => $list,
+                'customer_name' => e($order->shippingName), 'customer_email' => e($order->customerEmail), 'reason' => nl2br(e($reason ?: '–')),
+            ];
+            $received = Mailer::render('withdrawal_request_received', I18n::current(), $vars + ['submitted_at' => I18n::formatLocalDate(date('Y-m-d H:i:s'), true)]);
+            Mailer::send((string)$order->customerEmail, $received['subject'], $received['html'], 'withdrawal_request_received', $order->id);
+            Mailer::notifyShop('withdrawal_request_notify_shop', $vars + ['submitted_at' => I18n::formatLocalDate(date('Y-m-d H:i:s'), true, Mailer::shopLanguage())], $order->customerEmail, $order->id);
         } catch (\Throwable $e) {
             error_log('Withdrawal request #' . $withdrawal->id . ' created, but notification step failed: ' . $e->getMessage());
         }
-
-        $this->flash('success', __('withdrawal.submitted'));
-        return $this->redirect('/account/orders/' . urlencode($order->orderNumber) . '/withdrawal');
     }
 
-    /**
-     * Looks up the order by its number from the URL and confirms the
-     * currently-logged-in customer actually owns it, returning either
-     * [order, null] to proceed or [null, errorResponse] for the caller to
-     * return immediately. Both show() and submit() are gated behind
-     * requireCustomerLogin() already, so $customer here is always the
-     * logged-in customer, not a guest - see the class docblock for why
-     * withdrawal has no guest/admin access path, unlike order confirmation.
-     *
-     * @return array{0: ?Order, 1: ?Response}
-     */
-    private function loadOwnedOrder(Request $request): array
+    private function lookupForm(string $orderNumber, string $email, ?string $error): Response
     {
-        $orderNumber = (string)$request->routeParam('orderNumber', '');
-        $order = Order::findByNumber($orderNumber);
+        return $this->render('withdrawal/lookup', compact('orderNumber', 'email', 'error') + ['pageTitle' => __('withdrawal.link')]);
+    }
+
+    /** The order from the address if this visitor owns it, just placed it, or named number and email address in lookup(). */
+    private function accessibleOrder(Request $request): ?Order
+    {
+        $order = Order::findByNumber((string)$request->routeParam('orderNumber', ''));
         if (!$order) {
-            return [null, Response::error(__('order.not_found_text'), 404)];
+            return null;
         }
         $customer = CustomerAuth::current();
-        $isOwner = $customer && $order->customerId !== null && (int)$order->customerId === (int)$customer['id'];
-        // Ownership check - without this, any logged-in customer could
-        // withdraw from any order just by knowing/guessing its order
-        // number in the URL.
-        if (!$isOwner) {
-            return [null, Response::error(__('order.not_found_text'), 403)];
-        }
-        return [$order, null];
+        $session = $request->session();
+        $allowed = ($customer && $order->customerId !== null && (int)$order->customerId === (int)$customer['id'])
+            || (int)$session->get('last_order_id', 0) === $order->id
+            || in_array($order->id, (array)$session->get('withdrawal_orders', []), true);
+        return $allowed ? $order : null;
     }
 
     /**

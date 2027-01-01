@@ -5,7 +5,7 @@
  * within the deadline and none filed yet) select which items to withdraw
  * and submit a new request. Rendered by
  * Controllers\Storefront\WithdrawalController::show() at
- * /account/orders/{orderNumber}/withdrawal. This file is just the body;
+ * /withdrawal/{orderNumber}. This file is just the body;
  * Core\Renderer::render() wraps it with the theme's header.php/footer.php.
  *
  * The three states below (existing request / past deadline / open form)
@@ -55,7 +55,7 @@
     <?php elseif ($pastDeadline): ?>
       <div class="alert alert-warning"><?= e(__('withdrawal.past_deadline')) ?></div>
     <?php else: ?>
-      <p class="text-secondary"><?= e(__('withdrawal.deadline_note', ['date' => e(formatLocalDate($deadline->format('Y-m-d H:i:s'))) ])) ?></p>
+      <p class="text-secondary"><?= e($deadline ? __('withdrawal.deadline_note', ['date' => formatLocalDate($deadline->format('Y-m-d H:i:s'))]) : __('withdrawal.not_shipped')) ?></p>
 
       <form method="post">
         <?= csrfField() ?>

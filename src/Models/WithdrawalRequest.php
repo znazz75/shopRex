@@ -37,28 +37,16 @@ class WithdrawalRequest extends CustomerRequest
     }
 
     /**
-     * (shippedAt ?? createdAt) + assumed_delivery_days_after_shipment +
-     * withdrawal_period_days. A pragmatic proxy, not a claim of exact
-     * legal precision: German law (§ 355 BGB) starts the clock on the
-     * consumer's actual *receipt* of goods, which this app doesn't track
-     * (no carrier/delivery-confirmation integration) - see the
-     * withdrawal_requests.deadline_at column comment in sql/schema.sql for
-     * why this is snapshotted once, not recomputed from current settings.
+     * Last moment to withdraw: the period starts when the goods arrive, so
+     * it can't end before they were shipped (null = no end yet).
      */
-    public static function calculateDeadline(Order $order, SettingsRepository $settings): \DateTimeImmutable
+    public static function calculateDeadline(Order $order, SettingsRepository $settings): ?\DateTimeImmutable
     {
-        // Starting point: when the order actually shipped, or - if it
-        // hasn't shipped yet somehow - when it was placed, or (last resort)
-        // right now. shippedAt is preferred since the legal clock is meant
-        // to track delivery, not purchase.
-        $base = new \DateTimeImmutable($order->shippedAt ?? $order->createdAt ?? 'now');
-        $deliveryDays = (int)$settings->get('assumed_delivery_days_after_shipment', '3');
-        $withdrawalDays = (int)$settings->get('withdrawal_period_days', '14');
-        // Two separate ->modify() calls (rather than adding the days
-        // together first) so it's clear these are two distinct legal
-        // periods being stacked: an assumed transit time, then the
-        // statutory withdrawal window on top of that.
-        return $base->modify("+{$deliveryDays} days")->modify("+{$withdrawalDays} days");
+        if (!$order->shippedAt) {
+            return null;
+        }
+        $days = (int)$settings->get('assumed_delivery_days_after_shipment', '3') + (int)$settings->get('withdrawal_period_days', '14');
+        return (new \DateTimeImmutable($order->shippedAt))->modify("+$days days");
     }
 
     /** Whether the withdrawal deadline has already passed - a request with no deadline recorded (shouldn't normally happen once created via createFor()) is treated as NOT past deadline rather than blocking it. */
@@ -101,7 +89,7 @@ class WithdrawalRequest extends CustomerRequest
             $stmt = $pdo->prepare(
                 'INSERT INTO withdrawal_requests (withdrawal_number, order_id, customer_id, reason, status, deadline_at) VALUES (?, ?, ?, ?, "submitted", ?)'
             );
-            $stmt->execute([$withdrawalNumber, $order->id, $customer['id'] ?? null, $reason !== '' ? $reason : null, $deadline->format('Y-m-d H:i:s')]);
+            $stmt->execute([$withdrawalNumber, $order->id, $customer['id'] ?? null, $reason !== '' ? $reason : null, $deadline?->format('Y-m-d H:i:s')]);
             $id = (int)$pdo->lastInsertId();
 
             // One row per covered order item - this is what lets a

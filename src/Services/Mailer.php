@@ -442,6 +442,26 @@ final class Mailer
         return self::send($customer['email'], $rendered['subject'], $rendered['html'], 'password_reset');
     }
 
+    /** Link to the new address that makes it the account's address. */
+    public static function sendEmailChange(array $customer, string $newEmail, string $token): bool
+    {
+        $rendered = self::render('email_change_confirm', $customer['language'] ?? 'en', [
+            'customer_name' => e($customer['first_name']),
+            'confirm_link'  => rtrim(SITE_URL, '/') . '/account/email/confirm?token=' . urlencode($token),
+        ]);
+        return self::send($newEmail, $rendered['subject'], $rendered['html'], 'email_change_confirm');
+    }
+
+    /** Tells the previous address, in case somebody else did it. $customer is the row from before the change. */
+    public static function sendEmailChanged(array $customer): bool
+    {
+        $rendered = self::render('email_changed', $customer['language'] ?? 'en', [
+            'customer_name' => e($customer['first_name']),
+            'shop_email'    => e((string)getSetting('shop_email', ADMIN_EMAIL)),
+        ]);
+        return self::send($customer['email'], $rendered['subject'], $rendered['html'], 'email_changed');
+    }
+
     /** Sends the GDPR inactivity-deletion warning email (see Services\GdprService::runInactivityCleanup()) telling a customer their account will be erased on $deletionDate unless they log back in. */
     public static function sendAccountDeletionWarning(array $customer, string $deletionDate): bool
     {

@@ -83,9 +83,10 @@ final class OrderCommands
                 return $data['withdrawal']->toRow() + ['order_number' => $data['order']['order_number'], 'items' => self::items($data['items'])];
             }),
             new Command('withdrawal:create', 'Submit a withdrawal for a customer\'s order', ['order'], ['item=*' => 'Item id (default: all that can be returned)', 'reason=' => 'Reason'], function (Input $in, Kernel $k) {
-                $order = self::customerOrder($k, $in->arg('order'));
+                $order = $k->find('orders', $in->arg('order'), ['order_number']);
+                $_SESSION['withdrawal_orders'] = [(int)$order['id']]; // what /withdrawal does after checking the email address
                 $items = $in->get('item') ?? array_column($k->rows('SELECT oi.id FROM order_items oi LEFT JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ? AND COALESCE(p.is_hygiene_product, 0) = 0', [$order['id']]), 'id');
-                $result = $k->submit('/account/orders/' . rawurlencode($order['order_number']) . '/withdrawal', ['items' => $items, 'reason' => $in->get('reason', '')]);
+                $result = $k->submit('/withdrawal/' . rawurlencode($order['order_number']), ['items' => $items, 'reason' => $in->get('reason', '')]);
                 return $result->report(['id' => $k->lastId('withdrawal_requests')]);
             }, help: 'Follows the shop\'s rules (deadline, hygiene products) and sends its emails.'),
             new Command('withdrawal:update', 'Decide on a withdrawal request', ['withdrawal'], ['status=submitted|under_review|approved|rejected|refunded|cancelled' => 'New status'] + ['notes=' => 'Notes (part of the email)', 'notify' => 'Email the customer (approved/rejected only)'], function (Input $in, Kernel $k) {
