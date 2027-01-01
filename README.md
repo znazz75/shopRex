@@ -606,7 +606,7 @@ simple invoices, swap in a Composer package like `dompdf/dompdf` instead.
 
 ## External libraries
 
-All loaded from public CDNs (jsdelivr / code.jquery.com) - no Composer/npm
+All loaded from a public CDN (jsdelivr) - no Composer/npm
 build step required. To self-host instead (e.g. for an offline/air-gapped
 deployment or stricter CSP), download each into `assets/vendor/` and update
 the `<link>`/`<script>` tags in the relevant `src/Views/` files (theme
@@ -616,7 +616,7 @@ header/footer, Admin → Pages/Menus/Product Images/Image Crop views).
 |---|---|---|
 | Bootstrap 5.3 | Storefront layout/components | Theme header/footer views |
 | Bootstrap Icons 1.11 | Icons (cart, search, payment methods, ...) | Theme header view |
-| jQuery 3.7 | Small storefront interactions; required by jQuery UI | Theme footer view, `assets/js/main.js` |
+| jQuery 3.7 | Required by jQuery UI (back office only) | Same views as jQuery UI |
 | jQuery UI 1.13 (Sortable) | Drag-to-reorder menus and product images | Admin → Menus, Admin → Products → Images views |
 | Quill.js 2.0 | Rich-text editor for CMS pages | Admin → Pages view |
 | Cropper.js 1.6 | Interactive image cropping | Admin → Image Crop view |

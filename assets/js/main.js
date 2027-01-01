@@ -1,39 +1,39 @@
-// Small progressive-enhancement helpers for the storefront (jQuery is
-// loaded globally in includes/footer.php).
-$(function () {
+// Small progressive-enhancement helpers for the storefront, in plain
+// JavaScript: nothing here may depend on a script from another server.
+document.addEventListener('DOMContentLoaded', function () {
   // Confirm before removing a cart line item / other destructive actions.
-  $('[data-confirm]').on('submit', function (e) {
-    if (!confirm($(this).data('confirm'))) {
-      e.preventDefault();
-    }
+  document.querySelectorAll('[data-confirm]').forEach(function (el) {
+    el.addEventListener('submit', function (e) {
+      if (!confirm(el.dataset.confirm)) {
+        e.preventDefault();
+      }
+    });
   });
 
   // Toggle bank-transfer/invoice details visibility based on selected
-  // payment method (checkout.php) - each detail box's id tells us which
+  // payment method (checkout) - each detail box tells us which
   // payment_method value it belongs to via data-payment-method.
-  var $paymentRadios = $('input[name="payment_method"]');
-  var $paymentDetailBoxes = $('[data-payment-method]');
-  if ($paymentRadios.length && $paymentDetailBoxes.length) {
-    var sync = function () {
-      var selected = $('input[name="payment_method"]:checked').val();
-      $paymentDetailBoxes.each(function () {
-        $(this).toggleClass('d-none', $(this).data('payment-method') !== selected);
-      });
-    };
-    $paymentRadios.on('change', sync);
-    sync();
+  var radios = document.querySelectorAll('input[name="payment_method"]');
+  function syncPaymentDetails() {
+    var selected = document.querySelector('input[name="payment_method"]:checked');
+    document.querySelectorAll('[data-payment-method]').forEach(function (box) {
+      box.classList.toggle('d-none', !selected || box.dataset.paymentMethod !== selected.value);
+    });
   }
+  radios.forEach(function (radio) { radio.addEventListener('change', syncPaymentDetails); });
+  if (radios.length) { syncPaymentDetails(); }
 
   // Product gallery: clicking a thumbnail moves the Bootstrap carousel to
-  // that slide and highlights the active thumbnail (see product.php).
-  var $carousel = $('#productGallery');
-  if ($carousel.length) {
-    var bsCarousel = bootstrap.Carousel.getOrCreateInstance($carousel[0], { ride: false });
-    $('.gallery-thumb').on('click', function () {
-      bsCarousel.to($(this).data('slide-index'));
+  // that slide and highlights the active thumbnail (see product/show.php).
+  var carousel = document.getElementById('productGallery');
+  if (carousel && window.bootstrap) {
+    var thumbs = document.querySelectorAll('.gallery-thumb');
+    var gallery = bootstrap.Carousel.getOrCreateInstance(carousel, { ride: false });
+    thumbs.forEach(function (thumb) {
+      thumb.addEventListener('click', function () { gallery.to(Number(thumb.dataset.slideIndex)); });
     });
-    $carousel.on('slid.bs.carousel', function (e) {
-      $('.gallery-thumb').removeClass('active').eq(e.to).addClass('active');
+    carousel.addEventListener('slid.bs.carousel', function (e) {
+      thumbs.forEach(function (thumb, i) { thumb.classList.toggle('active', i === e.to); });
     });
   }
 });

@@ -73,3 +73,24 @@ legend { font-weight: 700; padding: 0 6px; }
 
 .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--color-bg); }
 .login-box { background: #fff; padding: 32px; border-radius: var(--radius); width: 100%; max-width: 360px; border: 1px solid var(--color-border); }
+
+/* Without this, Safari shows its own font in select boxes */
+input, select, button { font-family: inherit; }
+
+/* Phones and small tablets: the menu moves to the top as a strip to swipe
+   through, and wide tables scroll on their own instead of the whole page. */
+@media (max-width: 800px) {
+  .admin-layout { flex-direction: column; }
+  .admin-sidebar { width: 100%; padding: 12px 0 8px; }
+  .admin-logo { padding: 0 16px 10px; margin-bottom: 6px; }
+  .admin-sidebar nav { flex-direction: row; overflow-x: auto; scrollbar-width: none; }
+  .admin-sidebar nav a { padding: 10px 14px; white-space: nowrap; }
+  .admin-user { padding: 8px 16px; }
+  .admin-main { padding: 16px; width: 100%; min-width: 0; }
+  .form-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  fieldset { min-width: 0; }
+  table.data-table { display: block; overflow-x: auto; }
+  .toolbar select, .toolbar input { max-width: 100%; }
+  /* iOS zooms into fields with smaller text */
+  input, select, textarea { font-size: 16px !important; }
+}

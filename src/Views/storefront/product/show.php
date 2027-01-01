@@ -82,7 +82,7 @@
   </nav>
 <?php endif; ?>
 
-<div class="row g-5">
+<div class="row gx-lg-5 gy-5">
   <div class="col-lg-6">
     <?php // No uploaded photos - fall back to a generic placeholder image
           // instead of an empty gallery. ?>

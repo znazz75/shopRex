@@ -570,6 +570,9 @@ $ids = fn () => $pdo->query("SELECT GROUP_CONCAT(id ORDER BY id) FROM product_va
 $old = $ids();
 ok('product:update', 'HEMD', '--price=21');
 same('saving a product keeps its variants', $old, $ids());
+$boss->get('/admin/pages')->post('/admin/pages', ['id' => '', 'language' => 'de', 'title' => 'Über Größen', 'slug' => '', 'content' => '<p>Größentabelle</p>']);
+$slug = row("SELECT slug FROM pages WHERE title = 'Über Größen'")['slug'];
+same('page without an address gets one from its title', [true, 200], [$slug !== 'n-a', browser()->get("/page/$slug?lang=de")->status]);
 $boss->get('/admin/settings');
 $ok = $boss->status;
 ok('admin:update', 'boss', '--password=second-password');

@@ -8,6 +8,31 @@ bumps the version by exactly `0.01` (`1.00` → `1.01` → `1.02` → … → `1
 → `1.11` → …), tracked in the [VERSION](VERSION) file and mirrored in the
 `SHOPREX_VERSION` constant in `config/config.php`.
 
+## [3.14] - 2027-01-01
+
+Tested in Edge, Chrome, Brave, Opera, Vivaldi, Firefox
+and WebKit (the engine behind Safari), at desktop and phone size.
+
+### Added
+- The back office adapts to phones: the menu becomes a strip at the top,
+  forms use one column, and wide tables scroll on their own. Before, every
+  page was wider than the screen.
+
+### Fixed
+- Product page: no longer slightly wider than a phone's screen.
+- Pages: leaving the address (slug) empty now really derives it from the
+  title. Before, the page was saved as `/page/n-a`, and a second one was
+  refused as a duplicate.
+- Back office: form fields use the same font in every browser.
+- Admin texts showed `&amp;` instead of `&`.
+- The note below the product options said that saving replaces all of them;
+  since 3.13 unchanged combinations keep their stock.
+
+### Changed
+- The storefront no longer loads jQuery. The back office loads jQuery and
+  jQuery UI from cdn.jsdelivr.net like all other libraries, so
+  `code.jquery.com` is no longer contacted or allowed.
+
 ## [3.13] - 2026-12-29
 
 Result of a complete audit: security, orders, payment, stock, emails and

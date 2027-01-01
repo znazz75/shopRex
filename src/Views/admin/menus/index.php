@@ -133,8 +133,8 @@
   <?php \ShopRex\Support\MenuAdminTreeRenderer::render($menuTree, $activeLocation); ?>
 </div>
 
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery-ui-dist@1.13.2/jquery-ui.min.js"></script>
 <script>
   // csrfToken() (a PHP global helper, not a JS function) returns the same
   // token csrfField() embeds in the form above - reused here so the

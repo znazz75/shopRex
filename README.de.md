@@ -677,7 +677,7 @@ Composer-Paket wie `dompdf/dompdf` einsetzen.
 
 ## Externe Bibliotheken
 
-Alle werden von öffentlichen CDNs geladen (jsdelivr / code.jquery.com) -
+Alle werden von einem öffentlichen CDN geladen (jsdelivr) -
 kein Composer-/npm-Build-Schritt nötig. Um sie stattdessen selbst zu
 hosten (z. B. für eine Offline-/abgeschottete Bereitstellung oder eine
 strengere CSP), jede einzeln nach `assets/vendor/` herunterladen und die
@@ -689,7 +689,7 @@ anpassen.
 |---|---|---|
 | Bootstrap 5.3 | Layout/Komponenten im Shop | Theme-Header-/Footer-Views |
 | Bootstrap Icons 1.11 | Icons (Warenkorb, Suche, Zahlungsarten, ...) | Theme-Header-View |
-| jQuery 3.7 | Kleine Interaktionen im Shop; von jQuery UI benötigt | Theme-Footer-View, `assets/js/main.js` |
+| jQuery 3.7 | Von jQuery UI benötigt (nur Verwaltung) | Dieselben Views wie jQuery UI |
 | jQuery UI 1.13 (Sortable) | Drag-&-Drop-Neuordnung von Menüs und Produktbildern | Admin → Menüs, Admin → Produkte → Bilder |
 | Quill.js 2.0 | Rich-Text-Editor für CMS-Seiten | Admin → Seiten |
 | Cropper.js 1.6 | Interaktiver Bildzuschnitt | Admin → Bildzuschnitt |

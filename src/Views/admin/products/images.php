@@ -93,11 +93,16 @@ $base = rtrim(SITE_URL, '/') . '/admin/products/' . $productId . '/images';
   .image-manager-fields input[type="text"] { width: 100%; padding: 6px 8px; border: 1px solid var(--color-border); border-radius: 6px; }
   .image-manager-actions { display: flex; gap: 6px; flex-shrink: 0; }
   .drag-handle { cursor: grab; color: var(--color-muted); }
+  @media (max-width: 800px) {
+    .image-manager-row { flex-wrap: wrap; }
+    .image-manager-fields { flex: 1 1 150px; min-width: 0; }
+    .image-manager-actions { flex-wrap: wrap; }
+  }
   .image-sortable-placeholder { border: 2px dashed var(--color-border); border-radius: 8px; height: 84px; margin-bottom: 8px; }
 </style>
 
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery-ui-dist@1.13.2/jquery-ui.min.js"></script>
 <script>
   // Same drag-and-drop-then-background-POST reordering pattern as the
   // admin menus page (see menus/index.php) - dropping an image into a new

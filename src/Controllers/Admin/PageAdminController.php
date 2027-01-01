@@ -143,7 +143,7 @@ final class PageAdminController extends AdminCrudController
         } else {
             // Derive a URL-safe slug from the submitted slug (or the title, if no
             // slug was given) - see Support\Slugger::slug().
-            $slug = Slugger::slug(trim((string)$request->post('slug', $title)));
+            $slug = Slugger::slug(trim((string)$request->post('slug', '')) ?: $title);
             // If this slug happens to match an existing system page's slug (e.g.
             // an admin manually typed a slug like "imprint" that a theme already
             // reserves), treat this new page as a system page too - keeps a
