@@ -43,6 +43,9 @@ final class FormState
     private const VOLATILE = ['stock_quantity' => 1, 'rating_average' => 1, 'rating_count' => 1, 'surcharge_from' => 1, 'surcharge_to' => 1, 'created_at' => 1, 'updated_at' => 1];
 
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO $pdo Connection to the database
      */
     public function __construct(private readonly \PDO $pdo)
@@ -80,6 +83,11 @@ final class FormState
     }
 
     /**
+     * Reads a record with everything that belongs to it and turns it into one fingerprint (hash).
+     * If the fingerprint is different later, somebody has changed the record. Values that change by
+     * themselves, such as stock and ratings, don't count. The second value says whether the record
+     * exists.
+     *
      * @param string                 $what Kind of record, see the class description
      * @param array<int, int|string> $key  The values of its key columns
      * @return array{0: string, 1: bool} Fingerprint and whether there is such a record
@@ -99,6 +107,9 @@ final class FormState
     }
 
     /**
+     * One fingerprint for each field. Shows later which fields have changed, and not only that
+     * something has.
+     *
      * @param array<string, mixed> $values The values, by field
      * @return array<string, string> Fingerprint of each field
      */

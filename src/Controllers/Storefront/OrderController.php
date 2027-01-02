@@ -26,6 +26,9 @@ final class OrderController extends Controller
     private readonly \PDO $pdo; // Raw DB handle for the invoice-existence/invoice-row lookups below.
 
     /**
+     * Gets what the actions of this page work with: the database. The container hands it out, so
+     * that everything in one request shares the same objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */

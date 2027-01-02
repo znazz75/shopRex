@@ -8,6 +8,9 @@ use ShopRex\Services\I18n;
 final class ShopDetails
 {
     /**
+     * Name, address, email and tax numbers of the shop, one per line, as they have to appear in
+     * emails and on invoices. Empty settings are left out.
+     *
      * @param string $lang Language code, e.g. "de"
      * @return string[] One line each; fields nobody filled in are left out.
      */

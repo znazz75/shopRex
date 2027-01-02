@@ -10,6 +10,9 @@ final class AddressBook
     private const MAX_ADDRESSES = 20;
 
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO $pdo Connection to the database
      */
     public function __construct(private readonly \PDO $pdo)
@@ -17,6 +20,8 @@ final class AddressBook
     }
 
     /**
+     * All saved addresses of a customer, the preferred one first.
+     *
      * @param int $customerId Id of the customer
      * @return array<int, array<string, mixed>> The default address first.
      */
@@ -42,6 +47,9 @@ final class AddressBook
     }
 
     /**
+     * Takes only the fields of an address from a form and removes spaces at both ends. Everything
+     * else that was sent is dropped.
+     *
      * @param array<string, mixed> $input The submitted form
      * @return array<string, string> Only the known fields, trimmed.
      */
@@ -51,6 +59,9 @@ final class AddressBook
     }
 
     /**
+     * Checks a cleaned address and returns the first problem, by field. Only the second address
+     * line may be empty.
+     *
      * @param array<string, string> $address The address, by field
      * @return array<string, string> Validation errors of a cleaned address, by field.
      */
@@ -79,12 +90,14 @@ final class AddressBook
     public function save(int $customerId, ?int $id, array $address, bool $default): void
     {
         $existing = $this->all($customerId);
+        // A new address that is the same as a saved one: use that one instead.
         if ($id === null) {
             foreach ($existing as $row) {
                 if (self::clean($row) === $address) {
                     $id = (int)$row['id'];
                 }
             }
+            // Enough is enough: nobody needs more, but a script could fill the database.
             if ($id === null && count($existing) >= self::MAX_ADDRESSES) {
                 return;
             }
@@ -94,8 +107,12 @@ final class AddressBook
             $this->pdo->prepare('INSERT INTO customer_addresses (full_name, address_line1, address_line2, postal_code, city, country, customer_id) VALUES (?, ?, ?, ?, ?, ?, ?)')->execute($values);
             $id = (int)$this->pdo->lastInsertId();
         } else {
+            // The customer's id is part of the condition, so nobody can change somebody else's
+            // address.
             $this->pdo->prepare('UPDATE customer_addresses SET full_name = ?, address_line1 = ?, address_line2 = ?, postal_code = ?, city = ?, country = ? WHERE customer_id = ? AND id = ?')->execute([...$values, $id]);
         }
+        // There is exactly one preferred address: "is_default = (id = ?)" sets it for this one and
+        // removes it from all others.
         if ($default || !$existing) {
             $this->pdo->prepare('UPDATE customer_addresses SET is_default = (id = ?) WHERE customer_id = ?')->execute([$id, $customerId]);
         }

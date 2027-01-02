@@ -29,10 +29,18 @@ final class CatalogCommands
     ];
 
     /**
+     * The commands for products, coupons, reviews, files, images, categories and stock.
+     *
+     * Each entry names the command, its arguments and its options, followed by a function that does
+     * the work. That function usually submits the same form as the page in the back office. Nothing
+     * is carried out here: the list is only read by Application.
+     *
      * @return Command[]
      */
     public static function all(): array
     {
+        // The options of product:create and product:update, which are the same. See Input for the
+        // notation.
         $product = [
             'name=' => 'Product name',
             'short=' => 'Short description',
@@ -72,6 +80,7 @@ final class CatalogCommands
             'digital' => 'Sold as a download, see file:add',
         ];
         return [
+            // Products: list, show, create, change, copy and delete
             new Command('product:list', 'List products', [], ['search=' => 'Part of the name or SKU', 'status=active|draft|archived' => 'Only this status', 'low-stock' => 'Only products at or below their low stock limit'], self::listProducts(...)),
             new Command('product:show', 'Show a product with options, stock, translations and images', ['product'], [], fn (Input $in, Kernel $k) => self::showProduct($k, self::product($k, $in->arg('product'))['id'])),
             new Command('product:create', 'Create a product', [], $product, fn (Input $in, Kernel $k) => self::saveProduct($in, $k, null), help: self::optionHelp()),
@@ -86,6 +95,7 @@ final class CatalogCommands
                 return $k->submit('/admin/products/delete', ['delete_id' => $id])->report();
             }, 'Delete this product'),
 
+            // Coupons and reviews
             new Command('coupon:list', 'List the coupon codes', [], [], fn (Input $in, Kernel $k) => $k->get('/admin/coupons')['coupons']),
             new Command('coupon:create', 'Create a coupon code', [], self::COUPON, fn (Input $in, Kernel $k) => self::saveCoupon($in, $k, null)),
             new Command('coupon:update', 'Change a coupon code - only what you pass', ['coupon'], self::COUPON, fn (Input $in, Kernel $k) => self::saveCoupon($in, $k, $k->find('coupons', $in->arg('coupon'), ['code']))),
@@ -94,6 +104,8 @@ final class CatalogCommands
             new Command('review:approve', 'Show a review in the shop', ['review'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/reviews/' . (int)$in->arg('review'), ['decision' => 'approved'])->report()),
             new Command('review:reject', 'Keep a review out of the shop', ['review'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/reviews/' . (int)$in->arg('review'), ['decision' => 'rejected'])->report()),
             new Command('review:delete', 'Delete a review', ['review'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/reviews/' . (int)$in->arg('review'), ['decision' => 'delete'])->report(), 'Delete this review'),
+            // Import and export. The import runs in two steps, like in the browser: first a
+            // preview, then a confirmation.
             new Command('product:export', 'Save all products as a CSV file', [], ['output=' => 'File name (default: products.csv)'], fn (Input $in, Kernel $k) => SystemCommands::save($k->request('GET', '/admin/products/export')->orFail()->response->body(), (string)$in->get('output', 'products.csv'))),
             new Command('product:import', 'Create and change products from a CSV file', ['file'], ['dry-run' => 'Only show what would change'], function (Input $in, Kernel $k) {
                 $page = $k->submit('/admin/products/import', [], ['file' => Kernel::file($in->arg('file'))]);
@@ -107,6 +119,7 @@ final class CatalogCommands
                 }
                 return $rows;
             }, help: 'The columns are those of product:export; only "sku" is required. Lines with errors are left out.'),
+            // Files that customers of digital products can download
             new Command('file:list', 'List the files customers of a digital product can download', ['product'], [], fn (Input $in, Kernel $k) => self::pick($k->get('/admin/products/' . self::product($k, $in->arg('product'))['id'] . '/files')['files'], ['id', 'file_name', 'file_size', 'created_at', 'downloads'])),
             new Command('file:add', 'Add a file to a digital product', ['product', 'file'], [], function (Input $in, Kernel $k) {
                 $result = $k->submit('/admin/products/' . self::product($k, $in->arg('product'))['id'] . '/files', ['action' => 'upload'], ['file' => Kernel::file($in->arg('file'))]);
@@ -120,6 +133,7 @@ final class CatalogCommands
                 $file = $k->find('product_files', $in->arg('id'));
                 return $k->submit("/admin/products/{$file['product_id']}/files", ['action' => 'delete', 'file_id' => $file['id']])->report();
             }, 'Delete this file'),
+            // Images of a product
             new Command('image:list', 'List the images of a product', ['product'], [], fn (Input $in, Kernel $k) => self::pick($k->get('/admin/products/' . self::product($k, $in->arg('product'))['id'] . '/images')['images'], ['id', 'image_path', 'cropped_path', 'description', 'sort_order', 'is_primary'])),
             new Command('image:add', 'Add an image (jpg, png, webp, gif)', ['product', 'file'], ['description=' => 'Alternative text', 'primary' => 'Use as main image'], function (Input $in, Kernel $k) {
                 $path = '/admin/products/' . self::product($k, $in->arg('product'))['id'] . '/images';
@@ -144,6 +158,7 @@ final class CatalogCommands
             }),
             new Command('image:crop', 'Cut an image (the original is kept)', ['image'], ['x=' => 'Left edge in pixels', 'y=' => 'Top edge', 'width=' => 'Width of the section', 'height=' => 'Height of the section', 'target-width=' => 'Width of the result', 'target-height=' => 'Height of the result'], function (Input $in, Kernel $k) {
                 $fields = [];
+                // Only send what was given; the page knows what to do without the rest.
                 foreach (['x' => 'crop_x', 'y' => 'crop_y', 'width' => 'crop_w', 'height' => 'crop_h', 'target-width' => 'target_width', 'target-height' => 'target_height'] as $option => $field) {
                     if ($in->has($option)) {
                         $fields[$field] = Input::number($in->get($option), "--$option");
@@ -161,6 +176,7 @@ final class CatalogCommands
                 return $k->submit('/admin/products/' . $image['product_id'] . '/images', ['action' => 'delete', 'image_id' => $image['id']])->report();
             }, 'Delete this image'),
 
+            // Categories
             new Command('category:list', 'List categories as a tree', [], [], function (Input $in, Kernel $k) {
                 $data = $k->get('/admin/categories');
                 return array_map(fn ($c) => ['id' => $c['id'], 'name' => str_repeat('  ', (int)($c['depth'] ?? 0)) . $c['name'], 'slug' => $c['slug'], 'parent_id' => $c['parent_id'], 'sort_order' => (int)$c['sort_order'], 'is_visible' => (int)$c['is_visible'], 'products' => $data['counts'][$c['id']] ?? 0], $data['flatTree']);
@@ -173,6 +189,7 @@ final class CatalogCommands
             new Command('category:update', 'Change a category - only what you pass', ['category'], self::categoryOptions(), fn (Input $in, Kernel $k) => self::saveCategory($in, $k, $k->find('categories', $in->arg('category'), ['slug'])), help: '<category> is an id or slug.'),
             new Command('category:delete', 'Delete a category (subcategories move up one level)', ['category'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/categories', ['delete_id' => $k->find('categories', $in->arg('category'), ['slug'])['id']])->report(), 'Delete this category'),
 
+            // Stock
             new Command('stock:list', 'Stock of every product and variant, lowest first', [], ['low' => 'Only at or below the low stock limit'], function (Input $in, Kernel $k) {
                 return array_map(fn ($item) => [
                     'product_id' => $item['product_id'], 'variant_id' => $item['variant_id'] ?? '', 'sku' => $item['sku'],
@@ -295,11 +312,14 @@ final class CatalogCommands
      */
     private static function saveProduct(Input $in, Kernel $k, ?array $product): array
     {
+        // Names and descriptions exist once per language. A new product starts in the shop's own
+        // language, because the others are only translations of it.
         $default = $k->defaultLanguage();
         $lang = $k->checkLanguage((string)$in->get('lang', $default));
         if (!$product && $lang !== $default) {
             throw CliError::usage("Create the product in the shop's default language ($default) first, then add translations with product:update --lang=$lang.");
         }
+        // Check numbers here, so that the message can name the option and not the form field.
         foreach (self::NUMBERS as $option => $integer) {
             if ($in->has($option)) {
                 Input::number((string)$in->get($option), "--$option", $integer);
@@ -311,6 +331,8 @@ final class CatalogCommands
             'status' => 'draft', 'stock_quantity' => '0', 'stock_threshold' => '5', 'statutory_warranty_months' => '24',
             'price_entry_mode' => 'net', 'discount_type' => 'none',
         ];
+        // Now replace what was passed as an option. In another language, the three texts go to the
+        // fields for translations.
         $fields = $in->apply($fields, self::PRODUCT_FIELDS);
         $translated = ['name' => 'name', 'short' => 'short_description', 'description' => 'description'];
         if ($lang === $default) {
@@ -322,6 +344,7 @@ final class CatalogCommands
                 }
             }
         }
+        // The form wants ids, but people prefer names: look them up. An empty value means "none".
         if ($in->has('category')) {
             $fields['category_id'] = $in->get('category') === '' ? '' : $k->find('categories', $in->get('category'), ['slug'])['id'];
         }
@@ -333,6 +356,7 @@ final class CatalogCommands
         if (!$in->has('discount-type') && $in->has('discount') && ($fields['discount_type'] ?? 'none') === 'none') {
             throw CliError::usage('--discount needs --discount-type=percent or fixed.');
         }
+        // Dates may be typed in a short form, see date().
         foreach (self::DATES as $option => $field) {
             if ($in->has($option)) {
                 $fields[$field] = self::date((string)$in->get($option), "--$option");
@@ -340,6 +364,8 @@ final class CatalogCommands
         }
         $fields = self::applyOptions($in, $fields, $lang, $default);
 
+        // Send the finished form to the page for editing or creating products. It checks everything
+        // once more.
         $result = $k->submit($product ? "/admin/products/{$product['id']}/edit" : '/admin/products/create', $fields);
         return $result->report(['id' => (int)($product['id'] ?? $k->lastId('products'))]);
     }
@@ -353,6 +379,7 @@ final class CatalogCommands
      */
     private static function productForm(Kernel $k, int $id): array
     {
+        // The page for editing hands all its data to its view, so it is the simplest source.
         $form = $k->get("/admin/products/$id/edit");
         $product = $form['product'];
         $fields = array_map(fn ($v) => (string)$v, array_intersect_key($product, array_flip([
@@ -360,9 +387,11 @@ final class CatalogCommands
             'weight_kg', 'delivery_days_min', 'delivery_days_max', 'content_amount', 'content_unit', 'status', 'statutory_warranty_months', 'manufacturer_warranty_months', 'manufacturer_warranty_notes',
             'price_entry_mode', 'tax_rate_id', 'discount_type', 'discount_value',
         ])));
+        // A ticked box is sent as "1", an empty one not at all.
         $fields['contains_battery'] = $product['contains_battery'] ? '1' : '';
         $fields['is_hygiene_product'] = $product['is_hygiene_product'] ? '1' : '';
         $fields['is_digital'] = $product['is_digital'] ? '1' : '';
+        // The database writes "2027-01-31 08:00:00", a date field in a form "2027-01-31T08:00".
         foreach (self::DATES as $field) {
             $fields[$field] = $product[$field] ? str_replace(' ', 'T', substr($product[$field], 0, 16)) : '';
         }
@@ -375,11 +404,13 @@ final class CatalogCommands
         }
         $fields['price_input'] = $product['price_entry_mode'] === 'gross' ? (string)round((float)$product['price'] * (1 + $rate / 100), 2) : (string)(float)$product['price'];
 
+        // All translations have to be sent along, or the form would delete them.
         foreach ($form['productTranslations'] as $lang => $row) {
             foreach (['name', 'short_description', 'description'] as $field) {
                 $fields[$field . '_translations'][$lang] = (string)$row[$field];
             }
         }
+        // Options and combinations travel as JSON in one field, see Services\ProductOptions.
         $fields['options_json'] = json_encode($form['options']);
         return $fields;
     }
@@ -396,12 +427,15 @@ final class CatalogCommands
      */
     private static function applyOptions(Input $in, array $fields, string $lang, string $default): array
     {
+        // 1. Start with the present options (or none). $stock remembers each combination by its
+        //    name, such as "S,Red".
         $options = $in->get('clear-options') ? [] : json_decode($fields['options_json'] ?? '', true);
         $options = $options ?: ['groups' => [], 'variants' => []];
         $stock = [];
         foreach ($options['variants'] as $variant) {
             $stock[self::combination($options['groups'], $variant['values'])] = $variant;
         }
+        // 2. --option="Size=S,M,L": take the name and the values apart.
         if ($in->has('option')) {
             $given = [];
             foreach ($in->get('option') as $option) {
@@ -412,6 +446,8 @@ final class CatalogCommands
                 }
                 $given[] = [trim($name), $values];
             }
+            // In another language this only translates: the options stay, so there must be just as
+            // many names and values.
             if ($lang !== $default) {
                 if (!$options['groups']) {
                     throw CliError::usage("This product has no options yet - add them in $default first.");
@@ -435,15 +471,20 @@ final class CatalogCommands
                 }, $given);
             }
         }
+        // 3. The other options say something about existing values, so there have to be some.
         foreach (['variant', 'surcharge', 'variant-sku', 'variant-image'] as $name) {
             if (!$options['groups'] && $in->has($name)) {
                 throw CliError::usage("--$name needs a product with --option.");
             }
         }
+        // 4. --surcharge="Size:L=2.50": find the value and note its extra charge. Without "Size:",
+        //    every option that has an "L" gets it.
         foreach ($in->get('surcharge', []) as $surcharge) {
             [$value, $amount] = self::assignment($surcharge, '--surcharge', 'Size:L=2.50');
             [$groupName, $value] = str_contains($value, ':') ? explode(':', $value, 2) : ['', $value];
             $found = false;
+            // "&" makes $group the entry itself and not a copy. unset() afterwards ends that;
+            // otherwise a later use of the variable would change the last entry.
             foreach ($options['groups'] as &$group) {
                 foreach ($group['values'] as &$one) {
                     if (in_array($groupName, ['', $group['name']], true) && $one['value'] === self::split($value)[0]) {
@@ -459,6 +500,8 @@ final class CatalogCommands
             }
         }
 
+        // 5. Build every combination: take each start found so far and add each value of the next
+        //    option. Two sizes and three colours give six.
         $variants = [];
         $places = [[]];
         foreach ($options['groups'] as $group) {
@@ -470,10 +513,13 @@ final class CatalogCommands
             }
             $places = $next;
         }
+        // A combination that existed before keeps its stock, SKU and image. A new one starts empty.
         foreach ($options['groups'] ? $places : [] as $values) {
             $name = self::combination($options['groups'], $values);
             $variants[$name] = ['values' => $values] + ($stock[$name] ?? ['stock' => 0, 'was' => null, 'sku' => '', 'image' => null]);
         }
+        // 6. --variant, --variant-sku and --variant-image set the stock, SKU and image of single
+        //    combinations.
         foreach (['variant' => 'stock', 'variant-sku' => 'sku', 'variant-image' => 'image'] as $name => $column) {
             foreach ($in->get($name, []) as $assignment) {
                 [$combination, $value] = self::assignment($assignment, "--$name", array_key_first($variants) . ($column === 'sku' ? '=SKU-1' : '=5'));
@@ -484,6 +530,7 @@ final class CatalogCommands
                 $variants[$combination][$column] = $column === 'sku' ? $value : ($value === '' && $column === 'image' ? null : Input::number($value, "--$name \"$assignment\"", true));
             }
         }
+        // 7. Write everything back into the form field.
         $fields['options_json'] = json_encode(['groups' => $options['groups'], 'variants' => array_values($variants)]);
         return $fields;
     }
@@ -567,14 +614,18 @@ final class CatalogCommands
      */
     private static function adjustStock(Input $in, Kernel $k): array
     {
+        // The change may be negative: "-3" takes three pieces away.
         $product = self::product($k, $in->arg('product'));
         $change = (int)Input::number((string)$in->arg('change'), 'The change', true);
         if ($change === 0) {
             throw CliError::usage('The change must not be 0.');
         }
+        // A product with options has no stock of its own, only its combinations do. So list them
+        // with readable names ...
         $variants = $k->rows('SELECT pv.id, (SELECT GROUP_CONCAT(REPLACE(ov.value, ",", "\\\\,") ORDER BY po.sort_order, po.id SEPARATOR ",") FROM product_variant_values vv JOIN product_option_values ov ON ov.id = vv.product_option_value_id JOIN product_options po ON po.id = ov.product_option_id WHERE vv.product_variant_id = pv.id) AS combination FROM product_variants pv WHERE pv.product_id = ? ORDER BY pv.sort_order', [$product['id']]);
         $variantId = 0;
         if ($variants) {
+            // ... and find the one that was meant, by its name or its id.
             $wanted = self::join(self::split((string)$in->get('variant', '')));
             foreach ($variants as $variant) {
                 if ($variant['combination'] === $wanted || (string)$variant['id'] === $wanted) {
@@ -587,7 +638,9 @@ final class CatalogCommands
         } elseif ($in->has('variant')) {
             throw CliError::usage('This product has no variants.');
         }
+        // Use the form of the page Admin -> Inventory, which also writes the log entry.
         $result = $k->submit('/admin/inventory/adjust', ['product_id' => $product['id'], 'variant_id' => $variantId, 'change_qty' => $change, 'reason' => $in->get('reason', 'adjustment')]);
+        // Read the stock again to show the new number.
         $stock = $variantId ? $k->find('product_variants', (string)$variantId) : $k->find('products', (string)$product['id']);
         return $result->report(['stock' => (int)$stock['stock_quantity']]);
     }
@@ -618,23 +671,27 @@ final class CatalogCommands
      */
     private static function saveCategory(Input $in, Kernel $k, ?array $category): array
     {
+        // A new category starts in the shop's own language; other languages are translations of it.
         $default = $k->defaultLanguage();
         $lang = $k->checkLanguage((string)$in->get('lang', $default));
         if (!$category && $lang !== $default) {
             throw CliError::usage("Create the category in the shop's default language ($default) first.");
         }
         $fields = ['language' => $lang];
+        // The form always saves all fields, so start with the present values.
         if ($category) {
             $form = $k->get('/admin/categories', ['edit' => $category['id'], 'lang' => $lang]);
             $fields += ['id' => $category['id'], 'name' => $form['nameForLang'], 'sort_order' => (string)$category['sort_order'], 'is_visible' => (string)$category['is_visible'], 'parent_id' => (string)$category['parent_id'], 'intro_text' => $form['introText']];
         }
         $fields = $in->apply($fields, ['name' => 'name', 'intro' => 'intro_text', 'sort' => 'sort_order']);
+        // --hidden and --visible are two names for the same box.
         if ($in->get('hidden') || $in->get('visible')) {
             $fields['is_visible'] = $in->get('hidden') ? '0' : '1';
         }
         if ($in->has('parent')) {
             $fields['parent_id'] = $in->get('parent') === '' ? '' : $k->find('categories', $in->get('parent'), ['slug'])['id'];
         }
+        // An empty --image= removes the image, a path uploads a new one.
         $image = (string)$in->get('image', '');
         if ($in->has('image') && $image === '') {
             $fields['remove_image'] = '1';

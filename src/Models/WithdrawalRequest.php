@@ -157,6 +157,8 @@ class WithdrawalRequest extends CustomerRequest
     }
 
     /**
+     * The articles of the order the customer wants to return. It can be only a part of the order.
+     *
      * @return array<int, array<string, mixed>> order_items rows this request covers.
      */
     public function items(): array

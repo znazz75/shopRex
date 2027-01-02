@@ -19,6 +19,9 @@ final class CategoryTreeService
     private ?array $treeCache = null;
 
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO               $pdo      Connection to the database
      * @param SettingsRepository $settings The shop's settings
      */
@@ -114,6 +117,7 @@ final class CategoryTreeService
      */
     public function search(array $words): array
     {
+        // Every word has to appear (AND), in one of its forms (OR), in the name or the translation.
         $sql = $params = [];
         foreach ($words as $word) {
             $any = [];
@@ -124,9 +128,12 @@ final class CategoryTreeService
             }
             $sql[] = '(' . implode(' OR ', $any) . ')';
         }
+        // Without any words the condition is "0", which finds nothing.
         $stmt = $this->pdo->prepare('SELECT c.id FROM categories c WHERE ' . (implode(' AND ', $sql) ?: '0'));
         $stmt->execute($params);
         $ids = $stmt->fetchAll(\PDO::FETCH_COLUMN);
+        // The query knows nothing about hidden parents, so keep only those that are in the visible
+        // tree.
         return array_values(array_filter($this->flatten($this->translatedTree()), fn ($category) => in_array($category['id'], $ids)));
     }
 
@@ -339,10 +346,12 @@ final class CategoryTreeService
      */
     public function overlayNames(array &$rows, string $lang): void
     {
+        // The default language is stored with the category itself.
         if (!$rows || $lang === $this->settings->get('default_language', 'en')) {
             return;
         }
 
+        // One query for all rows instead of one for each.
         $ids = array_column($rows, 'id');
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $stmt = $this->pdo->prepare(
@@ -351,6 +360,8 @@ final class CategoryTreeService
         $stmt->execute([$lang, ...$ids]);
         $namesByCategoryId = array_column($stmt->fetchAll(), 'name', 'category_id');
 
+        // "&" makes $row the entry itself and not a copy. unset() afterwards ends that; otherwise a
+        // later use of the variable would change the last entry.
         foreach ($rows as &$row) {
             if (!empty($namesByCategoryId[$row['id']])) {
                 $row['name'] = $namesByCategoryId[$row['id']];

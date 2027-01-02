@@ -75,6 +75,9 @@ final class InvoicePdf
     private readonly float $colTotal;
 
     /**
+     * Starts an empty PDF and works out where the columns of the table go, measured from the right
+     * edge of the page.
+     *
      * @param array<string, mixed>             $order    Row from the orders table
      * @param array<int, array<string, mixed>> $items    Rows from the order_items table
      * @param string                           $number   Number of the invoice
@@ -273,6 +276,8 @@ final class InvoicePdf
      */
     private function totals(): void
     {
+        // A PDF knows no lines of text: everything is placed by coordinates, and y gets smaller
+        // from line to line.
         $this->y -= 6;
         $this->pdf->line(self::MARGIN, $this->y, $this->width - self::MARGIN, $this->y, 0.75, [0.3, 0.3, 0.3]);
         $this->y -= 18;
@@ -284,6 +289,7 @@ final class InvoicePdf
         }
 
         $left = $this->width - self::MARGIN - 260;
+        // One line: the amount on the right, the label to its left. A long label continues below.
         $row = function (string $label, string $amount, float $size = 10, bool $bold = false) use ($left) {
             $this->pdf->textRight($this->colTotal, $this->y, $amount, $size, $bold);
             foreach ($this->pdf->wrapText($label, 175, $size, $bold) as $line) {
@@ -291,6 +297,7 @@ final class InvoicePdf
                 $this->y -= 14;
             }
         };
+        // Discount and shipping only appear if there are any.
         $row($this->labels['subtotal'], formatPrice((float)$this->order['subtotal']));
         if ((float)$this->order['discount_total'] > 0) {
             $row($this->labels['discount'] . ' (' . $this->order['coupon_code'] . ')', '-' . formatPrice((float)$this->order['discount_total']));
@@ -299,6 +306,7 @@ final class InvoicePdf
         if (needsShipping($this->items)) {
             $row($this->labels['shipping'] . ($method !== '' ? " ($method)" : ''), formatPrice((float)$this->order['shipping_cost']));
         }
+        // The total in bold, below a line
         $this->y -= 8;
         $this->pdf->line($left, $this->y + 15, $this->colTotal, $this->y + 15, 0.75, [0.3, 0.3, 0.3]);
         $row($this->labels['grand_total'], formatPrice((float)$this->order['total']), 11, true);

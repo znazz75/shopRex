@@ -12,6 +12,9 @@ namespace ShopRex\Services;
 final class RateLimiter
 {
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO   $pdo   Connection to the database
      * @param string $table Table that holds the attempts
      */

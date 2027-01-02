@@ -17,6 +17,9 @@ final class RefundService
     private const RETRY_HOURS = 20;
 
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO                  $pdo      Connection to the database
      * @param PaymentGatewayFactory $gateways Creates the class for a payment method
      */
@@ -42,6 +45,8 @@ final class RefundService
     }
 
     /**
+     * All refunds of an order with who made them, and whether an open one may still be tried again.
+     *
      * @param int $orderId Id of the order
      * @return array<int, array<string, mixed>>
      */
@@ -54,6 +59,11 @@ final class RefundService
     }
 
     /**
+     * Sends money back to the customer.
+     *
+     * First the refund is saved, then the provider is asked. If the connection breaks in between,
+     * the shop still knows that money may have moved, and nobody sends it twice by mistake.
+     *
      * @param Order    $order   The order
      * @param float    $amount  Amount in the shop's currency
      * @param string   $reason  Why, as noted by the admin
@@ -66,11 +76,17 @@ final class RefundService
     {
         $this->pdo->beginTransaction();
         try {
+            // Lock the order: of two refunds at the same moment, the second has to wait and then
+            // sees the first.
             $this->pdo->prepare('SELECT id FROM orders WHERE id = ? FOR UPDATE')->execute([$order->id]);
             $order = Order::find($order->id);
+            // $known is the number of refunds the page showed. If there are more by now, somebody
+            // else was faster.
             if (count($this->forOrder($order->id)) !== $known) {
                 throw new \RuntimeException(__('admin.refund.outdated'));
             }
+            // Never more than is left. The small addition allows for decimal numbers that are not
+            // exact.
             if ($amount < 0.01 || $amount > $this->refundable($order) + 0.001) {
                 throw new \RuntimeException(__('admin.refund.invalid_amount', ['max' => formatPrice($this->refundable($order))]));
             }

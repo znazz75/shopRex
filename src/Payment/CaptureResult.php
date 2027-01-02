@@ -12,6 +12,9 @@ namespace ShopRex\Payment;
 final class CaptureResult
 {
     /**
+     * Fills in the answer. It can't be changed afterwards ("readonly"), so nobody can turn a failed
+     * payment into a paid one by mistake.
+     *
      * @param bool        $success       Whether it worked
      * @param string|null $transactionId The provider's id of the payment, if there is one
      * @param string      $rawResponse   The provider's answer as it came

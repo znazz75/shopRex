@@ -11,13 +11,21 @@ use ShopRex\Cli\Kernel;
 final class ContentCommands
 {
     /**
+     * The commands for pages, menus, legal documents and emails.
+     *
+     * Each entry names the command, its arguments and its options, followed by a function that does
+     * the work. That function usually submits the same form as the page in the back office. Nothing
+     * is carried out here: the list is only read by Application.
+     *
      * @return Command[]
      */
     public static function all(): array
     {
+        // Options that creating and changing have in common
         $page = ['title=' => 'Title', 'content=' => 'HTML text, e.g. --content=@page.html', 'slug=' => 'Address of the page (default: from the title)'];
         $menu = ['label=' => 'Text of the link', 'link=' => 'Target: "page:about-us", "category:shoes" or an address like "/contact"', 'parent=' => 'Id of the parent item ("" = top level)', 'new-tab' => 'Open in a new tab', 'active' => 'Visible (--no-active hides it)', 'lang=' => 'Language of --label (default: the shop\'s)'];
         return [
+            // Pages. A page with the same slug in another language is its translation.
             new Command('page:list', 'List pages', [], ['lang=' => 'Only this language'], fn (Input $in, Kernel $k) => $k->rows('SELECT id, slug, language, title, is_system FROM pages' . ($in->has('lang') ? ' WHERE language = ?' : '') . ' ORDER BY slug, language', $in->has('lang') ? [$in->get('lang')] : [])),
             new Command('page:show', 'Show a page', ['page'], ['lang=' => 'Language, if <page> is a slug'], fn (Input $in, Kernel $k) => self::page($in, $k), help: '<page> is an id or slug, here and in page:update/page:delete.'),
             new Command('page:create', 'Create a page, or a translation of one (same --slug)', [], $page + ['lang=' => 'Language (default: the shop\'s)'], function (Input $in, Kernel $k) {
@@ -31,6 +39,7 @@ final class ContentCommands
             }),
             new Command('page:delete', 'Delete a page (system pages are protected)', ['page'], ['lang=' => 'Language, if <page> is a slug'], fn (Input $in, Kernel $k) => $k->submit('/admin/pages', ['delete_id' => self::page($in, $k)['id']])->report(), 'Delete this page'),
 
+            // Menus
             new Command('menu:list', 'List menu items as a tree', [], ['location=main|footer' => 'Only this menu'], function (Input $in, Kernel $k) {
                 $rows = [];
                 foreach ($in->has('location') ? [$in->get('location')] : ['main', 'footer'] as $location) {
@@ -44,12 +53,14 @@ final class ContentCommands
             new Command('menu:update', 'Change a menu item - only what you pass', ['item'], ['location=main|footer' => 'Move to this menu'] + $menu, fn (Input $in, Kernel $k) => self::saveMenu($in, $k, $k->find('menu_items', $in->arg('item')))),
             new Command('menu:sort', 'Set the order of menu items', ['items...'], [], function (Input $in, Kernel $k) {
                 $first = $k->find('menu_items', $in->rest()[0] ?? throw CliError::usage('Pass the ids in the order you want.'));
+                // Only the items next to it: the same menu and the same parent
                 $siblings = $k->rows('SELECT id FROM menu_items WHERE location = ? AND parent_id <=> ? ORDER BY sort_order, id', [$first['location'], $first['parent_id']]);
                 $k->submit('/admin/menus/reorder', ['location' => $first['location'], 'ids' => CatalogCommands::completeOrder($in->rest(), array_column($siblings, 'id'))]);
                 return 'Order saved.';
             }, help: 'All items must be on the same level. Those you leave out keep their order after the ones you list.'),
             new Command('menu:delete', 'Delete a menu item', ['item'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/menus', ['delete_id' => $k->find('menu_items', $in->arg('item'))['id']])->report(), 'Delete this menu item'),
 
+            // Legal documents. The PDF is either uploaded or made from a text.
             new Command('legal:list', 'List legal documents', [], [], fn (Input $in, Kernel $k) => CatalogCommands::pick($k->get('/admin/legal-documents')['documents'], ['id', 'type', 'language', 'title', 'source_mode', 'file_path', 'generated_pdf_path'])),
             new Command('legal:show', 'Show a legal document', ['document'], [], fn (Input $in, Kernel $k) => $k->find('legal_documents', $in->arg('document'))),
             new Command('legal:save', 'Create or replace a legal document (PDF)', ['type'], ['title=' => 'Title', 'text=' => 'Text to make a PDF from, e.g. --text=@terms.txt', 'file=' => 'Or: finished PDF file', 'lang=' => 'Language (default: the shop\'s)'], function (Input $in, Kernel $k) {
@@ -67,6 +78,7 @@ final class ContentCommands
             }, help: '<type> is part of the address /legal/<type>, e.g. terms or privacy.'),
             new Command('legal:delete', 'Delete a legal document', ['document'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/legal-documents/delete', ['delete_id' => $k->find('legal_documents', $in->arg('document'))['id']])->report(), 'Delete this document'),
 
+            // Emails: templates, log and a test
             new Command('email:templates', 'List email templates and their placeholders', [], [], function (Input $in, Kernel $k) {
                 $data = $k->get('/admin/email-templates');
                 $rows = [];
@@ -91,6 +103,7 @@ final class ContentCommands
                 return $k->submit('/admin/email-templates', $in->apply(['template_key' => $in->arg('key'), 'language' => $lang, 'subject' => (string)$current['subject'], 'body_html' => $current['body_html']], ['subject' => 'subject', 'body' => 'body_html']))->report();
             }),
             new Command('email:log', 'Latest sent and failed emails', [], ['failed' => 'Only failed ones', 'limit=' => 'Number of entries (default: 50)'], fn (Input $in, Kernel $k) => $k->rows('SELECT * FROM email_log' . ($in->get('failed') ? " WHERE status = 'failed'" : '') . ' ORDER BY id DESC LIMIT ' . max(1, (int)$in->get('limit', 50)))),
+            // Goes straight to the mail system, without a page of the back office
             new Command('email:test', 'Send a test email', ['address'], [], function (Input $in) {
                 if (!filter_var($in->arg('address'), FILTER_VALIDATE_EMAIL)) {
                     throw CliError::usage('This is not a valid email address.');
@@ -133,12 +146,14 @@ final class ContentCommands
      */
     private static function saveMenu(Input $in, Kernel $k, ?array $item): array
     {
+        // A new item starts in the shop's own language; other languages are translations of it.
         $default = $k->defaultLanguage();
         $lang = $k->checkLanguage((string)$in->get('lang', $default));
         if (!$item && $lang !== $default) {
             throw CliError::usage("Create the item in the shop's default language ($default) first.");
         }
         $fields = ['language' => $lang, 'location' => 'main', 'is_active' => '1'];
+        // The form always saves all fields, so start with the present values.
         if ($item) {
             $fields = [
                 'id' => $item['id'], 'language' => $lang, 'location' => $item['location'], 'parent_id' => (string)$item['parent_id'],
@@ -148,6 +163,8 @@ final class ContentCommands
             ];
         }
         $fields = $in->apply($fields, ['location' => 'location', 'label' => 'label', 'parent' => 'parent_id', 'new-tab' => 'open_new_tab', 'active' => 'is_active']);
+        // --link takes "page:about-us", "category:shoes" or an address. The first two are checked,
+        // so that no link leads nowhere.
         if ($in->has('link')) {
             [$type, $value] = array_pad(explode(':', (string)$in->get('link'), 2), 2, '');
             if ($type === 'page') {
@@ -155,6 +172,8 @@ final class ContentCommands
             } elseif ($type === 'category') {
                 $value = (string)$k->find('categories', $value, ['slug'])['id'];
             } else {
+                // Anything else is an address, and may contain ":" itself (https://...), so it is
+                // used as a whole.
                 [$type, $value] = ['custom', (string)$in->get('link')];
             }
             $fields['link_type'] = $type;

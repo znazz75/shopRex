@@ -42,12 +42,14 @@ final class WishlistController extends Controller
      */
     public function save(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
         if ($guard = $this->requireCustomerLogin()) {
             return $guard;
         }
+        // Only products that are for sale can be put on the list.
         $pdo = $this->container->make(\PDO::class);
         $product = $pdo->prepare("SELECT id, slug FROM products WHERE id = ? AND status = 'active'");
         $product->execute([(int)$request->post('product_id', 0)]);
@@ -55,8 +57,10 @@ final class WishlistController extends Controller
             return $this->redirect('/account/wishlist');
         }
         $remove = (bool)$request->post('remove');
+        // "INSERT IGNORE" does nothing if the product is on the list already.
         $pdo->prepare($remove ? 'DELETE FROM wishlist_items WHERE customer_id = ? AND product_id = ?' : 'INSERT IGNORE INTO wishlist_items (customer_id, product_id) VALUES (?, ?)')
             ->execute([CustomerAuth::current()['id'], $product['id']]);
+        // Back to where the button was: the list or the product.
         $this->flash('success', __($remove ? 'wishlist.removed' : 'wishlist.added'));
         return $this->redirect($request->post('back') === 'list' ? '/account/wishlist' : '/product/' . urlencode($product['slug']));
     }

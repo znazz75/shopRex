@@ -64,6 +64,8 @@ final class ThemeManager
     private ?array $packagesCache = null;
 
     /**
+     * Notes where the designs are and in which folder to look for the normal views.
+     *
      * @param SettingsRepository $settings     The shop's settings
      * @param string             $manifestDir  Folder with the descriptions of the designs
      * @param string             $templatesDir Folder with the views of the designs

@@ -29,6 +29,7 @@ document.addEventListener('DOMContentLoaded', function () {
       var transfer = new DataTransfer();
       chosen.forEach(function (file) { transfer.items.add(file); });
       field.files = transfer.files;
+      // Build the list anew: for each file its name and a button to remove it.
       list.replaceChildren.apply(list, chosen.map(function (file) {
         var item = document.createElement('li');
         var name = document.createElement('span');
@@ -43,6 +44,8 @@ document.addEventListener('DOMContentLoaded', function () {
           chosen.splice(place, 1);
           show();
           field.dispatchEvent(new Event('change', { bubbles: true })); // for the size check in admin.js
+          // The button is gone now, so the cursor moves to the next one. Otherwise people using the
+          // keyboard would start at the top of the page.
           (list.querySelectorAll('button')[Math.min(place, chosen.length - 1)] || field).focus();
         });
         item.append(name, button);

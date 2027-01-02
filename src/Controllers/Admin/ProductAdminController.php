@@ -31,6 +31,9 @@ final class ProductAdminController extends AdminCrudController
     private readonly \PDO $pdo;
 
     /**
+     * Gets what the actions of this page work with: the database. The container hands it out, so
+     * that everything in one request shares the same objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */
@@ -51,11 +54,15 @@ final class ProductAdminController extends AdminCrudController
      */
     public function index(Request $request): Response
     {
+        // 1. The filters from the address. Only known values count; anything else means "no
+        //    filter".
         $filter = ['q' => trim((string)$request->get('q', '')), 'category' => (string)$request->get('category', '')];
         foreach (['status' => ['active', 'draft', 'archived'], 'stock' => ['low', 'out'], 'sort' => array_keys(self::SORTS)] as $name => $allowed) {
             $filter[$name] = in_array($request->get($name, ''), $allowed, true) ? $request->get($name) : '';
         }
         $tree = $this->container->make(CategoryTreeService::class);
+        // 2. Turn them into conditions. The values are passed separately ("?"), so nobody can slip
+        //    in SQL.
         $where = $params = [];
         foreach (ProductListing::words($filter['q']) as $word) {
             $where[] = "(CONCAT_WS(' ', p.name, p.sku) LIKE ? OR EXISTS (SELECT 1 FROM product_variants WHERE product_id = p.id AND sku LIKE ?))";
@@ -68,6 +75,7 @@ final class ProductAdminController extends AdminCrudController
         if ($filter['category'] === 'none') {
             $where[] = 'p.category_id IS NULL';
         } elseif ((int)$filter['category'] > 0) {
+            // The category and everything below it. The ids come from the database and are numbers.
             $where[] = 'p.category_id IN (' . implode(',', $tree->descendantIds((int)$filter['category'])) . ')';
         }
         if ($filter['stock'] !== '') {
@@ -77,6 +85,7 @@ final class ProductAdminController extends AdminCrudController
                 THEN EXISTS (SELECT 1 FROM product_variants WHERE product_id = p.id AND stock_quantity <= $limit) ELSE p.stock_quantity <= $limit END)";
         }
         $where = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+        // 3. Count first, to know how many pages there are, and then read only this page.
         $count = $this->pdo->prepare("SELECT COUNT(*) FROM products p$where");
         $count->execute($params);
         $total = (int)$count->fetchColumn();
@@ -90,6 +99,8 @@ final class ProductAdminController extends AdminCrudController
         );
         $stmt->execute($params);
         $products = $stmt->fetchAll();
+        // 4. Names for the table: tax rates in the language of the back office, categories as a
+        //    tree for the filter.
         $rates = $this->container->make(\ShopRex\Services\TranslationOverlay::class)->applyToNames('tax_rates', $this->pdo->query('SELECT id, name FROM tax_rates')->fetchAll());
         $taxRateNames = array_column($rates, 'name', 'id');
         $categories = $tree->flatten($tree->tree());
@@ -107,9 +118,11 @@ final class ProductAdminController extends AdminCrudController
      */
     public function duplicate(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
+        // 1. Read the original.
         $id = (int)$request->routeParam('id', 0);
         $stmt = $this->pdo->prepare('SELECT * FROM products WHERE id = ?');
         $stmt->execute([$id]);
@@ -118,11 +131,16 @@ final class ProductAdminController extends AdminCrudController
             $this->flash('error', __('admin.product_edit.not_found'));
             return $this->redirect('/admin/products');
         }
+        // 2. Name, SKU and address must not exist twice, so the copy gets new ones. The loop counts
+        //    up until the SKU is free.
         $name = __('admin.products.copy_name', ['name' => mb_substr($product['name'], 0, 180)]);
         for ($n = 1; Product::skuIsTaken($sku = mb_substr($product['sku'], 0, 55) . '-COPY' . ($n > 1 ? $n : ''), null, $this->pdo); $n++);
+        // "+" keeps the values on the left and takes everything else from the original. Times, id
+        // and ratings are the original's own.
         $copy = ['name' => $name, 'sku' => $sku, 'slug' => Product::freeSlug(Slugger::slug($name), null, $this->pdo), 'status' => 'draft', 'stock_quantity' => 0] + $product;
         unset($copy['id'], $copy['created_at'], $copy['updated_at'], $copy['rating_average'], $copy['rating_count']);
 
+        // 3. Options and values without their ids are saved as new ones.
         $options = (new ProductOptions($this->pdo))->load($id);
         foreach ($options['groups'] as &$group) {
             $group['id'] = null;
@@ -133,6 +151,8 @@ final class ProductAdminController extends AdminCrudController
         }
         unset($group);
 
+        // 4. Save it all together or not at all. The images are copied first, because options and
+        //    combinations refer to them: $images says which copy belongs to which original.
         $images = [];
         $this->pdo->beginTransaction();
         try {
@@ -144,6 +164,7 @@ final class ProductAdminController extends AdminCrudController
                 $group['image'] = $images[$group['image'] ?? 0] ?? null;
             }
             unset($group);
+            // Combinations keep their values, but start without stock and without SKU.
             foreach ($options['variants'] as &$variant) {
                 $variant = ['values' => $variant['values'], 'stock' => 0, 'was' => null, 'sku' => '', 'image' => $images[$variant['image'] ?? 0] ?? null];
             }
@@ -151,6 +172,7 @@ final class ProductAdminController extends AdminCrudController
             (new ProductOptions($this->pdo))->save($newId, $options, $this->admin['id']);
             $this->pdo->commit();
         } catch (\Throwable $e) {
+            // The database takes its changes back by itself, files have to be deleted here.
             if ($images) {
                 $this->removeImages($newId);
             }

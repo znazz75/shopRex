@@ -38,6 +38,9 @@ final class AuditLogService
     ];
 
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO               $pdo      Connection to the database
      * @param SettingsRepository $settings The shop's settings
      */
@@ -56,6 +59,8 @@ final class AuditLogService
      */
     public function prepare(Request $request, string $pattern): array
     {
+        // 1. The section ("orders") and the id come from the address: /admin/orders/15/cancel.
+        //    Without an id there, look in the form.
         $parts = explode('/', trim($request->path(), '/'));
         $section = $parts[1] ?? '';
         $delete = $request->post('delete_id');
@@ -63,9 +68,14 @@ final class AuditLogService
         if (!ctype_digit($id)) {
             $id = is_scalar($delete ?? $request->post('id')) ? (string)($delete ?? $request->post('id')) : '';
         }
+        // Only a real number counts.
         $id = ctype_digit($id) && strlen($id) < 10 ? (int)$id : 0;
 
+        // 2. The action. The words of the route's pattern after the section, without placeholders:
+        //    /admin/orders/{id}/cancel gives "cancel".
         $words = array_values(array_filter(array_slice(explode('/', trim($pattern, '/')), 2), fn ($part) => $part[0] !== '{'));
+        // Several sources, the most exact one first. A name sent by the form only counts if it is
+        // in the list of known ones.
         $sent = $request->post('action') ?? $request->post('decision');
         if ($section === 'login') {
             $action = 'login';

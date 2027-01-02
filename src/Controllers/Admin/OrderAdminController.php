@@ -65,6 +65,10 @@ final class OrderAdminController extends AdminCrudController
     private readonly PaymentReminderService $paymentReminders;
 
     /**
+     * Gets what the actions of this page work with: the database, refunds, changes to orders,
+     * downloads and payment reminders. The container hands it out, so that everything in one
+     * request shares the same objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */
@@ -93,6 +97,9 @@ final class OrderAdminController extends AdminCrudController
     }
 
     /**
+     * Reads the orders that match the filters in the address. Shared by the list and its export, so
+     * that the file contains exactly what the page shows.
+     *
      * @param Request $request The request being answered
      * @return array{0: array<int, array<string, mixed>>, 1: string, 2: string} The orders matching the page's
      *     filters, and these filters.
@@ -260,30 +267,43 @@ final class OrderAdminController extends AdminCrudController
      */
     private function change(array $order, array $wanted, mixed $seen, bool $notify): void
     {
+        // Everything below belongs together, so it happens in one transaction: either all of it is
+        // saved or nothing.
         $id = (int)$order['id'];
         $this->pdo->beginTransaction();
         try {
+            // "FOR UPDATE" locks the order until the end. Somebody else saving it at the same time
+            // has to wait.
             $lock = $this->pdo->prepare('SELECT ' . implode(', ', array_keys(self::ORDER_FIELDS)) . ' FROM orders WHERE id = ? FOR UPDATE');
             $lock->execute([$id]);
             $before = $lock->fetch();
+            // merge() compares three states: what the form showed, what was entered, and what is
+            // stored now. If somebody else has changed the same field, that is a conflict.
             [$new, $conflict] = $this->merge($seen, $wanted, $before, array_map(__(...), self::ORDER_FIELDS));
             if ($conflict) {
                 throw new \RuntimeException($conflict);
             }
+            // Fields nobody has changed keep their present value.
             $new += $before;
+            // Cancelling counts as deleting and needs the same right.
             if ($new['status'] === 'cancelled' && $before['status'] !== 'cancelled' && !AdminAuth::can('orders_delete')) {
                 throw new \RuntimeException(__('admin.no_access'));
             }
 
+            // shipped_at gets the time of the first dispatch and keeps it.
             $this->pdo->prepare(
                 'UPDATE orders SET payment_status = ?, admin_notes = ?, tracking_carrier = ?, tracking_number = ?, shipped_at = IF(? = "shipped", COALESCE(shipped_at, NOW()), shipped_at) WHERE id = ?'
             )->execute([$new['payment_status'], $new['admin_notes'], $new['tracking_carrier'], $new['tracking_number'], $new['status'], $id]);
 
+            // The payment status has changed: pass it on to the payment, and write a booking so
+            // that the finances add up.
             if ($new['payment_status'] !== $before['payment_status']) {
                 $this->pdo->prepare('UPDATE payments SET status = ? WHERE order_id = ?')
                     ->execute([$new['payment_status'] === 'paid' ? 'completed' : $new['payment_status'], $id]);
                 $wasPaid = $before['payment_status'] === 'paid';
                 $booked = Order::booked($id, $this->pdo); // less than the total after a partial refund
+                // Paid adds the order's total, a refund or a correction takes away what was booked.
+                // Test orders are left out.
                 $entry = match (true) {
                     $new['payment_status'] === 'paid' => ['sale', Order::find($id)->total, 'finance.note.marked_paid'],
                     $wasPaid && $new['payment_status'] === 'refunded' => ['refund', -$booked, 'finance.note.refund_recorded'],
@@ -299,6 +319,8 @@ final class OrderAdminController extends AdminCrudController
                 }
             }
 
+            // Cancelling puts the articles back into stock; taking a cancelled order up again
+            // removes them once more.
             if ($new['status'] === 'cancelled') {
                 $new['payment_status'] = $this->orderEditing->cancelAndRestock(Order::find($id), $this->admin['id'])->paymentStatus;
             } elseif ($new['status'] !== $before['status']) {
@@ -313,13 +335,16 @@ final class OrderAdminController extends AdminCrudController
             throw $e;
         }
 
+        // Nobody should be able to pay any longer if the order is paid or has just been cancelled.
         $isOpen = in_array($new['payment_status'], self::OPEN, true);
         if (in_array($before['payment_status'], self::OPEN, true) && (!$isOpen || ($new['status'] === 'cancelled' && $before['status'] !== 'cancelled'))) {
             $this->closePayments($id);
         }
 
+        // If the order is paid now, its downloads can be sent.
         $this->downloads->release($order['order_number']);
 
+        // The email comes last: it can't be taken back if saving fails.
         if ($notify) {
             Mailer::sendOrderStatusUpdate($new + $order) || $this->flash('error', __('admin.mail_failed'));
         }
@@ -344,17 +369,22 @@ final class OrderAdminController extends AdminCrudController
      */
     public function bulk(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
+        // At most 200 whole numbers, each only once. Whatever else was sent is dropped.
         $ids = array_slice(array_unique(array_filter(array_map('intval', array_filter((array)$request->post('ids', []), 'is_scalar')))), 0, 200);
         $action = (string)$request->post('action', '');
+        // Afterwards back to the list with the same filters
         $back = '/admin/orders' . (($filter = http_build_query(array_filter(['status' => (string)$request->post('status', ''), 'type' => (string)$request->post('type', '')]))) ? '?' . $filter : '');
         $orders = array_filter(array_map(fn ($id) => Order::find($id), $ids));
         if (!$orders) {
             $this->flash('error', __('admin.bulk.none'));
             return $this->redirect($back);
         }
+        // Papers to print: one PDF for all orders. Downloads are not shipped, so orders with
+        // nothing else are left out.
         if (in_array($action, ['delivery', 'packing'], true)) {
             $orders = array_filter($orders, fn ($order) => needsShipping($order->items()));
             if (!$orders) {
@@ -364,10 +394,14 @@ final class OrderAdminController extends AdminCrudController
             $papers = new ShippingPapers();
             return self::pdf($action === 'delivery' ? $papers->deliveryNotes($orders) : $papers->packingList($orders), $action === 'delivery' ? 'delivery-notes' : 'packing-list');
         }
+        // Only these may be set for many orders at once; the others have consequences that need a
+        // closer look.
         if (!in_array($action, ['processing', 'shipped', 'completed'], true)) {
             return $this->redirect($back);
         }
         $done = 0;
+        // Change one order after the other. One that can't be changed is noted and doesn't stop the
+        // rest.
         $skipped = [];
         foreach ($orders as $order) {
             $row = $this->fetchOrder($order->id);
@@ -397,10 +431,13 @@ final class OrderAdminController extends AdminCrudController
      */
     public function export(Request $request): Response
     {
+        // One line per article. The order's own columns repeat on each of them, as spreadsheets
+        // expect it.
         $rows = [];
         $items = $this->pdo->prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id');
         foreach ($this->filtered($request)[0] as $o) {
             $items->execute([$o['id']]);
+            // An order without articles still gets a line.
             foreach ($items->fetchAll() ?: [[]] as $item) {
                 $rows[] = [
                     $o['order_number'], $o['created_at'], $o['status'], $o['payment_method'], $o['payment_status'], $o['customer_email'],
@@ -449,10 +486,12 @@ final class OrderAdminController extends AdminCrudController
      */
     public function store(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
 
+        // For a registered customer, or for a guest if none was chosen
         $customer = null;
         $customerId = (int)$request->post('customer_id', 0);
         if ($customerId) {
@@ -461,12 +500,15 @@ final class OrderAdminController extends AdminCrudController
             $customer = $stmt->fetch() ?: null;
         }
 
+        // The service checks and saves everything. If something is wrong, the form appears again
+        // with the reason.
         try {
             $order = $this->orderEditing->createManualOrder($request->all(), $customer, $this->admin['id']);
         } catch (\RuntimeException $e) {
             return $this->render('orders/create', $this->createFormData([$this->reason($e)]));
         }
 
+        // If it is entered as paid, its downloads can be sent right away.
         $this->downloads->release($order->orderNumber);
         $this->flash('success', __('admin.orders.create.flash_created', ['number' => $order->orderNumber]));
         return $this->redirect('/admin/orders/' . $order->id);
@@ -481,6 +523,7 @@ final class OrderAdminController extends AdminCrudController
      */
     public function saveItems(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
@@ -491,6 +534,7 @@ final class OrderAdminController extends AdminCrudController
             return $this->redirect('/admin/orders');
         }
 
+        // The service checks the changes, moves the stock and calculates the new total.
         try {
             $edited = $this->orderEditing->applyLineItemChanges($order, $request->all(), $this->admin['id']);
             if ($edited->canPayOnline() && abs($edited->total - $order->total) >= 0.01) {
@@ -518,6 +562,7 @@ final class OrderAdminController extends AdminCrudController
      */
     public function resendInvoice(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
@@ -528,6 +573,7 @@ final class OrderAdminController extends AdminCrudController
             return $this->redirect('/admin/orders');
         }
 
+        // An invoice is created once and then kept, so there is either a file to send or nothing.
         $invStmt = $this->pdo->prepare('SELECT * FROM invoices WHERE order_id = ? LIMIT 1');
         $invStmt->execute([$id]);
         $invoice = $invStmt->fetch();
@@ -536,6 +582,7 @@ final class OrderAdminController extends AdminCrudController
             return $this->redirect('/admin/orders/' . $id);
         }
 
+        // send...() says whether the mail server has accepted it.
         if (Mailer::sendInvoiceEmail($order, $invoice)) {
             $this->flash('success', __('admin.orders.resend.flash_sent', ['email' => $order['customer_email']]));
         } else {
@@ -560,6 +607,7 @@ final class OrderAdminController extends AdminCrudController
      */
     public function sendPaymentReminderNow(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
@@ -569,6 +617,7 @@ final class OrderAdminController extends AdminCrudController
             $this->flash('error', __('admin.order_view.not_found'));
             return $this->redirect('/admin/orders');
         }
+        // A reminder only makes sense if the order is still open.
         if ($order['payment_status'] !== 'pending' || in_array($order['status'], ['cancelled', 'refunded'], true)) {
             $this->flash('error', __('admin.orders.payment_reminder.not_unpaid'));
             return $this->redirect('/admin/orders/' . $id);
@@ -596,6 +645,7 @@ final class OrderAdminController extends AdminCrudController
      */
     public function cancel(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
@@ -612,6 +662,7 @@ final class OrderAdminController extends AdminCrudController
                 return $this->redirect('/admin/orders/' . $id);
             }
         }
+        // Cancel, and put the articles back into stock. Payments still under way are stopped.
         $cancelled = $this->orderEditing->cancelAndRestock($order, $this->admin['id']);
         if (in_array($cancelled->paymentStatus, self::OPEN, true)) {
             $this->closePayments($id);
@@ -668,6 +719,7 @@ final class OrderAdminController extends AdminCrudController
      */
     public function downloads(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
@@ -677,6 +729,7 @@ final class OrderAdminController extends AdminCrudController
             return $this->redirect('/admin/orders');
         }
         $state = $this->downloads->state($order);
+        // "renew" starts the period again with a new link; "send" only repeats the email.
         if ($request->post('action') === 'renew' && in_array($state, ['open', 'expired'], true)) {
             $this->downloads->renew($order);
             $state = 'open';

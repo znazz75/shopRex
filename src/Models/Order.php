@@ -230,6 +230,9 @@ class Order extends Model
     }
 
     /**
+     * The articles of this order as they were when it was placed. Name and price are copies, so
+     * they stay the same when the product changes.
+     *
      * @return array<int, array<string, mixed>> Every line item (product, quantity, price snapshot) belonging to
      *     this order - fetched fresh from order_items rather than cached on the object, since callers usually only
      *     need this once per request.

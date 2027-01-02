@@ -87,6 +87,10 @@ final class SettingsAdminController extends AdminCrudController
     private readonly GdprService $gdpr;
 
     /**
+     * Gets what the actions of this page work with: the database, the shop's settings, the designs
+     * and export and deletion of customer data. The container hands it out, so that everything in
+     * one request shares the same objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */
@@ -113,6 +117,8 @@ final class SettingsAdminController extends AdminCrudController
      */
     private function fieldMeta(): array
     {
+        // The names on the left are those in the settings table and in the form. A new setting only
+        // has to be added here to appear on the page and be saved.
         return [
             'shop_name'           => __('admin.settings.shop_name'),
             'shop_description'    => __('admin.settings.shop_description'),
@@ -466,6 +472,8 @@ final class SettingsAdminController extends AdminCrudController
     }
 
     /**
+     * All settings as they are stored now: name => value.
+     *
      * @return array<string, ?string> Every setting as saved
      */
     private function current(): array
@@ -483,6 +491,7 @@ final class SettingsAdminController extends AdminCrudController
      */
     private function form(?string $siteUrlError): Response
     {
+        // Collect what the view needs: the present values, the names of the fields and the choices.
         $current = $this->current();
 
         $fields = $this->fieldMeta();
@@ -496,6 +505,9 @@ final class SettingsAdminController extends AdminCrudController
         $enabledLangsForForm = I18n::enabledLanguages();
         $perPageOptions = \ShopRex\Services\PerPageResolver::OPTIONS;
 
+        // compact() builds an array from variables of these names. "seen" goes into the form as
+        // hidden fingerprints, which show later whether somebody else has changed a setting
+        // meanwhile.
         return $this->render('settings/index', compact(
             'current', 'fields', 'legalFields', 'paymentTextFields', 'paymentSecretFields', 'availableThemePackages',
             'activeThemePackageKey', 'colorThemes', 'allAvailableLangsForForm', 'enabledLangsForForm', 'perPageOptions', 'siteUrlError'

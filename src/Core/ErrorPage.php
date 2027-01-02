@@ -19,6 +19,7 @@ final class ErrorPage
      */
     public static function render(Response $error, ?Container $container = null): Response
     {
+        // Find the texts. If even that fails, the fixed English ones have to do.
         $status = $error->status();
         try {
             $lang = getCurrentLanguage();
@@ -35,6 +36,8 @@ final class ErrorPage
         // Not for missing pictures and the like: nobody sees that page.
         $inShop = !str_starts_with(currentPath() . '/', '/admin/') && pathinfo(currentPath(), PATHINFO_EXTENSION) === '';
         if ($container && $status < 500 && $inShop) {
+            // First choice: a normal page with the shop's design. If that fails as well, throw away
+            // what it has written so far and use the simple page below.
             $level = ob_get_level();
             try {
                 return Response::html($container->make(Renderer::class)->render('error', ['pageTitle' => $title, 'errorText' => $text, 'noIndex' => true]), $status);
@@ -45,6 +48,7 @@ final class ErrorPage
                 }
             }
         }
+        // The simple page needs nothing but itself: no database, no design, no files.
         $home = rtrim(SITE_URL, '/') . (str_starts_with(currentPath() . '/', '/admin/') ? '/admin' : '/');
         return Response::html(
             '<!doctype html><html lang="' . e($lang) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'

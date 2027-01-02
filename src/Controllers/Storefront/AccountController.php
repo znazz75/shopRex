@@ -21,6 +21,10 @@ final class AccountController extends Controller
     private readonly GdprService $gdpr; // Handles the actual data-export and account-deletion logic (GDPR "right to access"/"right to erasure") - kept in a service rather than inline here since Admin also triggers customer deletion via the same service.
 
     /**
+     * Gets what the actions of this page work with: the database and export and deletion of
+     * customer data. The container hands it out, so that everything in one request shares the same
+     * objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */

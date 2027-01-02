@@ -27,6 +27,10 @@ final class ProfileController extends Controller
     private readonly RateLimiter $rateLimiter;
 
     /**
+     * Gets what the actions of this page work with: the database, saved addresses and the limit for
+     * attempts. The container hands it out, so that everything in one request shares the same
+     * objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */
@@ -85,6 +89,8 @@ final class ProfileController extends Controller
         if ($stop = $this->requireCustomerLogin() ?? $this->requireCsrf()) {
             return $stop;
         }
+        // passwordError() checks the present password; after that come the rules for the new one.
+        // The first problem counts.
         $new = (string)$request->post('new_password', '');
         $error = $this->passwordError($request) ?? match (true) {
             strlen($new) < 8 => __('validation.password_min_length'),
@@ -94,6 +100,8 @@ final class ProfileController extends Controller
         if ($error) {
             return $this->page([$error]);
         }
+        // Only a fingerprint (hash) of the password is stored. A link for a forgotten password
+        // stops working as well.
         $hash = password_hash($new, PASSWORD_DEFAULT);
         $this->pdo->prepare('UPDATE customers SET password_hash = ?, password_reset_token = NULL, password_reset_expires_at = NULL WHERE id = ?')->execute([$hash, $this->customerId()]);
         // Signs out every other session: they still carry the old password's fingerprint
@@ -116,6 +124,7 @@ final class ProfileController extends Controller
             return $stop;
         }
         $customer = CustomerAuth::current();
+        // filter_var() returns the address, or false if it isn't one.
         $email = filter_var(trim((string)$request->post('email', '')), FILTER_VALIDATE_EMAIL);
         if (!$email || strlen($email) > 190) {
             return $this->page([__('validation.valid_email_required')]);
@@ -123,9 +132,12 @@ final class ProfileController extends Controller
         if ($error = $this->passwordError($request)) {
             return $this->page([$error]);
         }
+        // It is the present address, so there is nothing to do.
         if (strcasecmp($email, $customer['email']) === 0) {
             return $this->redirect('/account/profile');
         }
+        // Each request sends an email to an address somebody has typed in, so the number is
+        // limited.
         $limit = $this->rateLimiter->identifierFor('email change ' . $customer['id']);
         if ($this->rateLimiter->tooManyAttempts($limit, 5, 60)) {
             return $this->page([__('auth.too_many_attempts')]);
@@ -133,6 +145,8 @@ final class ProfileController extends Controller
         $this->rateLimiter->recordFailedAttempt($limit);
         // Same answer if the address is taken, so nobody can probe for accounts
         if (!$this->emailTaken($email)) {
+            // The link contains a random token; the database only gets its fingerprint. Somebody
+            // who reads the database can't use it.
             $token = bin2hex(random_bytes(32));
             $this->pdo->prepare('UPDATE customers SET pending_email = ?, pending_email_token = ?, pending_email_expires_at = DATE_ADD(NOW(), INTERVAL 1 DAY) WHERE id = ?')
                 ->execute([$email, hash('sha256', $token), $customer['id']]);

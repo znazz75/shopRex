@@ -25,6 +25,9 @@ use ShopRex\Models\Order;
 final class OrderEditingService
 {
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO                  $pdo       Connection to the database
      * @param Cart                  $cart      The cart
      * @param OrderStockService     $stock     Books goods in and out
@@ -65,6 +68,8 @@ final class OrderEditingService
      */
     public function createManualOrder(array $post, ?array $customer, ?int $adminId): Order
     {
+        // 1. Read the form. A customer's email address comes from the account, a guest's from the
+        //    form.
         $email = $customer['email'] ?? filter_var($post['guest_email'] ?? '', FILTER_VALIDATE_EMAIL);
         $paymentMethod = (string)($post['payment_method'] ?? '');
         $paymentStatus = ($post['payment_status'] ?? 'pending') === 'paid' ? 'paid' : 'pending';
@@ -78,6 +83,7 @@ final class OrderEditingService
         $customerNotes = trim((string)($post['customer_notes'] ?? ''));
         $adminNotes = trim((string)($post['admin_notes'] ?? ''));
 
+        // 2. Check what every order needs.
         if (!$email) {
             throw new \RuntimeException(__('admin.orders.create.email_required'));
         }
@@ -99,6 +105,8 @@ final class OrderEditingService
             throw new \RuntimeException(__('admin.orders.create.no_items'));
         }
 
+        // 3. Calculate the prices on the server, with the same code as the cart. What the browser
+        //    shows is never trusted.
         $priced = [];
         $subtotal = 0.0;
         foreach ($lines as $line) {
@@ -112,6 +120,7 @@ final class OrderEditingService
         [$weightKg, $totalQty] = Cart::parcel($priced);
         $subtotal = round($subtotal, 2);
 
+        // 4. Shipping. An order that only contains downloads needs none.
         $shippingMethodId = needsShipping($priced) ? ((int)($post['shipping_method_id'] ?? 0) ?: null) : null;
         $shippingCost = 0.0;
         $shippingMethodName = null;
@@ -127,8 +136,11 @@ final class OrderEditingService
         ['total' => $total, 'tax_total' => $taxTotal, 'shipping_tax' => $shippingTax] = Cart::totals($priced, $shippingCost);
         $isTestOrder = !empty($customer['is_test_account']);
 
+        // 5. Save. All of it belongs together, so it happens in one transaction: either everything
+        //    is saved or nothing.
         $this->pdo->beginTransaction();
         try {
+            // Lock the stock, so that nobody else buys the last piece in between.
             $this->stock->lock($priced, $this->pdo);
             $orderNumber = CheckoutService::generateOrderNumber();
 
@@ -147,6 +159,8 @@ final class OrderEditingService
             ]);
             $orderId = (int)$this->pdo->lastInsertId();
 
+            // Items are saved with name, price and tax as they are now, so that the order stays the
+            // same when a product changes.
             $itemStmt = $this->pdo->prepare(
                 'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, is_digital, quantity, unit_price, total_price, tax_rate_percent, tax_amount)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
@@ -175,6 +189,7 @@ final class OrderEditingService
                     ->execute([$orderId, $total, $adminId]);
             }
 
+            // The history on the order's page
             $this->pdo->prepare('INSERT INTO order_edit_log (order_id, admin_id, action, summary) VALUES (?, ?, "created", ?)')
                 ->execute([$orderId, $adminId, __('admin.orders.log.created', ['count' => count($priced)])]);
 
@@ -526,6 +541,9 @@ final class OrderEditingService
     }
 
     /**
+     * The ids of the chosen option values of an order item. The database stores them as text, e.g.
+     * "3,7".
+     *
      * @param array<string, mixed> $orderItemRow Row from the order_items table
      * @return int[] The option values an order line was placed with.
      */

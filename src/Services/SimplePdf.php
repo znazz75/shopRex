@@ -123,16 +123,20 @@ final class SimplePdf
      */
     public function wrapText(string $text, float $maxWidth, float $size = 10, bool $bold = false): array
     {
+        // How wide a text is depends on the font, so set that first.
         $this->pdf->SetFont('DejaVu', $bold ? 'B' : '', $size);
         $fits = fn (string $line): bool => $this->pdf->GetStringWidth($line) <= $maxWidth;
         $lines = [];
         $line = '';
+        // Add word after word, as long as the line fits. [^\S\x{A0}] means: break at any space, but
+        // not at a non-breaking one.
         foreach (preg_split('/[^\S\x{A0}]+/u', trim(self::printable($text))) ?: [] as $word) {
             if ($line !== '' && !$fits("$line $word")) {
                 $lines[] = $line;
                 $line = '';
             }
             $line = $line === '' ? $word : "$line $word";
+            // One word alone is too wide: take as many letters as fit, and go on with the rest.
             while (!$fits($line) && mb_strlen($line) > 1) {
                 $length = mb_strlen($line) - 1;
                 while ($length > 1 && !$fits(mb_substr($line, 0, $length))) {

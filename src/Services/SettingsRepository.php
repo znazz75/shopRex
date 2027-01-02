@@ -19,6 +19,9 @@ final class SettingsRepository
     private ?array $cache = null;
 
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO $pdo Connection to the database
      */
     public function __construct(private readonly \PDO $pdo)

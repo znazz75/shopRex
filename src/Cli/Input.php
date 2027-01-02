@@ -23,17 +23,27 @@ final class Input
     private array $options = [];
 
     /**
+     * Takes apart what was typed after the command, and checks it against what the command allows.
+     *
+     * For "product:update 5 --price=10 --no-active" this gives the argument "5" and the options
+     * price = "10" and active = false. Unknown or incomplete input stops here with a message,
+     * before anything in the shop is changed.
+     *
      * @param string[] $argSpec    Names; a trailing "?" marks an optional one, "..." the rest.
      * @param string[] $optionSpec Names of the options
      * @param string[] $argv       The words typed in the terminal, without the script name
      */
     public function __construct(array $argSpec, array $optionSpec, array $argv)
     {
+        // 1. Note which options exist and what they expect: null = no value (a switch), '' = any
+        //    value, '*' = may be given several times, 'a|b' = one of these.
         $spec = [];
         foreach ($optionSpec as $option) {
             [$name, $type] = str_contains($option, '=') ? explode('=', $option, 2) : [$option, null];
             $spec[$name] = $type;
         }
+        // 2. Go through the words one by one. What doesn't start with "--" is an argument and is
+        //    sorted out in step 3.
         $values = [];
         $onlyArgs = false;
         while ($argv) {
@@ -42,11 +52,15 @@ final class Input
                 $values[] = $token;
                 continue;
             }
+            // "--" alone means: everything after it is an argument, even if it starts with "--".
             if ($token === '--') {
                 $onlyArgs = true;
                 continue;
             }
+            // "--price=10" becomes the name "price" and the value "10"; without "=" the value is
+            // null.
             [$name, $value] = array_pad(explode('=', substr($token, 2), 2), 2, null);
+            // "--no-active" switches off the option "active". Only possible for switches.
             if (!array_key_exists($name, $spec) && str_starts_with($name, 'no-') && array_key_exists(substr($name, 3), $spec) && $spec[substr($name, 3)] === null) {
                 $this->options[substr($name, 3)] = false;
                 continue;
@@ -55,6 +69,7 @@ final class Input
                 throw CliError::usage("Unknown option --$name.");
             }
             $type = $spec[$name];
+            // A switch is either there or not, so it can't have a value.
             if ($type === null) {
                 if ($value !== null) {
                     throw CliError::usage("--$name takes no value (use --$name or --no-$name).");
@@ -62,13 +77,16 @@ final class Input
                 $this->options[$name] = true;
                 continue;
             }
+            // "--price 10" is fine too: the value is then the next word.
             if ($value === null) {
                 if (!$argv) {
                     throw CliError::usage("--$name needs a value.");
                 }
                 $value = (string)array_shift($argv);
             }
+            // "@file" stands for the content of a file, see expand().
             $value = self::expand($value);
+            // May be given several times, so the values are collected in a list.
             if ($type === '*') {
                 $this->options[$name][] = $value;
                 continue;
@@ -78,12 +96,16 @@ final class Input
             }
             $this->options[$name] = $value;
         }
+        // 3. Give the collected words the names the command uses for its arguments.
         foreach ($argSpec as $name) {
+            // "ids..." takes all the remaining words, see rest(). The space in " rest" keeps it
+            // apart from real options.
             if (str_ends_with($name, '...')) {
                 $this->options[' rest'] = $values;
                 $values = [];
                 break;
             }
+            // "id?" may be missing, "id" must not.
             $optional = str_ends_with($name, '?');
             $name = rtrim($name, '?');
             if ($values) {
@@ -92,6 +114,8 @@ final class Input
                 throw CliError::usage("Missing argument <$name>.");
             }
         }
+        // Anything left over is probably a typing mistake, e.g. a text with spaces but without
+        // quotes.
         if ($values) {
             throw CliError::usage('Too many arguments: ' . implode(' ', $values));
         }

@@ -9,6 +9,8 @@ final class Output
     private const HIDDEN = ['password_hash', 'password_reset_token', 'password_reset_expires_at'];
 
     /**
+     * Remembers how to print: as text for people, or as JSON for other programs.
+     *
      * @param bool $json Whether the output is JSON
      */
     public function __construct(private readonly bool $json)
@@ -90,22 +92,31 @@ final class Output
      */
     private function fields(array $data, string $indent = ''): void
     {
+        // Messages like "Saved." come first and without a name in front of them.
         if (isset($data['messages'])) {
             foreach ($data['messages'] as $message) {
                 echo $indent . $message . "\n";
             }
             unset($data['messages']);
         }
+        // The names form a column as wide as the longest of them. Nested values don't count, they
+        // are printed below.
         $width = max([0, ...array_map(fn ($k) => mb_strlen((string)$k), array_keys(array_filter($data, fn ($v) => !is_array($v))))]);
         foreach ($data as $key => $value) {
+            // A simple value. If it has several lines, the following ones are indented to the same
+            // column.
             if (!is_array($value)) {
                 echo $indent . self::pad((string)$key, $width) . '  ' . str_replace("\n", "\n$indent" . str_repeat(' ', $width + 2), self::text($value)) . "\n";
             } elseif ($value && self::isTable($value)) {
+                // Rows that all have the same columns, e.g. the items of an order
                 echo "\n$indent$key:\n";
                 $this->table($value);
             } elseif ($value && array_is_list($value)) {
+                // A plain list, e.g. languages
                 echo $indent . $key . '  ' . implode(', ', array_map([self::class, 'text'], $value)) . "\n";
             } elseif ($value) {
+                // A record within the record. The function calls itself for it, indented a little
+                // further.
                 echo "\n$indent$key:\n";
                 $this->fields($value, $indent . '  ');
             }
@@ -124,8 +135,11 @@ final class Output
             echo "(none)\n";
             return;
         }
+        // The column names are the keys of the first row. They become the first line of the table.
         $columns = array_keys($rows[0]);
         $lines = [$columns];
+        // Every cell becomes text on one line, cut off after 60 characters so that the table stays
+        // readable.
         foreach ($rows as $row) {
             $lines[] = array_map(function ($column) use ($row) {
                 $value = $row[$column] ?? null;
@@ -133,12 +147,14 @@ final class Output
                 return mb_strimwidth((string)preg_replace('/\s+/', ' ', $text), 0, 60, '…');
             }, $columns);
         }
+        // Find the longest text of each column ...
         $widths = [];
         foreach ($lines as $line) {
             foreach ($line as $i => $cell) {
                 $widths[$i] = max($widths[$i] ?? 0, mb_strwidth((string)$cell));
             }
         }
+        // ... and fill up the others with spaces. A line of dashes follows the column names.
         foreach ($lines as $n => $line) {
             echo rtrim(implode('  ', array_map(fn ($cell, $w) => self::pad((string)$cell, $w), $line, $widths))) . "\n";
             if ($n === 0) {

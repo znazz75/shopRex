@@ -17,6 +17,9 @@ final class Application
     private array $commands = [];
 
     /**
+     * Collects the commands of all groups in one list, sorted by name, so that run() and the
+     * overview can find them.
+     *
      * @param Kernel|null $kernel Runs requests against the shop, null for commands that work without one
      */
     public function __construct(private readonly ?Kernel $kernel)
@@ -33,15 +36,24 @@ final class Application
     }
 
     /**
+     * Runs one command from start to finish: bin/shoprex hands over what was typed, and this finds
+     * the command, checks the input, runs it and prints the result.
+     *
+     * It is also the only place that catches errors. Whatever goes wrong becomes a short message
+     * and an exit code other than 0, so that scripts notice it.
+     *
      * @param string[] $argv Without the script name.
      * @return int
      */
     public function run(array $argv): int
     {
+        // --json is read first, because even an error about a wrong option has to be printed in
+        // that format.
         $output = new Output(in_array('--json', $argv, true));
         $command = null;
         try {
             $name = (string)array_shift($argv);
+            // Help works without a database, so it comes before everything that needs one.
             if (in_array($name, ['', 'help', '--help', '-h', 'list'], true)) {
                 $topic = $argv[0] ?? '';
                 echo $topic !== '' && !str_starts_with($topic, '-') ? $this->commandHelp($this->command($topic)) : $this->overview();
@@ -55,25 +67,36 @@ final class Application
                 echo $this->commandHelp($command);
                 return 0;
             }
+            // The global options (like --json) are allowed for every command.
             $input = new Input($command->args, [...array_keys($command->options), ...array_keys(self::GLOBAL)], $argv);
+            // Most commands need a shop. "Standalone" ones, like install, do not.
             if (!$this->kernel && !$command->standalone) {
                 throw new CliError('shopRex is not installed yet - run "bin/shoprex install" or open install.php in a browser.');
             }
+            // After an update of the files the database may still be the old one. Working on with
+            // it could damage data.
             if (!$command->standalone && !$this->kernel->container()->make(\ShopRex\Services\Migrator::class)->ready()) {
                 throw new CliError('The database does not fit these program files: back it up, then run "bin/shoprex db:update".');
             }
             if ($this->kernel && $input->has('locale')) {
                 $this->kernel->useLanguage((string)$input->get('locale'));
             }
+            // Ask before something is deleted for good; --yes answers in advance.
             if ($command->confirm !== null && !$input->get('yes')) {
                 $this->confirm($command->confirm . ($command->args ? ' (' . implode(' ', array_filter(array_map(fn ($a) => $input->arg(rtrim($a, '?')), $command->args))) . ')' : ''));
             }
+            // $command->run is a closure from one of the Commands classes. It returns data, and
+            // Output decides how to print it.
             $output->print(($command->run)($input, $this->kernel));
             return 0;
         } catch (CliError $e) {
+            // An expected problem, such as a wrong option. Code 2 means "used wrongly", so the
+            // correct usage is shown as well.
             $output->error($e->getMessage() . ($e->getCode() === 2 && $command ? "\nUsage: " . $command->usage() . "\nMore:  bin/shoprex help " . $command->name : ''));
             return $e->getCode() ?: 1;
         } catch (\Throwable $e) {
+            // Anything else is unexpected. The full details would only confuse, so they are shown
+            // on request.
             $output->error(getenv('SHOPREX_DEBUG') ? (string)$e : $e->getMessage() . "\n(SHOPREX_DEBUG=1 shows details)");
             return 1;
         }
@@ -151,11 +174,14 @@ final class Application
     }
 
     /**
+     * Writes the options of a command as two columns, name and explanation, for the help pages.
+     *
      * @param array<string, string> $options Notation (see Input) => description
      * @return string
      */
     private static function optionList(array $options): string
     {
+        // Turn the short notation into readable text: "name=" becomes "--name <value>".
         $rows = [];
         foreach ($options as $spec => $description) {
             [$name, $type] = array_pad(explode('=', $spec, 2), 2, null);
@@ -167,6 +193,8 @@ final class Application
             };
             $rows[$label] = $description;
         }
+        // The first column is as wide as the longest option, but at most 34 characters. Longer ones
+        // get a line of their own.
         $width = min(34, max(array_map('strlen', array_keys($rows))));
         $text = '';
         foreach ($rows as $label => $description) {

@@ -32,15 +32,19 @@ while (count($ports) < 4) {
 function atOnce(array $requests, ?string $lock = null): array
 {
     global $pdo, $ports;
+    // Hold the lock, so that all requests get stuck at the same place.
     if ($lock) {
         $pdo->beginTransaction();
         $pdo->query($lock)->fetchAll();
     }
+    // curl_multi sends several requests at once. They go to different servers, because PHP's
+    // built-in one answers only one at a time.
     $multi = curl_multi_init();
     foreach ($requests as $i => $request) {
         curl_setopt_array($request, [CURLOPT_FRESH_CONNECT => true, CURLOPT_CONNECT_TO => ["127.0.0.1:{$ports[0]}:127.0.0.1:{$ports[$i % 4]}"]]);
         curl_multi_add_handle($multi, $request);
     }
+    // Let go after 0.6 seconds. By then all requests have arrived and are waiting.
     $release = microtime(true) + 0.6;
     do {
         curl_multi_exec($multi, $running);
@@ -49,6 +53,7 @@ function atOnce(array $requests, ?string $lock = null): array
             $pdo->commit();
         }
     } while ($running || $pdo->inTransaction());
+    // Return the status codes, and prepare the requests to be used again.
     return array_map(function ($request) use ($multi) {
         curl_multi_remove_handle($multi, $request);
         curl_setopt($request, CURLOPT_CONNECT_TO, []);
@@ -84,14 +89,18 @@ function twice(Browser $browser, string $path, array $data): array
  */
 function form(Browser $browser, string $path, string $field): array
 {
+    // Look for the form that contains the field and go through all its fields.
     $document = new DOMDocument();
     @$document->loadHTML('<?xml encoding="utf-8">' . $browser->get($path)->body);
     $data = [];
     foreach ((new DOMXPath($document))->query("(//form[.//*[@name='$field']])[1]//*[@name]") as $element) {
+        // A browser leaves out files, buttons and boxes that are not ticked.
         $type = $element->getAttribute('type');
         if (in_array($type, ['file', 'submit'], true) || $element->tagName === 'button' || (in_array($type, ['checkbox', 'radio'], true) && !$element->hasAttribute('checked'))) {
             continue;
         }
+        // A text area has its value inside, a choice has it in the selected (or else the first)
+        // entry.
         $value = $element->tagName === 'textarea' ? $element->textContent : $element->getAttribute('value');
         if ($element->tagName === 'select') {
             $value = null;
@@ -101,6 +110,7 @@ function form(Browser $browser, string $path, string $field): array
                 }
             }
         }
+        // "x[]" becomes "x[0]", "x[1]" ..., because an array can't contain the same name twice.
         $name = $element->getAttribute('name');
         if (str_ends_with($name, '[]')) {
             $name = substr($name, 0, -2) . '[' . count(array_filter(array_keys($data), fn ($key) => str_starts_with($key, substr($name, 0, -1)))) . ']';

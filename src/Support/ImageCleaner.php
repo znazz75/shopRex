@@ -20,8 +20,12 @@ final class ImageCleaner
      */
     public static function clean(string $path): void
     {
+        // The first bytes of a file tell what it is; the name could say anything.
         $data = (string)file_get_contents($path);
         if (str_starts_with($data, "\xFF\xD8")) {
+            // A phone often saves photos lying on their side, with a note how to turn them. That
+            // note is about to be removed, so turn the image itself. Saving it anew also drops the
+            // hidden data.
             $orientation = self::orientation($data);
             if ($orientation > 1 && self::turn($path, $orientation)) {
                 return;
@@ -34,6 +38,7 @@ final class ImageCleaner
         } else {
             return;
         }
+        // Only write if something has changed.
         if ($clean !== null && $clean !== $data) {
             file_put_contents($path, $clean);
         }
@@ -106,12 +111,15 @@ final class ImageCleaner
      */
     private static function orientation(string $data): int
     {
+        // The note is in the block called Exif. Its content is built like a TIFF file.
         foreach (self::segments($data)[0] ?? [] as [$marker, $content]) {
             if ($marker !== 0xE1 || !str_starts_with($content, "Exif\0\0")) {
                 continue;
             }
             $tiff = substr($content, 6) . str_repeat("\0", 16);
+            // "II" or "MM" says in which order the bytes of a number are stored.
             [$short, $long] = str_starts_with($tiff, 'II') ? ['v', 'V'] : ['n', 'N'];
+            // Go through the entries, each 12 bytes long, until number 0x0112: the orientation.
             $at = unpack($long, substr($tiff, 4, 4))[1];
             $count = $at + 2 < strlen($tiff) ? unpack($short, substr($tiff, $at, 2))[1] : 0;
             for ($i = 0; $i < $count && $at + 14 + $i * 12 <= strlen($tiff); $i++) {
@@ -187,9 +195,11 @@ final class ImageCleaner
     private static function webp(string $data): ?string
     {
         $clean = '';
+        // Each block: four letters for the type, four bytes for the length, then the content
         for ($at = 12; $at + 8 <= strlen($data); $at += 8 + $length + $length % 2) {
             $type = substr($data, $at, 4);
             $length = unpack('V', substr($data, $at + 4, 4))[1];
+            // The file ends too early, so it is damaged. Leave it alone.
             if ($at + 8 + $length > strlen($data)) {
                 return null;
             }
@@ -201,6 +211,7 @@ final class ImageCleaner
                 $clean .= $chunk;
             }
         }
+        // Put a new head in front, with the new length.
         return 'RIFF' . pack('V', strlen($clean) + 4) . 'WEBP' . $clean;
     }
 }

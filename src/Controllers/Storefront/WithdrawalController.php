@@ -35,6 +35,10 @@ final class WithdrawalController extends Controller
     private readonly NumberSequenceService $sequences; // Issues each new request's withdrawal_number (Admin -> Numbering).
 
     /**
+     * Gets what the actions of this page work with: the database, the shop's settings, the limit
+     * for attempts and the number ranges. The container hands it out, so that everything in one
+     * request shares the same objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */
@@ -66,9 +70,12 @@ final class WithdrawalController extends Controller
      */
     public function find(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
+        // Order numbers can be guessed, so the email address has to fit as well, and the attempts
+        // are limited.
         $number = trim((string)$request->post('order_number', ''));
         $email = trim((string)$request->post('email', ''));
         $attempt = $this->rateLimiter->identifierFor('withdrawal ' . $number);
@@ -77,11 +84,15 @@ final class WithdrawalController extends Controller
             return $this->lookupForm($number, $email, __('auth.too_many_attempts'));
         }
         $order = Order::findByNumber($number);
+        // The same message for a wrong number and a wrong address: it must not tell which orders
+        // exist.
         if (!$order || $email === '' || strcasecmp((string)$order->customerEmail, $email) !== 0) {
             $this->rateLimiter->recordFailedAttempt($attempt);
             $this->rateLimiter->recordFailedAttempt($address);
             return $this->lookupForm($number, $email, __('withdrawal.not_found'));
         }
+        // Note the order in the session: this visitor may open its form. Only the last ten are
+        // kept.
         $session = $request->session();
         $session->set('withdrawal_orders', array_slice([...(array)$session->get('withdrawal_orders', []), $order->id], -10));
         return $this->redirect('/withdrawal/' . rawurlencode($order->orderNumber));
@@ -115,6 +126,7 @@ final class WithdrawalController extends Controller
      */
     public function submit(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
@@ -123,6 +135,7 @@ final class WithdrawalController extends Controller
             return $this->redirect('/withdrawal');
         }
         $back = '/withdrawal/' . rawurlencode($order->orderNumber);
+        // Only one withdrawal per order, and only within the period
         if (WithdrawalRequest::findByOrder($order->id)) {
             $this->flash('error', __('withdrawal.already_submitted'));
             return $this->redirect($back);
@@ -140,11 +153,14 @@ final class WithdrawalController extends Controller
             return $this->redirect($back);
         }
 
+        // Save it. A customer without an account is fine, too.
         $reason = mb_substr(trim((string)$request->post('reason', '')), 0, 2000);
         $customer = $order->customerId !== null ? ['id' => $order->customerId] : null;
         try {
             $withdrawal = WithdrawalRequest::createFor($order, $customer, $reason, array_keys($chosen), $this->pdo, $this->settings, $this->sequences);
         } catch (\PDOException $e) {
+            // Error 1062: there is already an entry for this order. The database refuses a second
+            // one, even if two requests arrive at the same moment.
             if (($e->errorInfo[1] ?? 0) !== 1062) {
                 throw $e;
             }
@@ -168,12 +184,15 @@ final class WithdrawalController extends Controller
     private function notify(Order $order, WithdrawalRequest $withdrawal, array $items, string $reason): void
     {
         try {
+            // The list of articles. e() makes text safe for HTML, here and below.
             $list = '<ul>' . implode('', array_map(fn ($item) => '<li>' . (int)$item['quantity'] . ' x ' . e($item['product_name'])
                 . ($item['option_summary'] ? ' (' . e($item['option_summary']) . ')' : '') . '</li>', $items)) . '</ul>';
             $vars = [
                 'order_number' => e($order->orderNumber), 'request_number' => e($withdrawal->withdrawalNumber), 'withdrawal_items' => $list,
                 'customer_name' => e($order->shippingName), 'customer_email' => e($order->customerEmail), 'reason' => nl2br(e($reason ?: '–')),
             ];
+            // The customer's email is in the customer's language, the one to the shop in the
+            // shop's.
             $received = Mailer::render('withdrawal_request_received', I18n::current(), $vars + ['submitted_at' => I18n::formatLocalDate(date('Y-m-d H:i:s'), true)]);
             Mailer::send((string)$order->customerEmail, $received['subject'], $received['html'], 'withdrawal_request_received', $order->id);
             Mailer::notifyShop('withdrawal_request_notify_shop', $vars + ['submitted_at' => I18n::formatLocalDate(date('Y-m-d H:i:s'), true, Mailer::shopLanguage())], $order->customerEmail, $order->id);

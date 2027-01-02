@@ -45,6 +45,8 @@ final class Installer
     }
 
     /**
+     * The languages the installer offers: code => name. Each file in lang/ is one.
+     *
      * @return array<string, string> The languages in lang/: code => name
      */
     public static function languages(): array
@@ -58,10 +60,14 @@ final class Installer
     }
 
     /**
+     * Checks what the shop needs on this server: PHP version, extensions and folders it may write
+     * to. The installer shows the list and only goes on if everything necessary is there.
+     *
      * @return array<int, array{label: string, ok: bool, detail: string, optional?: bool}>
      */
     public static function requirements(): array
     {
+        // Most checks are about extensions of PHP, so a small function builds their entries.
         $extension = fn (string $name, string $text): array => ['label' => self::text("req_$text"), 'ok' => extension_loaded($name), 'detail' => self::text(extension_loaded($name) ? 'req_enabled' : "req_{$text}_missing")];
         return [
             ['label' => self::text('req_php'), 'ok' => version_compare(PHP_VERSION, '8.1.0', '>='), 'detail' => self::text('req_php_found', ['version' => PHP_VERSION])],
@@ -163,6 +169,9 @@ final class Installer
     }
 
     /**
+     * Writes config/installed.php with the access to the database, and returns an error if that
+     * fails. From then on the shop counts as installed.
+     *
      * @param string $host    Name or address of the database server
      * @param string $port    Port of the database server
      * @param string $name    Name of the database
@@ -202,6 +211,7 @@ final class Installer
      */
     public static function createFirstAdmin(\PDO $pdo, string $username, string $email, string $password): array
     {
+        // Check everything first, so that all problems are shown at once.
         $errors = [];
         if ($username === '') {
             $errors['username'] = self::text('err_username');
@@ -212,6 +222,8 @@ final class Installer
         if (strlen($password) < 8) {
             $errors['password'] = self::text('err_password');
         }
+        // Only a fingerprint (hash) of the password is stored. Customers need an address to write
+        // to, so the shop starts with this one.
         if (!$errors) {
             $pdo->prepare('INSERT INTO admin_users (username, email, password_hash, role, status) VALUES (?, ?, ?, "super_admin", "active")')
                 ->execute([$username, $email, password_hash($password, PASSWORD_DEFAULT)]);

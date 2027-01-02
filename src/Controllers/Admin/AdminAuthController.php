@@ -42,6 +42,9 @@ final class AdminAuthController extends Controller
     private readonly RateLimiter $rateLimiter;
 
     /**
+     * Gets what the actions of this page work with: the database and the limit for attempts. The
+     * container hands it out, so that everything in one request shares the same objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */
@@ -186,13 +189,17 @@ final class AdminAuthController extends Controller
      */
     public function code(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
+        // Who has already entered the right password? Without that step there is nothing to
+        // confirm.
         $admin = $this->waitingForCode();
         if (!$admin) {
             return $this->redirect('/admin/login');
         }
+        // Six digits could be tried out, so the attempts are limited.
         $limit = 'admin-code|' . $admin['id'];
         if ($this->rateLimiter->tooManyAttempts($limit)) {
             return $this->codeForm(__('auth.too_many_attempts'));
@@ -201,6 +208,8 @@ final class AdminAuthController extends Controller
             $this->rateLimiter->recordFailedAttempt($limit);
             return $this->codeForm(__('admin.two_factor.wrong_code'));
         }
+        // Signed in. A new session id and a new form token make everything from before useless, in
+        // case somebody has seen it.
         $this->rateLimiter->clearAttempts($limit);
         $request->session()->remove('admin_two_factor');
         $request->session()->regenerate();
@@ -228,18 +237,24 @@ final class AdminAuthController extends Controller
      */
     public function forgot(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
         $email = trim((string)$request->post('email', ''));
+        // Limited twice: for this email address (nobody gets flooded with emails) and for the
+        // computer that asks (it can't try one email address after another).
         $limit = $this->rateLimiter->identifierFor('admin-reset ' . $email);
         $address = $this->rateLimiter->addressIdentifier('admin-reset');
         if (!$this->rateLimiter->tooManyAttempts($limit) && !$this->rateLimiter->tooManyAttempts($address, 20, 60)) {
             $this->rateLimiter->recordFailedAttempt($limit);
             $this->rateLimiter->recordFailedAttempt($address);
+            // Only an active account gets an email. The page looks the same in every case.
             $stmt = $this->pdo->prepare("SELECT * FROM admin_users WHERE email = ? AND status = 'active'");
             $stmt->execute([$email]);
             if ($admin = $stmt->fetch()) {
+                // The link contains a random token; the database only gets its fingerprint.
+                // Somebody who reads the database can't use it.
                 $token = bin2hex(random_bytes(32));
                 $this->pdo->prepare('UPDATE admin_users SET password_reset_token = ?, password_reset_expires_at = DATE_ADD(NOW(), INTERVAL 1 HOUR) WHERE id = ?')->execute([hash('sha256', $token), $admin['id']]);
                 Mailer::sendPasswordReset(['first_name' => $admin['username'], 'email' => $admin['email'], 'language' => I18n::current()], $token, '/admin/reset-password');
@@ -268,11 +283,13 @@ final class AdminAuthController extends Controller
      */
     public function reset(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
         $token = (string)$request->post('token', '');
         $password = (string)$request->post('password', '');
+        // Is the link known and not older than one hour?
         if (!$admin = $this->byResetToken($token)) {
             return $this->step(__('auth.reset_password'), '', error: __('auth.reset_link_invalid'));
         }
@@ -282,6 +299,7 @@ final class AdminAuthController extends Controller
         if ($password !== (string)$request->post('password_confirm', '')) {
             return $this->resetForm($token, __('validation.passwords_mismatch'));
         }
+        // Delete the token together with the change, so that the link works only once.
         $this->pdo->prepare('UPDATE admin_users SET password_hash = ?, password_reset_token = NULL, password_reset_expires_at = NULL WHERE id = ?')->execute([password_hash($password, PASSWORD_DEFAULT), $admin['id']]);
         return $this->step(__('auth.reset_password'), __('profile.password_changed'));
     }

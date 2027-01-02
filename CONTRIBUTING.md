@@ -29,7 +29,8 @@ docs corrections, and translations don't need this step.
   need the new keys), CSRF protection on every state-changing form
   (`csrfField()` / `requireCsrf()`).
 - **Write comments for somebody who is just starting**, in English: every class
-  and function gets a sentence on what it does, and unusual code the reason why.
+  and function gets a sentence on what it does and what it is for. In a longer
+  function, comments explain the steps and the reason for them.
   New to PHP, MySQL or JavaScript? [docs/CODE_GUIDE.md](docs/CODE_GUIDE.md)
   follows a page through the code and explains the techniques used.
 - **Describe parameters and return values** with `@param` and `@return`
@@ -37,7 +38,7 @@ docs corrections, and translations don't need this step.
   that editors like PhpStorm can complete code and warn about mistakes. Arrays
   need their content: `string[]`, `array<string, int>` or
   `array{name: string, price: float}`. `php tests/phpdoc.php` finds what is
-  missing and needs no database.
+  missing, descriptions included, and needs no database.
 - **Security-sensitive areas** - authentication, file uploads, payment
   handling, admin access control - get extra scrutiny; explain your
   reasoning in the PR description.

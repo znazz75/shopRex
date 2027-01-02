@@ -13,6 +13,9 @@ final class Coupons
     public const TYPES = ['percent', 'fixed', 'shipping'];
 
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO $pdo Connection to the database
      */
     public function __construct(private readonly \PDO $pdo)
@@ -101,8 +104,10 @@ final class Coupons
      */
     public static function apply(array &$lines, ?string $type, float $value): float
     {
+        // Calculate in whole cents, because sums of decimal numbers can be off by a tiny bit.
         $gross = array_map(fn ($line) => (int)round($line['line_total'] * 100), $lines);
         $sum = array_sum($gross);
+        // The discount for all lines together, never more than they cost
         $off = match ($type) {
             'percent' => (int)round($sum * min(100.0, $value) / 100),
             'fixed' => min($sum, (int)round($value * 100)),
@@ -116,6 +121,7 @@ final class Coupons
             $share = $sum > 0 ? (int)round($off * $before / $sum) - $given : 0;
             $given += $share;
             $line['discount_amount'] = 0.0;
+            // Less money also means less tax in it.
             if ($share > 0) {
                 $line['tax_amount'] = TaxCalculator::contained(($gross[$i] - $share) / 100, $line['tax_rate']);
                 $line['discount_amount'] = $share / 100;

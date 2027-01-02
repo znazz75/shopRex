@@ -20,6 +20,9 @@ final class ContactAdminController extends AdminCrudController
     private readonly \PDO $pdo;
 
     /**
+     * Gets what the actions of this page work with: the database. The container hands it out, so
+     * that everything in one request shares the same objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */
@@ -39,6 +42,8 @@ final class ContactAdminController extends AdminCrudController
     public function index(Request $request): Response
     {
         $statusFilter = (string)$request->get('status', '');
+        // The condition is only added if a status was chosen. Its value is passed separately ("?"),
+        // so nobody can slip in SQL.
         $sql = 'SELECT * FROM contact_messages';
         $params = [];
         if ($statusFilter !== '') {
@@ -50,6 +55,7 @@ final class ContactAdminController extends AdminCrudController
         $stmt->execute($params);
         $messages = $stmt->fetchAll();
 
+        // The choices for the filter above the list
         $statuses = ['new', 'read', 'replied', 'closed'];
 
         return $this->render('contact_messages/index', compact('messages', 'statuses', 'statusFilter') + ['pageTitle' => __('admin.contact_messages')]);

@@ -13,6 +13,9 @@ namespace ShopRex\Services;
 final class TranslationOverlay
 {
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO               $pdo      Connection to the database
      * @param SettingsRepository $settings The shop's settings
      */
@@ -32,11 +35,15 @@ final class TranslationOverlay
      */
     public function preload(array $productIds, ?string $lang = null): void
     {
+        // Only what hasn't been read yet. The default language is stored with the products
+        // themselves.
         $lang = $lang ?? I18n::current();
         $missing = array_diff(array_map('intval', $productIds), array_keys($this->productTexts[$lang] ?? []));
         if (!$missing || $lang === $this->settings->get('default_language', 'en')) {
             return;
         }
+        // Note "no translation" (null) for all of them first, so that nobody asks for those without
+        // one again.
         $this->productTexts[$lang] = ($this->productTexts[$lang] ?? []) + array_fill_keys($missing, null);
         $stmt = $this->pdo->prepare(
             'SELECT product_id, name, short_description, description FROM product_translations
@@ -174,6 +181,9 @@ final class TranslationOverlay
     }
 
     /**
+     * The translations of one name, e.g. of a tax rate: language => text. For the form in the back
+     * office.
+     *
      * @param string $table Table with the names, see the constants
      * @param int    $id    Id of the record
      * @return array<string, string> language => name, for the form
@@ -216,6 +226,8 @@ final class TranslationOverlay
     }
 
     /**
+     * The languages that need translations: all enabled ones except the shop's own. Code => name.
+     *
      * @return array<string, string> code => display name
      */
     public function otherLanguages(): array

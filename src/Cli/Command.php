@@ -6,6 +6,9 @@ namespace ShopRex\Cli;
 final class Command
 {
     /**
+     * Describes one command: its name, what it accepts, and the function that does the work.
+     * Nothing runs yet; that is up to Application::run().
+     *
      * @param string                $name        Name of the command, e.g. "product:list"
      * @param string                $description One line about what it does
      * @param string[]              $args        See Input: 'id', 'id?' (optional), 'ids...' (the rest).

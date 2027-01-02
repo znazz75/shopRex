@@ -13,6 +13,9 @@ final class ProductImages
     private const TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
 
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO $pdo Connection to the database
      */
     public function __construct(private readonly \PDO $pdo)
@@ -64,7 +67,10 @@ final class ProductImages
     {
         $name = (string)($file['name'] ?? '');
         $error = $file['error'] ?? UPLOAD_ERR_NO_FILE;
+        // getimagesize() looks into the file. TYPES knows which kinds are allowed and which ending
+        // they get.
         $type = $error === UPLOAD_ERR_OK ? self::TYPES[@getimagesize($file['tmp_name'])['mime'] ?? ''] ?? null : null;
+        // Explain the reason: an error on the server, or a file that is too big or not an image.
         if (!$type || $file['size'] > self::MAX_SIZE) {
             $unreadable = $error !== UPLOAD_ERR_OK && !in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true);
             throw new \RuntimeException($unreadable ? __('admin.product_images.save_upload_error') : __('admin.product_images.file_requirements', ['name' => $name, 'size' => formatFileSize(self::limit())]));
@@ -72,10 +78,12 @@ final class ProductImages
         if (!is_dir(UPLOAD_DIR)) {
             mkdir(UPLOAD_DIR, 0755, true);
         }
+        // A random name, so that an upload never replaces another image.
         $stored = $prefix . '-' . bin2hex(random_bytes(8)) . '.' . $type;
         if (!Upload::move($file['tmp_name'], UPLOAD_DIR . $stored)) {
             throw new \RuntimeException(__('admin.product_images.save_upload_error'));
         }
+        // Photos can contain the place where they were taken. Remove such data.
         ImageCleaner::clean(UPLOAD_DIR . $stored);
         return $stored;
     }
@@ -92,6 +100,7 @@ final class ProductImages
     public function add(int $productId, array $files, string $description = '', array &$ids = []): array
     {
         $errors = [];
+        // One bad file doesn't stop the others; its message is collected.
         foreach (array_values($files) as $number => $file) {
             try {
                 $stored = $this->store($file, 'product-' . $productId);
@@ -99,6 +108,8 @@ final class ProductImages
                 $errors[] = $e->getMessage();
                 continue;
             }
+            // The new image goes to the end. If there is none yet (NULL), it becomes the main
+            // image.
             $last = $this->pdo->prepare('SELECT MAX(sort_order) FROM product_images WHERE product_id = ?');
             $last->execute([$productId]);
             $last = $last->fetchColumn();
@@ -125,6 +136,7 @@ final class ProductImages
             $old = (int)$image['id'];
             unset($image['id']);
             $image['product_id'] = $toId;
+            // An image can have two files: the original and the cut version.
             foreach (['image_path', 'cropped_path'] as $column) {
                 if ($image[$column]) {
                     $copy = 'product-' . $toId . '-' . bin2hex(random_bytes(8)) . '.' . pathinfo($image[$column], PATHINFO_EXTENSION);

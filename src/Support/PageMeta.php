@@ -11,6 +11,9 @@ final class PageMeta
     private const PUBLIC_PAGES = '~^/$|^/(category|product|page|contact$)~';
 
     /**
+     * The tags in the head of a page that visitors don't see: for search engines (description,
+     * address, languages) and for the preview when somebody shares a link.
+     *
      * @param array<string, mixed> $data     The page's view data: metaDescription, metaImage, structuredData,
      *                                       pageTitle, noIndex
      * @param string               $shopName Name of the shop
@@ -19,10 +22,12 @@ final class PageMeta
     public static function tags(array $data, string $shopName): string
     {
         $path = currentPath();
+        // Cart, account, search results and the like don't belong into a search engine.
         if (!empty($data['noIndex']) || !preg_match(self::PUBLIC_PAGES, $path) || !empty($data['search'])) {
             return '<meta name="robots" content="noindex">' . "\n";
         }
         $description = self::shorten((string)($data['metaDescription'] ?? '') ?: (string)getSetting('shop_description', ''));
+        // The full address of this page in a language; the default language needs no ?lang=.
         $number = $data['page'] ?? 1; // on a content page this is the page itself
         $page = is_int($number) && $number > 1 ? ['page' => $number] : [];
         $address = fn (?string $lang) => rtrim(SITE_URL, '/') . $path . (($query = http_build_query($page + ($lang ? ['lang' => $lang] : []))) ? '?' . $query : '');
@@ -37,10 +42,13 @@ final class PageMeta
                 $html .= '<link rel="alternate" hreflang="' . e($code) . '" href="' . e($address($code === $default ? null : $code)) . '">' . "\n";
             }
         }
+        // Preview in messengers and social networks (Open Graph)
         $preview = ['og:type' => isset($data['product']) ? 'product' : 'website', 'og:site_name' => $shopName, 'og:title' => $data['pageTitle'] ?? $shopName, 'og:description' => $description, 'og:url' => $canonical, 'og:image' => $data['metaImage'] ?? ''];
         foreach (array_filter($preview) as $name => $content) {
             $html .= '<meta property="' . $name . '" content="' . e($content) . '">' . "\n";
         }
+        // Facts about the page for search engines. JSON_HEX_TAG makes sure that no text can end the
+        // script tag.
         foreach ($data['structuredData'] ?? [] as $entry) {
             $html .= '<script type="application/ld+json">' . json_encode(['@context' => 'https://schema.org'] + $entry, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . "</script>\n";
         }

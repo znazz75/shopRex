@@ -27,6 +27,9 @@ final class ProductCsv
     public const MAX_ROWS = 5000;
 
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO $pdo Connection to the database
      */
     public function __construct(private readonly \PDO $pdo)
@@ -62,6 +65,7 @@ final class ProductCsv
      */
     public function preview(string $content): array
     {
+        // 1. Read the file. Unknown columns are ignored, only "sku" is required.
         [$header, $rows] = Csv::read($content);
         $columns = array_values(array_intersect($header, array_keys(self::COLUMNS)));
         if (!in_array('sku', $columns, true)) {
@@ -70,6 +74,7 @@ final class ProductCsv
         if (count($rows) > self::MAX_ROWS) {
             throw new \RuntimeException(__('admin.import.too_many', ['n' => self::MAX_ROWS]));
         }
+        // 2. Load everything to compare with once, instead of asking the database for each line.
         $categories = $rates = $known = $seen = [];
         foreach ($this->pdo->query('SELECT id, slug, name FROM categories') as $c) {
             $categories += [mb_strtolower($c['slug']) => (int)$c['id'], mb_strtolower($c['name']) => (int)$c['id']];
@@ -81,6 +86,7 @@ final class ProductCsv
             $known[mb_strtolower($p['sku'])] = $p;
         }
         $defaultRate = (int)$this->pdo->query('SELECT id FROM tax_rates ORDER BY is_default DESC, id LIMIT 1')->fetchColumn() ?: null;
+        // 3. Go through the lines and find out what each would do.
         $result = ['rows' => [], 'new' => 0, 'changed' => 0, 'same' => 0, 'errors' => 0];
         foreach ($rows as $i => $row) {
             $key = mb_strtolower($row['sku']);
@@ -92,10 +98,13 @@ final class ProductCsv
             if (!$product && Product::skuIsTaken($row['sku'], null, $this->pdo)) {
                 $errors[] = __('admin.product_edit.sku_taken', ['sku' => $row['sku']]);
             }
+            // The same SKU twice in one file: which line should count?
             if (isset($seen[$key])) {
                 $errors[] = __('admin.import.twice');
             }
             $seen[$key] = true;
+            // Only fields that differ count as changes. Decimal numbers are compared with a little
+            // tolerance, because they are not stored exactly.
             $changes = [];
             foreach ($values as $column => $new) {
                 $old = $product[$column] ?? null;
@@ -103,6 +112,7 @@ final class ProductCsv
                     $changes[$column] = [$old, $new];
                 }
             }
+            // Line 1 holds the column names and counting starts at 0, so the first row is line 2.
             $state = $errors ? 'error' : (!$product ? 'new' : ($changes ? 'changed' : 'same'));
             $result[$errors ? 'errors' : $state]++;
             $result['rows'][] = ['line' => $i + 2, 'id' => $product ? (int)$product['id'] : null, 'sku' => $row['sku'], 'name' => $row['name'] ?? $product['name'] ?? '', 'state' => $state, 'changes' => $changes, 'errors' => $errors];
@@ -111,6 +121,9 @@ final class ProductCsv
     }
 
     /**
+     * Turns the texts of one line into values for the database and checks them. Returns both the
+     * values and the problems, so that the preview can show all of them.
+     *
      * @param array<string, string>     $row        One line of the file: column => text
      * @param array<string, mixed>|null $product    Row from the products table, null for a new one
      * @param array<string, int>        $categories Name of the category => id
@@ -121,8 +134,10 @@ final class ProductCsv
     {
         $values = $errors = [];
         foreach ($row as $column => $text) {
+            // Numbers: some have to be whole, some may be empty.
             if (isset(self::NUMBERS[$column])) {
                 [$whole, $optional] = self::NUMBERS[$column];
+                // With options, the stock belongs to the combinations and can't be set here.
                 if ($column === 'stock' && ($text === '' || !empty($product['has_variants']))) {
                     continue;
                 }
@@ -133,12 +148,18 @@ final class ProductCsv
                 }
                 $values[$column === 'stock' ? 'stock_quantity' : self::COLUMNS[$column]] = $number === null ? null : ($whole ? (int)$number : round($number, ['content_amount' => 3, 'price_net' => 4][$column] ?? 2));
             } elseif ($column === 'category') {
+                // A category by its name or address. "false" marks one that doesn't exist, see
+                // below.
                 $values['category_id'] = $text === '' ? null : ($categories[mb_strtolower($text)] ?? false);
             } elseif ($column === 'tax_rate') {
+                // Several tax rates can have the same percentage. If it is the product's own one,
+                // keep it.
                 $number = Csv::number($text);
                 $same = $product && $product['tax_rate'] !== null && $number !== null && abs((float)$product['tax_rate'] - $number) < 0.001;
                 $values['tax_rate_id'] = $text === '' ? null : ($same ? (int)$product['tax_rate_id'] : ($rates[(string)$number] ?? false));
             } else {
+                // Everything else is text, with a maximum length and sometimes only certain words
+                // allowed.
                 $limit = ['sku' => 64, 'name' => 200, 'short_description' => 500, 'description' => 20000][$column] ?? 20;
                 $allowed = ['status' => ['active', 'draft', 'archived'], 'content_unit' => ['', ...array_keys(BasePrice::UNITS)]][$column] ?? null;
                 if (mb_strlen($text) > $limit || (in_array($column, ['sku', 'name'], true) && $text === '') || ($allowed && !in_array($text, $allowed, true))) {
@@ -153,6 +174,7 @@ final class ProductCsv
                 $errors[] = __('admin.import.bad_value', ['column' => $name, 'value' => $row[$name]]);
             }
         }
+        // A new product needs at least a name and a price.
         if (!$product && (!isset($values['name']) || !isset($values['price'])) && !$errors) {
             $errors[] = __('admin.import.new_needs');
         }
@@ -172,6 +194,8 @@ final class ProductCsv
         $writer = new ProductOptions($this->pdo);
         $this->pdo->beginTransaction();
         try {
+            // Lock all products, then check the file again: something may have changed since the
+            // preview.
             $this->pdo->query('SELECT id FROM products FOR UPDATE')->fetchAll(); // no sale in between
             $result = $this->preview($content);
             foreach ($result['rows'] as $row) {
@@ -179,6 +203,8 @@ final class ProductCsv
                 if (!in_array($row['state'], ['new', 'changed'], true)) {
                     continue;
                 }
+                // A new name also means a new address. The old one is remembered and leads to the
+                // new one.
                 if (isset($set['name'])) {
                     $set['slug'] = Product::freeSlug(Slugger::slug($set['name']), $row['id'], $this->pdo);
                     $renamed = $row['id'] ? $this->pdo->query('SELECT slug FROM products WHERE id = ' . (int)$row['id'])->fetchColumn() : $set['slug'];
@@ -194,6 +220,7 @@ final class ProductCsv
                     $id = $row['id'];
                     $this->pdo->prepare('UPDATE products SET ' . implode(', ', array_map(fn ($c) => "$c = ?", array_keys($set))) . ' WHERE id = ?')->execute([...array_values($set), $id]);
                 }
+                // Every change of stock goes into the log.
                 if (isset($row['changes']['stock_quantity'])) {
                     $writer->logStock($id, null, $set['stock_quantity'] - (int)$row['changes']['stock_quantity'][0], $adminId);
                 }

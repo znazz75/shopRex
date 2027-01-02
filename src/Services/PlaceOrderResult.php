@@ -14,6 +14,8 @@ use ShopRex\Models\Order;
 final class PlaceOrderResult
 {
     /**
+     * Fills in the answer. It can't be changed afterwards ("readonly").
+     *
      * @param Order       $order              The order
      * @param string|null $gatewayRedirectUrl Page of the payment provider to go to, null if there is none
      * @param bool        $paymentNotStarted  Whether the provider couldn't be reached

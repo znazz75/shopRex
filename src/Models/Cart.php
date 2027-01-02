@@ -39,6 +39,9 @@ final class Cart
     private ?array $priced = null;
 
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param Session            $session      The visitor's session
      * @param \PDO               $pdo          Connection to the database
      * @param TranslationOverlay $translations Puts translated texts into rows
@@ -301,7 +304,11 @@ final class Cart
         if ($variant !== null) {
             return true; // findVariant() only returns complete matches
         }
+        // One "?" for each value. An empty list would be a mistake in SQL, and NULL matches
+        // nothing.
         $marks = $optionValueIds ? implode(',', array_fill(0, count($optionValueIds), '?')) : 'NULL';
+        // Count how many options the product has, how many of them the chosen values belong to, and
+        // whether there are fixed combinations.
         $stmt = $this->pdo->prepare(
             "SELECT (SELECT COUNT(*) FROM product_options WHERE product_id = ?) AS option_groups,
                     (SELECT COUNT(DISTINCT po.id) FROM product_option_values ov JOIN product_options po ON po.id = ov.product_option_id
@@ -310,6 +317,7 @@ final class Cart
         );
         $stmt->execute([$productId, $productId, ...array_values($optionValueIds), $productId]);
         $count = $stmt->fetch();
+        // Complete: one value per option, and no fixed combination that was missed.
         $groups = (int)$count['option_groups'];
         return $groups === count($optionValueIds) && $groups === (int)$count['chosen_groups']
             && ($groups === 0 || !$count['has_variants']);
@@ -557,6 +565,9 @@ final class Cart
     }
 
     /**
+     * Weight in kg and number of pieces that have to be shipped. Downloads don't count. The
+     * shipping costs depend on both.
+     *
      * @param array<int, array<string, mixed>> $items Lines as in getItems()
      * @return array{0: float, 1: int} Weight in kilograms and number of pieces to be sent; downloads are neither.
      */
@@ -704,8 +715,11 @@ final class Cart
         $added = 0;
         $missing = [];
         foreach ($orderItems as $row) {
+            // The option values of the old order as ids, e.g. "3,7"
             $options = array_map('intval', array_filter(explode(',', (string)$row['option_value_ids'])));
             $product = $row['product_id'] ? $this->priceLine((int)$row['product_id'], (int)$row['quantity'], $options) : null;
+            // What can be added: not more than ordered then, than there is in stock, or than one
+            // customer may buy, each less what is already in the cart.
             $inCart = $this->quantityFor($this->key((int)$row['product_id'], $options));
             $quantity = $product && $product['purchasable'] ? min((int)$row['quantity'], $product['available_stock'] - $inCart, ($product['max_order_quantity'] ?? PHP_INT_MAX) - $inCart) : 0;
             if ($quantity > 0) {

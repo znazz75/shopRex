@@ -65,6 +65,10 @@ final class ProductEditController extends AdminCrudController
     private readonly SettingsRepository $settings;
 
     /**
+     * Gets what the actions of this page work with: the database, the categories, the translations,
+     * the tax rules and the shop's settings. The container hands it out, so that everything in one
+     * request shares the same objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */
@@ -102,6 +106,9 @@ final class ProductEditController extends AdminCrudController
     }
 
     /**
+     * Shows the form for a product: empty for a new one, filled in for an existing one. If saving
+     * failed, $posted holds what was entered, so that nothing has to be typed again.
+     *
      * @param int|null $id Id of the product, null for a new one
      * @param array<int|string, string> $errors Messages to show
      * @param array{product: array<string, mixed>, options: array{groups: array<int, array<string, mixed>>, variants: array<int, array<string, mixed>>}, translations: array<string, array<string, string>>}|null $posted
@@ -121,6 +128,7 @@ final class ProductEditController extends AdminCrudController
                 return $this->redirect('/admin/products');
             }
         }
+        // What was just entered comes first, then what is stored.
         $product = $posted['product'] ?? $product;
         $options = $posted['options'] ?? ($id ? (new ProductOptions($this->pdo))->load($id) : ['groups' => [], 'variants' => []]);
         $productTranslations = $posted['translations'] ?? ($id ? $this->translations->translationsForProduct($id) : []);
@@ -128,6 +136,7 @@ final class ProductEditController extends AdminCrudController
         $images->execute([$id ?? 0]);
         $images = $images->fetchAll();
 
+        // The choices for the form: categories, languages, tax rates and files
         $categories = $this->categories->flatten($this->categories->tree());
         $availableLangs = I18n::enabledLanguages();
         $defaultLang = $this->settings->get('default_language', 'en');
@@ -328,6 +337,9 @@ final class ProductEditController extends AdminCrudController
     }
 
     /**
+     * Checks the product's fields and returns a message for each wrong one. They are all checked at
+     * once, so that nobody has to correct the form several times.
+     *
      * @param array<string, mixed> $values       Column => value, from postedValues()
      * @param float                $enteredPrice Price as typed in, with or without tax
      * @param int|null             $id           Id of the product, null for a new one
@@ -335,10 +347,13 @@ final class ProductEditController extends AdminCrudController
      */
     private function problems(array $values, float $enteredPrice, ?int $id): array
     {
+        // True if both dates are there and the first is later than the second.
         $wrongOrder = fn (string $from, string $until): bool => $values[$from] && $values[$until] && $values[$from] > $values[$until];
         $discount = (float)$values['discount_value'];
+        // The discount must not exceed the price, so calculate that first.
         $regular = $this->tax->regularPrice($values + ['tax_rate_percent' => $this->taxPercent($values['tax_rate_id'])]);
         $errors = [];
+        // Each line: the field, the message and whether it applies.
         foreach ([
             ['name', __('admin.product_edit.name_required'), $values['name'] === ''],
             ['sku', __('admin.product_edit.sku_required'), $values['sku'] === ''],
@@ -350,6 +365,7 @@ final class ProductEditController extends AdminCrudController
             ['available_from', __('admin.product_edit.availability_date_order'), $wrongOrder('available_from', 'available_until')],
         ] as [$field, $message, $wrong]) {
             if ($wrong) {
+                // "??=" keeps the first message of a field.
                 $errors[$field] ??= $message;
             }
         }
@@ -370,6 +386,9 @@ final class ProductEditController extends AdminCrudController
     }
 
     /**
+     * Saves the fields of an existing product. Stock and address need special care, because
+     * customers may buy or open the product at the same moment.
+     *
      * @param int                  $id             Id of the product
      * @param array<string, mixed> $values         column => value, from postedValues()
      * @param string               $stockWas       Stock that the form showed when it was opened
@@ -379,6 +398,7 @@ final class ProductEditController extends AdminCrudController
      */
     private function updateProduct(int $id, array $values, string $stockWas, ProductOptions $productOptions): int
     {
+        // Lock the product, so that no sale changes its stock in between.
         $lock = $this->pdo->prepare('SELECT name, slug, stock_quantity FROM products WHERE id = ? FOR UPDATE');
         $lock->execute([$id]);
         $current = $lock->fetch();
@@ -394,6 +414,7 @@ final class ProductEditController extends AdminCrudController
         $stockChange = ProductOptions::stockChange($values['stock_quantity'], $stockWas !== '' ? (int)$stockWas : null, (int)$current['stock_quantity']);
         unset($values['stock_quantity']);
 
+        // "stock_quantity + ?" lets the database do the sum with the present number.
         $this->pdo->prepare('UPDATE products SET ' . implode(' = ?, ', array_keys($values)) . ' = ?, stock_quantity = stock_quantity + ? WHERE id = ?')
             ->execute([...array_values($values), $stockChange, $id]);
         $productOptions->logStock($id, null, $stockChange, $this->admin['id']);
@@ -401,6 +422,9 @@ final class ProductEditController extends AdminCrudController
     }
 
     /**
+     * Saves a new product and returns its id. It gets its own address, and its first stock is
+     * written to the log.
+     *
      * @param array<string, mixed> $values         column => value, from postedValues()
      * @param ProductOptions       $productOptions Reads and saves the options of products
      * @return int
@@ -408,6 +432,7 @@ final class ProductEditController extends AdminCrudController
     private function insertProduct(array $values, ProductOptions $productOptions): int
     {
         $values['slug'] = Product::freeSlug(Slugger::slug($values['name']), null, $this->pdo);
+        // The column names are the keys of $values and never come from the form directly.
         $this->pdo->prepare('INSERT INTO products (' . implode(', ', array_keys($values)) . ') VALUES (' . implode(', ', array_fill(0, count($values), '?')) . ')')
             ->execute(array_values($values));
         $productId = (int)$this->pdo->lastInsertId();
@@ -416,6 +441,9 @@ final class ProductEditController extends AdminCrudController
     }
 
     /**
+     * Saves name, short text and description in every language except the shop's own, which is
+     * stored with the product itself.
+     *
      * @param int      $productId      Id of the product
      * @param Request  $request        The request being answered
      * @param string[] $otherLanguages Codes of the languages besides the shop's own

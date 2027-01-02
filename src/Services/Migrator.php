@@ -24,6 +24,9 @@ final class Migrator
     private ?array $pending = null;
 
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO               $pdo      Connection to the database
      * @param SettingsRepository $settings The shop's settings
      * @param string             $folder   Folder with the upgrade files
@@ -67,6 +70,9 @@ final class Migrator
     }
 
     /**
+     * The versions whose changes the database does not have yet, oldest first. As long as there are
+     * any, the shop is not ready.
+     *
      * @return string[] Versions whose upgrade file still has to run, oldest first.
      */
     public function pending(): array
@@ -79,6 +85,8 @@ final class Migrator
     }
 
     /**
+     * All versions there is an upgrade file for, oldest first. sql/upgrade-4.01.sql gives "4.01".
+     *
      * @return string[]
      */
     public function available(): array
@@ -96,9 +104,11 @@ final class Migrator
      */
     public function run(): array
     {
+        // Too old for the files that are there, so nothing is tried.
         if (!$this->supported()) {
             return ['applied' => [], 'errors' => [__('admin.update.too_old')]];
         }
+        // A lock in the database: if somebody else is running the update at this moment, stop.
         $lock = $this->pdo->query("SELECT GET_LOCK(CONCAT('shoprex_upgrade_', DATABASE()), 0)");
         if ((int)$lock->fetchColumn() !== 1) {
             return ['applied' => [], 'errors' => [__('admin.update.running')]];
@@ -115,10 +125,13 @@ final class Migrator
                 if ($errors = Installer::runSqlFile($this->pdo, $file)) {
                     break;
                 }
+                // Note each version right after its file. If a later one fails, the next attempt
+                // starts there.
                 $this->settings->upsert(self::SETTING, $version);
                 $applied[] = $version;
             }
         } finally {
+            // In any case: look again next time, and release the lock.
             $this->pending = null;
             $this->pdo->query("SELECT RELEASE_LOCK(CONCAT('shoprex_upgrade_', DATABASE()))")->fetchColumn();
         }

@@ -47,12 +47,15 @@ final class ProductCsvController extends AdminController
      */
     public function import(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
         $service = $this->container->make(ProductCsv::class);
         $session = $request->session();
         try {
+            // Second click: the file was checked before and is waiting in a temporary folder.
+            // pull() also removes it from the session, so that it is only imported once.
             if ($request->post('confirm')) {
                 $file = (string)$session->pull('import_file', '');
                 if ($file === '' || !is_file($file)) {
@@ -64,6 +67,7 @@ final class ProductCsvController extends AdminController
                 $this->flash('success', __('admin.import.done', ['new' => $result['new'], 'changed' => $result['changed']]));
                 return $this->redirect('/admin/products');
             }
+            // First click: take the uploaded file and keep it for the second one.
             $upload = $request->file('file');
             if (!$upload || $upload['error'] !== UPLOAD_ERR_OK || $upload['size'] > self::MAX_BYTES) {
                 throw new \RuntimeException(__('admin.import.no_file'));
@@ -72,18 +76,22 @@ final class ProductCsvController extends AdminController
             if (!Upload::move($upload['tmp_name'], $file)) {
                 throw new \RuntimeException(__('admin.import.no_file'));
             }
+            // Check it without changing anything. If it can't be read, it isn't needed any longer.
             try {
                 $preview = $service->preview((string)file_get_contents($file));
             } catch (\Throwable $e) {
                 unlink($file);
                 throw $e;
             }
+            // Delete a file from an earlier attempt that was never confirmed.
             if (is_file($old = (string)$session->get('import_file', ''))) {
                 unlink($old);
             }
             $session->set('import_file', $file);
             return $this->page($preview);
         } catch (\RuntimeException $e) {
+            // Problems with the file are explained on the page. Database errors are also
+            // RuntimeExceptions, but not for reading, so they are passed on.
             if ($e instanceof \PDOException) {
                 throw $e;
             }

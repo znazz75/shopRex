@@ -6,6 +6,9 @@ namespace ShopRex\Payment;
 final class RefundResult
 {
     /**
+     * Private, so that an answer can only be made with the functions below. Their names say what it
+     * means.
+     *
      * @param string      $status     "completed", "pending" or "failed"
      * @param string|null $providerId The provider's id of the refund, null if there is none
      * @param string      $message    The provider's explanation

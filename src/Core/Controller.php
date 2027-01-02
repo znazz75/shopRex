@@ -42,6 +42,9 @@ abstract class Controller
     protected readonly Csrf $csrf;
 
     /**
+     * Gets what every page needs: the views, the messages for the visitor and the protection of
+     * forms.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */

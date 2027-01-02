@@ -6,6 +6,9 @@ namespace ShopRex\Payment;
 final class HttpClient
 {
     /**
+     * Asks a payment provider and returns the answer as an array, or null if anything went wrong.
+     * For callers who don't need to know what it was.
+     *
      * @param string      $url       Address to open
      * @param string[]    $headers   Lines of the HTTP header
      * @param string|null $basicAuth "user:password"
@@ -19,6 +22,12 @@ final class HttpClient
     }
 
     /**
+     * Sends a request to a payment provider with cURL and returns the HTTP status and the decoded
+     * answer. With a $body it is a POST, without one a GET.
+     *
+     * Status 0 means that there was no usable answer. That matters for payments: nobody knows then
+     * whether the provider has carried out the request.
+     *
      * @param string      $url       Address to open
      * @param string[]    $headers   Lines of the HTTP header
      * @param string|null $basicAuth "user:password", null for none
@@ -29,6 +38,8 @@ final class HttpClient
     public static function request(string $url, array $headers = [], ?string $basicAuth = null, ?string $body = null): array
     {
         $ch = curl_init($url);
+        // Return the answer instead of printing it, and don't let the customer wait forever: 5
+        // seconds to connect, 15 altogether.
         $options = [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER     => ['Accept: application/json', ...$headers],
@@ -46,6 +57,7 @@ final class HttpClient
         $response = curl_exec($ch);
         $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
 
+        // No answer at all, e.g. no connection. Only the log gets the reason, not the customer.
         if ($response === false) {
             error_log("Payment request to $url failed: " . curl_error($ch));
             return [0, null];

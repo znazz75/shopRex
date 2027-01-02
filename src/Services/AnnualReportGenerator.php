@@ -21,6 +21,12 @@ namespace ShopRex\Services;
 final class AnnualReportGenerator
 {
     /**
+     * Makes the report for a year as a PDF: all its orders in a table, with the sums at the end.
+     * The returned text is the content of the file.
+     *
+     * A PDF knows no tables or line breaks. Everything is placed by coordinates: x from the left
+     * edge and y from the bottom, so that y gets smaller from line to line.
+     *
      * @param int                              $year   The year, e.g. 2027
      * @param array<int, array<string, mixed>> $orders Every paid, non-test order in $year - each row needs
      *                                                 order_number, created_at, customer_email, subtotal,
@@ -30,6 +36,7 @@ final class AnnualReportGenerator
      */
     public function generate(int $year, array $orders): string
     {
+        // 1. Title
         $pdf = new SimplePdf();
         $margin = 40;
         $width = $pdf->pageWidth();
@@ -58,6 +65,8 @@ final class AnnualReportGenerator
         $colTotal = $width - $margin - 65;
         $colTax = $width - $margin;
 
+        // 2. The column names. A function, because they are repeated on every page. "&$y" lets it
+        //    move the position of the code outside.
         $drawHeader = function () use ($pdf, &$y, $margin, $width, $colNumber, $colDate, $colCustomer, $colSubtotal, $colShipping, $colTax, $colTotal) {
             $pdf->text($colNumber, $y, __('admin.dashboard.order_number'), 9, true);
             $pdf->text($colDate, $y, __('common.date'), 9, true);
@@ -72,6 +81,7 @@ final class AnnualReportGenerator
         };
         $drawHeader();
 
+        // 3. One line per order, adding up the sums
         $subtotalSum = 0.0;
         $shippingSum = 0.0;
         $taxSum = 0.0;
@@ -84,6 +94,7 @@ final class AnnualReportGenerator
             if (count($customerLines) > 1) {
                 $customerLines = array_merge(...array_map(fn ($part) => $pdf->wrapText($part, $room, 9), preg_split('/(?=@)/', (string)$order['customer_email'])));
             }
+            // Not enough room left: start a new page with the column names.
             if ($y - 11 * (count($customerLines) - 1) < $pageBottom + 30) {
                 $pdf->addPage();
                 $y = $pdf->pageHeight() - $margin;
@@ -107,6 +118,7 @@ final class AnnualReportGenerator
             $totalSum += (float)$order['total'];
         }
 
+        // 4. The sums below a line, on a new page if they don't fit
         if ($y < $pageBottom + 40) {
             $pdf->addPage();
             $y = $pdf->pageHeight() - $margin;

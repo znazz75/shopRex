@@ -36,17 +36,21 @@ final class FileController extends Controller
     {
         $pdo = $this->container->make(\PDO::class);
         $base = rtrim(SITE_URL, '/');
+        // Each entry: address and time of the last change (null if unknown)
         $urls = [[$base . '/', null]];
         $categories = $this->container->make(CategoryTreeService::class);
         foreach ($categories->flatten($categories->visibleTree()) as $category) {
             $urls[] = [$categories->urlFor($category), null];
         }
+        // Only what visitors can see at the moment. A sitemap may have at most 50,000 entries, so
+        // there is a limit.
         foreach ($pdo->query("SELECT slug, updated_at FROM products WHERE status = 'active' AND (available_from IS NULL OR available_from <= NOW()) AND (available_until IS NULL OR available_until >= NOW()) ORDER BY id LIMIT 45000") as $product) {
             $urls[] = [$base . '/product/' . urlencode($product['slug']), $product['updated_at']];
         }
         foreach ($pdo->query('SELECT slug, MAX(updated_at) AS updated_at FROM pages GROUP BY slug ORDER BY slug') as $page) {
             $urls[] = [$base . '/page/' . urlencode($page['slug']), $page['updated_at']];
         }
+        // Write the list as XML, in the format search engines expect.
         $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
         foreach ($urls as [$url, $changed]) {
             $xml .= '  <url><loc>' . htmlspecialchars($url, ENT_XML1 | ENT_QUOTES) . '</loc>' . ($changed ? '<lastmod>' . substr($changed, 0, 10) . '</lastmod>' : '') . "</url>\n";

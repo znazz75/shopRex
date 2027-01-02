@@ -38,6 +38,9 @@ final class Maintenance
     public const OPEN_ALWAYS = 'always';
 
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param SettingsRepository $settings The shop's settings
      * @param Migrator           $migrator Knows which database updates are still to be run
      */
@@ -57,6 +60,9 @@ final class Maintenance
     }
 
     /**
+     * Name of the setting that holds this text. Each combination of mode, field and language has
+     * its own.
+     *
      * @param string $mode  Kind of maintenance, see the constants
      * @param string $field title|text
      * @param string $lang  Language code, e.g. "de"

@@ -139,6 +139,8 @@ class RmaTicket extends CustomerRequest
     }
 
     /**
+     * The photos the customer has sent with this warranty case.
+     *
      * @return array<int, array<string, mixed>> Every photo attached to this ticket (up to 5, enforced by the
      *     controller - see class docblock), for rendering thumbnails/links in the admin and customer views.
      */

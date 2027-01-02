@@ -19,6 +19,9 @@ final class MenuTreeService
     private array $treeCache = [];
 
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO                $pdo        Connection to the database
      * @param CategoryTreeService $categories Knows the categories and their addresses
      * @param SettingsRepository  $settings   The shop's settings
@@ -150,6 +153,8 @@ final class MenuTreeService
             $parent = $row['parent_id'] !== null ? (int)$row['parent_id'] : 0;
             $childrenOf[$parent][] = (int)$row['id'];
         }
+        // $queue holds the items whose children still have to be looked up. It ends when no item
+        // has any left.
         $ids = [$itemId];
         $queue = [$itemId];
         while ($queue) {
@@ -221,10 +226,12 @@ final class MenuTreeService
      */
     public function overlayLabels(array &$rows, string $lang): void
     {
+        // The default language is stored with the menu item itself.
         if (!$rows || $lang === $this->settings->get('default_language', 'en')) {
             return;
         }
 
+        // One query for all rows instead of one for each.
         $ids = array_column($rows, 'id');
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $stmt = $this->pdo->prepare(
@@ -233,6 +240,8 @@ final class MenuTreeService
         $stmt->execute([$lang, ...$ids]);
         $labelsByItemId = array_column($stmt->fetchAll(), 'label', 'menu_item_id');
 
+        // "&" makes $row the entry itself and not a copy. unset() afterwards ends that; otherwise a
+        // later use of the variable would change the last entry.
         foreach ($rows as &$row) {
             if (!empty($labelsByItemId[$row['id']])) {
                 $row['label'] = $labelsByItemId[$row['id']];

@@ -22,6 +22,9 @@ final class Request
     private array $routeParams = [];
 
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param Session $session The visitor's session
      */
     public function __construct(private readonly Session $session)

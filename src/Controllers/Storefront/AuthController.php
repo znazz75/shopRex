@@ -31,6 +31,10 @@ final class AuthController extends Controller
     private readonly NumberSequenceService $sequences; // Issues this new customer's customer_number (Admin -> Numbering) at registration.
 
     /**
+     * Gets what the actions of this page work with: the database, the limit for attempts and the
+     * number ranges. The container hands it out, so that everything in one request shares the same
+     * objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */

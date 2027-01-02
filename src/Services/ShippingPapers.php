@@ -17,6 +17,9 @@ final class ShippingPapers
     private float $y;
 
     /**
+     * One delivery note per order, all in one PDF to print. Each is in the language of its
+     * customer.
+     *
      * @param Order[] $orders The orders to print
      * @return string
      */
@@ -38,6 +41,9 @@ final class ShippingPapers
      */
     private function deliveryNote(Order $order): void
     {
+        // From top to bottom: shop and order number, date, address, way of shipping, the articles,
+        // and the customer's note. $this->y is the height on the page and gets smaller from line to
+        // line.
         $this->top((string)getSetting('shop_name', SITE_NAME), __('papers.delivery_note') . ' ' . $order->orderNumber);
         $this->lines([withColon(__('papers.order_date')) . ' ' . I18n::formatLocalDate((string)$order->createdAt)], 10);
         $this->y -= 10;
@@ -65,6 +71,8 @@ final class ShippingPapers
     {
         $this->pdf = new SimplePdf();
         $this->top((string)getSetting('shop_name', SITE_NAME), __('papers.packing_list') . ' ' . I18n::formatLocalDate(date('Y-m-d H:i:s'), true));
+        // Add up the same articles of all orders. The key puts together what makes them the same:
+        // SKU, name and options.
         $sum = [];
         foreach ($orders as $order) {
             foreach (self::toSend($order) as $item) {
@@ -73,6 +81,7 @@ final class ShippingPapers
                 $sum[$key][0] += (int)$item['quantity'];
             }
         }
+        // Sort by SKU as a person would: "A2" comes before "A10".
         usort($sum, fn ($a, $b) => strnatcasecmp($a[1] . $a[2] . $a[3], $b[1] . $b[2] . $b[3]));
         $this->table($sum);
         $this->y -= 12;
@@ -126,13 +135,18 @@ final class ShippingPapers
     }
 
     /**
+     * Draws the table of articles: how many, SKU, name with options, and a box to tick. Continues
+     * on a new page if necessary.
+     *
      * @param array<int, array{0: int, 1: string, 2: string, 3: string}> $rows Quantity, article number, name, options
      * @return void
      */
     private function table(array $rows): void
     {
+        // Left edge of each column
         $x = [self::MARGIN, self::MARGIN + 45, self::MARGIN + 165];
         $right = $this->pdf->pageWidth() - self::MARGIN;
+        // The column names. A function, because they are repeated on every page.
         $head = function () use ($x, $right) {
             foreach ([__('papers.quantity'), __('papers.sku'), __('papers.article')] as $i => $label) {
                 $this->pdf->text($x[$i], $this->y, $label, 10, true);
@@ -142,6 +156,7 @@ final class ShippingPapers
         };
         $head();
         foreach ($rows as [$quantity, $sku, $name, $options]) {
+            // Long texts get several lines. The longest column decides how much room a row needs.
             $name = $this->pdf->wrapText($name, $right - $x[2] - 30, 10);
             $sku = $this->pdf->wrapText($sku, $x[2] - $x[1] - 10, 9);
             $options = $options !== '' ? $this->pdf->wrapText($options, $right - $x[2] - 30, 9) : [];

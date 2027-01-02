@@ -26,6 +26,9 @@ final class EmailTemplateAdminController extends AdminCrudController
     private readonly \PDO $pdo;
 
     /**
+     * Gets what the actions of this page work with: the database. The container hands it out, so
+     * that everything in one request shares the same objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */
@@ -43,6 +46,9 @@ final class EmailTemplateAdminController extends AdminCrudController
      */
     private function templateKeysMeta(): array
     {
+        // Texts like {{order_number}} in a template are replaced when the email is sent. "tokens"
+        // lists the ones each email knows; _header and _footer surround all of them and have no
+        // subject.
         return [
             '_header'                  => ['label' => __('admin.email_templates.key_header'), 'tokens' => ['shop_name'], 'has_subject' => false],
             '_footer'                  => ['label' => __('admin.email_templates.key_footer'), 'tokens' => ['shop_name', 'shop_details'], 'has_subject' => false],
@@ -133,6 +139,7 @@ final class EmailTemplateAdminController extends AdminCrudController
             $existing[$row['template_key']][$row['language']] = (bool)$row['is_customized'];
         }
 
+        // The template being edited is null if only the list is shown.
         return $this->render('email_templates/index', [
             'lang'           => $lang,
             'availableLangs' => $availableLangs,

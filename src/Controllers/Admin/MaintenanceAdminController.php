@@ -19,6 +19,9 @@ final class MaintenanceAdminController extends AdminCrudController
     private readonly Maintenance $maintenance;
 
     /**
+     * Gets what the actions of this page work with: the maintenance mode. The container hands it
+     * out, so that everything in one request shares the same objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */
@@ -55,6 +58,7 @@ final class MaintenanceAdminController extends AdminCrudController
      */
     public function save(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
@@ -62,6 +66,8 @@ final class MaintenanceAdminController extends AdminCrudController
         $submitted = (array)$request->post('texts', []);
         $errors = in_array($mode, Maintenance::MODES, true) ? [] : [__('admin.maintenance.choose_mode')];
 
+        // Two kinds of closed shop, several languages and two texts each: collect and check them
+        // all before anything is saved.
         $texts = [];
         foreach ([Maintenance::ACCOUNTS, Maintenance::FULL] as $textMode) {
             foreach (I18n::enabledLanguages() as $lang => $label) {
@@ -76,6 +82,7 @@ final class MaintenanceAdminController extends AdminCrudController
                 }
             }
         }
+        // Show the form again, with what was entered.
         if ($errors) {
             return $this->form(in_array($mode, Maintenance::MODES, true) ? $mode : $this->maintenance->mode(), $texts, $errors);
         }

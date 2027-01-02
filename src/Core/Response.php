@@ -218,19 +218,24 @@ final class Response
      */
     public function send(): void
     {
+        // First the status and the headers; they have to leave before any content.
         http_response_code($this->status);
         foreach ($this->headers as $name => $value) {
             header($name . ': ' . $value);
         }
+        // A normal page: send its text, done.
         if ($this->file === null) {
             echo $this->body;
             return;
         }
         // The session stays locked until it is closed, and with it every other page of this visitor.
         session_write_close();
+        // A file goes out directly, without being collected in memory first.
         while (ob_get_level() > 0) {
             ob_end_clean();
         }
+        // HEAD only asks about the file and doesn't want its content. A large download may take
+        // longer than a script is normally allowed to run.
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'HEAD') {
             set_time_limit(0);
             readfile($this->file);

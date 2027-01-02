@@ -27,6 +27,9 @@ final class ContactController extends Controller
     private readonly RateLimiter $rateLimiter; // A dedicated instance (see the 'RateLimiter.contact' binding below) so contact-form throttling is tracked separately from login throttling.
 
     /**
+     * Gets what the actions of this page work with: the database and the limit for attempts. The
+     * container hands it out, so that everything in one request shares the same objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */

@@ -15,6 +15,8 @@ namespace ShopRex\Core;
 final class App
 {
     /**
+     * Remembers the container, from which run() gets everything it needs.
+     *
      * @param Container $container Hands out the services, see src/container.php
      */
     public function __construct(private readonly Container $container)

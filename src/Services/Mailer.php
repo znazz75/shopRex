@@ -200,14 +200,18 @@ final class Mailer
         $server = trim((string)getSetting('smtp_host', '')) !== ''
             ? array_map(fn ($key) => (string)getSetting("smtp_$key", ''), ['host' => 'host', 'port' => 'port', 'encryption' => 'encryption', 'user' => 'user', 'password' => 'password'])
             : ['host' => SMTP_HOST, 'port' => SMTP_PORT, 'encryption' => SMTP_ENCRYPTION, 'user' => SMTP_USER, 'password' => SMTP_PASS];
+        // No server set: PHPMailer then uses PHP's own mail().
         if ($server['host'] === '') {
             return;
         }
+        // Port 587 with STARTTLS is what most providers expect. "none" really means none, so
+        // PHPMailer must not try encryption on its own.
         $mail->isSMTP();
         $mail->Host = $server['host'];
         $mail->Port = (int)$server['port'] ?: 587;
         $mail->SMTPSecure = ['ssl' => PHPMailer::ENCRYPTION_SMTPS, 'none' => ''][$server['encryption']] ?? PHPMailer::ENCRYPTION_STARTTLS;
         $mail->SMTPAutoTLS = $server['encryption'] !== 'none';
+        // Sign in only if there is a user name.
         $mail->SMTPAuth = $server['user'] !== '';
         $mail->Username = $server['user'];
         $mail->Password = $server['password'];
@@ -265,17 +269,22 @@ final class Mailer
      */
     public static function plainText(string $html): string
     {
+        // The language decides how a colon is written, e.g. with a space before it in French.
         $language = preg_match('~<html\b[^>]*\blang="([a-z]+)~i', $html, $m) ? $m[1] : null;
+        // Remove what nobody reads, and make every line break a space, as a browser does.
         $text = (string)preg_replace('~<(style|script|head)\b.*?</\1>~is', '', $html);
         $text = (string)preg_replace('/\s+/', ' ', $text);
+        // A link becomes "label: address". If the label is the address, once is enough.
         $text = (string)preg_replace_callback('~<a\b[^>]*?href=(["\'])(.*?)\1[^>]*>(.*?)</a>~i', function ($m) use ($language) {
             $label = trim(strip_tags($m[3]));
             return $label === '' || $label === $m[2] ? $m[2] : I18n::withColon($label, $language) . ' ' . $m[2];
         }, $text);
+        // Now turn the structure into line breaks: lists, table cells, paragraphs, lines.
         $text = (string)preg_replace('~<li\b[^>]*>~i', "\n- ", $text);
         $text = (string)preg_replace('~</t[dh]>\s*<t[dh]\b[^>]*>~i', '  |  ', $text);
         $text = (string)preg_replace('~</(p|h[1-6]|table|ul|ol|div)>~i', "\n\n", $text);
         $text = (string)preg_replace('~<br\b[^>]*>|</tr>~i', "\n", $text);
+        // Remove all remaining tags, turn &amp; into &, and tidy up the spaces and empty lines.
         $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $text = (string)preg_replace('/[ \t]*\n[ \t]*/', "\n", $text);
         return trim((string)preg_replace('/\n{3,}/', "\n\n", $text)) . "\n";
@@ -515,6 +524,7 @@ final class Mailer
      */
     public static function sendInvoiceEmail(array $order, array $invoice): bool
     {
+        // The customer's language, as it was when the order was placed
         $lang = $order['language'] ?? 'en';
         $rendered = self::render('invoice_resend', $lang, [
             'customer_name'  => e(trim($order['shipping_name'] ?? '')),
@@ -522,6 +532,7 @@ final class Mailer
             'invoice_number' => $invoice['invoice_number'],
         ]);
 
+        // The PDF is attached under the number of the invoice.
         return self::send(
             $order['customer_email'],
             $rendered['subject'],
@@ -690,6 +701,8 @@ final class Mailer
     }
 
     /**
+     * Sends the customer the link to the downloads of an order, with a list of the files.
+     *
      * @param \ShopRex\Models\Order            $order Row from the orders table
      * @param array<int, array<string, mixed>> $files Services\Downloads::forOrder()
      * @return bool
@@ -734,6 +747,8 @@ final class Mailer
      */
     public static function sendNewOrderNotice(array $order, array $items): bool
     {
+        // withLanguage() switches the language for the time this runs, because the customer may use
+        // another one than the shop.
         return I18n::withLanguage(self::shopLanguage(), fn () => self::notifyShop('order_notify_shop', [
             'order_number'      => e($order['order_number']),
             'customer_name'     => e(trim($order['shipping_name'] ?? '')),

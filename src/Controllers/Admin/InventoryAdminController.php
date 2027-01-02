@@ -22,6 +22,9 @@ final class InventoryAdminController extends AdminCrudController
     private readonly \PDO $pdo;
 
     /**
+     * Gets what the actions of this page work with: the database. The container hands it out, so
+     * that everything in one request shares the same objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */
@@ -54,6 +57,8 @@ final class InventoryAdminController extends AdminCrudController
     {
         $filter = self::filter($request->get(...));
         $where = $params = [];
+        // Every word has to appear in the name, SKU or combination. The values are passed
+        // separately ("?"), so nobody can slip in SQL.
         foreach (ProductListing::words($filter['q']) as $word) {
             $where[] = "CONCAT_WS(' ', name, sku, combination) LIKE ?";
             $params[] = ProductListing::like($word);
@@ -61,7 +66,10 @@ final class InventoryAdminController extends AdminCrudController
         if ($filter['stock'] !== '') {
             $where[] = $filter['stock'] === 'out' ? 'stock_quantity <= 0' : 'stock_quantity <= stock_threshold';
         }
+        // SELECT is a list of products and combinations. It is used like a table here, so that both
+        // can be searched together.
         $sql = 'FROM (' . self::SELECT . ') items' . ($where ? ' WHERE ' . implode(' AND ', $where) : '');
+        // Count first, to know how many pages there are, and then read only this page.
         $count = $this->pdo->prepare("SELECT COUNT(*) $sql");
         $count->execute($params);
         $total = (int)$count->fetchColumn();
@@ -150,6 +158,10 @@ final class InventoryAdminController extends AdminCrudController
     }
 
     /**
+     * Reads search text, stock filter and page number, and replaces everything unexpected by the
+     * default. Takes a function that returns a value by name, so that it works for an address and
+     * for a form alike.
+     *
      * @param callable(string): string $value Reads one parameter: gets its name, returns its value
      * @return array{q: string, stock: string, page: int}
      */

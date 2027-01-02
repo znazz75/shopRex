@@ -31,6 +31,9 @@ abstract class AdminController extends Controller
     protected readonly array $admin;
 
     /**
+     * Prepares a page of the back office and notes who is signed in. Without an administrator it
+     * stops here.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */

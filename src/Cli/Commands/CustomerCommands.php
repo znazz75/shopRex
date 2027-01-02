@@ -11,18 +11,28 @@ use ShopRex\Cli\Kernel;
 final class CustomerCommands
 {
     /**
+     * The commands for customers, their addresses, contact messages and back-office accounts.
+     *
+     * Each entry names the command, its arguments and its options, followed by a function that does
+     * the work. That function usually submits the same form as a visitor or an administrator would.
+     * Nothing is carried out here: the list is only read by Application.
+     *
      * @return Command[]
      */
     public static function all(): array
     {
+        // Options that creating and changing a back-office account have in common
         $admin = ['username=' => 'User name', 'email=' => 'Email address', 'role=super_admin|manager|support' => 'Role (default: manager)', 'status=active|disabled' => 'A disabled account cannot sign in', 'password=' => 'Password; "-" reads it from standard input'];
         return [
+            // Customers
             new Command('customer:list', 'List customers', [], ['search=' => 'Part of the name or email address'], fn (Input $in, Kernel $k) => CatalogCommands::pick($k->get('/admin/customers', ['q' => (string)$in->get('search', '')])['customers'], ['id', 'customer_number', 'first_name', 'last_name', 'email', 'status', 'order_count', 'lifetime_value', 'can_pay_on_invoice', 'is_test_account'])),
             new Command('customer:show', 'Show a customer and their orders', ['customer'], [], function (Input $in, Kernel $k) {
                 $data = $k->get('/admin/customers/' . self::customer($k, $in->arg('customer'))['id']);
                 return $data['customer'] + ['orders' => CatalogCommands::pick($data['orders'], ['id', 'order_number', 'created_at', 'total', 'payment_status', 'status'])];
             }, help: '<customer> is an id or email address, here and in all other commands.'),
             new Command('customer:create', 'Create a customer account', [], ['first-name=' => 'First name', 'last-name=' => 'Last name', 'email=' => 'Email address', 'password=' => 'Password; "-" reads it from standard input (default: a random one nobody knows)', 'test' => 'Test account: orders cost nothing, change no stock and are left out of finance'], function (Input $in, Kernel $k) {
+                // Without --password the account gets a random one that nobody knows.
+                // customer:reset-password then lets the customer choose one.
                 $fields = $in->apply(['password' => bin2hex(random_bytes(16))], ['first-name' => 'first_name', 'last-name' => 'last_name', 'email' => 'email', 'password' => 'password']);
                 if ($in->get('test')) {
                     $result = $k->submit('/admin/customers/create-test-user', $fields);
@@ -38,10 +48,14 @@ final class CustomerCommands
                 if (!$in->anyOf('status', 'invoice', 'password', 'first-name', 'last-name', 'phone', 'email')) {
                     throw CliError::usage('Nothing to change.');
                 }
+                // Only the customer can change these on the website, so act as that customer for a
+                // moment.
                 if ($in->anyOf('first-name', 'last-name', 'phone')) {
                     $k->actAsCustomer((int)$id);
                     $k->submit('/account/profile', $in->apply(['first_name' => $customer['first_name'], 'last_name' => $customer['last_name'], 'phone' => (string)$customer['phone']], ['first-name' => 'first_name', 'last-name' => 'last_name', 'phone' => 'phone']));
                 }
+                // On the website a new address has to be confirmed by a link. The command line sets
+                // it directly, so it has to check it itself.
                 if ($in->has('email')) {
                     if (!filter_var($in->get('email'), FILTER_VALIDATE_EMAIL) || strlen((string)$in->get('email')) > 190) {
                         throw new CliError(__('validation.valid_email_required'));
@@ -66,6 +80,8 @@ final class CustomerCommands
                 }
                 return 'Customer updated.';
             }),
+            // Saved delivery addresses. They belong to the customer's own pages, so these commands
+            // act as the customer too.
             new Command('address:list', 'Saved delivery addresses of a customer', ['customer'], [], function (Input $in, Kernel $k) {
                 $k->actAsCustomer((int)self::customer($k, $in->arg('customer'))['id']);
                 return CatalogCommands::pick($k->get('/account/profile')['addresses'], ['id', 'full_name', 'address_line1', 'address_line2', 'postal_code', 'city', 'country', 'is_default']);
@@ -90,6 +106,8 @@ final class CustomerCommands
                 return $token !== $customer['password_reset_token'] ? "Link sent to {$customer['email']}." : throw new CliError('Not sent: the customer is blocked, or too many links were requested recently.');
             }),
             new Command('customer:export', 'All data stored about a customer, as JSON (GDPR)', ['customer'], ['output=' => 'File name (default: print it)'], function (Input $in, Kernel $k) {
+                // The file the customer would get, as JSON. Without --output it is turned back into
+                // data and printed.
                 $json = $k->request('GET', '/admin/customers/' . self::customer($k, $in->arg('customer'))['id'] . '/export')->orFail()->response->body();
                 return $in->has('output') ? SystemCommands::save($json, $in->get('output')) : json_decode($json, true);
             }),
@@ -98,6 +116,7 @@ final class CustomerCommands
                 return $k->submit("/admin/customers/{$customer['id']}/" . ($customer['is_test_account'] ? 'delete-test-account' : 'gdpr-delete'))->report();
             }, 'Delete this customer for good'),
 
+            // Messages from the contact form
             new Command('contact:list', 'List contact messages', [], ['status=new|read|replied|closed' => 'Only this status'], fn (Input $in, Kernel $k) => CatalogCommands::pick($k->get('/admin/contact-messages', ['status' => (string)$in->get('status', '')])['messages'], ['id', 'created_at', 'name', 'email', 'subject', 'order_number', 'status'])),
             new Command('contact:show', 'Show a contact message (marks a new one as read)', ['message'], [], fn (Input $in, Kernel $k) => $k->get('/admin/contact-messages/' . $k->find('contact_messages', $in->arg('message'))['id'])['message']),
             new Command('contact:update', 'Change status or notes of a contact message', ['message'], ['status=new|read|replied|closed' => 'New status', 'notes=' => 'Internal notes'], function (Input $in, Kernel $k) {
@@ -110,6 +129,7 @@ final class CustomerCommands
                 return ['messages' => ['Message sent.'], 'id' => $k->lastId('contact_messages')];
             }),
 
+            // Accounts for the back office
             new Command('admin:list', 'List back-office accounts', [], [], fn (Input $in, Kernel $k) => CatalogCommands::pick($k->get('/admin/admins')['admins'], ['id', 'username', 'email', 'role', 'status', 'last_login', 'created_at'])),
             new Command('admin:create', 'Create a back-office account', [], $admin, function (Input $in, Kernel $k) {
                 $fields = $in->apply(['role' => 'manager', 'status' => 'active'], ['username' => 'username', 'email' => 'email', 'role' => 'role', 'status' => 'status', 'password' => 'password']);

@@ -35,7 +35,8 @@ There is no build step or package manager.
   fails if a command isn't covered or the language files differ, so extend it
   with every change.
 - **Comments**: `php tests/phpdoc.php` (no database) fails if a function or
-  property lacks PHPDoc, or an array its content. English, one sentence a
+  property lacks PHPDoc, a function its description, an array its content, or a
+  long function comments inside. English, one sentence a
   beginner understands; docs/CODE_GUIDE.md explains the basics.
 - **Test over HTTP**: `php tests/web.php` with the same variables (about 30
   seconds, needs `mailpit` in the PATH): sessions, permissions, cart,

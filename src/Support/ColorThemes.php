@@ -30,6 +30,8 @@ final class ColorThemes
     }
 
     /**
+     * All colour schemes with their name in the present language, for the choice in the settings.
+     *
      * @return array<string, array{label: string, bs_theme: string, accent: string, navbar_bg: string}> All of
      *     them, 'label' in the language of the reader
      */

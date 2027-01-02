@@ -25,6 +25,9 @@ final class ImageCropController extends AdminCrudController
     private readonly \PDO $pdo;
 
     /**
+     * Gets what the actions of this page work with: the database. The container hands it out, so
+     * that everything in one request shares the same objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */

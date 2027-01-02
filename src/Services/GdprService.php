@@ -18,6 +18,9 @@ use ShopRex\Support\DbLock;
 final class GdprService
 {
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO               $pdo      Connection to the database
      * @param SettingsRepository $settings The shop's settings
      */
@@ -45,6 +48,8 @@ final class GdprService
             return null;
         }
 
+        // Everything else that is stored with this customer's id. Passwords and tokens are left out
+        // on purpose.
         $addrStmt = $this->pdo->prepare(
             'SELECT full_name, address_line1, address_line2, postal_code, city, country, is_default
              FROM customer_addresses WHERE customer_id = ?'
@@ -80,6 +85,7 @@ final class GdprService
         }
         unset($order);
 
+        // The result, with a heading for each kind of data
         return [
             'exported_at' => date('c'),
             'profile'     => $customer,

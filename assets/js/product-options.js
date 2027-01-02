@@ -89,12 +89,15 @@
    * @returns {HTMLSelectElement|null}
    */
   function imageChoice(owner, label, none) {
+    // Images that are already saved, and those just chosen for upload. The latter have no id yet,
+    // so newFiles() gives them names.
     var files = Array.from(upload.files);
     if (!images.length && !files.length) return null;
     var names = newFiles();
     var select = make('select', {}, [new Option(none, '')]
       .concat(images.map(function (one) { return new Option(one.label, one.id); }))
       .concat(files.map(function (file, number) { return new Option(file.name, names[number]); })));
+    // If the image no longer exists, nothing would be selected. Choose "no image" then.
     select.value = owner.image || '';
     if (select.selectedIndex < 0) select.value = '';
     select.setAttribute('aria-label', label);
@@ -161,16 +164,21 @@
    * @returns {Entry}
    */
   function entryOf(values, list) {
+    // The keys of its values, joined by commas, are the name of a combination.
     var own = values.map(function (value) { return value.key; });
     var name = own.join(',');
     if (entries[name]) return entries[name];
     var result = { stock: 0, was: null, sku: '', image: null };
+    // Look for combinations that say something about this one.
     Object.keys(entries).forEach(function (other) {
       var parts = other.split(',');
+      // The other one has more options: one was removed. Add up the stock.
       if (parts.length > own.length && own.every(function (key) { return parts.indexOf(key) >= 0; })) {
         result.stock += Number(entries[other].stock) || 0;
         result.image = result.image || entries[other].image;
       } else if (parts.length < own.length && parts.every(function (key) { return own.indexOf(key) >= 0; })) {
+        // The other one has fewer options: one was added. Only its first value takes over stock and
+        // SKU, or they would be counted several times.
         var first = values.every(function (value, i) { return parts.indexOf(value.key) >= 0 || list[i].values[0] === value; });
         if (first) { result.stock = entries[other].stock; result.sku = entries[other].sku; }
         result.image = entries[other].image;
@@ -191,6 +199,7 @@
    */
   function text(target, label, placeholder, changed) {
     return Object.keys(languages).map(function (code) {
+      // The shop's own language is stored with the entry itself, the others in its translations.
       var isStandard = code === standard;
       var column = target.values ? 'name' : 'value';
       var input = make('input', { type: 'text', maxLength: 100, value: isStandard ? target[column] : (target.translations[code] || ''), placeholder: placeholder || '' });
@@ -199,6 +208,7 @@
         if (isStandard) target[column] = input.value; else target.translations[code] = input.value;
         if (isStandard) changed();
       });
+      // A missing translation shows the original, which customers then see.
       if (!isStandard) input.placeholder = target[column];
       var panel = make('div', {}, [input]);
       panel.dataset.langPanel = code;
@@ -215,15 +225,19 @@
    * @returns {HTMLSpanElement}
    */
   function mover(group, value) {
+    // shopRex.moveButtons() makes the two buttons and calls this function with -1 (up) or 1 (down).
     var place = group.values.indexOf(value);
     var box = shopRex.moveButtons(value.value, function (direction) {
       group.values.splice(place, 1);
       group.values.splice(place + direction, 0, value);
       draw();
+      // Everything was built anew. Put the cursor back on the same button, and tell screen readers
+      // the new place.
       var buttons = Array.from(groupBox.querySelectorAll('[data-key="' + value.key + '"] .move-buttons button:enabled'));
       (buttons.find(function (button) { return button.classList.contains(direction < 0 ? 'move-up' : 'move-down'); }) || buttons[0]).focus();
       shopRex.announce(shopRex.texts.moved.replace('{n}', place + direction + 1).replace('{all}', group.values.length));
     });
+    // The first value can't go up, the last one can't go down.
     box.firstChild.disabled = place === 0;
     box.lastChild.disabled = place === group.values.length - 1;
     return box;
@@ -249,16 +263,20 @@
    * @returns {void}
    */
   function drawGroups(focus) {
+    // Start with an empty box and build each option from the data. That is simpler than changing
+    // single parts, and the page always shows what is stored.
     groupBox.textContent = '';
     groups.forEach(function (group, number) {
       var label = texts.option.replace('{n}', number + 1);
       var list = make('ul', { className: 'option-values' });
+      // One line per value: handle, move buttons, text, extra charge, remove button
       group.values.forEach(function (value) {
         var surcharge = make('input', { type: 'number', min: '0', step: '0.01', value: value.surcharge || '', placeholder: '0.00' });
         surcharge.setAttribute('aria-label', texts.surcharge);
         surcharge.addEventListener('input', function () { value.surcharge = surcharge.value; });
         var remove = make('button', { type: 'button', className: 'btn btn-sm btn-secondary', textContent: '×', title: texts.remove });
         remove.setAttribute('aria-label', texts.remove + (value.value ? ': ' + value.value : ''));
+        // An option without any value makes no sense, so an empty one takes the place of the last.
         remove.addEventListener('click', function () {
           var place = group.values.indexOf(value);
           group.values.splice(place, 1);
@@ -280,6 +298,8 @@
         });
         list.append(row);
       });
+      // Dragging with the mouse, if the library is loaded. It moves the lines; the data then
+      // follows their order.
       if (window.Sortable) {
         Sortable.create(list, { handle: '.drag-handle', animation: 150, onEnd: function () {
           var order = Array.from(list.children).map(function (row) { return row.dataset.key; });
@@ -287,10 +307,12 @@
           drawVariants();
         } });
       }
+      // Below the values: add a value, remove the option
       var add = make('button', { type: 'button', className: 'btn btn-sm btn-secondary', textContent: '+ ' + texts.addValue });
       add.addEventListener('click', function () { var next = newValue(); group.values.push(next); draw(next.key); });
       var removeGroup = make('button', { type: 'button', className: 'btn btn-sm btn-secondary', textContent: texts.removeOption });
       removeGroup.addEventListener('click', function () { groups.splice(number, 1); draw(); groupBox.querySelector('.option-group input, button').focus(); });
+      // Put it all together.
       groupBox.append(make('div', { className: 'option-group', role: 'group', 'aria-label': label }, [
         make('div', { className: 'form-group' }, [make('div', { className: 'label', textContent: label })].concat(text(group, label, texts.placeholder, drawVariants))),
         optionImage(group, label),
@@ -307,6 +329,7 @@
       });
       groupBox.append(addGroup);
     }
+    // At last, put the cursor into the field that was asked for.
     var target = focus && groupBox.querySelector('[data-key="' + focus + '"] [data-lang-panel="' + language + '"] input');
     if (target) target.focus();
   }
@@ -317,17 +340,20 @@
    * @returns {void}
    */
   function drawVariants() {
+    // Without options there is no table, and the stock is entered in the normal field.
     var list = used();
     variantBox.textContent = '';
     stockField.readOnly = list.length > 0;
     document.getElementById('stockPerVariant').hidden = !list.length;
     if (!list.length) return;
+    // Too many combinations would make page and database slow.
     var all = combinations(list);
     if (all.length > Number(box.dataset.maxVariants)) {
       variantBox.append(make('p', { className: 'flash flash-error', textContent: texts.tooMany.replace('{n}', box.dataset.maxVariants) }));
       return;
     }
     var body = make('tbody');
+    // One row per combination: name, stock, SKU and, if there are any, a choice of images
     all.forEach(function (values, position) {
       var entry = entryOf(values, list);
       var name = values.map(function (value, i) { return (list[i].group.name ? list[i].group.name + ': ' : '') + value.value.trim(); }).join(', ');
@@ -338,6 +364,7 @@
       sku.setAttribute('aria-label', texts.sku + ' ' + name);
       sku.addEventListener('input', function () { entry.sku = sku.value; });
       var image = imageChoice(entry, texts.image + ' ' + name, texts.noImage);
+      // The first row gets a button that copies its stock to all others.
       var fill = null;
       if (position === 0 && all.length > 1) {
         fill = make('button', { type: 'button', className: 'btn btn-sm btn-secondary', textContent: '↓', title: texts.fillAll });
@@ -350,6 +377,7 @@
       }
       body.append(make('tr', {}, [make('td', { textContent: name }), make('td', {}, [make('div', { className: 'variant-stock' }, [stock, fill])]), make('td', {}, [sku]), image && make('td', {}, [image])]));
     });
+    // The table with its headings
     variantBox.append(make('div', { className: 'table-scroll' }, [make('table', { className: 'data-table variant-table', 'aria-label': texts.combination }, [
       make('thead', {}, [make('tr', {}, [texts.combination, texts.stock, texts.sku].concat(images.length || upload.files.length ? [texts.image] : []).map(function (title) { return make('th', { textContent: title, scope: 'col' }); }))]), body
     ])]));

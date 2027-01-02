@@ -20,6 +20,9 @@ final class Downloads
     private const INCOMING = __DIR__ . '/../../storage/incoming/';
 
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO               $pdo      Connection to the database
      * @param SettingsRepository $settings The shop's settings
      */
@@ -30,6 +33,8 @@ final class Downloads
     // --------------------------------------------------------- files of a product
 
     /**
+     * The files of a product, with how often each has been downloaded so far.
+     *
      * @param int $productId Id of the product
      * @return array<int, array<string, mixed>>
      */
@@ -41,6 +46,9 @@ final class Downloads
     }
 
     /**
+     * Names of the files in storage/incoming/. That folder is for files that are too big for an
+     * upload in the browser: they are copied there, e.g. by FTP, and then chosen from a list.
+     *
      * @return string[] Names of the files waiting in storage/incoming/
      */
     public function incoming(): array
@@ -61,12 +69,17 @@ final class Downloads
      */
     public function save(int $productId, array|string $file, ?int $replaceId = null): void
     {
+        // On the disk a file gets a random name. So two files can have the same name, and nobody
+        // can guess where one is.
         $old = $replaceId ? $this->file($replaceId, $productId) : null;
         $stored = bin2hex(random_bytes(16));
+        // From the folder for big files: only a name from the list, never a path that somebody made
+        // up.
         if (is_string($file)) {
             $name = in_array($file, $this->incoming(), true) ? $file : throw new \RuntimeException(__('admin.product_files.choose_file'));
             $ok = @rename(self::INCOMING . $name, self::DIR . $stored);
         } else {
+            // Uploaded in the browser: explain what went wrong, if anything did.
             $name = (string)($file['name'] ?? '');
             $error = $file['error'] ?? UPLOAD_ERR_NO_FILE;
             if (in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
@@ -77,12 +90,14 @@ final class Downloads
             }
             $ok = Upload::move($file['tmp_name'], self::DIR . $stored);
         }
+        // An empty file is a mistake, too.
         $size = $ok ? (int)filesize(self::DIR . $stored) : 0;
         if ($size === 0) {
             @unlink(self::DIR . $stored);
             throw new \RuntimeException(__($ok ? 'admin.product_files.empty' : 'admin.product_files.not_saved'));
         }
         $name = self::cleanName($name);
+        // Only now, with the new file in place, delete the old one.
         if ($old) {
             $this->pdo->prepare('UPDATE product_files SET file_name = ?, stored_name = ?, file_size = ?, created_at = NOW() WHERE id = ?')->execute([$name, $stored, $size, $old['id']]);
             @unlink(self::DIR . $old['stored_name']);
@@ -119,6 +134,9 @@ final class Downloads
     }
 
     /**
+     * Names of the files that are in the database but not on the disk, e.g. because they were
+     * forgotten when the shop was moved. Customers could not download them.
+     *
      * @return string[] Files the database knows but which are gone (for bin/shoprex doctor)
      */
     public function missing(): array
@@ -257,6 +275,9 @@ final class Downloads
     }
 
     /**
+     * Everything a customer may download for an order: one row per article and file, with how many
+     * downloads are left (null = any number).
+     *
      * @param Order $order The order
      * @return array<int, array<string, mixed>> Every file of every digital item, with download_count and left
      *     (null = no limit)

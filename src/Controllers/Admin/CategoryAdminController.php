@@ -29,6 +29,10 @@ final class CategoryAdminController extends AdminCrudController
     private readonly string $defaultLang;
 
     /**
+     * Gets what the actions of this page work with: the database, the categories and the shop's
+     * settings. The container hands it out, so that everything in one request shares the same
+     * objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */
@@ -71,6 +75,7 @@ final class CategoryAdminController extends AdminCrudController
      */
     public function save(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
@@ -78,12 +83,14 @@ final class CategoryAdminController extends AdminCrudController
             return $this->delete((int)$request->post('delete_id'));
         }
 
+        // 1. What is being saved? Without an id it is a new category.
         $id = (int)$request->post('id', 0) ?: null;
         $current = $id ? $this->find($id) : null;
         if ($id && !$current) {
             $this->flash('error', __('admin.categories.not_found'));
             return $this->redirect('/admin/categories');
         }
+        // 2. Read the form.
         $lang = $this->language($request->post('language', ''));
         $name = trim((string)$request->post('name', ''));
         $introText = trim((string)$request->post('intro_text', ''));
@@ -96,6 +103,8 @@ final class CategoryAdminController extends AdminCrudController
         $isDefault = !$id || $lang === $this->defaultLang;
         $ownName = $isDefault ? $name : $current['name'];
 
+        // 3. Check it. Each message stands next to its condition; array_filter() keeps the ones
+        //    that are true.
         $errors = array_keys(array_filter([
             __('admin.categories.name_required') => $ownName === '',
             __('admin.categories.name_too_long') => mb_strlen($name) > 150,
@@ -104,7 +113,9 @@ final class CategoryAdminController extends AdminCrudController
             __('admin.categories.duplicate_name') => $this->isTaken($ownName, $values['parent_id'], $id),
         ]));
 
+        // Has somebody else saved the same category since this page was opened?
         $errors = [...$errors, ...$this->outdated('category', $id)];
+        // 4. Store a new image, but only if everything else is right.
         $image = $current['image_path'] ?? null;
         $upload = ProductImages::uploads($request->file('image'))[0] ?? null;
         if ($upload && !$errors) {
@@ -116,6 +127,7 @@ final class CategoryAdminController extends AdminCrudController
         } elseif ($request->post('remove_image') === '1') {
             $image = null;
         }
+        // Show the form again, with what was entered.
         if ($errors) {
             return $this->form($lang, ['id' => $id, 'image_path' => $current['image_path'] ?? null] + $values, $name, $introText, $errors);
         }
@@ -123,6 +135,8 @@ final class CategoryAdminController extends AdminCrudController
         $values += ['name' => $ownName, 'image_path' => $image];
         // The address only changes with the name, and the old one leads to the new one.
         $values['slug'] = $current && $current['name'] === $ownName ? $current['slug'] : $this->freeSlug($ownName, $values['parent_id'], $id);
+        // 5. Save. The transaction makes sure that the category and its translation are saved
+        //    together or not at all.
         $this->pdo->beginTransaction();
         try {
             if ($id) {
@@ -134,16 +148,19 @@ final class CategoryAdminController extends AdminCrudController
                 $this->pdo->prepare('INSERT INTO categories (' . implode(', ', array_keys($values)) . ') VALUES (' . implode(', ', array_fill(0, count($values), '?')) . ')')->execute(array_values($values));
                 $id = (int)$this->pdo->lastInsertId();
             }
+            // There is one row per language: add it, or change it if it exists already.
             $this->pdo->prepare('INSERT INTO category_translations (category_id, language, name, intro_text) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name), intro_text = VALUES(intro_text)')
                 ->execute([$id, $lang, $isDefault || $name === '' ? null : $name, $introText !== '' ? $introText : null]);
             $this->pdo->commit();
         } catch (\Throwable $e) {
             $this->pdo->rollBack();
+            // The new image belongs to nothing now, so delete it.
             if ($image !== ($current['image_path'] ?? null)) {
                 ProductImages::remove($image);
             }
             throw $e;
         }
+        // The old image is only deleted once the new one is safely saved.
         if ($current && $current['image_path'] !== $image) {
             ProductImages::remove($current['image_path']);
         }
@@ -242,7 +259,9 @@ final class CategoryAdminController extends AdminCrudController
      */
     private function freeSlug(string $name, ?int $parentId, ?int $ownId): string
     {
+        // First try the plain name.
         $base = mb_substr(Slugger::slug($name), 0, 120);
+        // "<=>" also compares with NULL: a new category has no id yet.
         $taken = $this->pdo->prepare('SELECT COUNT(*) FROM categories WHERE slug = ? AND NOT (id <=> ?)');
         $isFree = function (string $slug) use ($taken, $ownId): bool {
             $taken->execute([$slug, $ownId]);
@@ -251,6 +270,7 @@ final class CategoryAdminController extends AdminCrudController
         if ($isFree($base)) {
             return $base;
         }
+        // Taken: put the parent's address in front of it. If that is taken as well, count up.
         $parent = $parentId ? $this->find($parentId) : null;
         $base = $parent ? mb_substr($parent['slug'], 0, 60) . '-' . mb_substr($base, 0, 80) : $base;
         for ($slug = $base, $n = 2; !$isFree($slug); $n++) {

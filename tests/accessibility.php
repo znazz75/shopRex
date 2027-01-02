@@ -23,6 +23,7 @@ require __DIR__ . '/http.php';
  */
 function accessibleName(DOMElement $node, DOMXPath $xpath): string
 {
+    // The order is fixed by the standard: first the text of other elements it refers to ...
     if ($node->getAttribute('aria-labelledby') !== '') {
         $name = '';
         foreach (preg_split('/\s+/', trim($node->getAttribute('aria-labelledby'))) as $id) {
@@ -30,10 +31,12 @@ function accessibleName(DOMElement $node, DOMXPath $xpath): string
         }
         return trim($name);
     }
+    // ... then a name given directly ...
     if (trim($node->getAttribute('aria-label')) !== '') {
         return trim($node->getAttribute('aria-label'));
     }
     $name = '';
+    // ... then, for form fields, their label ...
     if (in_array($node->nodeName, ['input', 'select', 'textarea'], true)) {
         if (in_array($node->getAttribute('type'), ['submit', 'button'], true)) {
             return trim($node->getAttribute('value'));
@@ -44,6 +47,7 @@ function accessibleName(DOMElement $node, DOMXPath $xpath): string
         }
         return trim($name);
     }
+    // ... and for everything else its own text, or at last the title.
     return trim(textOf($node)) ?: trim($node->getAttribute('title'));
 }
 
@@ -71,11 +75,19 @@ function textOf(DOMNode $node): string
 }
 
 /**
+ * Examines one page and returns everything that would get in the way of somebody who can't see it,
+ * uses only the keyboard, or has the page read out.
+ *
+ * It follows the rules of WCAG 2.2 as far as a program can check them without a browser. Colours
+ * and sizes are not among them.
+ *
  * @param string $html The whole page
  * @return string[] What is wrong with a page.
  */
 function problemsOf(string $html): array
 {
+    // Load the page as a tree of elements. XPath is the language to search in it: //h1 finds all
+    // <h1>.
     $document = new DOMDocument();
     libxml_use_internal_errors(true);
     $document->loadHTML('<?xml encoding="UTF-8">' . $html);
@@ -85,6 +97,7 @@ function problemsOf(string $html): array
     $all = fn (string $query, ?DOMNode $in = null) => iterator_to_array($xpath->query($query, $in), false);
     $show = fn (DOMElement $node) => mb_substr(preg_replace('/\s+/', ' ', $document->saveHTML($node)), 0, 140);
 
+    // Basics: language, title, one main part with one heading, and a link past the menu
     if ($all('/html[@lang!=""]') === []) {
         $problems[] = 'no language';
     }
@@ -97,6 +110,7 @@ function problemsOf(string $html): array
     if ($all('//nav') && $all('//body/*[1][self::a][@href="#main"]') === []) {
         $problems[] = 'no link that skips the menu';
     }
+    // Headings have to go down one level at a time, like the chapters of a book.
     $before = 0;
     foreach ($all('//h1|//h2|//h3|//h4|//h5|//h6') as $heading) {
         $level = (int)$heading->nodeName[1];
@@ -109,6 +123,7 @@ function problemsOf(string $html): array
         $before = $level;
     }
 
+    // An id must be unique, and whatever refers to one has to find it.
     $ids = [];
     foreach ($all('//@id') as $id) {
         $ids[$id->value] = ($ids[$id->value] ?? 0) + 1;
@@ -124,17 +139,22 @@ function problemsOf(string $html): array
         }
     }
 
+    // Everything that can be used needs a name that can be read out.
     foreach ($all('//input[not(@type="hidden")]|//select|//textarea|//button|//a[@href]') as $control) {
         if ($control->getAttribute('aria-hidden') !== 'true' && accessibleName($control, $xpath) === '') {
             $problems[] = 'no name: ' . $show($control);
         }
     }
+    // Images need a description (an empty one means "only decoration"), and decorative icons must
+    // be silent.
     foreach ($all('//img[not(@alt)]') as $image) {
         $problems[] = 'image without alt: ' . $show($image);
     }
     foreach ($all('//i[contains(@class, "bi-")][not(@aria-hidden)]') as $icon) {
         $problems[] = 'icon is read out: ' . $show($icon);
     }
+    // Surprises: a new window without notice, something that only works with a mouse, a form that
+    // sends itself
     foreach ($all('//a[@target="_blank"]') as $link) {
         if (!str_contains(accessibleName($link, $xpath), __('a11y.new_window'))) {
             $problems[] = 'new window without saying so: ' . $show($link);
@@ -146,6 +166,7 @@ function problemsOf(string $html): array
     foreach ($all('//form//select[contains(@onchange, "submit")]') as $select) {
         $problems[] = 'sends the form while choosing: ' . $show($select);
     }
+    // Tables need a name, and their headings have to say what they belong to.
     foreach ($all('//table[not(@role="presentation")]') as $table) {
         if (accessibleName($table, $xpath) === '' || ($table->getAttribute('aria-label') === '' && $table->getAttribute('aria-labelledby') === '')) {
             $problems[] = 'table without a name: ' . $show($table);

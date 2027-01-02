@@ -39,6 +39,8 @@ final class Router
     private ?\Closure $guard = null;
 
     /**
+     * Remembers the container. It is needed to create the controller of the route that matches.
+     *
      * @param Container $container Hands out the services, see src/container.php
      */
     public function __construct(private readonly Container $container)

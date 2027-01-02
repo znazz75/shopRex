@@ -5,8 +5,8 @@ understand or change shopRex? This guide follows one page through the code,
 then explains the techniques you will meet, each with a place where you can see
 it. You don't have to read it in one go.
 
-Every class and function also has a comment that says what it does, and why
-where that isn't obvious. Comments are written in English.
+Every class and function also has a comment that says what it does and what it
+is for, and comments inside longer functions explain their steps. Comments are written in English.
 
 - [How a page comes about](#how-a-page-comes-about)
 - [What is where](#what-is-where)

@@ -14,6 +14,9 @@ if ($mailpit === '') {
 
 // ---------------------------------------------------------------- servers
 /**
+ * Finds a port on this computer that nobody uses, so that several test runs don't get in each
+ * other's way. Port 0 means "give me any free one".
+ *
  * @return int
  */
 function freePort(): int
@@ -147,6 +150,9 @@ final class Browser
     private CurlHandle $curl;
 
     /**
+     * Prepares a visitor with a memory for cookies of their own, like a fresh browser. Two of them
+     * can be two different customers.
+     *
      * @param string $base    Address of the shop
      * @param string $address IP address to come from
      */
@@ -330,6 +336,7 @@ function mailApi(string $path, string $method = 'GET'): ?array
  */
 function mails(): array
 {
+    // "static" keeps the value between calls: the emails that were looked at before.
     static $seen = [];
     $mails = [];
     foreach (array_reverse(mailApi('messages?limit=500')['messages'] ?? []) as $summary) {
@@ -340,6 +347,7 @@ function mails(): array
         $mail = mailApi('message/' . $summary['ID']);
         $mail['HeaderList'] = mailApi('message/' . $summary['ID'] . '/headers');
         $mails[] = $mail;
+        // Set this variable to a folder to keep all emails for looking at them.
         if ($folder = getenv('SHOPREX_TEST_MAILS')) {
             $name = sprintf('%s/%03d-%s', $folder, count($seen), preg_replace('/[^a-z]+/', '-', strtolower($mail['To'][0]['Address'])));
             file_put_contents("$name.html", $mail['HTML']);
@@ -348,6 +356,7 @@ function mails(): array
                 copy("http://127.0.0.1:{$GLOBALS['mailPort']}/api/v1/message/{$mail['ID']}/part/{$part['PartID']}", "$name.pdf");
             }
         }
+        // What every email must fulfil, whatever it is about
         $what = 'email "' . $mail['Subject'] . '": ';
         $all = $mail['Subject'] . $mail['HTML'] . $mail['Text'];
         check($what . 'has a text and an HTML version', trim($mail['Text']) !== '' && str_contains($mail['HTML'], '<html'));

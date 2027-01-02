@@ -28,6 +28,9 @@ final class Kernel
     private Container $container;
 
     /**
+     * Prepares the shop for the command line. Whoever may run programs on the server may also do
+     * everything in the shop, so the command line counts as an administrator.
+     *
      * @param \Closure(bool): Container $makeContainer Builds a fresh container
      */
     public function __construct(\Closure $makeContainer)
@@ -123,6 +126,17 @@ final class Kernel
     }
 
     /**
+     * Opens a page or submits a form of the shop, without a browser and without a web server.
+     *
+     * The command line uses this for everything it does: "product:create", for
+     * example, submits the same form as the page Admin -> Products. That way the
+     * same controller runs, with the same checks and messages, and no rule of the
+     * shop has to be written a second time for the command line.
+     *
+     * A controller expects what a web server normally prepares: $_GET, $_POST,
+     * $_FILES and $_SERVER. So this function fills them itself, lets the router
+     * find and run the controller, and then cleans up for the next call.
+     *
      * @param string $method "GET" or "POST"
      * @param string $path Path of the page, e.g. "/admin/products"
      * @param array<string, mixed> $input Query for GET, form fields for POST.
@@ -131,17 +145,28 @@ final class Kernel
      */
     public function request(string $method, string $path, array $input = [], array $files = []): Result
     {
+        // 1. Take the address apart: "admin/products?page=2" becomes the path
+        //    "/admin/products" and the query ['page' => '2'].
         $method = strtoupper($method);
         $path = '/' . ltrim($path, '/');
         $query = [];
         parse_str((string)parse_url($path, PHP_URL_QUERY), $query);
         $path = (string)strtok($path, '?');
+        // The back office has its own routes and templates, see steps 3 and 4.
         $isAdmin = $path === '/admin' || str_starts_with($path, '/admin/');
 
+        // 2. Fill in what a web server would have prepared for a real visit.
+        //    Every form must contain the secret token from the session (protection
+        //    against forged forms, "CSRF"). A browser gets it with the page; here
+        //    it is created if needed and added to the fields below.
         $_SESSION['csrf_token'] ??= bin2hex(random_bytes(32));
         $_SERVER['REQUEST_METHOD'] = $method;
+        // The shop may be in a subfolder (https://example.com/shop), and the router
+        // expects the full path including that folder.
         $_SERVER['REQUEST_URI'] = rtrim((string)parse_url(SITE_URL, PHP_URL_PATH), '/') . $path;
         $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+        // With GET, $input belongs to the address; with POST, it is the form.
+        // "+" joins two arrays; if both have the same key, the left one wins.
         $_GET = $method === 'GET' ? $input + $query : $query;
         $_POST = $method === 'GET' ? [] : $input + ['csrf_token' => $_SESSION['csrf_token']];
         $_FILES = $files;
@@ -149,21 +174,33 @@ final class Kernel
         // remembers it as the interface language - not wanted here.
         $language = $_SESSION['language'] ?? null;
 
+        // 3. Build the shop's objects. Each call gets a new container (it creates
+        //    and keeps the services), so nothing is left over from the call before.
         $container = $this->container = ($this->makeContainer)($isAdmin);
+        // Pages are not turned into HTML here: the DataRenderer takes the place of
+        // the normal Renderer and only keeps the data the page would have shown.
         $view = new DataRenderer('', $container->make(ThemeManager::class));
         $container->singleton(Renderer::class, fn () => $view);
+        // 4. Load the list of addresses. It tells the router which controller
+        //    belongs to which path.
         $router = new Router($container);
         (require __DIR__ . '/../routes/' . ($isAdmin ? 'admin' : 'web') . '.php')($router, $container);
 
+        // 5. Find the controller for the path and run it.
         try {
             $response = $router->dispatch(new Request($container->make(Session::class)));
         } finally {
+            // 6. Clean up, even if the controller failed ("finally" always runs):
+            //    restore the language and empty the form, so that the next call
+            //    does not see the input of this one.
             unset($_SESSION['language']);
             if ($language !== null) {
                 $_SESSION['language'] = $language;
             }
             $_GET = $_POST = $_FILES = [];
         }
+        // 7. The answer, the page's data and the messages a visitor would have seen,
+        //    like "Product saved". pull() also removes them from the session.
         return new Result($response, $view->data, $container->make(FlashBag::class)->pull());
     }
 

@@ -15,11 +15,18 @@ use ShopRex\Services\PaymentReminderService;
 final class SystemCommands
 {
     /**
+     * The commands for installing, updating and checking the shop, for its regular tasks, and
+     * "route:call" for every page without a command of its own.
+     *
+     * Each entry names the command, its arguments and its options, followed by a function that does
+     * the work. Nothing is carried out here: the list is only read by Application.
+     *
      * @return Command[]
      */
     public static function all(): array
     {
         return [
+            // These work without an installed shop ("standalone").
             new Command('version', 'Print the version', [], [], fn () => ['shopRex' => SHOPREX_VERSION, 'PHP' => PHP_VERSION], standalone: true),
             new Command('install', 'Set up a new shop: database, configuration, first administrator', [], [
                 'db-name=' => 'Database, created if it does not exist', 'db-user=' => 'Database user', 'db-pass=' => 'Database password; "-" reads it from standard input',
@@ -30,6 +37,7 @@ final class SystemCommands
                 'admin-user=' => 'User name of the administrator', 'admin-email=' => 'Their email address', 'admin-pass=' => 'Their password (at least 8 characters)',
             ], self::install(...), standalone: true, help: "Afterwards the web server must be able to read config/installed.php and to write to uploads/.\nThe environment variables SHOPREX_INSTALL_DB_PASS and SHOPREX_INSTALL_ADMIN_PASS can be used\ninstead of --db-pass and --admin-pass, so no password shows up in the process list."),
             new Command('doctor', 'Check requirements, folders and database', [], [], self::doctor(...), standalone: true),
+            // The database and its updates
             new Command('db:status', 'Version of the database and waiting updates', [], [], function (Input $in, Kernel $k) {
                 $migrator = $k->container()->make(\ShopRex\Services\Migrator::class);
                 return ['files' => SHOPREX_VERSION, 'database' => $migrator->current(), 'waiting' => $migrator->pending()];
@@ -41,6 +49,7 @@ final class SystemCommands
                 }
                 return $data['pending'] ? $k->submit('/admin/update')->messages() : ['messages' => [__('admin.update.current', ['version' => $data['current']])]];
             }, standalone: true),
+            // An overview, and the log of what the staff has done
             new Command('dashboard', 'Key figures, low stock and recent orders', [], [], function (Input $in, Kernel $k) {
                 $data = array_diff_key($k->get('/admin'), ['pageTitle' => 1, 'isSuperAdmin' => 1]);
                 $data['recentOrders'] = CatalogCommands::pick($data['recentOrders'], ['id', 'order_number', 'created_at', 'customer_email', 'total', 'payment_status', 'status']);
@@ -50,8 +59,10 @@ final class SystemCommands
                 $data = $k->get('/admin/audit-log', array_map(strval(...), ['admin' => $in->get('admin', ''), 'section' => $in->get('section', ''), 'result' => $in->get('result', ''), 'from' => $in->get('from', ''), 'to' => $in->get('to', ''), 'page' => $in->get('page', 1)]));
                 return CatalogCommands::pick($data['entries'], ['id', 'created_at', 'username', 'role', 'section', 'action', 'record_id', 'subject', 'result']);
             }),
+            // For a daily job (cron) on the server
             new Command('cron:gdpr', 'Warn and delete inactive customers, delete old entries of the audit log and the email log (daily job)', [], [], fn (Input $in, Kernel $k) => $k->container()->make(GdprService::class)->runInactivityCleanup() + ['log_entries_deleted' => $k->container()->make(AuditLogService::class)->purge(), 'emails_deleted_from_log' => \ShopRex\Services\Mailer::purgeLog()]),
             new Command('cron:reminders', 'Send due payment reminders, if enabled (daily job)', [], [], fn (Input $in, Kernel $k) => $k->container()->make(PaymentReminderService::class)->runAutomaticReminders()),
+            // Any page of the shop, also those without a command of their own
             new Command('route:list', 'List every page and form of the shop', [], [], self::routes(...)),
             new Command('route:call', 'Open any page or submit any form directly', ['method', 'path'], ['data=*' => 'Form field or query parameter: "name=value", "ids[]=3"', 'file=*' => 'File for an upload field: "image=photo.jpg"', 'customer=' => 'As this customer (id or email)', 'output=' => 'Save the response (e.g. a PDF) to this file'], self::call(...), help: "For everything that has no command of its own. Prints the data behind the page.\nExample: bin/shoprex route:call GET /search --data q=shirt"),
         ];
@@ -78,6 +89,9 @@ final class SystemCommands
     }
 
     /**
+     * The codes of all languages the shop comes with. Each has a file in lang/. Used before there
+     * is a database that could be asked.
+     *
      * @return string[]
      */
     private static function languages(): array
@@ -94,18 +108,24 @@ final class SystemCommands
      */
     private static function install(Input $in): array
     {
+        // Never overwrite a shop that is already there.
         if (IS_INSTALLED) {
             throw new CliError('shopRex is already installed (config/installed.php exists).');
         }
+        // Is everything there that the shop needs (PHP version, extensions, folders)?
         foreach (Installer::requirements() as $requirement) {
             if (!$requirement['ok'] && empty($requirement['optional'])) {
                 throw new CliError($requirement['label'] . ': ' . $requirement['detail']);
             }
         }
+        // --keep-data uses the tables of an earlier installation, so nothing that changes them
+        // makes sense together with it.
         $keep = (bool)$in->get('keep-data');
         if ($keep && $in->anyOf('demo', 'language', 'admin-user', 'admin-email', 'admin-pass')) {
             throw CliError::usage('--keep-data changes nothing in the database; leave out --demo, --language and --admin-*.');
         }
+        // Passwords may also come from an environment variable, so that they don't appear in the
+        // list of typed commands.
         $adminPass = (string)$in->get('admin-pass', getenv('SHOPREX_INSTALL_ADMIN_PASS') ?: '');
         // Checked first, so a typo here doesn't leave a half-finished installation behind
         if (!$keep && (trim($in->need('admin-user')) === '' || !filter_var($in->need('admin-email'), FILTER_VALIDATE_EMAIL) || strlen($adminPass) < 8)) {
@@ -117,7 +137,11 @@ final class SystemCommands
         }
         [$host, $port] = [(string)$in->get('db-host', '127.0.0.1'), (string)$in->get('db-port', '3306')];
         [$name, $user, $pass] = [$in->need('db-name'), $in->need('db-user'), (string)$in->get('db-pass', getenv('SHOPREX_INSTALL_DB_PASS') ?: '')];
+        // A function and not a connection, because the database is only ready once setUpDatabase()
+        // has worked.
         $connect = fn () => new \PDO("mysql:host=$host;port=$port;dbname=$name;charset=utf8mb4", $user, $pass, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+        // "?:" goes on only if there were no errors: first the database, then the first
+        // administrator.
         $errors = Installer::setUpDatabase($host, $port, $name, $user, $pass, rtrim($in->need('url'), '/'), (bool)$in->get('demo'), $keep, $language)
             ?: ($keep ? [] : Installer::createFirstAdmin($connect(), trim($in->need('admin-user')), $in->need('admin-email'), $adminPass));
         if ($errors) {
@@ -136,6 +160,7 @@ final class SystemCommands
      */
     private static function doctor(Input $in, ?Kernel $k): array
     {
+        // $add notes the result of one check and counts the problems.
         $checks = [];
         $problems = 0;
         $add = function (string $check, bool $ok, string $detail) use (&$checks, &$problems): void {
@@ -149,6 +174,7 @@ final class SystemCommands
             }
         }
         $add('Installed', $k !== null, $k ? SITE_URL : 'run bin/shoprex install');
+        // The remaining checks need a database.
         if ($k) {
             foreach (['invoices', 'legal_documents', 'rma', 'downloads', 'incoming'] as $folder) {
                 $path = dirname(SHOPREX_INSTALLED_FILE, 2) . '/storage/' . $folder;
@@ -157,6 +183,7 @@ final class SystemCommands
             $migrator = $k->container()->make(\ShopRex\Services\Migrator::class);
             $add('Database version', $migrator->ready(), $migrator->ready() ? $migrator->current() : ($migrator->supported() ? 'run bin/shoprex db:update' : __('admin.update.too_old')));
             $tables = array_merge(...array_map('array_values', $k->rows('SHOW TABLES')));
+            // Compare the tables that exist with those in the file for new shops.
             preg_match_all('/^CREATE TABLE (\w+)/m', (string)file_get_contents(dirname(SHOPREX_INSTALLED_FILE, 2) . '/sql/schema.sql'), $expected);
             $missing = array_diff($expected[1], $tables);
             $add('Database tables', !$missing, $missing ? 'Missing: ' . implode(', ', $missing) : count($expected[1]) . ' found');
@@ -207,19 +234,24 @@ final class SystemCommands
         if (!in_array($method, ['GET', 'POST'], true)) {
             throw CliError::usage('<method> must be GET or POST.');
         }
+        // "a[b]=c" has to become nested lists, as in a real form. PHP does that itself if it gets
+        // the text of an address.
         $fields = [];
         parse_str(implode('&', array_map(function ($pair) {
             [$name, $value] = array_pad(explode('=', $pair, 2), 2, '');
             return rawurlencode($name) . '=' . rawurlencode($value);
         }, $in->get('data', []))), $fields);
+        // Files to upload, written as "field=path"
         $files = [];
         foreach ($in->get('file', []) as $pair) {
             [$name, $path] = array_pad(explode('=', $pair, 2), 2, '');
             $files[$name] = Kernel::file($path);
         }
+        // Some pages only exist for a customer who is signed in.
         if ($in->has('customer')) {
             $k->actAsCustomer((int)CustomerCommands::customer($k, $in->get('customer'))['id']);
         }
+        // Send it, and then decide what came back: a file, a form's messages, JSON or a page.
         $result = $k->request($method, (string)$in->arg('path'), $fields, $files)->orFail();
         $body = $result->response->body();
         if ($in->has('output')) {

@@ -8,6 +8,9 @@ use ShopRex\Support\Totp;
 final class TwoFactor
 {
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO $pdo Connection to the database
      */
     public function __construct(private readonly \PDO $pdo)
@@ -23,7 +26,10 @@ final class TwoFactor
      */
     public function accept(int $adminId, string $code): bool
     {
+        // Spaces and dashes are only there for reading.
         $code = strtoupper((string)preg_replace('/[^a-zA-Z0-9]/', '', $code));
+        // Lock the account: two requests with the same code at the same moment must not both
+        // succeed.
         $this->pdo->beginTransaction();
         try {
             $stmt = $this->pdo->prepare('SELECT totp_secret, totp_last_step, totp_recovery FROM admin_users WHERE id = ? FOR UPDATE');
@@ -32,10 +38,14 @@ final class TwoFactor
             $ok = false;
             if ($row && $row['totp_secret'] !== null) {
                 $recovery = json_decode((string)$row['totp_recovery'], true) ?: [];
+                // A code from the app. Its time step is stored, so that the same code can't be used
+                // again.
                 if ($step = Totp::verify($row['totp_secret'], $code, (int)$row['totp_last_step'])) {
                     $ok = true;
                     $this->pdo->prepare('UPDATE admin_users SET totp_last_step = ? WHERE id = ?')->execute([$step, $adminId]);
                 } elseif (in_array($hash = hash('sha256', $code), $recovery, true)) {
+                    // Or one of the recovery codes, which is then removed from the list. Only their
+                    // fingerprints are stored.
                     $ok = true;
                     $this->pdo->prepare('UPDATE admin_users SET totp_recovery = ? WHERE id = ?')->execute([json_encode(array_values(array_diff($recovery, [$hash]))), $adminId]);
                 }
@@ -63,6 +73,10 @@ final class TwoFactor
     }
 
     /**
+     * Makes ten new recovery codes, for signing in if the phone is lost. The old ones stop working.
+     *
+     * They are shown only this once: the database just gets their fingerprints.
+     *
      * @param int $adminId Id of the admin who does it
      * @return string[]
      */

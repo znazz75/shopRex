@@ -21,6 +21,9 @@ use ShopRex\Support\DbLock;
 final class CheckoutService
 {
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO                  $pdo       Connection to the database
      * @param Cart                  $cart      The visitor's cart
      * @param PaymentGatewayFactory $gateways  Creates the class for a payment method
@@ -354,6 +357,10 @@ final class CheckoutService
     }
 
     /**
+     * Starts the payment of an order that has just been saved, and returns the order and the
+     * provider's answer. The answer may contain the address of a page to which the customer has to
+     * go to pay.
+     *
      * @param Order $order The order
      * @return array{0: Order, 1: array{redirect_url: string|null, transaction_id: string|null, status: string, failed?: bool}} The order, paid already or not, and the gateway's answer (see PaymentGateway).
      */
@@ -445,6 +452,8 @@ final class CheckoutService
             return null;
         }
         try {
+            // First ask about the earlier attempt: perhaps the money has arrived already, or the
+            // same payment can go on.
             $earlier = $this->checkPayment($order);
             if ($earlier?->success) {
                 return null;
@@ -455,6 +464,7 @@ final class CheckoutService
             if ($earlier?->needsReview) {
                 return null; // money has already moved
             }
+            // It can't, so close it and start a new one.
             $this->closePayments($order);
             $result = $this->gateways->make($order->paymentMethod)->start($order->toRow(), $order->items());
             if (empty($result['transaction_id']) || empty($result['redirect_url'])) {
@@ -486,6 +496,9 @@ final class CheckoutService
     }
 
     /**
+     * The provider's ids of all payments ever started for this order, the latest first. A customer
+     * may have opened the payment page more than once, and may have paid on any of them.
+     *
      * @param Order $order The order
      * @return string[] Newest first
      */
@@ -561,14 +574,18 @@ final class CheckoutService
      */
     private function ask(CapturableGateway $gateway, Order $order, string $identifier): CaptureResult
     {
+        // Money may only be collected as long as the order is open and not cancelled. Otherwise the
+        // provider is only asked.
         $isOpen = in_array($order->paymentStatus, ['pending', 'failed'], true);
         $result = $gateway->check($identifier, (float)$order->total, $this->storedPayment($order)[1], capture: $isOpen && $order->status !== 'cancelled');
+        // Already paid, and now there is a second payment: somebody has to send it back.
         if (!$isOpen) {
             if ($result->success || $result->needsReview) {
                 $this->reportProblem($order, 'twice');
             }
             return $result;
         }
+        // The money is there. Record it, and then see whether anything about it is unusual.
         if ($result->success) {
             $order->markPaid($result->transactionId, $result->rawResponse, $this->pdo);
             if ($this->storedPayment($order)[0] !== $identifier) {
@@ -592,13 +609,16 @@ final class CheckoutService
      */
     private function reportProblem(Order $order, string $problem): void
     {
+        // Only if this problem isn't noted yet. "<=>" also compares with NULL.
         $stmt = $this->pdo->prepare('UPDATE orders SET payment_problem = ? WHERE id = ? AND NOT (payment_problem <=> ?)');
         $stmt->execute([$problem, $order->id, $problem]);
         $order->paymentProblem = $problem;
+        // Nothing was changed, so the shop has already been told.
         if ($stmt->rowCount() === 0) {
             return;
         }
         error_log("shopRex: payment of order {$order->orderNumber} needs a look ($problem)");
+        // A failing email must not stop the payment from being recorded.
         try {
             I18n::withLanguage(Mailer::shopLanguage(), fn () => Mailer::notifyShop('payment_problem_notify_shop', [
                 'order_number' => e($order->orderNumber),
@@ -620,6 +640,7 @@ final class CheckoutService
      */
     public function checkOpenPayments(int $days = 7): array
     {
+        // Online payments of the last days that are still open
         $stmt = $this->pdo->prepare(
             "SELECT o.order_number FROM orders o JOIN payments p ON p.order_id = o.id
              WHERE o.payment_method IN ('paypal', 'credit_card') AND o.payment_status IN ('pending', 'failed')
@@ -628,6 +649,7 @@ final class CheckoutService
         );
         $stmt->execute([$days]);
         $result = ['checked' => 0, 'paid' => [], 'paid_but_cancelled' => []];
+        // Ask the provider about each of them. checkPayment() records what has arrived.
         foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $orderNumber) {
             $order = Order::findByNumber($orderNumber);
             $result['checked']++;
@@ -660,6 +682,8 @@ final class CheckoutService
     }
 
     /**
+     * The provider's id of the order's present payment (null if none was started) and its currency.
+     *
      * @param Order $order The order
      * @return array{0: ?string, 1: string} The provider's id of this order's payment and its currency, both as
      *     recorded by the shop.

@@ -37,6 +37,9 @@ final class PageAdminController extends AdminCrudController
     private readonly SettingsRepository $settings;
 
     /**
+     * Gets what the actions of this page work with: the database and the shop's settings. The
+     * container hands it out, so that everything in one request shares the same objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */

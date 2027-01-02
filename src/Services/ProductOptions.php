@@ -25,6 +25,9 @@ final class ProductOptions
     public const MAX_VARIANTS = 1000;
 
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO $pdo Connection to the database
      */
     public function __construct(private readonly \PDO $pdo)
@@ -39,6 +42,8 @@ final class ProductOptions
      */
     public function load(int $productId): array
     {
+        // 1. Options and their values come from one query, a row for each value. $places remembers
+        //    where each value has gone: number of the option, and place in it.
         $groups = $places = [];
         $rows = $this->run(
             'SELECT po.id, po.name, po.image_id, ov.id AS value_id, ov.value, ov.price_modifier FROM product_options po
@@ -53,6 +58,7 @@ final class ProductOptions
                 $groups[$row['id']]['values'][] = ['id' => (int)$row['value_id'], 'value' => $row['value'], 'surcharge' => (float)$row['price_modifier'], 'translations' => []];
             }
         }
+        // 2. Translations of the option names and of the values
         $names = $this->run('SELECT t.* FROM product_option_translations t JOIN product_options o ON o.id = t.product_option_id WHERE o.product_id = ?', [$productId]);
         foreach ($names as $row) {
             $groups[$row['product_option_id']]['translations'][$row['language']] = $row['name'];
@@ -64,6 +70,8 @@ final class ProductOptions
             $groups[$group]['values'][$place]['translations'][$row['language']] = $row['value'];
         }
 
+        // 3. Combinations. Their values are given by place and not by id, because a new value has
+        //    no id yet.
         $variants = [];
         foreach ($this->variantRows($productId) as $row) {
             $chosen = [];
@@ -73,6 +81,7 @@ final class ProductOptions
                 }
             }
             ksort($chosen);
+            // Skip a combination that lacks a value, e.g. after an interrupted change.
             if (count($chosen) === count($groups)) {
                 $variants[] = ['values' => array_values($chosen), 'stock' => (int)$row['stock_quantity'], 'was' => (int)$row['stock_quantity'], 'sku' => (string)$row['sku'], 'image' => $row['image_id'] !== null ? (int)$row['image_id'] : null];
             }
@@ -88,13 +97,17 @@ final class ProductOptions
      */
     public static function read(string $json): array
     {
+        // Small helpers that turn whatever was sent into the expected type
         $data = json_decode($json, true);
         $text = fn ($value) => is_scalar($value) ? trim((string)$value) : '';
         $list = fn ($value) => is_array($value) ? $value : [];
         $id = fn ($value) => is_numeric($value) && $value > 0 ? (int)$value : null;
+        // "new:0" stands for the first image that is uploaded with this form; it has no id yet.
         $image = fn ($value) => is_string($value) && preg_match('/^new:\d{1,3}$/', $value) ? $value : $id($value);
         $texts = fn ($value) => array_filter(array_map($text, $list($value)), fn ($t) => $t !== '');
 
+        // The options with their values. -1 marks a surcharge that is not a number; problems()
+        // reports it.
         $groups = [];
         foreach ($list($data['groups'] ?? null) as $group) {
             $values = [];
@@ -104,6 +117,7 @@ final class ProductOptions
             }
             $groups[] = ['id' => $id($group['id'] ?? null), 'name' => $text($group['name'] ?? ''), 'image' => $image($group['image'] ?? null), 'translations' => $texts($group['translations'] ?? null), 'values' => $values];
         }
+        // The combinations. "was" is the stock the form showed, see stockChange().
         $variants = [];
         foreach ($list($data['variants'] ?? null) as $variant) {
             $variants[] = [
@@ -118,6 +132,9 @@ final class ProductOptions
     }
 
     /**
+     * Checks options and combinations before saving, and returns a message for each problem. An
+     * empty list means that save() may be called.
+     *
      * @param array{groups: array<int, array<string, mixed>>, variants: array<int, array<string, mixed>>} $options
      *     Options and combinations, see the class description
      * @param int|null $productId Id of the product
@@ -127,6 +144,7 @@ final class ProductOptions
     public function problems(array $options, ?int $productId, string $productSku): array
     {
         $errors = $names = [];
+        // Every option multiplies the number of combinations: 3 sizes and 4 colours make 12.
         $combinations = 1;
         foreach ($options['groups'] as $group) {
             $texts = array_column($group['values'], 'value');
@@ -143,6 +161,7 @@ final class ProductOptions
                     $errors[] = __('admin.product_edit.bad_surcharge', ['value' => $value['value']]);
                 }
             }
+            // All texts of this option, translations included, must fit into their column.
             $lengths = array_map('mb_strlen', [$group['name'], ...$texts, ...array_values($group['translations']), ...array_merge(...array_map(fn ($v) => array_values($v['translations']), $group['values']))]);
             if (max($lengths) > 100) {
                 $errors[] = __('admin.product_edit.option_too_long');
@@ -155,6 +174,7 @@ final class ProductOptions
             $errors[] = __('admin.product_edit.too_many_variants', ['n' => self::MAX_VARIANTS]);
         }
 
+        // No SKU twice, neither in the form nor in the whole shop.
         $skus = array_filter(array_column($options['variants'], 'sku'), fn ($sku) => $sku !== '');
         if ($twice = self::twice([...$skus, $productSku])) {
             $errors[] = __('admin.product_edit.sku_taken', ['sku' => $twice]);
@@ -197,8 +217,12 @@ final class ProductOptions
      */
     public function save(int $productId, array $options, ?int $adminId): void
     {
+        // Compare with what is saved. matched() finds out which option is which, even if the order
+        // or a name has changed.
         $existing = array_column($this->load($productId)['groups'], null, 'id');
         $images = $this->imageIds($productId);
+        // Save the options and their values; $from and $to are the smallest and the largest extra
+        // charge altogether.
         $kept = $valueIds = [];
         $from = $to = 0.0;
         foreach (self::matched($options['groups'], $existing, 'name') as $position => $group) {
@@ -217,6 +241,8 @@ final class ProductOptions
             $from += min($surcharges);
             $to += max($surcharges);
         }
+        // Kept with the product, so that a list can show "from ..." without adding it up every
+        // time.
         $this->run('UPDATE products SET surcharge_from = ?, surcharge_to = ? WHERE id = ?', [$from, $to, $productId]);
 
         // Variants first: deleting a value would take its place in them along.
@@ -225,6 +251,7 @@ final class ProductOptions
             $marks = implode(',', array_fill(0, count($ids), '?'));
             $this->run("DELETE FROM product_option_values WHERE product_option_id = ? AND id NOT IN ($marks)", [$kept[$position], ...$ids]);
         }
+        // Delete options that are no longer there.
         foreach (array_diff(array_keys($existing), $kept) as $id) {
             $this->run('DELETE FROM product_options WHERE id = ?', [$id]); // its values go with it (foreign key)
         }
@@ -260,6 +287,9 @@ final class ProductOptions
     }
 
     /**
+     * The ids of all images of a product. Used to check that an option only gets an image of its
+     * own product.
+     *
      * @param int $productId Id of the product
      * @return int[] The images of a product
      */
@@ -308,6 +338,8 @@ final class ProductOptions
     }
 
     /**
+     * Saves the values of one option and returns their ids in the given order.
+     *
      * @param int                              $optionId Id of the option
      * @param array<int, array<string, mixed>> $values   The values of the option
      * @param array<int, array<string, mixed>> $existing The values that are saved
@@ -367,6 +399,9 @@ final class ProductOptions
     }
 
     /**
+     * Brings the combinations in line with the options: new ones are added, existing ones changed,
+     * and those no longer possible are deleted.
+     *
      * @param int                              $productId Id of the product
      * @param array<int, int[]>                $valueIds  Ids of the values per group
      * @param array<int, array<string, mixed>> $variants  The combinations with stock and article number
@@ -375,9 +410,11 @@ final class ProductOptions
      */
     private function saveVariants(int $productId, array $valueIds, array $variants, ?int $adminId): void
     {
+        // Lock the present combinations, so that nobody sells one in between.
         $rows = $this->variantRows($productId, 'FOR UPDATE');
         $existing = array_column($rows, null, 'value_ids');
         $images = $this->imageIds($productId);
+        // What the form says about each combination, by its places, e.g. "0-2"
         $given = [];
         foreach ($variants as $variant) {
             $given[implode('-', $variant['values'])] ??= $variant;
@@ -385,6 +422,8 @@ final class ProductOptions
         // So that two variants can swap their SKUs
         $this->run('UPDATE product_variants SET sku = NULL WHERE product_id = ?', [$productId]);
 
+        // Build every combination: take each start found so far and add each value of the next
+        // option.
         $combinations = $valueIds ? [[]] : [];
         foreach ($valueIds as $ids) {
             $next = [];
@@ -396,6 +435,8 @@ final class ProductOptions
             $combinations = $next;
         }
         $kept = [];
+        // Save one after the other. The sorted ids of its values show whether a combination existed
+        // before.
         foreach ($combinations as $position => $places) {
             $ids = array_map(fn ($place, $group) => $valueIds[$group][$place], $places, array_keys($places));
             sort($ids);
@@ -404,6 +445,8 @@ final class ProductOptions
             $new = $given[implode('-', $places)] ?? ['stock' => (int)($old['stock_quantity'] ?? 0), 'was' => null, 'sku' => (string)($old['sku'] ?? ''), 'image' => $old['image_id'] ?? null];
             $columns = [$new['sku'] !== '' ? $new['sku'] : null, self::known($new['image'], $images), $position];
             if ($old) {
+                // Stock is changed by the difference, so that a sale made while the form was open
+                // still counts.
                 $id = (int)$old['id'];
                 $change = self::stockChange($new['stock'], $new['was'], (int)$old['stock_quantity']);
                 $this->run('UPDATE product_variants SET sku = ?, image_id = ?, sort_order = ?, stock_quantity = stock_quantity + ? WHERE id = ?', [...$columns, $change, $id]);
@@ -418,6 +461,7 @@ final class ProductOptions
             $kept[] = $id;
             $this->logStock($productId, $id, $change, $adminId);
         }
+        // Delete what is no longer possible and write its stock to the log as taken out.
         foreach ($rows as $row) {
             if (!in_array((int)$row['id'], $kept, true)) {
                 $this->logStock($productId, null, -(int)$row['stock_quantity'], $adminId);

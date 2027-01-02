@@ -20,10 +20,17 @@ final class SettingCommands
     private const NUMBERS = ['delivery_days_min' => 0, 'delivery_days_max' => 0, 'download_limit' => 0, 'download_days' => 0, 'gdpr_inactivity_months' => 4, 'audit_log_days' => 1, 'email_log_days' => 7, 'payment_reminder_days' => 1, 'smtp_port' => 1, 'withdrawal_period_days' => 0, 'assumed_delivery_days_after_shipment' => 0];
 
     /**
+     * The commands for settings, maintenance mode, shipping, taxes and number ranges.
+     *
+     * Each entry names the command, its arguments and its options, followed by a function that does
+     * the work. That function usually submits the same form as the page in the back office. Nothing
+     * is carried out here: the list is only read by Application.
+     *
      * @return Command[]
      */
     public static function all(): array
     {
+        // Options that creating and changing have in common, for shipping methods and for tax rates
         $shipping = [
             'name=' => 'Name', 'lang=' => 'Language of the name (default: the shop\'s)', 'tier=*' => 'Price up to a weight in kg: "5=4.90" (replaces all tiers)', 'active' => 'Offered at checkout (--no-active hides it)', 'sort=' => 'Position',
             'free-from=' => 'Free from this order value ("" = never)', 'free-quantity=' => 'Free from this number of items ("" = never)',
@@ -31,6 +38,7 @@ final class SettingCommands
         ];
         $tax = ['name=' => 'Name', 'lang=' => 'Language of the name (default: the shop\'s)', 'rate=' => 'Per cent', 'default' => 'Use for new products'];
         return [
+            // Settings of the shop, and maintenance mode
             new Command('setting:list', 'List all settings', [], ['show-secrets' => 'Also print the PayPal, Stripe and email passwords'], function (Input $in, Kernel $k) {
                 $rows = [['key' => 'site_url', 'value' => SITE_URL]];
                 foreach (self::current($k) as $key => $value) {
@@ -48,11 +56,13 @@ final class SettingCommands
             }),
             new Command('maintenance:set', 'Open or close the shop, and edit the texts for visitors', ['mode'], ['lang=' => 'Language of the texts (default: shop language)', 'title=' => 'Heading ("" = standard text)', 'text=' => 'Text ("" = standard text)'], self::saveMaintenance(...), help: "<mode>: off (open), accounts (closed, customers can sign in) or full (completely closed).\nTexts belong to the mode you set; with off, only the mode changes."),
 
+            // Tax rates
             new Command('tax:list', 'List tax rates', [], [], fn (Input $in, Kernel $k) => $k->get('/admin/tax-rates')['rates']),
             new Command('tax:create', 'Create a tax rate', [], $tax, fn (Input $in, Kernel $k) => self::saveTax($in, $k, null)),
             new Command('tax:update', 'Change a tax rate - only what you pass', ['rate'], $tax, fn (Input $in, Kernel $k) => self::saveTax($in, $k, $k->find('tax_rates', $in->arg('rate'), ['name'])), help: '<rate> is an id or name.'),
             new Command('tax:delete', 'Delete a tax rate', ['rate'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/tax-rates', ['delete_id' => $k->find('tax_rates', $in->arg('rate'), ['name'])['id']])->report(), 'Delete this tax rate'),
 
+            // Shipping methods
             new Command('shipping:list', 'List shipping methods', [], [], fn (Input $in, Kernel $k) => $k->get('/admin/shipping')['methods']),
             new Command('shipping:show', 'Show a shipping method with its weight tiers and translations', ['method'], [], function (Input $in, Kernel $k) {
                 $method = $k->find('shipping_methods', $in->arg('method'), ['name']);
@@ -62,12 +72,16 @@ final class SettingCommands
             new Command('shipping:update', 'Change a shipping method - only what you pass', ['method'], $shipping, fn (Input $in, Kernel $k) => self::saveShipping($in, $k, $k->find('shipping_methods', $in->arg('method'), ['name'])), help: '<method> is an id or name.'),
             new Command('shipping:delete', 'Delete a shipping method', ['method'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/shipping', ['delete_id' => $k->find('shipping_methods', $in->arg('method'), ['name'])['id']])->report(), 'Delete this shipping method'),
 
+            // Number ranges, e.g. how the next invoice is numbered
             new Command('numbering:list', 'List number ranges (customers, invoices, ...)', [], [], fn (Input $in, Kernel $k) => array_values($k->get('/admin/numbering')['sequences'])),
             new Command('numbering:update', 'Change a number range - only what you pass', ['type'], ['prefix=' => 'Text before the number', 'suffix=' => 'Text after it', 'date-format=' => 'Date part, PHP format, e.g. Y or Ym ("" = none)', 'padding=' => 'Minimum number of digits', 'start=' => 'First number', 'increment=' => 'Step', 'next=' => 'Next number', 'reset' => 'Start again when the date part changes'], self::saveNumbering(...), help: '<type> as shown by numbering:list.'),
         ];
     }
 
     /**
+     * All settings with their present values, including those never saved so far. set() needs the
+     * complete list, because the settings form always saves every field.
+     *
      * @param Kernel $k Runs requests against the shop, see Cli\Kernel
      * @return array<string, string>
      */
@@ -90,9 +104,12 @@ final class SettingCommands
      */
     private static function set(Input $in, Kernel $k): array
     {
+        // "-" reads the value from the standard input. That way a password doesn't end up in the
+        // list of typed commands.
         $key = (string)$in->arg('key');
         $value = (string)$in->arg('value');
         $value = $value === '-' ? rtrim((string)stream_get_contents(STDIN), "\r\n") : trim($value);
+        // These have pages or commands of their own.
         if ($key === 'site_url') {
             return $k->submit('/admin/settings/site-url', ['site_url' => $value])->report();
         }
@@ -137,7 +154,10 @@ final class SettingCommands
             $k->container()->make(SettingsRepository::class)->upsert($key, $value);
             return ['messages' => ['Saved.']];
         }
+        // Send the whole form: the new value first ("+" keeps the left one), then the present ones.
+        // Secrets are left out, which the form takes as "unchanged".
         $fields = [$key => $value] + array_diff_key($current, array_flip(self::SECRET));
+        // The form sends languages as a list and a switch as "1" or nothing.
         $fields['enabled_languages'] = explode(',', $fields['enabled_languages']);
         foreach (self::SWITCHES as $switch) {
             $fields[$switch] = $fields[$switch] === '1' ? '1' : '';
@@ -233,6 +253,7 @@ final class SettingCommands
      */
     private static function saveShipping(Input $in, Kernel $k, ?array $method): array
     {
+        // Check the numbers here, so that the message can name the option and not the form field.
         foreach (['sort', 'free-from', 'free-quantity', 'extra-kg', 'extra-price'] as $option) {
             if ($in->has($option)) {
                 Input::number((string)$in->get($option), "--$option", in_array($option, ['sort', 'free-quantity'], true));
@@ -240,6 +261,8 @@ final class SettingCommands
         }
         $map = ['free-from' => 'free_shipping_min_order_value', 'free-quantity' => 'free_shipping_min_quantity', 'extra-kg' => 'extra_weight_step_kg', 'extra-price' => 'extra_weight_step_price'];
         $fields = ['is_active' => '1'];
+        // The form always saves all fields, so start with the present values, including the prices
+        // by weight ("tiers").
         if ($method) {
             $fields = ['id' => $method['id'], 'name' => $method['name'], 'is_active' => $method['is_active'] ? '1' : '', 'sort_order' => $method['sort_order']];
             foreach ($map as $field) {
@@ -273,17 +296,22 @@ final class SettingCommands
      */
     private static function saveNumbering(Input $in, Kernel $k): array
     {
+        // The page saves all number ranges together, so start with all of them.
         $sequences = $k->get('/admin/numbering')['sequences'];
         $type = (string)$in->arg('type');
         if (!isset($sequences[$type])) {
             throw CliError::usage('<type> must be one of: ' . implode(', ', array_keys($sequences)));
         }
         $map = ['prefix' => 'prefix', 'suffix' => 'suffix', 'date-format' => 'date_format', 'padding' => 'padding', 'start' => 'start_value', 'increment' => 'increment', 'next' => 'next_value', 'reset' => 'reset_on_date_change'];
+        // These must be numbers. An empty text would pass the check as "nothing entered", so it is
+        // refused here.
         foreach (['padding', 'start', 'increment', 'next'] as $option) {
             if ($in->has($option) && Input::number((string)$in->get($option), "--$option", true) === '') {
                 throw CliError::usage("--$option needs a number.");
             }
         }
+        // Change only the chosen one and then build the form: one list per field, with an entry for
+        // every number range.
         $sequences[$type] = $in->apply($sequences[$type], $map);
         $fields = [];
         foreach ($sequences as $name => $row) {

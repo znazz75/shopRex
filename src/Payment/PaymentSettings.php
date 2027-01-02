@@ -20,6 +20,9 @@ use ShopRex\Services\SettingsRepository;
 final class PaymentSettings
 {
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param SettingsRepository $settings The shop's settings
      */
     public function __construct(private readonly SettingsRepository $settings)

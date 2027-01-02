@@ -36,6 +36,10 @@ final class RmaController extends Controller
     private readonly NumberSequenceService $sequences; // Issues each new ticket's rma_number (Admin -> Numbering).
 
     /**
+     * Gets what the actions of this page work with: the database, the shop's settings and the
+     * number ranges. The container hands it out, so that everything in one request shares the same
+     * objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */

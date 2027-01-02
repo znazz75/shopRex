@@ -14,10 +14,18 @@ final class OrderCommands
     private const ADDRESS = ['ship-name' => 'shipping_name', 'address' => 'shipping_address1', 'address2' => 'shipping_address2', 'city' => 'shipping_city', 'postal-code' => 'shipping_postal_code', 'country' => 'shipping_country'];
 
     /**
+     * The commands for orders, payments, refunds, invoices, finances, withdrawals and warranty
+     * cases.
+     *
+     * Each entry names the command, its arguments and its options, followed by a function that does
+     * the work. That function usually submits the same form as the page in the back office. Nothing
+     * is carried out here: the list is only read by Application.
+     *
      * @return Command[]
      */
     public static function all(): array
     {
+        // Options that several commands share
         $new = [
             'customer=' => 'Customer id or email',
             'email=' => 'Email address of a guest without an account',
@@ -35,6 +43,7 @@ final class OrderCommands
         $status = '=pending|processing|paid|shipped|completed|cancelled|refunded';
         $request = ['notes=' => 'Internal notes', 'notify' => 'Email the customer'];
         return [
+            // Orders: list, show, place and change
             new Command('order:list', 'List orders, newest first', [], ['status' . $status => 'Only this status', 'type=real|test' => 'Only real or only test orders', 'customer=' => 'Only this customer (id or email)', 'limit=' => 'Number of orders (default: all)'], function (Input $in, Kernel $k) {
                 $orders = $k->get('/admin/orders', ['status' => (string)$in->get('status', ''), 'type' => $in->get('type', 'all')])['orders'];
                 if ($in->has('customer')) {
@@ -68,8 +77,10 @@ final class OrderCommands
                     ? SystemCommands::save($result->response->body(), (string)$in->get('output', $action === 'delivery' ? 'delivery-notes.pdf' : 'packing-list.pdf'))
                     : $result->report();
             }, help: '<orders> are ids or order numbers, separated by commas.'),
+            // Files for spreadsheets and the accountant
             new Command('order:export', 'Save the orders as a CSV file, one line per article', [], ['status' . $status => 'Only this status', 'type=real|test' => 'Only real or only test orders', 'output=' => 'File name (default: orders.csv)'], fn (Input $in, Kernel $k) => SystemCommands::save($k->request('GET', '/admin/orders/export', ['status' => (string)$in->get('status', ''), 'type' => (string)$in->get('type', 'all')])->orFail()->response->body(), (string)$in->get('output', 'orders.csv'))),
             new Command('finance:export', 'Save the bookings of a period as a CSV file', [], ['from=' => 'First day, YYYY-MM-DD (default: 1 January)', 'to=' => 'Last day (default: today)', 'output=' => 'File name (default: bookings.csv)'], fn (Input $in, Kernel $k) => SystemCommands::save($k->request('GET', '/admin/finance/export', ['from' => (string)$in->get('from', ''), 'to' => (string)$in->get('to', '')])->orFail()->response->body(), (string)$in->get('output', 'bookings.csv'))),
+            // Money: refunds, reminders and open online payments
             new Command('order:refund', 'Send money back through PayPal/Stripe', ['order'], ['amount=' => 'Amount (default: everything that is left)', 'reason=' => 'Reason'], function (Input $in, Kernel $k) {
                 $id = self::order($k, $in->arg('order'))['id'];
                 $page = $k->get("/admin/orders/$id");
@@ -92,6 +103,7 @@ final class OrderCommands
             new Command('order:check-payments', 'Ask PayPal/Stripe about open online payments (run regularly)', [], ['days=' => 'Only orders of the last ... days (default: 7)'], function (Input $in, Kernel $k) {
                 return $k->container()->make(CheckoutService::class)->checkOpenPayments(max(1, (int)Input::number((string)$in->get('days', '7'), '--days', true)));
             }, help: "A customer who closes the browser right after paying doesn't come back to the shop; this finds the payment.\n\"paid_but_cancelled\" lists orders that were cancelled in the meantime - refund these."),
+            // Invoices and finances
             new Command('invoice:save', 'Save an invoice as a PDF file', ['order'], ['output=' => 'File name (default: the invoice number)'], function (Input $in, Kernel $k) {
                 $order = self::order($k, $in->arg('order'));
                 $invoice = $k->rows('SELECT invoice_number FROM invoices WHERE order_id = ?', [$order['id']])[0]['invoice_number'] ?? 'invoice';
@@ -110,6 +122,7 @@ final class OrderCommands
                 return SystemCommands::save($k->request('GET', '/admin/finance/annual-report', ['year' => $year])->orFail()->response->body(), (string)$in->get('output', "annual-report-$year.pdf"));
             }),
 
+            // Withdrawals: customers returning what they have bought
             new Command('withdrawal:list', 'List withdrawal requests', [], ['status=submitted|under_review|approved|rejected|refunded|cancelled' => 'Only this status'], fn (Input $in, Kernel $k) => CatalogCommands::pick($k->get('/admin/withdrawals', ['status' => (string)$in->get('status', '')])['requests'], ['id', 'withdrawal_number', 'order_number', 'customer_email', 'reason', 'status', 'deadline_at', 'requested_at'])),
             new Command('withdrawal:show', 'Show a withdrawal request', ['withdrawal'], [], function (Input $in, Kernel $k) {
                 $data = $k->get('/admin/withdrawals/' . $k->find('withdrawal_requests', $in->arg('withdrawal'), ['withdrawal_number'])['id']);
@@ -127,6 +140,7 @@ final class OrderCommands
                 return $k->submit('/admin/withdrawals/' . $request['id'], $in->apply(['status' => $request['status'], 'admin_notes' => (string)$request['admin_notes']], ['status' => 'status', 'notes' => 'admin_notes', 'notify' => 'notify_customer']))->report();
             }),
 
+            // Warranty cases
             new Command('rma:list', 'List warranty tickets', [], ['status=submitted|under_review|awaiting_return|approved|rejected|repaired|replaced|refunded|closed' => 'Only this status'], fn (Input $in, Kernel $k) => CatalogCommands::pick($k->get('/admin/rma-tickets', ['status' => (string)$in->get('status', '')])['tickets'], ['id', 'rma_number', 'order_number', 'product_name', 'customer_email', 'warranty_claim_type', 'status', 'requested_at'])),
             new Command('rma:show', 'Show a warranty ticket', ['ticket'], [], function (Input $in, Kernel $k) {
                 $data = $k->get('/admin/rma-tickets/' . self::ticket($k, $in->arg('ticket'))['id']);
@@ -234,12 +248,15 @@ final class OrderCommands
      */
     private static function item(Kernel $k, string $text): array
     {
+        // Quantity and options may be left out: "SKU" alone means one piece.
         [$sku, $quantity, $choice] = array_pad(explode(':', $text, 3), 3, '');
         $product = CatalogCommands::product($k, $sku);
         $quantity = $quantity === '' ? '1' : Input::number($quantity, "Quantity in \"$text\"", true);
         if ((int)$quantity < 1) {
             throw CliError::usage("Quantity in \"$text\" must be at least 1.");
         }
+        // Look up the options of the product in their fixed order, so that the first word of the
+        // choice belongs to the first option, and so on.
         $wanted = $choice === '' ? [] : CatalogCommands::split($choice);
         $options = $k->rows('SELECT id, name FROM product_options WHERE product_id = ? ORDER BY sort_order, id', [$product['id']]);
         $chosen = [];
@@ -251,6 +268,8 @@ final class OrderCommands
                 $chosen[(int)$option['id']] = (int)$values[$wanted[$i]];
             }
         }
+        // Every option needs exactly one value. If not, show an example with the real values of
+        // this product.
         if (count($chosen) !== count($options) || count($wanted) !== count($options)) {
             throw CliError::usage($options
                 ? "Choose the options of $sku, e.g. \"$sku:$quantity:" . implode(',', array_map(fn ($c) => explode('/', explode(': ', $c, 2)[1])[0], $choices)) . '". Available: ' . implode('; ', $choices)
@@ -291,12 +310,15 @@ final class OrderCommands
     private static function createOrder(Input $in, Kernel $k): array
     {
         $fields = self::orderFields($in, $k);
+        // Either a customer account or just an email address for a guest
         if ($in->has('customer')) {
             $fields['customer_id'] = CustomerCommands::customer($k, $in->get('customer'))['id'];
         } else {
             $fields['guest_email'] = $in->get('email');
         }
         $fields['payment_status'] = $in->get('paid') ? 'paid' : 'pending';
+        // The form has one row per item. Fields named "x[]" arrive as lists, so each item adds one
+        // entry to every list.
         foreach ($in->get('item') as $text) {
             $item = self::item($k, $text);
             $fields['product_id'][] = $item['product_id'];
@@ -304,6 +326,7 @@ final class OrderCommands
             $fields['option_value_ids'][] = implode(',', $item['options']);
         }
         $result = $k->submit('/admin/orders/create', $fields);
+        // The form doesn't say which order it has created, so created() reads the latest one.
         return $result->report(self::created($k));
     }
 
@@ -332,6 +355,7 @@ final class OrderCommands
         $fields = self::orderFields($in, $k);
         $customer = $in->has('customer') ? CustomerCommands::customer($k, $in->get('customer')) : null;
         $fields['email'] = $customer['email'] ?? $in->get('email');
+        // The cart belongs to the visitor, so first become that customer (or a guest).
         $k->actAsCustomer($customer ? (int)$customer['id'] : null);
         foreach ($in->get('item') as $text) {
             $item = self::item($k, $text);
@@ -341,18 +365,22 @@ final class OrderCommands
                 throw new CliError($text . ': ' . implode(' ', $added->messages('error')));
             }
         }
+        // The coupon page accepts the form and explains on the cart page why a code doesn't work.
         if ($in->has('coupon')) {
             $cart = $k->submit('/cart/coupon', ['code' => (string)$in->get('coupon')]) ? $k->get('/cart') : [];
             if (!$cart['coupon']) {
                 throw new CliError($cart['couponProblem'] ?? __('coupon.invalid'));
             }
         }
+        // Downloads need the customer's agreement that they start at once, so it is never assumed.
         $fields['download_consent'] = $in->get('download-consent') ? '1' : '';
         $before = $k->lastId('orders');
         $result = $k->submit('/checkout', $fields);
         if ($k->lastId('orders') === $before) {
             throw new CliError(implode("\n", $result->messages()) ?: 'The order was not placed.');
         }
+        // If a payment provider is involved, the shop leads to its page instead of its own order
+        // page.
         $location = (string)$result->response->header('Location');
         return $result->report(self::created($k) + (str_starts_with($location, rtrim(SITE_URL, '/') . '/order/') ? [] : ['payment_url' => $location]));
     }
@@ -371,11 +399,15 @@ final class OrderCommands
             throw CliError::usage('Nothing to change.');
         }
         $order = self::order($k, $in->arg('order'));
+        // The present items by their id. What remains in $rows at the end is what the order will
+        // contain.
         $rows = array_column($k->rows('SELECT * FROM order_items WHERE order_id = ? ORDER BY id', [$order['id']]), null, 'id');
         $check = fn ($id) => isset($rows[$id]) ? $id : throw CliError::usage("This order has no item \"$id\". Items: " . implode(', ', array_keys($rows)));
+        // 1. Take items out.
         foreach ($in->get('remove', []) as $id) {
             unset($rows[$check($id)]);
         }
+        // 2. Change quantities, written as "ITEM=3".
         foreach ($in->get('quantity', []) as $change) {
             [$id, $quantity] = array_pad(explode('=', $change, 2), 2, '');
             $check($id);
@@ -384,6 +416,7 @@ final class OrderCommands
             }
             $rows[$id]['quantity'] = $quantity;
         }
+        // 3. Fill in the form with what is left ...
         $fields = ['shipping_method_id' => (string)$order['shipping_method_id']];
         foreach ($rows as $row) {
             $fields['order_item_id'][] = $row['id'];
@@ -391,6 +424,7 @@ final class OrderCommands
             $fields['quantity'][] = $row['quantity'];
             $fields['option_value_ids'][] = (string)$row['option_value_ids'];
         }
+        // 4. ... and add the new items. An empty id tells the page that they are new.
         foreach ($in->get('add', []) as $text) {
             $item = self::item($k, $text);
             $fields['order_item_id'][] = '';

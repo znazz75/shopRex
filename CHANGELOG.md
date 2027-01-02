@@ -32,8 +32,8 @@ database update in the back office (or run `bin/shoprex db:update`).
   a template to check and complete. Existing shops don't get it, since an
   update must not publish a statement nobody has checked.
 - `tests/accessibility.php` checks about 100 pages.
-- **For developers who are just starting:** every function has a comment that
-  explains it, all comments are in English, and [docs/CODE_GUIDE.md](docs/CODE_GUIDE.md)
+- **For developers who are just starting:** every function has a comment on
+  what it does and what it is for, longer ones explain their steps, all comments are in English, and [docs/CODE_GUIDE.md](docs/CODE_GUIDE.md)
   follows a page through the code and explains the techniques behind it.
 - PHPDoc for every function, property and view, with the content of arrays, and
   JSDoc in JavaScript: editors like PhpStorm complete code and warn about

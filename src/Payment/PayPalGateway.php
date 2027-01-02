@@ -17,6 +17,9 @@ namespace ShopRex\Payment;
 final class PayPalGateway implements PaymentGateway, CapturableGateway, RefundableGateway
 {
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param PaymentSettings $settings The shop's settings
      */
     public function __construct(private readonly PaymentSettings $settings)

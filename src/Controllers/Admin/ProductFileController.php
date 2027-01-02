@@ -50,6 +50,8 @@ final class ProductFileController extends AdminCrudController
         }
         $downloads = $this->container->make(Downloads::class);
         $fileId = (int)$request->post('file_id', 0);
+        // The file is either uploaded in the browser or chosen from the folder storage/incoming/,
+        // for files that are too big for an upload.
         try {
             if ($request->post('action') === 'delete') {
                 $downloads->delete($product->id, $fileId);

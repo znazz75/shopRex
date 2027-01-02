@@ -39,6 +39,10 @@ final class ProductController extends Controller
     private readonly CategoryTreeService $categories; // Resolves the breadcrumb path from the product's category up to the root.
 
     /**
+     * Gets what the actions of this page work with: the database, the translations, the discounts,
+     * the tax rules and the categories. The container hands it out, so that everything in one
+     * request shares the same objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */
@@ -162,10 +166,13 @@ final class ProductController extends Controller
      */
     private function variants(Product $product, array $options, array $places, float $regular, float $current): array
     {
+        // Extra charge of each value, by its id
         $surcharges = [];
         foreach ($options as $option) {
             $surcharges += array_column($option['values'], 'price_modifier', 'id');
         }
+        // value_ids names a combination by the ids of its values in ascending order, e.g. "3-7".
+        // The script on the page puts the chosen ids together in the same way and finds its entry.
         $stmt = $this->pdo->prepare(
             "SELECT pv.stock_quantity, pv.sku, pv.image_id, GROUP_CONCAT(pvv.product_option_value_id ORDER BY pvv.product_option_value_id SEPARATOR '-') AS value_ids
              FROM product_variants pv JOIN product_variant_values pvv ON pvv.product_variant_id = pv.id
@@ -174,8 +181,11 @@ final class ProductController extends Controller
         $stmt->execute([$product->id]);
         $variants = [];
         foreach ($stmt->fetchAll() as $row) {
+            // The price of a combination is the product's price plus the extra charges of its
+            // values.
             $surcharge = array_sum(array_map(fn ($id) => (float)($surcharges[$id] ?? 0), explode('-', $row['value_ids'])));
             $variants[$row['value_ids']] = [
+                // Downloads never run out one by one, so they use the product's own number.
                 'stock' => $product->isDigital ? $product->stockQuantity : (int)$row['stock_quantity'],
                 'price' => formatPrice($current + $surcharge), 'regular' => formatPrice($regular + $surcharge),
                 'base' => basePriceText($product->toArray(), $current + $surcharge), 'sku' => $row['sku'] ?? $product->sku,
@@ -201,15 +211,19 @@ final class ProductController extends Controller
         $url = $shop . '/product/' . urlencode($product->slug);
         $description = PageMeta::shorten((string)($product->shortDescription ?: $product->description));
         $pictures = array_map(fn ($image) => Product::imageUrl($image), $images);
+        // The product in the vocabulary of schema.org, which search engines read to show price and
+        // availability in their results.
         $entry = ['@type' => 'Product', 'name' => $product->name, 'sku' => $product->sku, 'url' => $url] + array_filter(['description' => $description, 'image' => $pictures]) + [
             'offers' => [
                 '@type' => 'Offer', 'url' => $url, 'price' => number_format($product->grossPrice($this->tax) + $product->surchargeFrom, 2, '.', ''), 'priceCurrency' => (string)getSetting('currency', 'EUR'),
                 'availability' => 'https://schema.org/' . (($options ? $variantStock : $product->stockQuantity) > 0 ? 'InStock' : 'OutOfStock'),
             ],
         ];
+        // Stars only if there are reviews to show.
         if ($product->ratingCount > 0 && $this->container->make(Reviews::class)->enabled()) {
             $entry['aggregateRating'] = ['@type' => 'AggregateRating', 'ratingValue' => $product->ratingAverage, 'reviewCount' => $product->ratingCount];
         }
+        // The path to this page: home, categories, product
         $steps = [[__('nav.home'), $shop . '/'], ...array_map(fn ($c) => [$c['name'], $this->categories->urlFor($c)], $categoryPath), [$product->name, $url]];
         return ['metaDescription' => $description, 'metaImage' => $pictures[0] ?? '', 'structuredData' => [$entry, PageMeta::breadcrumbs($steps)]];
     }
@@ -226,10 +240,12 @@ final class ProductController extends Controller
         $customer = CustomerAuth::current();
         $onWishlist = false;
         if ($customer) {
+            // The heart is filled in if the product is already on the customer's list.
             $stmt = $this->pdo->prepare('SELECT 1 FROM wishlist_items WHERE customer_id = ? AND product_id = ?');
             $stmt->execute([$customer['id'], $product->id]);
             $onWishlist = (bool)$stmt->fetchColumn();
         }
+        // A guest has no wishlist and no review; the view then leaves these parts out.
         return [
             'batteryPageUrl' => $product->containsBattery && Page::findForSlugAndLanguage('battery-return', I18n::current(), $this->container->make(SettingsRepository::class))
                 ? rtrim(SITE_URL, '/') . '/page/battery-return' : '',
@@ -249,12 +265,15 @@ final class ProductController extends Controller
      */
     public function review(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
         if ($guard = $this->requireCustomerLogin()) {
             return $guard;
         }
+        // Whether the customer may write is checked here again: the form could have been sent
+        // without the page.
         $product = Product::findBySlug((string)$request->routeParam('slug', ''));
         $reviews = $this->container->make(Reviews::class);
         $customer = CustomerAuth::current();

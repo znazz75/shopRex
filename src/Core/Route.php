@@ -63,6 +63,9 @@ final class Route
     public ?string $name = null;
 
     /**
+     * Describes one address of the shop: which methods it answers to, its pattern, and what runs
+     * then. Router::get() and post() create routes.
+     *
      * @param string[] $methods Methods it answers to: "GET", "POST"
      * @param string $pattern Path with placeholders, e.g. "/product/{slug}"
      * @param array{0: class-string, 1: string}|\Closure $handler [ControllerClass::class, 'method'] or a Closure

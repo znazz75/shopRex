@@ -60,6 +60,9 @@ final class I18n
     }
 
     /**
+     * All languages the shop has texts for: code => name, e.g. "de" => "Deutsch". Which of them
+     * visitors can choose is a setting, see enabledLanguages().
+     *
      * @return array<string, string> code => display name, from every lang/*.php file on disk.
      */
     public static function availableLanguages(): array

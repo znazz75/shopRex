@@ -8,6 +8,9 @@ final class Reviews
     public const MAX_LENGTH = 2000;
 
     /**
+     * Stores what it is given, for the functions below. PHP does that by itself for parameters
+     * marked "private" or "public", so there is nothing left to do here.
+     *
      * @param \PDO               $pdo      Connection to the database
      * @param SettingsRepository $settings The shop's settings
      */
@@ -26,6 +29,8 @@ final class Reviews
     }
 
     /**
+     * The latest reviews of a product that somebody in the shop has approved, at most 50.
+     *
      * @param int $productId Id of the product
      * @return array<int, array<string, mixed>> Newest first
      */

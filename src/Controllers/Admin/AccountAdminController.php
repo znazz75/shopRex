@@ -23,6 +23,10 @@ final class AccountAdminController extends AdminController
     private readonly RateLimiter $rateLimiter;
 
     /**
+     * Gets what the actions of this page work with: the database, two-factor sign-in and the limit
+     * for attempts. The container hands it out, so that everything in one request shares the same
+     * objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */
@@ -54,9 +58,12 @@ final class AccountAdminController extends AdminController
      */
     public function password(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
+        // passwordError() checks the present password; after that come the rules for the new one.
+        // The first problem counts.
         $new = (string)$request->post('new_password', '');
         $error = $this->passwordError() ?? match (true) {
             strlen($new) < 8 => __('validation.password_min_length'),
@@ -66,8 +73,12 @@ final class AccountAdminController extends AdminController
         if ($error) {
             return $this->page(error: $error);
         }
+        // Only a fingerprint (hash) of the password is stored. A link for a forgotten password
+        // stops working as well.
         $hash = password_hash($new, PASSWORD_DEFAULT);
         $this->pdo->prepare('UPDATE admin_users SET password_hash = ?, password_reset_token = NULL, password_reset_expires_at = NULL WHERE id = ?')->execute([$hash, $this->admin['id']]);
+        // A new session id, and sign in again with the new fingerprint: all other open sessions
+        // still have the old one and end.
         $request->session()->regenerate();
         AdminAuth::login(['id' => $this->admin['id'], 'password_hash' => $hash]);
         $this->flash('success', __('profile.password_changed'));
@@ -82,16 +93,21 @@ final class AccountAdminController extends AdminController
      */
     public function twoFactor(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
         $id = (int)$this->admin['id'];
         $action = (string)$request->post('action', '');
         $session = $request->session();
+        // Which actions make sense depends on whether two-factor sign-in is on. Anything else is an
+        // old page or a made-up request.
         $on = $this->admin['totp_secret'] !== null;
         if (!$id || !in_array($action, $on ? ['codes', 'disable'] : ['start', 'confirm'], true)) {
             return $this->redirect('/admin/account');
         }
+        // Second step of switching it on: only if the app shows the right code has it been set up
+        // correctly. Until then the secret is only in the session.
         if ($action === 'confirm') {
             $secret = (string)$session->get('totp_setup', '');
             $code = (string)preg_replace('/\D/', '', (string)$request->post('code', ''));
@@ -102,13 +118,17 @@ final class AccountAdminController extends AdminController
             $session->remove('totp_setup');
             return $this->page(codes: $this->twoFactor->enable($id, $secret, $step));
         }
+        // Everything else needs the password, in case somebody else sits at the open screen.
         if ($error = $this->passwordError()) {
             return $this->page(error: $error);
         }
+        // First step: make a secret and show it as a QR code.
         if ($action === 'start') {
             $session->set('totp_setup', $secret = Totp::newSecret());
             return $this->page(setup: $secret);
         }
+        // New codes and switching off also need a code from the app. Wrong ones are counted, so
+        // that nobody can try them all.
         $limit = 'admin-code|' . $id;
         if ($this->rateLimiter->tooManyAttempts($limit) || !$this->twoFactor->accept($id, (string)$request->post('code', ''))) {
             $this->rateLimiter->recordFailedAttempt($limit);
@@ -143,6 +163,9 @@ final class AccountAdminController extends AdminController
     }
 
     /**
+     * Shows the page "My account". All actions above end here if there is something to show, such
+     * as an error, the QR code or new recovery codes.
+     *
      * @param string|null $error What went wrong, null if nothing did
      * @param string      $setup Secret to scan.
      * @param string[]    $codes New recovery codes to show once.
@@ -150,6 +173,7 @@ final class AccountAdminController extends AdminController
      */
     private function page(?string $error = null, string $setup = '', array $codes = []): Response
     {
+        // The account has just been changed, so read it again instead of using the remembered one.
         AdminAuth::forget();
         $admin = AdminAuth::current() ?? $this->admin;
         $shop = (string)getSetting('shop_name', SITE_NAME) ?: SITE_NAME;
@@ -159,6 +183,7 @@ final class AccountAdminController extends AdminController
             'error' => $error, 'setup' => $setup, 'codes' => $codes, 'email' => $admin['email'] ?? '',
             'qr' => $setup !== '' ? QrCode::svg(Totp::uri($setup, $shop, $admin['username'])) : null,
             'pageTitle' => __('admin.account'),
+        // no-store: the browser must not keep a copy of a page with secrets on it.
         ])->withHeader('Cache-Control', 'no-store');
     }
 }

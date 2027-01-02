@@ -38,6 +38,10 @@ final class FinanceAdminController extends AdminCrudController
     private readonly SettingsRepository $settings;
 
     /**
+     * Gets what the actions of this page work with: the database, the annual report and the shop's
+     * settings. The container hands it out, so that everything in one request shares the same
+     * objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */
@@ -148,6 +152,7 @@ final class FinanceAdminController extends AdminCrudController
      */
     public function export(Request $request): Response
     {
+        // The period from the address; without one, from January 1 until today.
         $day = fn (string $key, string $default) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$request->get($key, '')) ? (string)$request->get($key) : $default;
         $stmt = $this->pdo->prepare(
             "SELECT t.*, o.order_number, o.payment_method, o.total, o.shipping_cost - o.shipping_tax AS shipping_net, o.tax_total, o.shipping_name, i.invoice_number,
@@ -157,6 +162,8 @@ final class FinanceAdminController extends AdminCrudController
         );
         $stmt->execute([$day('from', date('Y-01-01')), $day('to', date('Y-m-d'))]);
         $rows = [];
+        // A booking may be only a part of the order, e.g. a partial refund. Tax and shipping are
+        // then divided in the same proportion, and the goods are the rest.
         foreach ($stmt as $t) {
             $share = (float)$t['total'] ? (float)$t['amount'] / (float)$t['total'] : 0.0;
             $tax = round((float)$t['tax_total'] * $share, 2);

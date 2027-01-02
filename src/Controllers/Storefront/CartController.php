@@ -24,6 +24,9 @@ final class CartController extends Controller
     private readonly \PDO $pdo; // Raw DB handle used here for the "does this option value actually belong to this product" ownership check in add().
 
     /**
+     * Gets what the actions of this page work with: the cart and the database. The container hands
+     * it out, so that everything in one request shares the same objects.
+     *
      * @param Request   $request   The request being answered
      * @param Container $container Hands out the services, see src/container.php
      */
@@ -298,16 +301,20 @@ final class CartController extends Controller
      */
     public function again(Request $request): Response
     {
+        // Stop if the form does not come from a page of this shop, see Core\Csrf.
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
         if ($guard = $this->requireCustomerLogin()) {
             return $guard;
         }
+        // The number is part of the address, and anybody could type another one. So only the
+        // customer's own orders count.
         $order = Order::findByNumber((string)$request->routeParam('orderNumber', ''));
         if (!$order || $order->customerId !== (int)CustomerAuth::current()['id']) {
             return Response::error(__('order.not_found_text'), 404);
         }
+        // Articles that are sold out or no longer exist are named in a message.
         [$added, $missing] = $this->cart->addAgain($order->items());
         if ($added) {
             $this->flash('success', __('cart.added_again'));
