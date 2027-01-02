@@ -278,6 +278,18 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
   </div>
 
   <div class="card">
+    <h2 style="margin-top:0;"><?= e(__('admin.settings.b2b_heading')) ?></h2>
+    <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.settings.b2b_hint')) ?></p>
+    <?php foreach (\ShopRex\Controllers\Admin\SettingsAdminController::B2B as $key): $text = 'admin.settings.' . substr($key, 0, -strlen('_enabled')); ?>
+    <div class="form-group"><label><input type="checkbox" name="<?= $key ?>" value="1" style="width:auto;" <?= ($current[$key] ?? '0') === '1' ? 'checked' : '' ?>> <?= e(__($text)) ?></label>
+      <small style="color:var(--color-muted);display:block;"><?= e(__($text . '_hint')) ?></small></div>
+    <?php endforeach; ?>
+    <?php if (($current['einvoice_enabled'] ?? '0') === '1' && $missing = \ShopRex\Services\EInvoice::missing()): ?>
+      <p class="flash flash-info" style="margin:0;"><?= e(__('admin.settings.einvoice_missing', ['fields' => implode(', ', array_map(fn ($key) => __('admin.settings.' . $key), $missing))])) ?></p>
+    <?php endif; ?>
+  </div>
+
+  <div class="card">
     <h2 style="margin-top:0;"><?= e(__('admin.settings.gdpr_heading')) ?></h2>
     <p style="color:var(--color-muted);font-size:0.8125rem;">
       <?= e(__('admin.settings.gdpr_hint')) ?>

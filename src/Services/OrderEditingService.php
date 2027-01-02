@@ -173,15 +173,15 @@ final class OrderEditingService
 
             $stmt = $this->pdo->prepare(
                 'INSERT INTO orders (order_number, customer_id, guest_email, status, payment_method, payment_status, is_test_order, language,
-                                      subtotal, shipping_cost, shipping_tax, shipping_method_id, shipping_method_name, tax_total, total, currency, exchange_rate, tax_treatment, company, vat_id, buyer_reference,
+                                      subtotal, shipping_cost, shipping_tax, shipping_method_id, shipping_method_name, tax_total, total, currency, exchange_rate, shows_net, tax_treatment, company, vat_id, buyer_reference,
                                       shipping_name, shipping_address1, shipping_address2, shipping_city, shipping_postal_code, shipping_country, shipping_country_code,
                                       billing_same_as_shipping, customer_notes, admin_notes)
-                 VALUES (?, ?, ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)'
+                 VALUES (?, ?, ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)'
             );
             $stmt->execute([
                 $orderNumber, $customer['id'] ?? null, $customer ? null : $email, $paymentMethod, $paymentStatus, $isTestOrder ? 1 : 0, $language,
                 $subtotal, $shippingCost, $shippingTax, $shippingMethodId, $shippingMethodName, $taxTotal, $total,
-                $this->market->currency(), $this->market->exchangeRate(), $this->market->taxTreatment(), ...Companies::forOrder($customer),
+                $this->market->currency(), $this->market->exchangeRate(), $this->market->showsNet() ? 1 : 0, $this->market->taxTreatment(), ...Companies::forOrder($customer),
                 $shippingName, $shippingAddress1, $shippingAddress2, $shippingCity, $shippingPostal, $shippingCountry, $countryCode,
                 $customerNotes !== '' ? $customerNotes : null, $adminNotes !== '' ? $adminNotes : null,
             ]);
@@ -315,6 +315,10 @@ final class OrderEditingService
             $existingById[(int)$row['id']] = $row;
         }
 
+        // What a quote has fixed stays, whatever the products cost now.
+        $quote = $this->pdo->prepare('SELECT 1 FROM quotes WHERE order_id = ?');
+        $quote->execute([$order->id]);
+        $isQuoted = (bool)$quote->fetchColumn();
         $submittedLines = $this->parseLineItems($post, includeOrderItemId: true);
         $finalLines = [];
         $submittedIds = [];
@@ -324,7 +328,7 @@ final class OrderEditingService
             $old = ($existingId && isset($existingById[$existingId]) && !in_array($existingId, $submittedIds, true)) ? $existingById[$existingId] : null;
             $sameArticle = $old && (int)$old['product_id'] === $line['product_id'] && self::optionIds($old) == $line['option_value_ids'];
             $priced = $line['product_id'] ? $this->cart->priceLine($line['product_id'], $line['quantity'], $line['option_value_ids'], $order->language) : null;
-            if ($sameArticle && ($priced === null || !$this->optionsExist($line['product_id'], $line['option_value_ids']))) {
+            if ($sameArticle && ($priced === null || $isQuoted || !$this->optionsExist($line['product_id'], $line['option_value_ids']))) {
                 // The product or the chosen options are gone, so there is no
                 // current price any more - the ordered one stays.
                 $priced = $this->pricedAsOrdered($old, $line['quantity']);
@@ -610,7 +614,7 @@ final class OrderEditingService
      */
     private function pricedAsOrdered(array $row, int $quantity): array
     {
-        $lineTotal = round((float)$row['unit_price'] * $quantity, 2);
+        $lineTotal = TaxCalculator::lineTotal((float)$row['unit_price'], $quantity, (float)$row['tax_rate_percent'], $this->market->showsNet());
         return [
             'product_id' => $row['product_id'], 'option_label' => $row['option_summary'], 'sku' => $row['sku'],
             'unit_price' => (float)$row['unit_price'], 'line_total' => $lineTotal,

@@ -23,7 +23,7 @@
 // Who's logged in right now (or null - but this file is only ever reached
 // past the login-required capability gate, so in practice it's always set).
 $admin = currentAdmin();
-// The menu: group => [address => [name, capability]]. What the role may not
+// The menu: group => [address => [name, capability, setting that switches it on]]. What the role may not
 // open (Core\Auth\AdminAuth::CAPABILITIES) is left out, and so is a group
 // without any entry left.
 $navGroups = [
@@ -32,7 +32,9 @@ $navGroups = [
     ],
     'sales' => [
         '/admin/orders' => ['admin.orders', 'orders_view'],
+        '/admin/quotes' => ['admin.quotes', 'quotes', 'b2b_quotes_enabled'],
         '/admin/customers' => ['admin.customers', 'customers'],
+        '/admin/customer-groups' => ['admin.customer_groups', 'customer_groups', 'b2b_groups_enabled'],
         '/admin/contact-messages' => ['admin.contact_messages', 'contact_messages'],
         '/admin/withdrawals' => ['admin.withdrawals', 'withdrawals'],
         '/admin/rma-tickets' => ['admin.rma_tickets', 'rma_tickets'],
@@ -65,7 +67,7 @@ $navGroups = [
         '/admin/update' => ['admin.update', 'update'],
     ],
 ];
-$navGroups = array_filter(array_map(fn ($group) => array_filter($group, fn ($item) => adminCan($admin, $item[1])), $navGroups));
+$navGroups = array_filter(array_map(fn ($group) => array_filter($group, fn ($item) => adminCan($admin, $item[1]) && (!isset($item[2]) || getSetting($item[2], '0') === '1')), $navGroups));
 $navItems = array_merge(...array_values($navGroups));
 // Highlights the *closest-matching* nav entry rather than an exact string
 // match, since most sections have detail/edit routes one or more segments

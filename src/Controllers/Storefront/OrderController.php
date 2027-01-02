@@ -75,7 +75,9 @@ final class OrderController extends Controller
 
         $invoiceStmt = $this->pdo->prepare('SELECT * FROM invoices WHERE order_id = ? LIMIT 1');
         $invoiceStmt->execute([$order->id]);
-        $invoiceExists = (bool)$invoiceStmt->fetch();
+        $invoice = $invoiceStmt->fetch();
+        $invoiceExists = (bool)$invoice;
+        $hasXml = $invoice && InvoiceGenerator::xmlFile($invoice) !== null;
 
         $paymentCancelled = $request->get('payment', '') === 'cancelled' && $order->canPayOnline();
         // Thanks are for the first visit; later this is simply the page of the order.
@@ -85,7 +87,7 @@ final class OrderController extends Controller
         }
         $pageTitle = $justOrdered ? __('order.confirmation_title') : __('order.heading', ['number' => $order->orderNumber]);
 
-        return $this->render('order/confirmation', compact('order', 'items', 'invoiceExists', 'paymentCancelled', 'justOrdered', 'downloadState', 'downloadFiles', 'pageTitle'));
+        return $this->render('order/confirmation', compact('order', 'items', 'invoiceExists', 'hasXml', 'paymentCancelled', 'justOrdered', 'downloadState', 'downloadFiles', 'pageTitle'));
     }
 
     /**
@@ -115,15 +117,17 @@ final class OrderController extends Controller
         $invStmt->execute([$order->id]);
         $invoice = $invStmt->fetch();
 
-        $path = $invoice ? InvoiceGenerator::file($invoice) : null;
+        // .../invoice.xml is the data of an e-invoice, which only some have
+        $isXml = str_ends_with($request->path(), '.xml');
+        $path = $invoice ? ($isXml ? InvoiceGenerator::xmlFile($invoice) : InvoiceGenerator::file($invoice)) : null;
         if ($path === null) {
             return Response::error(__('order.invoice_not_ready'), 404);
         }
 
         $pdfBytes = (string)file_get_contents($path);
         return Response::html($pdfBytes)
-            ->withHeader('Content-Type', 'application/pdf')
-            ->withHeader('Content-Disposition', 'inline; filename="' . preg_replace('/[^A-Za-z0-9._-]+/', '-', $invoice['invoice_number']) . '.pdf"')
+            ->withHeader('Content-Type', $isXml ? 'application/xml' : 'application/pdf')
+            ->withHeader('Content-Disposition', ($isXml ? 'attachment' : 'inline') . '; filename="' . preg_replace('/[^A-Za-z0-9._-]+/', '-', $invoice['invoice_number']) . ($isXml ? '.xml"' : '.pdf"'))
             // X-Content-Type-Options: nosniff stops the browser from
             // second-guessing the declared Content-Type based on sniffed
             // file content.

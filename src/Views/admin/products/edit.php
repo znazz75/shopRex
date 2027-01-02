@@ -15,6 +15,10 @@
  * way any number of combinations arrives (PHP stops reading after 1000
  * fields), and nothing is lost if the page is shown again with an error.
  *
+ * @var array<int, array{group: int|null, quantity: int, price: float}> $tiers Tier prices as typed in
+ * @var bool $hasTiers Whether tier prices are switched on
+ * @var bool $hasMinimums Whether minimum quantities are switched on
+ * @var array<int, string> $customerGroups Id => name, empty if groups are switched off
  * @var int|null   $id The product's id, or null when creating a new product (nothing to edit-link to yet, e.g. images).
  * @var array<string, mixed>|null $product The product row being edited (default-language content only - translations live separately, see $productTranslations), or null when creating.
  * @var array{groups: array<int, array<string, mixed>>, variants: array<int, array<string, mixed>>} $options Options and variants, see Services\ProductOptions.
@@ -184,6 +188,36 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
       </div>
       <div class="form-group"><label for="weight_kg"><?= e(__('admin.product_edit.weight_kg')) ?></label><input type="number" step="0.01" id="weight_kg" name="weight_kg" value="<?= e($product['weight_kg'] ?? '') ?>"></div>
     </div>
+    <?php if ($hasMinimums): ?>
+    <div class="form-grid">
+      <input type="hidden" name="minimums_sent" value="1">
+      <div class="form-group"><label for="min_order_quantity"><?= e(__('admin.product_edit.min_order_quantity')) ?></label><input type="number" min="1" id="min_order_quantity" name="min_order_quantity" value="<?= e((string)($product['min_order_quantity'] ?? '')) ?>" placeholder="1"></div>
+      <div class="form-group"><label for="quantity_step"><?= e(__('admin.product_edit.quantity_step')) ?></label><input type="number" min="1" id="quantity_step" name="quantity_step" value="<?= e((string)($product['quantity_step'] ?? '')) ?>" placeholder="1">
+        <small style="color:var(--color-muted);"><?= e(__('admin.product_edit.quantity_step_hint')) ?></small></div>
+    </div>
+    <?php endif; ?>
+    <?php if ($hasTiers): ?>
+    <fieldset style="margin:0 0 16px;">
+      <legend style="font-size:0.9375rem;"><?= e(__('admin.product_edit.tier_prices')) ?></legend>
+      <p style="color:var(--color-muted);font-size:0.8125rem;margin-top:0;"><?= e(__('admin.product_edit.tier_prices_hint')) ?></p>
+      <input type="hidden" name="tier_prices_sent" value="1">
+      <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.product_edit.tier_prices')) ?>">
+        <thead><tr><?php if ($customerGroups): ?><th scope="col"><?= e(__('admin.customer_groups.one')) ?></th><?php endif; ?><th scope="col"><?= e(__('admin.product_edit.tier_from')) ?></th><th scope="col"><?= e(__('common.price')) ?></th></tr></thead>
+        <tbody>
+        <?php foreach ([...$tiers, ...array_fill(0, 3, null)] as $i => $tier): // three empty lines for new ones ?>
+          <tr>
+            <?php if ($customerGroups): ?>
+            <td><select name="price_tier_group[<?= $i ?>]" aria-label="<?= e(__('admin.customer_groups.one') . ' ' . ($i + 1)) ?>"><option value=""><?= e(__('admin.product_edit.tier_everybody')) ?></option>
+              <?php foreach ($customerGroups as $groupId => $name): ?><option value="<?= (int)$groupId ?>" <?= ($tier['group'] ?? null) === (int)$groupId ? 'selected' : '' ?>><?= e($name) ?></option><?php endforeach; ?></select></td>
+            <?php elseif (!empty($tier['group'])): ?><td hidden><input type="hidden" name="price_tier_group[<?= $i ?>]" value="<?= (int)$tier['group'] ?>"></td><?php endif; ?>
+            <td><input type="number" min="1" name="price_tier_quantity[<?= $i ?>]" aria-label="<?= e(__('admin.product_edit.tier_from') . ' ' . ($i + 1)) ?>" value="<?= e((string)($tier['quantity'] ?? '')) ?>"></td>
+            <td><input type="number" step="0.01" min="0" name="price_tier_price[<?= $i ?>]" aria-label="<?= e(__('common.price') . ' ' . ($i + 1)) ?>" value="<?= e((string)($tier['price'] ?? '')) ?>"></td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table></div>
+    </fieldset>
+    <?php endif; ?>
     <div class="form-grid">
       <div class="form-group">
         <label for="delivery_days_min"><?= e(__('admin.product_edit.delivery')) ?></label>

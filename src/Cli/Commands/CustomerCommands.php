@@ -23,6 +23,7 @@ final class CustomerCommands
     {
         // Options that creating and changing a back-office account have in common
         $admin = ['username=' => 'User name', 'email=' => 'Email address', 'role=super_admin|manager|support' => 'Role (default: manager)', 'status=active|disabled' => 'A disabled account cannot sign in', 'password=' => 'Password; "-" reads it from standard input'];
+        $group = ['name=' => 'Name', 'discount=' => 'Per cent off the usual prices', 'net' => 'Sees prices without tax', 'min-order=' => 'Minimum value of an order ("" = none)'];
         return [
             // Customers
             new Command('customer:list', 'List customers', [], ['search=' => 'Part of the name or email address'], fn (Input $in, Kernel $k) => CatalogCommands::pick($k->get('/admin/customers', ['q' => (string)$in->get('search', '')])['customers'], ['id', 'customer_number', 'first_name', 'last_name', 'email', 'status', 'order_count', 'lifetime_value', 'can_pay_on_invoice', 'is_test_account'])),
@@ -42,10 +43,10 @@ final class CustomerCommands
                 }
                 return ['messages' => ['Customer created.'], 'id' => (int)$k->find('customers', trim($in->need('email')), ['email'])['id']];
             }, help: "Without --test this is a normal registration including the welcome email.\ncustomer:reset-password sends the customer a link to choose a password."),
-            new Command('customer:update', 'Change details, block a customer, allow purchase on invoice, set a password', ['customer'], ['first-name=' => 'First name', 'last-name=' => 'Last name', 'phone=' => 'Phone number', 'email=' => 'Email address (takes effect at once, no confirmation email)', 'status=active|blocked' => 'A blocked customer cannot sign in', 'invoice' => 'Allow purchase on invoice', 'password=' => 'New password; "-" reads it from standard input'], function (Input $in, Kernel $k) {
+            new Command('customer:update', 'Change details, block a customer, allow purchase on invoice, set a password', ['customer'], ['first-name=' => 'First name', 'company=' => 'Name of the company', 'vat-id=' => 'VAT ID', 'reference=' => 'Reference for invoices, e.g. a Leitweg-ID', 'company-status=none|pending|approved|rejected' => 'Approve or reject a company; the customer gets an email', 'vat-checked' => 'Somebody made sure that the VAT ID is right', 'group=' => 'Customer group, id or name ("" = none)', 'last-name=' => 'Last name', 'phone=' => 'Phone number', 'email=' => 'Email address (takes effect at once, no confirmation email)', 'status=active|blocked' => 'A blocked customer cannot sign in', 'invoice' => 'Allow purchase on invoice', 'password=' => 'New password; "-" reads it from standard input'], function (Input $in, Kernel $k) {
                 $customer = self::customer($k, $in->arg('customer'));
                 $id = $customer['id'];
-                if (!$in->anyOf('status', 'invoice', 'password', 'first-name', 'last-name', 'phone', 'email')) {
+                if (!$in->anyOf('company', 'vat-id', 'reference', 'company-status', 'vat-checked', 'group', 'status', 'invoice', 'password', 'first-name', 'last-name', 'phone', 'email')) {
                     throw CliError::usage('Nothing to change.');
                 }
                 // Only the customer can change these on the website, so act as that customer for a
@@ -72,6 +73,15 @@ final class CustomerCommands
                     $k->pdo()->prepare('UPDATE customers SET password_hash = ?, password_reset_token = NULL, password_reset_expires_at = NULL WHERE id = ?')
                         ->execute([password_hash((string)$in->get('password'), PASSWORD_DEFAULT), $id]);
                 }
+                if ($in->anyOf('company', 'vat-id', 'reference', 'company-status', 'vat-checked', 'group')) {
+                    // The form always saves everything, so start with the present values.
+                    $fields = ['company' => (string)$customer['company'], 'vat_id' => (string)$customer['vat_id'], 'buyer_reference' => (string)$customer['buyer_reference'], 'company_status' => $customer['company_status'], 'vat_id_checked' => $customer['vat_id_checked_at'] ? '1' : '', 'customer_group_id' => (string)$customer['customer_group_id']];
+                    $fields = $in->apply($fields, ['company' => 'company', 'vat-id' => 'vat_id', 'reference' => 'buyer_reference', 'company-status' => 'company_status', 'vat-checked' => 'vat_id_checked']);
+                    if ($in->has('group')) {
+                        $fields['customer_group_id'] = $in->get('group') === '' ? '' : $k->find('customer_groups', $in->get('group'), ['name'])['id'];
+                    }
+                    $k->submit("/admin/customers/$id/company", $fields);
+                }
                 if ($in->has('status')) {
                     $k->submit("/admin/customers/$id/status", ['status' => $in->get('status')]);
                 }
@@ -80,6 +90,11 @@ final class CustomerCommands
                 }
                 return 'Customer updated.';
             }),
+            // Customer groups
+            new Command('group:list', 'List the customer groups', [], [], fn (Input $in, Kernel $k) => $k->get('/admin/customer-groups')['groups']),
+            new Command('group:create', 'Create a customer group', [], $group, fn (Input $in, Kernel $k) => self::saveGroup($in, $k, null)),
+            new Command('group:update', 'Change a customer group - only what you pass', ['group'], $group, fn (Input $in, Kernel $k) => self::saveGroup($in, $k, $k->find('customer_groups', $in->arg('group'), ['name'])), help: '<group> is an id or name.'),
+            new Command('group:delete', 'Delete a customer group; its customers stay', ['group'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/customer-groups', ['delete_id' => $k->find('customer_groups', $in->arg('group'), ['name'])['id']])->report(), 'Delete this customer group'),
             // Saved delivery addresses. They belong to the customer's own pages, so these commands
             // act as the customer too.
             new Command('address:list', 'Saved delivery addresses of a customer', ['customer'], [], function (Input $in, Kernel $k) {
@@ -141,6 +156,21 @@ final class CustomerCommands
             }, help: '<admin> is an id, user name or email address.'),
             new Command('admin:delete', 'Delete a back-office account', ['admin'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/admins', ['delete_id' => self::admin($k, $in->arg('admin'))['id']])->report(), 'Delete this account'),
         ];
+    }
+
+    /**
+     * Creates or changes a customer group with the form of the back office.
+     *
+     * @param Input                     $in    Arguments and options of the command
+     * @param Kernel                    $k     Runs requests against the shop, see Cli\Kernel
+     * @param array<string, mixed>|null $group Row from the customer_groups table, null for a new one
+     * @return array{messages: string[], id: int}
+     */
+    private static function saveGroup(Input $in, Kernel $k, ?array $group): array
+    {
+        $fields = $group ? ['id' => $group['id'], 'name' => $group['name'], 'discount_percent' => $group['discount_percent'], 'shows_net' => $group['shows_net'] ? '1' : '', 'min_order_value' => (string)$group['min_order_value']] : [];
+        $fields = $in->apply($fields, ['name' => 'name', 'discount' => 'discount_percent', 'net' => 'shows_net', 'min-order' => 'min_order_value']);
+        return $k->submit('/admin/customer-groups', $fields)->report(['id' => (int)($group['id'] ?? $k->lastId('customer_groups'))]);
     }
 
     /**

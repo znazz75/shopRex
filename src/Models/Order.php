@@ -116,6 +116,12 @@ class Order extends Model
      */
     public float $exchangeRate = 1.0;
     /**
+     * Whether the buyer saw prices without tax. The amounts here include it all the same.
+     *
+     * @var bool
+     */
+    public bool $showsNet = false;
+    /**
      * Which tax applied, see Services\Market::taxTreatment().
      *
      * @var string

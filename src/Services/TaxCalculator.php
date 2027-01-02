@@ -145,6 +145,40 @@ final class TaxCalculator
     }
 
     /**
+     * What several pieces cost. Where the buyer sees prices without tax, these are multiplied and
+     * the tax is added at the end: 100 pieces for 8.40 have to be 840.00 then, not 840.34.
+     *
+     * @param float $unitPrice For one piece, including tax
+     * @param int   $quantity  Number of pieces
+     * @param float $rate      Tax rate in percent
+     * @param bool  $net       Whether the buyer sees prices without tax
+     * @return float Including tax
+     */
+    public static function lineTotal(float $unitPrice, int $quantity, float $rate, bool $net): float
+    {
+        return $net ? round(round($unitPrice - self::contained($unitPrice, $rate), 2) * $quantity * (1 + $rate / 100), 2) : round($unitPrice * $quantity, 2);
+    }
+
+    /**
+     * From which quantity a product gets cheaper for this buyer, for the product page.
+     *
+     * @param array<string, mixed> $product Row from the products table
+     * @return array<int, float> Quantity => price as the buyer sees it
+     */
+    public function tiers(array $product): array
+    {
+        $tiers = [];
+        $last = $this->grossPrice($product);
+        foreach (array_unique(array_column($this->market->tierPrices((int)$product['id']), 'min_quantity')) as $quantity) {
+            $price = $this->grossPrice($product, $quantity);
+            if ($quantity > 1 && $price < $last) {
+                $tiers[$quantity] = $this->shownPrice($product, $last = $price);
+            }
+        }
+        return $tiers;
+    }
+
+    /**
      * The tax contained in an amount that includes it.
      *
      * @param float $gross Amount including tax

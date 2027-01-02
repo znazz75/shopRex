@@ -555,6 +555,30 @@ $versions = ok('terms:list');
 same('version of the terms: agree again', 1, (int)$versions[0]['must_accept']);
 check('its text', str_contains((string)json_encode(ok('terms:show', (string)$versions[0]['id'])), 'Neue Fassung'));
 fails('no such version', 'terms:show', '99999');
+fails('switched off', 'product:update', 'STUHL-1', '--tier-price=10=99');
+foreach (['companies', 'groups', 'tier_prices', 'minimums', 'quotes'] as $name) {
+    ok('setting:set', "b2b_{$name}_enabled", '1');
+}
+$group = ok('group:create', '--name=Händler', '--discount=5', '--net')['id'];
+ok('group:update', 'Händler', '--min-order=50');
+same('a customer group', ['Händler', '5.00', 1, '50.00'], (fn ($g) => [$g['name'], $g['discount_percent'], (int)$g['shows_net'], $g['min_order_value']])(ok('group:list')[0]));
+ok('product:update', 'STUHL-1', '--tier-price=10=99', '--tier-price=Händler:5=95', '--min-per-order=2', '--quantity-step=2');
+ok('product:update', 'STUHL-1', '--price=119'); // doesn't touch them
+same('tier prices and quantities', [2, 2, 2], [(int)$pdo->query('SELECT COUNT(*) FROM product_tier_prices')->fetchColumn(), ...array_map('intval', $pdo->query("SELECT min_order_quantity, quantity_step FROM products WHERE sku = 'STUHL-1'")->fetch(PDO::FETCH_NUM))]);
+ok('product:update', 'STUHL-1', '--tier-price=', '--min-per-order=', '--quantity-step=');
+same('removed', 0, (int)$pdo->query('SELECT COUNT(*) FROM product_tier_prices')->fetchColumn());
+same('no quotes', [], ok('quote:list'));
+$pdo->exec('INSERT INTO quotes (customer_id) SELECT MIN(id) FROM customers');
+$quote = (string)$pdo->lastInsertId();
+$pdo->exec("INSERT INTO quote_items (quote_id, product_id, product_name, sku, quantity, listed_price) SELECT $quote, id, name, sku, 2, price FROM products WHERE sku = 'STUHL-1'");
+ok('quote:offer', $quote, '--price=' . ok('quote:show', $quote)['items'][0]['id'] . '=8.50', '--answer=Gern');
+same('offered', ['offered', '8.5000'], (fn ($q) => [$q['status'], $q['items'][0]['price']])(ok('quote:show', $quote)));
+ok('quote:reject', $quote);
+fails('', 'quote:show', 'Q-00099');
+ok('group:delete', 'Händler', '--yes');
+foreach (['companies', 'groups', 'tier_prices', 'minimums', 'quotes'] as $name) {
+    ok('setting:set', "b2b_{$name}_enabled", '0');
+}
 ok('market:set', '--international', '--home=DE', '--price-mode=net');
 ok('country:set', 'Austria', '--no-tax-free');
 ok('currency:set', 'CHF', '0.95');

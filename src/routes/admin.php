@@ -20,6 +20,8 @@ use ShopRex\Controllers\Admin\CategoryAdminController;
 use ShopRex\Controllers\Admin\ContactAdminController;
 use ShopRex\Controllers\Admin\CouponAdminController;
 use ShopRex\Controllers\Admin\CustomerAdminController;
+use ShopRex\Controllers\Admin\CustomerGroupAdminController;
+use ShopRex\Controllers\Admin\QuoteAdminController;
 use ShopRex\Controllers\Admin\DashboardController;
 use ShopRex\Controllers\Admin\EmailTemplateAdminController;
 use ShopRex\Controllers\Admin\FinanceAdminController;
@@ -98,6 +100,12 @@ return function (Router $router, Container $container): void {
     $router->get('/admin/pages', [PageAdminController::class, 'index'])->capability('pages');
     $router->post('/admin/pages', [PageAdminController::class, 'save'])->capability('pages');
 
+    $router->get('/admin/customer-groups', [CustomerGroupAdminController::class, 'index'])->capability('customer_groups');
+    $router->post('/admin/customer-groups', [CustomerGroupAdminController::class, 'save'])->capability('customer_groups');
+    $router->get('/admin/quotes', [QuoteAdminController::class, 'index'])->capability('quotes');
+    $router->get('/admin/quotes/{id}', [QuoteAdminController::class, 'show'])->capability('quotes');
+    $router->post('/admin/quotes/{id}', [QuoteAdminController::class, 'save'])->capability('quotes');
+
     $router->get('/admin/markets', [MarketAdminController::class, 'index'])->capability('markets');
     $router->post('/admin/markets', [MarketAdminController::class, 'save'])->capability('markets');
 
@@ -147,6 +155,7 @@ return function (Router $router, Container $container): void {
     $router->post('/admin/customers/{id}/status', [CustomerAdminController::class, 'saveStatus'])->capability('customers');
     $router->post('/admin/customers/{id}/delete-test-account', [CustomerAdminController::class, 'deleteTestAccount'])->capability('customers');
     $router->post('/admin/customers/{id}/payment', [CustomerAdminController::class, 'savePayment'])->capability('customers');
+    $router->post('/admin/customers/{id}/company', [CustomerAdminController::class, 'saveCompany'])->capability('customers');
     $router->post('/admin/customers/{id}/gdpr-delete', [CustomerAdminController::class, 'gdprDelete'])->capability('customers');
 
     $router->get('/admin/products', [ProductAdminController::class, 'index'])->capability('products');

@@ -33,7 +33,7 @@ final class AuditLogService
     /** What a record is called, by section. Only things of the shop and its staff, never customers. */
     private const SUBJECTS = [
         'products' => ['products', 'sku'], 'images' => ['product_images i JOIN products p ON p.id = i.product_id', 'p.sku', 'i.id'], 'categories' => ['categories', 'name'],
-        'coupons' => ['coupons', 'code'], 'pages' => ['pages', 'slug'], 'shipping' => ['shipping_methods', 'name'],
+        'coupons' => ['coupons', 'code'], 'customer-groups' => ['customer_groups', 'name'], 'pages' => ['pages', 'slug'], 'shipping' => ['shipping_methods', 'name'],
         'tax-rates' => ['tax_rates', 'name'], 'admins' => ['admin_users', 'username'], 'orders' => ['orders', 'order_number'],
     ];
 

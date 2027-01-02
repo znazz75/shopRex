@@ -46,6 +46,20 @@ $base = rtrim(SITE_URL, '/') . '/account';
       <a class="btn btn-outline-secondary btn-sm mt-2" href="<?= $base ?>/address"><?= e(__('profile.add_address')) ?></a>
     </div></div>
   </div>
+  <?php if (getSetting('b2b_companies_enabled', '0') === '1'): ?>
+  <div class="col-lg-6">
+    <div class="card h-100"><div class="card-body">
+      <h2 class="h5"><?= e(__('company.title')) ?></h2>
+      <?php if ($customer['company_status'] !== 'none'): ?><p><?= e(withColon(__('common.status'))) ?> <span class="badge text-bg-secondary"><?= e(__('company.status_' . $customer['company_status'])) ?></span></p><?php endif; ?>
+      <form method="post" action="<?= $base ?>/company">
+        <?= csrfField() ?>
+        <?php $values = $customer; require __DIR__ . '/company_fields.php'; ?>
+        <p class="small text-secondary"><?= e(__('company.approval_hint')) ?></p>
+        <button class="btn btn-primary" type="submit"><?= e(__('common.save')) ?></button>
+      </form>
+    </div></div>
+  </div>
+  <?php endif; ?>
   <div class="col-lg-6">
     <div class="card h-100"><div class="card-body">
       <h2 class="h5"><?= e(__('profile.change_email')) ?></h2>

@@ -4,6 +4,10 @@ namespace ShopRex\Controllers\Storefront;
 
 use ShopRex\Core\Container;
 use ShopRex\Services\RateLimiter;
+use ShopRex\Services\Countries;
+use ShopRex\Services\Market;
+use ShopRex\Services\Quotes;
+use ShopRex\Services\ShownSums;
 use ShopRex\Services\Coupons;
 use ShopRex\Models\Order;
 use ShopRex\Core\Auth\CustomerAuth;
@@ -69,7 +73,13 @@ final class CartController extends Controller
         // No active shipping methods at all falls back to 0.0 rather than
         // null, so the view can always treat $shipping as a plain number.
         $shipping = $shipping ?? 0.0;
-        ['total' => $total, 'taxes' => $taxes] = Cart::totals($items, $shipping);
+        $market = $this->container->make(Market::class);
+        $sums = ShownSums::ofCart(compact('items', 'subtotal', 'discount'), $shipping, $market->showsNet());
+        $shortfalls = $this->cart->shortfalls();
+        $quoteId = $this->cart->quoteId();
+        $mayRequestQuote = $this->container->make(Quotes::class)->mayRequest(CustomerAuth::current());
+        // Nothing is delivered to this country, although the shop has shipping methods.
+        $noDelivery = $items && !$activeShippingMethods && needsShipping($items) && $market->isInternational() ? Countries::name($market->country()) : null;
         // "Continue shopping" links back to whichever product page the
         // visitor was on last (set by ProductController::show()), falling
         // back to the storefront home page if they came straight to the cart.
@@ -77,7 +87,7 @@ final class CartController extends Controller
         $pageTitle = __('cart.title');
 
         return $this->render('cart/index', compact(
-            'items', 'subtotal', 'discount', 'coupon', 'couponProblem', 'couponCode', 'total', 'taxes', 'shipping',
+            'items', 'subtotal', 'discount', 'coupon', 'couponProblem', 'couponCode', 'shipping', 'sums', 'shortfalls', 'quoteId', 'mayRequestQuote', 'noDelivery',
             'activeShippingMethods', 'continueShoppingUrl', 'pageTitle'
         ));
     }
@@ -101,6 +111,13 @@ final class CartController extends Controller
         }
 
         $action = (string)$request->post('action', '');
+        // A quote is ordered as it is. Adding something means going back to the usual cart.
+        if ($this->cart->quoteId() !== null) {
+            $this->cart->useQuote(null);
+            if ($action !== 'add') {
+                return $this->redirect('/cart');
+            }
+        }
 
         return match ($action) {
             'add'    => $this->add($request),
@@ -186,6 +203,13 @@ final class CartController extends Controller
         $existingKey = $this->cart->key($productId, $optionValueIds);
         $existingQty = $this->cart->quantityFor($existingKey);
 
+        // At least the minimum quantity, and whole packaging units
+        $wanted = Cart::allowedQuantity($product, $existingQty + $quantity) - $existingQty;
+        if ($wanted !== $quantity) {
+            $quantity = $wanted;
+            $this->flash('error', Cart::quantityRule($product));
+        }
+
         // A per-product cap on how many a single customer can order at once
         // (max_order_quantity, null = no limit) - if adding this quantity
         // would exceed it, silently clamp to whatever's still allowed
@@ -193,7 +217,7 @@ final class CartController extends Controller
         if ($product['max_order_quantity'] !== null) {
             $maxOrderQty = (int)$product['max_order_quantity'];
             if ($existingQty + $quantity > $maxOrderQty) {
-                $quantity = max(0, $maxOrderQty - $existingQty);
+                $quantity = max(0, Cart::allowedQuantity($product, $maxOrderQty, $maxOrderQty) - $existingQty);
                 $this->flash('error', __('cart.quantity_limited', ['name' => $product['name'], 'n' => $maxOrderQty]));
                 if ($quantity <= 0) {
                     return $this->redirectBackOrHome($request);
@@ -205,7 +229,7 @@ final class CartController extends Controller
         // no options.
         $available = $product['available_stock'] - $existingQty;
         if ($quantity > $available) {
-            $quantity = max(0, $available);
+            $quantity = $available > 0 ? max(0, Cart::allowedQuantity($product, $existingQty + $available, $existingQty + $available) - $existingQty) : 0;
             $this->flash('error', $quantity > 0
                 ? __('cart.only_left', ['n' => $product['available_stock']])
                 : __('shop.out_of_stock'));
@@ -242,14 +266,18 @@ final class CartController extends Controller
             if ($item === null) {
                 continue;
             }
+            if ($qty > 0 && ($allowed = Cart::allowedQuantity($item, $qty)) !== $qty) {
+                $qty = $allowed;
+                $limitedNames[] = Cart::quantityRule($item);
+            }
             if ($item['max_order_quantity'] !== null && $qty > $item['max_order_quantity']) {
-                $qty = $item['max_order_quantity'];
+                $qty = Cart::allowedQuantity($item, $qty, $item['max_order_quantity']);
                 $limitedNames[] = __('cart.quantity_limited', ['name' => $item['name'], 'n' => $qty]);
             }
             // Never raise it above the stock. Sold-out lines keep their
             // quantity and are marked on the page; checkout refuses them.
             if ($qty > $item['available_stock'] && $item['available_stock'] > 0) {
-                $qty = $item['available_stock'];
+                $qty = Cart::allowedQuantity($item, $qty, $item['available_stock']) ?: $item['quantity'];
                 $limitedNames[] = __('checkout.only_left', ['name' => $item['name'], 'n' => $qty]);
             }
             $this->cart->updateQuantity((string)$key, $qty);

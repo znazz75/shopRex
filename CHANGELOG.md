@@ -41,6 +41,23 @@ database update in the back office (or run `bin/shoprex db:update`).
 - Finance shows sales by country and tax rate, and the export for the accountant
   has country, tax treatment and exchange rate.
 
+- **Business customers**, in parts that are all off at first and can be switched
+  on one by one in the settings:
+  - *Company accounts*: customers register with company, VAT ID and a reference
+    for invoices. Staff check and approve them; only then their prices apply.
+  - *Customer groups* with a discount.
+  - *Tier prices* for everybody or one group, entered with each product.
+  - *Prices without VAT* for groups that want them: it is added in the cart, in
+    emails and on the invoice, without losing cents.
+  - *Minimum quantities*, packaging units and a minimum order value.
+  - *Quotes*: customers ask for a price for their cart, staff name one, and the
+    customer orders at it.
+- Companies in other EU countries buy tax-free once staff have checked their
+  VAT ID.
+- **E-invoices** (off at first): invoices for companies are PDF/A-3 files with
+  their data as XML inside (ZUGFeRD / Factur-X, EN 16931). If the customer's
+  reference is a Leitweg-ID, there is an XRechnung file as well.
+
 ### Changed
 
 - What was entered at the checkout stays if the order can't be placed.

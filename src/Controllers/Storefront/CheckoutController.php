@@ -19,6 +19,7 @@ use ShopRex\Services\CheckoutException;
 use ShopRex\Services\CheckoutService;
 use ShopRex\Services\Countries;
 use ShopRex\Services\SettingsRepository;
+use ShopRex\Services\ShownSums;
 use ShopRex\Services\Terms;
 
 /**
@@ -88,10 +89,13 @@ final class CheckoutController extends Controller
         $discount = $cart['discount'];
         $coupon = $cart['coupon'];
         $items = $cart['items'];
-        $subtotal = $cart['subtotal'];
 
         if (empty($items)) {
             $this->flash('error', __('cart.empty'));
+            return $this->redirect('/cart');
+        }
+        if ($shortfalls = $this->cart->shortfalls()) {
+            $this->flash('error', $shortfalls[0]);
             return $this->redirect('/cart');
         }
 
@@ -102,6 +106,7 @@ final class CheckoutController extends Controller
         foreach ($shippingMethods as &$method) {
             $method['cost'] = $this->cart->shippingCost((int)$method['id']);
             $method += Cart::totals($items, $method['cost']);
+            $method['shown_cost'] = ShownSums::ofCart($cart, $method['cost'], $this->container->make(Market::class)->showsNet())['shipping'];
         }
         unset($method);
 
@@ -117,7 +122,8 @@ final class CheckoutController extends Controller
             }
         }
 
-        ['total' => $total, 'taxes' => $taxes] = Cart::totals($items, $shipping);
+        $isNet = $this->container->make(Market::class)->showsNet();
+        $shown = ShownSums::ofCart($cart, $shipping, $isNet);
 
         $customer = CustomerAuth::current();
 
@@ -132,7 +138,10 @@ final class CheckoutController extends Controller
         $paymentFee = $market->shipping($this->settings->paymentFee('cash_on_delivery'));
         // What the page shows for each shipping method: the payment methods that go together with it,
         // and the sums with and without the fee for cash on delivery. 0 stands for "nothing is sent".
-        $texts = fn (float $cost) => ['shipping' => $cost > 0 ? formatPrice($cost) : __('common.free'), 'total' => formatPrice(($sum = Cart::totals($items, $cost))['total']), 'taxes' => taxLines($sum['taxes'])];
+        $texts = function (float $cost) use ($cart, $isNet): array {
+            $sum = ShownSums::ofCart($cart, $cost, $isNet);
+            return ['shipping' => $cost > 0 ? formatPrice($sum['shipping']) : __('common.free'), 'total' => formatPrice($sum['total']), 'taxes' => taxLines($sum)];
+        };
         $sums = [];
         foreach ($shippingMethods ?: [['id' => 0, 'cost' => 0.0, 'is_pickup' => null]] as $method) {
             $isPickup = $method['is_pickup'] === null && !needsShipping($items) ? null : (bool)$method['is_pickup'];
@@ -167,7 +176,7 @@ final class CheckoutController extends Controller
         $cancelled = (bool)$request->get('cancelled');
 
         return $this->render('checkout/index', compact(
-            'items', 'subtotal', 'discount', 'coupon', 'shipping', 'taxes', 'total',
+            'items', 'discount', 'coupon', 'shipping', 'shown',
             'shippingMethods', 'selectedShippingMethodId', 'customer', 'addresses',
             'availablePaymentMethods', 'paymentFee', 'sums', 'pageTitle', 'cancelled', 'legalLinks', 'termsRequired', 'entered', 'countries', 'country', 'noDelivery'
         ));

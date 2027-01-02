@@ -15,14 +15,17 @@ if ($mailpit === '') {
 // ---------------------------------------------------------------- servers
 /**
  * Finds a port on this computer that nobody uses, so that several test runs don't get in each
- * other's way. Port 0 means "give me any free one".
+ * other's way. It is below the range that the system hands out for connections (from 32768 on),
+ * because those come and go all the time, and random, because other runs look for one as well.
  *
  * @return int
  */
 function freePort(): int
 {
-    $socket = stream_socket_server('tcp://127.0.0.1:0');
-    $port = (int)substr((string)strrchr((string)stream_socket_get_name($socket, false), ':'), 1);
+    do {
+        $port = random_int(20000, 32000);
+        $socket = @stream_socket_server("tcp://127.0.0.1:$port");
+    } while (!$socket);
     fclose($socket);
     return $port;
 }

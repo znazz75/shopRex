@@ -30,6 +30,9 @@ use ShopRex\Support\Upload;
  */
 final class SettingsAdminController extends AdminCrudController
 {
+    /** The functions for business customers, each with a switch of its own. */
+    public const B2B = ['b2b_companies_enabled', 'b2b_groups_enabled', 'b2b_tier_prices_enabled', 'b2b_net_prices_enabled', 'b2b_minimums_enabled', 'b2b_quotes_enabled', 'einvoice_enabled'];
+
     /** What the big form saves besides fieldMeta() and legalFieldMeta(). Without the secrets: nothing about them may appear on the page, not even a fingerprint. */
     private const OTHER_FIELDS = [
         'paypal_client_id' => 'admin.settings.paypal_client_id',
@@ -48,6 +51,13 @@ final class SettingsAdminController extends AdminCrudController
         'vat_enabled' => 'admin.settings.enable_vat',
         'terms_consent_enabled' => 'admin.settings.terms_consent',
         'cash_on_delivery_fee' => 'admin.settings.cash_on_delivery_fee',
+        'b2b_companies_enabled' => 'admin.settings.b2b_companies',
+        'b2b_groups_enabled' => 'admin.settings.b2b_groups',
+        'b2b_tier_prices_enabled' => 'admin.settings.b2b_tier_prices',
+        'b2b_net_prices_enabled' => 'admin.settings.b2b_net_prices',
+        'b2b_minimums_enabled' => 'admin.settings.b2b_minimums',
+        'b2b_quotes_enabled' => 'admin.settings.b2b_quotes',
+        'einvoice_enabled' => 'admin.settings.einvoice',
         'gdpr_inactivity_months' => 'admin.settings.gdpr_months_label',
         'audit_log_days' => 'admin.settings.audit_log_days',
         'email_log_days' => 'admin.settings.email_log_days',
@@ -155,6 +165,12 @@ final class SettingsAdminController extends AdminCrudController
             'tax_number'                   => __('admin.settings.tax_number'),
             'vat_id'                       => __('admin.settings.vat_id'),
             'company_registration_number'  => __('admin.settings.company_registration_number'),
+            // An e-invoice needs the address in parts, and somebody to ask
+            'einvoice_street'              => __('admin.settings.einvoice_street'),
+            'einvoice_postal_code'         => __('admin.settings.einvoice_postal_code'),
+            'einvoice_city'                => __('admin.settings.einvoice_city'),
+            'einvoice_contact'             => __('admin.settings.einvoice_contact'),
+            'einvoice_phone'               => __('admin.settings.einvoice_phone'),
         ];
     }
 
@@ -439,6 +455,9 @@ final class SettingsAdminController extends AdminCrudController
         }
         $save('terms_consent_enabled', $request->post('terms_consent_enabled') ? '1' : '0');
         $save('reviews_enabled', $request->post('reviews_enabled') ? '1' : '0');
+        foreach (self::B2B as $key) {
+            $save($key, $request->post($key) ? '1' : '0');
+        }
         $vatEnabled = $request->post('vat_enabled') ? '1' : '0';
         $save('vat_enabled', $vatEnabled);
 

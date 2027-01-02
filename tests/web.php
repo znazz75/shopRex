@@ -1155,9 +1155,9 @@ check('own text, escaped, with line breaks', $visitor->has('Umbau &lt;b&gt;heute
 check('no links to closed pages', !preg_match('~href="[^"]*/(cart|register|search|category/|product/)|action="[^"]*/search~', preg_replace('~<footer.*~s', '', $visitor->body)) && $visitor->has('/login'));
 check('other languages keep their standard text', $visitor->get('/?lang=fr')->has('Nous revenons bientôt'));
 same('only these pages stay open', [
-    'GET /account', 'GET /account/address', 'GET /account/email/confirm', 'GET /account/export', 'GET /account/orders/{orderNumber}/rma', 'GET /account/profile', 'GET /account/terms', 'GET /checkout/capture', 'GET /contact', 'GET /download/{token}', 'GET /download/{token}/{item}/{file}', 'GET /forgot-password',
-    'GET /legal/{type}', 'GET /login', 'GET /logout', 'GET /order/{orderNumber}', 'GET /order/{orderNumber}/invoice', 'GET /page/{slug}', 'GET /reset-password', 'GET /uploads/products/thumbs/{width:\d+}/{file}', 'GET /withdrawal', 'GET /withdrawal/{orderNumber}',
-    'POST /account/address', 'POST /account/address/delete', 'POST /account/email', 'POST /account/email/confirm', 'POST /account/orders/{orderNumber}/rma', 'POST /account/password', 'POST /account/profile', 'POST /account/terms', 'POST /contact', 'POST /forgot-password', 'POST /login', 'POST /order/{orderNumber}/pay', 'POST /reset-password', 'POST /webhooks/paypal', 'POST /webhooks/stripe', 'POST /withdrawal', 'POST /withdrawal/{orderNumber}',
+    'GET /account', 'GET /account/address', 'GET /account/email/confirm', 'GET /account/export', 'GET /account/orders/{orderNumber}/rma', 'GET /account/profile', 'GET /account/quotes', 'GET /account/quotes/{id}', 'GET /account/terms', 'GET /checkout/capture', 'GET /contact', 'GET /download/{token}', 'GET /download/{token}/{item}/{file}', 'GET /forgot-password',
+    'GET /legal/{type}', 'GET /login', 'GET /logout', 'GET /order/{orderNumber}', 'GET /order/{orderNumber}/invoice', 'GET /order/{orderNumber}/invoice.xml', 'GET /page/{slug}', 'GET /reset-password', 'GET /uploads/products/thumbs/{width:\d+}/{file}', 'GET /withdrawal', 'GET /withdrawal/{orderNumber}',
+    'POST /account/address', 'POST /account/address/delete', 'POST /account/company', 'POST /account/email', 'POST /account/email/confirm', 'POST /account/orders/{orderNumber}/rma', 'POST /account/password', 'POST /account/profile', 'POST /account/terms', 'POST /contact', 'POST /forgot-password', 'POST /login', 'POST /order/{orderNumber}/pay', 'POST /reset-password', 'POST /webhooks/paypal', 'POST /webhooks/stripe', 'POST /withdrawal', 'POST /withdrawal/{orderNumber}',
 ], $openPages($visitor));
 same('unknown address stays unknown', 404, $visitor->get('/nowhere')->status);
 $orders = (int)row('SELECT COUNT(*) n FROM orders')['n'];
@@ -1208,7 +1208,7 @@ $make = require $argv[1] . '/src/bootstrap.php'; $make(false);
 foreach (db()->query('SELECT template_key k, language l FROM email_templates WHERE template_key NOT LIKE "\\_%"') as $t) {
     $vars = [];
     foreach (['customer_name', 'name', 'order_number', 'invoice_number', 'order_date', 'order_total', 'days_since_order', 'status', 'subject', 'message', 'reason', 'product_name', 'warranty_claim_type', 'defect_description', 'deletion_date', 'admin_notes', 'resolution_notes', 'email', 'order_items_table', 'bank_transfer_details', 'request_number', 'submitted_at', 'withdrawal_items', 'customer_email', 'shop_email'] as $v) { $vars[$v] = '#' . $v . '#'; }
-    foreach (['account_url', 'reset_link', 'login_url', 'download_url', 'confirm_link', 'order_url', 'terms_url'] as $v) { $vars[$v] = SITE_URL . '/' . $v; }
+    foreach (['account_url', 'reset_link', 'login_url', 'download_url', 'confirm_link', 'order_url', 'terms_url', 'admin_url', 'quote_url'] as $v) { $vars[$v] = SITE_URL . '/' . $v; }
     $r = ShopRex\Services\Mailer::render($t['k'], $t['l'], $vars);
     ShopRex\Services\Mailer::send($t['k'] . '.' . $t['l'] . '@example.com', $r['subject'], $r['html'], $t['k']);
 }
@@ -1220,7 +1220,7 @@ foreach (mails() as $mail) {
     $all[$key][$language] = $mail['Subject'];
 }
 $incomplete = array_filter($all, fn ($languages) => count(array_unique($languages)) < 3);
-same(count($all) . ' emails exist in three languages', [22, []], [count($all), $incomplete]);
+same(count($all) . ' emails exist in three languages', [28, []], [count($all), $incomplete]);
 $html = mailApi('message/' . $mail['ID'] . '/html-check');
 check('email programs support the layout (' . round($html['Total']['Supported'] ?? 0) . ' %)', ($html['Total']['Supported'] ?? 0) > 80, $html['Total'] ?? null);
 
@@ -1412,6 +1412,7 @@ $long = 'Gartenbedarf und Blumenhandel Sonnenblumenweg Nord Inhaberin Eva Muster
 require_once "$source/src/Services/SimplePdf.php";
 require_once "$source/src/vendor/tfpdf/tfpdf.php";
 require_once "$source/src/vendor/tfpdf/font/unifont/ttfonts.php";
+require_once "$source/src/Services/ArchivePdf.php";
 $pdf = new ShopRex\Services\SimplePdf();
 check('a long shop name fits on the invoice', count($lines = $pdf->wrapText($long, $pdf->pageWidth() - 100, 18, true)) > 1 && implode(' ', $lines) === $long, $lines);
 $lines = $pdf->wrapText('kurz ' . str_repeat('x', 200) . ' Ende', 200, 10);

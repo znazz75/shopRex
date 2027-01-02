@@ -88,8 +88,12 @@ return function (bool $isAdmin = false): Container {
         $c->make(TranslationOverlay::class),
         $c->make(TaxCalculator::class),
         $c->make(\ShopRex\Services\Coupons::class),
-        $c->make(Market::class)
+        $c->make(Market::class),
+        $c->make(SettingsRepository::class),
+        $c->make(\ShopRex\Services\Quotes::class)
     ));
+    $container->singleton(\ShopRex\Services\Quotes::class, fn (Container $c) => new \ShopRex\Services\Quotes($c->make(\PDO::class), $c->make(SettingsRepository::class), $c->make(TaxCalculator::class)));
+    $container->singleton(\ShopRex\Services\Companies::class, fn (Container $c) => new \ShopRex\Services\Companies($c->make(\PDO::class), $c->make(SettingsRepository::class)));
     $container->singleton(\ShopRex\Services\Coupons::class, fn (Container $c) => new \ShopRex\Services\Coupons($c->make(\PDO::class)));
     $container->singleton(\ShopRex\Services\Downloads::class, fn (Container $c) => new \ShopRex\Services\Downloads($c->make(\PDO::class), $c->make(SettingsRepository::class)));
     $container->singleton(\ShopRex\Services\Reviews::class, fn (Container $c) => new \ShopRex\Services\Reviews($c->make(\PDO::class), $c->make(SettingsRepository::class)));
@@ -110,7 +114,8 @@ return function (bool $isAdmin = false): Container {
         $c->make(\ShopRex\Services\Coupons::class),
         $c->make(\ShopRex\Services\Downloads::class),
         $c->make(\ShopRex\Services\Terms::class),
-        $c->make(Market::class)
+        $c->make(Market::class),
+        $c->make(\ShopRex\Services\Quotes::class)
     ));
 
     $container->singleton(\ShopRex\Services\RefundService::class, fn (Container $c) => new \ShopRex\Services\RefundService($c->make(\PDO::class), $c->make(PaymentGatewayFactory::class)));

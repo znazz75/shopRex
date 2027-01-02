@@ -5,6 +5,7 @@ namespace ShopRex\Controllers\Admin;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
+use ShopRex\Models\Cart;
 use ShopRex\Models\Product;
 use ShopRex\Services\CategoryTreeService;
 use ShopRex\Services\Downloads;
@@ -12,6 +13,7 @@ use ShopRex\Services\I18n;
 use ShopRex\Services\ProductImages;
 use ShopRex\Services\ProductOptions;
 use ShopRex\Services\SettingsRepository;
+use ShopRex\Services\TierPrices;
 use ShopRex\Services\TaxCalculator;
 use ShopRex\Services\TranslationOverlay;
 use ShopRex\Support\BasePrice;
@@ -111,7 +113,7 @@ final class ProductEditController extends AdminCrudController
      *
      * @param int|null $id Id of the product, null for a new one
      * @param array<int|string, string> $errors Messages to show
-     * @param array{product: array<string, mixed>, options: array{groups: array<int, array<string, mixed>>, variants: array<int, array<string, mixed>>}, translations: array<string, array<string, string>>}|null $posted
+     * @param array{product: array<string, mixed>, options: array{groups: array<int, array<string, mixed>>, variants: array<int, array<string, mixed>>}, translations: array<string, array<string, string>>, tiers: array<int, array<string, mixed>>|null}|null $posted
      *     What was entered, after a save that failed: product, options, translations. Nobody
      *     should have to type it again.
      * @return Response
@@ -150,12 +152,18 @@ final class ProductEditController extends AdminCrudController
         $downloads = $this->container->make(Downloads::class);
         $files = $id ? $downloads->files($id) : [];
         $incoming = $downloads->incoming();
+        // Tier prices are shown like the price: with or without tax, whichever was typed in
+        $tierPrices = new TierPrices($this->pdo);
+        $hasTiers = $this->settings->get('b2b_tier_prices_enabled', '0') === '1';
+        $hasMinimums = $this->settings->get('b2b_minimums_enabled', '0') === '1';
+        $tiers = $posted['tiers'] ?? ($id && $hasTiers ? $tierPrices->all($id, $this->taxFactor($product)) : []);
+        $customerGroups = $this->settings->get('b2b_groups_enabled', '0') === '1' ? $tierPrices->groups() : [];
         $pageTitle = $id ? __('admin.product_edit.edit_title') : __('admin.product_edit.add_title');
 
         return $this->render('products/edit', compact(
             'id', 'product', 'options', 'images', 'categories', 'availableLangs', 'defaultLang',
             'otherLanguages', 'productTranslations', 'taxRates', 'vatEnabled',
-            'errors', 'pageTitle', 'files', 'incoming'
+            'errors', 'pageTitle', 'files', 'incoming', 'tiers', 'hasTiers', 'hasMinimums', 'customerGroups'
         ));
     }
 
@@ -182,6 +190,7 @@ final class ProductEditController extends AdminCrudController
         } else { // not sent, which doesn't mean "delete them all"
             $options = $id ? $productOptions->load($id) : ['groups' => [], 'variants' => []];
         }
+        $tiers = TierPrices::posted($request);
         $errors = [...$this->outdated('product', $id), ...$this->problems($values, $enteredPrice, $id), ...$productOptions->problems($options, $id, $values['sku'])];
 
         if (!$errors) {
@@ -194,6 +203,9 @@ final class ProductEditController extends AdminCrudController
                     : $this->insertProduct($values, $productOptions);
                 $this->saveTranslations($productId, $request, $otherLanguages);
                 $productOptions->save($productId, $options, $this->admin['id']);
+                if ($tiers !== null) {
+                    (new TierPrices($this->pdo))->save($productId, $tiers, $this->taxFactor($values));
+                }
 
                 $this->pdo->commit();
                 $newImages = [];
@@ -233,7 +245,7 @@ final class ProductEditController extends AdminCrudController
         }
         return $this->form($id, $errors, [
             'product' => ['id' => $id, 'entered_price' => $enteredPrice, 'stock_quantity_was' => $request->post('stock_quantity_was', '')] + $values,
-            'options' => $options, 'translations' => $translations,
+            'options' => $options, 'translations' => $translations, 'tiers' => $tiers,
         ]);
     }
 
@@ -320,6 +332,10 @@ final class ProductEditController extends AdminCrudController
             'stock_threshold'              => (int)$request->post('stock_threshold', 5),
             // At least 1, or nobody could buy the product; null = no limit
             'max_order_quantity'           => $given('max_order_quantity') ? max(1, (int)$request->post('max_order_quantity')) : null,
+            ...($request->post('minimums_sent') ? [
+                'min_order_quantity'       => $given('min_order_quantity') ? max(1, (int)$request->post('min_order_quantity')) : null,
+                'quantity_step'            => $given('quantity_step') ? max(1, (int)$request->post('quantity_step')) : null,
+            ] : []), // only if the form has these fields
             'weight_kg'                    => $given('weight_kg') ? (float)$request->post('weight_kg') : null,
             'delivery_days_min'            => $days('delivery_days_min'),
             'delivery_days_max'            => $days('delivery_days_max'),
@@ -359,6 +375,8 @@ final class ProductEditController extends AdminCrudController
             ['sku', __('admin.product_edit.sku_required'), $values['sku'] === ''],
             ['sku', __('admin.product_edit.sku_taken', ['sku' => $values['sku']]), $values['sku'] !== '' && Product::skuIsTaken($values['sku'], $id, $this->pdo)],
             ['price_input', __('admin.product_edit.price_required'), $enteredPrice <= 0],
+            ['max_order_quantity', __('admin.product_edit.max_below_min'), $values['max_order_quantity'] !== null && isset($values['min_order_quantity']) + isset($values['quantity_step']) > 0
+                && Cart::allowedQuantity(['min_order_quantity' => $values['min_order_quantity'] ?? 1, 'quantity_step' => $values['quantity_step'] ?? 1], 1, $values['max_order_quantity']) === 0],
             ['discount_value', __('admin.product_edit.discount_value_required'), $values['discount_type'] !== 'none' && $discount <= 0],
             ['discount_value', __('admin.product_edit.discount_too_high'), ($values['discount_type'] === 'percent' && $discount > 100) || ($values['discount_type'] === 'fixed' && $enteredPrice > 0 && $discount > $regular)],
             ['discount_starts_at', __('admin.product_edit.discount_date_order'), $wrongOrder('discount_starts_at', 'discount_ends_at')],
@@ -370,6 +388,19 @@ final class ProductEditController extends AdminCrudController
             }
         }
         return $errors;
+    }
+
+    /**
+     * What turns a price without tax into the one that is typed in for this product: 1 if that is
+     * without tax too, else e.g. 1.19.
+     *
+     * @param array<string, mixed> $product Row from the products table, or values from postedValues()
+     * @return float
+     */
+    private function taxFactor(array $product): float
+    {
+        $rateId = $product['tax_rate_id'] ? (int)$product['tax_rate_id'] : null;
+        return $product['price_entry_mode'] === 'gross' ? 1 + $this->taxPercent($rateId) / 100 : 1.0;
     }
 
     /**

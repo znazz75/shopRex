@@ -4,6 +4,7 @@
  * pay-on-invoice permission, GDPR export/delete, and this customer's
  * order history.
  *
+ * @var array<int, string> $groups Customer groups, id => name
  * @var array<string, mixed> $customer The customer row - first_name/last_name/email/phone/created_at/status/is_test_account/can_pay_on_invoice.
  * @var array<int, array<string, mixed>> $orders This customer's orders (real and test alike - test ones are just badge-flagged in the table below, not excluded from this list the way they are from Finance/Dashboard figures).
  */
@@ -62,6 +63,33 @@ $base = rtrim(SITE_URL, '/') . '/admin/customers/' . $id;
     <button class="btn btn-sm" type="submit" style="margin-top:10px;"><?= e(__('common.save')) ?></button>
   </form>
 </div>
+
+<?php $hasCompanies = getSetting('b2b_companies_enabled', '0') === '1'; $hasGroups = getSetting('b2b_groups_enabled', '0') === '1'; ?>
+<?php if ($hasCompanies || $hasGroups): ?>
+<div class="card">
+  <h2 style="margin-top:0;"><?= e(__('admin.customer_view.business')) ?></h2>
+  <form method="post" action="<?= e($base) ?>/company">
+    <?= csrfField() . seenField('company', $id) ?>
+    <div class="form-grid">
+      <?php if ($hasCompanies): ?>
+      <div class="form-group"><label for="company_status"><?= e(__('admin.customer_view.company_status')) ?></label>
+        <select id="company_status" name="company_status"><?php foreach (\ShopRex\Services\Companies::STATUSES as $status): ?><option value="<?= $status ?>" <?= $customer['company_status'] === $status ? 'selected' : '' ?>><?= e(__('company.status_' . $status)) ?></option><?php endforeach; ?></select>
+        <small style="color:var(--color-muted);display:block;"><?= e(__('admin.customer_view.company_status_hint')) ?></small></div>
+      <div class="form-group"><label for="company"><?= e(__('company.name')) ?></label><input type="text" id="company" name="company" maxlength="150" value="<?= e($customer['company'] ?? '') ?>"></div>
+      <div class="form-group"><label for="vat_id"><?= e(__('company.vat_id')) ?></label><input type="text" id="vat_id" name="vat_id" maxlength="30" value="<?= e($customer['vat_id'] ?? '') ?>">
+        <label style="font-weight:normal;"><input type="checkbox" name="vat_id_checked" value="1" style="width:auto;" <?= $customer['vat_id_checked_at'] ? 'checked' : '' ?>> <?= e($customer['vat_id_checked_at'] ? __('admin.customer_view.vat_checked_on', ['date' => formatLocalDate($customer['vat_id_checked_at'])]) : __('admin.customer_view.vat_checked')) ?></label>
+        <small style="color:var(--color-muted);display:block;"><?= e(__('admin.customer_view.vat_hint')) ?> <a href="https://ec.europa.eu/taxation_customs/vies/" target="_blank" rel="noopener noreferrer"><?= e(__('admin.customer_view.vat_link')) ?><?= newWindowHint() ?></a></small></div>
+      <div class="form-group"><label for="buyer_reference"><?= e(__('company.reference')) ?></label><input type="text" id="buyer_reference" name="buyer_reference" maxlength="50" value="<?= e($customer['buyer_reference'] ?? '') ?>"></div>
+      <?php endif; ?>
+      <?php if ($hasGroups): ?>
+      <div class="form-group"><label for="customer_group_id"><?= e(__('admin.customer_groups.one')) ?></label>
+        <select id="customer_group_id" name="customer_group_id"><option value="">&mdash;</option><?php foreach ($groups as $groupId => $name): ?><option value="<?= (int)$groupId ?>" <?= (int)$customer['customer_group_id'] === (int)$groupId ? 'selected' : '' ?>><?= e($name) ?></option><?php endforeach; ?></select></div>
+      <?php else: ?><input type="hidden" name="customer_group_id" value="<?= (int)$customer['customer_group_id'] ?>"><?php endif; ?>
+    </div>
+    <button class="btn btn-sm" type="submit"><?= e(__('common.save')) ?></button>
+  </form>
+</div>
+<?php endif; ?>
 
 <?php /* GDPR (data-protection law) tools for this specific customer - see Services\GdprService. Export produces a downloadable copy of everything stored about them; delete permanently erases their personal data (this is the one place a real customer account CAN be deleted from, unlike the simple "block" status above which just locks them out). */ ?>
 <div class="card">

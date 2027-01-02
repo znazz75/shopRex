@@ -8,6 +8,7 @@ use ShopRex\Core\Container;
 use ShopRex\Core\Controller;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
+use ShopRex\Services\Companies;
 use ShopRex\Services\I18n;
 use ShopRex\Services\Mailer;
 use ShopRex\Services\NumberSequenceService;
@@ -147,7 +148,7 @@ final class AuthController extends Controller
      */
     private function registerPage(array $errors, array $old): Response
     {
-        return $this->render('auth/register', ['errors' => $errors, 'old' => $old, 'termsRequired' => $this->container->make(Terms::class)->isRequired(), 'pageTitle' => __('nav.create_account')]);
+        return $this->render('auth/register', ['errors' => $errors, 'old' => $old, 'termsRequired' => $this->container->make(Terms::class)->isRequired(), 'companiesEnabled' => $this->container->make(Companies::class)->isEnabled(), 'pageTitle' => __('nav.create_account')]);
     }
 
     /**
@@ -181,6 +182,15 @@ final class AuthController extends Controller
         }
         if (strlen($password) < 8) {
             $errors['password'] = __('validation.password_min_length');
+        }
+
+        // For a company: its details, which the shop has to approve
+        $companies = $this->container->make(Companies::class);
+        $company = null;
+        if ($request->post('is_company') && $companies->isEnabled()) {
+            [$company, $companyErrors] = Companies::read($request->all());
+            $errors += $companyErrors;
+            $old += $company + ['is_company' => '1'];
         }
 
         $terms = $this->container->make(Terms::class);
@@ -227,6 +237,10 @@ final class AuthController extends Controller
                 return $this->registerPage(['email' => __('validation.email_already_exists')], $old);
             }
             $newCustomerId = (int)$this->pdo->lastInsertId();
+            if ($company) {
+                $companies->apply(['id' => $newCustomerId, 'first_name' => $firstName, 'last_name' => $lastName, 'email' => $email, 'company_status' => 'none'], $company);
+                $this->flash('success', __('company.pending'));
+            }
             // Same session-fixation defenses as login() - a freshly
             // registered account is a fresh authentication event too.
             $this->request->session()->regenerate();

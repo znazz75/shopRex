@@ -43,8 +43,11 @@
  * @var string $couponCode Code as entered, "" for none
  * @var string|null $couponProblem Why the coupon doesn't apply, null if it does
  * @var float $discount What the coupon takes off
- * @var array<int|string, array{gross: float, tax: float}> $taxes Tax contained in the total, by rate
- * @var float $total What has to be paid
+ * @var array<string, mixed> $sums The sums as the customer sees them, from Services\ShownSums
+ * @var string[] $shortfalls What keeps the cart from being ordered, e.g. a minimum quantity
+ * @var int|null $quoteId Id of the quote being ordered, null for the usual cart
+ * @var bool $mayRequestQuote Whether the customer can ask for a quote
+ * @var string|null $noDelivery Name of the country if nothing can be sent there
  */
 ?>
 
@@ -58,6 +61,13 @@
 <?php if (empty($items)): ?>
   <p class="text-secondary"><?= e(__('cart.empty')) ?> <a href="<?= rtrim(SITE_URL, '/') ?>/"><?= e(__('common.continue_shopping')) ?></a>.</p>
 <?php else: ?>
+  <?php if ($quoteId !== null): ?>
+    <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/cart/remove" class="alert alert-info d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <?= csrfField() ?><input type="hidden" name="action" value="remove">
+      <span><?= e(__('quote.in_cart', ['number' => \ShopRex\Services\Quotes::number($quoteId)])) ?></span><button class="btn btn-sm btn-outline-secondary" type="submit"><?= e(__('quote.leave')) ?></button>
+    </form>
+  <?php endif; ?>
+  <?php if ($noDelivery): ?><div class="alert alert-warning"><?= e(__('checkout.no_delivery', ['country' => $noDelivery])) ?></div><?php endif; ?>
   <div class="row g-4">
     <div class="col-lg-8">
       <?php // The whole line-item table is ONE form that posts every row's
@@ -94,19 +104,21 @@
                       <br><small class="text-danger"><?= e(__('cart.only_left', ['n' => $item['available_stock']])) ?></small>
                     <?php endif; ?>
                   </td>
-                  <td role="cell"><?= formatPrice($item['unit_price']) ?></td>
+                  <td role="cell"><?= formatPrice(\ShopRex\Services\ShownSums::line($item, $sums['net'])['unit']) ?></td>
                   <td role="cell">
                     <?php // The max="" attribute is a client-side convenience
                           // only (caps the number spinner) - the server
                           // re-validates against real stock/limits on submit
                           // regardless of what value is posted here. ?>
-                    <input class="form-control form-control-sm" type="number" min="0" max="<?= (int)($item['max_order_quantity'] ?? 99) ?>" style="width:80px;" aria-label="<?= e(__('cart.quantity_of', ['name' => $item['name']])) ?>"
+                    <?php if ($quoteId !== null): ?><?= (int)$item['quantity'] ?><?php else: ?>
+                    <input class="form-control form-control-sm" type="number" min="0" step="<?= (int)$item['quantity_step'] ?>" max="<?= (int)($item['max_order_quantity'] ?? 99) ?>" style="width:80px;" aria-label="<?= e(__('cart.quantity_of', ['name' => $item['name']])) ?>"
                            name="quantity[<?= e($item['key']) ?>]" value="<?= (int)$item['quantity'] ?>">
+                    <?php endif; ?>
                     <?php if ($item['max_order_quantity']): ?>
                       <br><small class="text-secondary"><?= e(__('product.max_order_quantity_note', ['n' => $item['max_order_quantity']])) ?></small>
                     <?php endif; ?>
                   </td>
-                  <td role="cell" class="text-end fw-semibold"><?= formatPrice($item['line_total']) ?></td>
+                  <td role="cell" class="text-end fw-semibold"><?= formatPrice(\ShopRex\Services\ShownSums::line($item, $sums['net'])['total']) ?></td>
                   <td role="cell">
                     <?php // This button is physically inside the "update"
                           // form above, but the HTML5 form="remove-{key}"
@@ -117,16 +129,16 @@
                           // nesting a second <form> inside the first (which
                           // HTML doesn't allow) or submitting every row's
                           // quantities along with it. ?>
-                    <button class="btn btn-sm btn-outline-danger" form="remove-<?= e($item['key']) ?>" type="submit" aria-label="<?= e(__('cart.remove_item', ['name' => $item['name']])) ?>">
+                    <?php if ($quoteId === null): ?><button class="btn btn-sm btn-outline-danger" form="remove-<?= e($item['key']) ?>" type="submit" aria-label="<?= e(__('cart.remove_item', ['name' => $item['name']])) ?>">
                       <i class="bi bi-trash" aria-hidden="true"></i>
-                    </button>
+                    </button><?php endif; ?>
                   </td>
                 </tr>
               <?php endforeach; ?>
             </tbody>
           </table>
         </div>
-        <button class="btn btn-outline-secondary" type="submit"><?= e(__('cart.update')) ?></button>
+        <?php if ($quoteId === null): ?><button class="btn btn-outline-secondary" type="submit"><?= e(__('cart.update')) ?></button><?php endif; ?>
       </form>
 
       <?php // One tiny standalone form per line item, existing purely to be
@@ -145,8 +157,8 @@
       <div class="card">
         <div class="card-body">
           <h2 class="h5"><?= e(__('cart.summary')) ?></h2>
-          <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.subtotal')) ?></span><span><?= formatPrice($subtotal) ?></span></div>
-          <?php if ($coupon): ?><div class="d-flex justify-content-between mb-2 text-success"><span><?= e(__('coupon.discount', ['code' => $coupon['code']])) ?></span><span><?= $discount > 0 ? '-' . formatPrice($discount) : e(__('coupon.free_shipping')) ?></span></div><?php endif; ?>
+          <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.subtotal')) ?></span><span><?= formatPrice($sums['subtotal']) ?></span></div>
+          <?php if ($coupon): ?><div class="d-flex justify-content-between mb-2 text-success"><span><?= e(__('coupon.discount', ['code' => $coupon['code']])) ?></span><span><?= $discount > 0 ? '-' . formatPrice($sums['discount']) : e(__('coupon.free_shipping')) ?></span></div><?php endif; ?>
           <?php // $shipping is the cheapest qualifying method's cost; if more
                 // than one method currently qualifies, label it "from" since
                 // checkout may offer (and the shopper may pick) a pricier
@@ -155,16 +167,20 @@
           <?php if (needsShipping($items)): ?>
           <div class="d-flex justify-content-between mb-2">
             <span><?= e(__('common.shipping')) ?><?= count($activeShippingMethods) > 1 ? ' (' . e(__('cart.shipping_from')) . ')' : '' ?></span>
-            <span><?= $shipping > 0 ? formatPrice($shipping) : e(__('common.free')) ?></span>
+            <span><?= $shipping > 0 ? formatPrice($sums['shipping']) : e(__('common.free')) ?></span>
           </div>
           <?php endif; ?>
           <hr>
-          <div class="d-flex justify-content-between fw-bold fs-5"><span><?= e(__('common.total')) ?></span><span><?= formatPrice($total) ?></span></div>
-          <?php foreach (taxLines($taxes) as $label => $amount): ?>
+          <?php $taxes = function () use ($sums): void { foreach (taxLines($sums) as $label => $amount): ?>
             <div class="d-flex justify-content-between small text-secondary"><span><?= e($label) ?></span><span><?= $amount ?></span></div>
-          <?php endforeach; ?>
+          <?php endforeach; }; ?>
+          <?php if ($sums['net']) { $taxes(); } // prices without tax: it is added before the total ?>
+          <div class="d-flex justify-content-between fw-bold fs-5"><span><?= e(__('common.total')) ?></span><span><?= formatPrice($sums['total']) ?></span></div>
+          <?php if (!$sums['net']) { $taxes(); } ?>
           <div class="mb-3"></div>
-          <a class="btn btn-primary w-100" href="<?= rtrim(SITE_URL, '/') ?>/checkout"><?= e(__('cart.proceed_to_checkout')) ?></a>
+          <?php foreach ($shortfalls as $message): ?><p class="small text-danger mb-2"><?= e($message) ?></p><?php endforeach; ?>
+          <?php if (!$shortfalls): ?><a class="btn btn-primary w-100" href="<?= rtrim(SITE_URL, '/') ?>/checkout"><?= e(__('cart.proceed_to_checkout')) ?></a><?php endif; ?>
+          <?php if ($quoteId === null): // a quote has its own price ?>
           <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/cart/coupon" class="mt-3">
             <?= csrfField() ?>
             <label class="form-label small" for="couponCode"><?= e(__('coupon.code')) ?></label>
@@ -175,6 +191,15 @@
             </div>
             <?php if ($couponProblem): ?><p class="small text-danger mt-1 mb-0" id="couponProblem"><?= e($couponProblem) ?></p><?php endif; ?>
           </form>
+          <?php endif; ?>
+          <?php if ($mayRequestQuote && $quoteId === null): ?>
+          <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/cart/quote" class="mt-4">
+            <?= csrfField() ?>
+            <label class="form-label small" for="quote_message"><?= e(__('quote.request_label')) ?></label>
+            <textarea class="form-control mb-2" id="quote_message" name="message" rows="2" maxlength="2000"></textarea>
+            <button class="btn btn-outline-secondary w-100" type="submit"><?= e(__('quote.request')) ?></button>
+          </form>
+          <?php endif; ?>
         </div>
       </div>
     </div>

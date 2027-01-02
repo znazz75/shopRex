@@ -5,6 +5,8 @@ namespace ShopRex\Controllers\Admin;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
+use ShopRex\Services\Companies;
+use ShopRex\Services\TierPrices;
 use ShopRex\Services\GdprService;
 use ShopRex\Services\NumberSequenceService;
 
@@ -72,6 +74,7 @@ final class CustomerAdminController extends AdminCrudController
     {
         $errors = [];
         $search = trim((string)$request->get('q', ''));
+        $onlyPending = (bool)$request->get('pending', '');
         // Three correlated subqueries per row: how many real orders, how much
         // they've actually paid (only 'paid' orders count), and how many test
         // orders (from is_test_account logins) - all excluding/isolating
@@ -84,8 +87,10 @@ final class CustomerAdminController extends AdminCrudController
                 FROM customers c";
         $params = [];
         if ($search !== '') {
-            $sql .= ' WHERE c.first_name LIKE ? OR c.last_name LIKE ? OR c.email LIKE ?';
-            $params = ["%$search%", "%$search%", "%$search%"];
+            $sql .= ' WHERE (c.first_name LIKE ? OR c.last_name LIKE ? OR c.email LIKE ? OR c.company LIKE ?)';
+            $params = ["%$search%", "%$search%", "%$search%", "%$search%"];
+        } elseif ($onlyPending) {
+            $sql .= " WHERE c.company_status = 'pending'";
         }
         // Test accounts sort after real ones (is_test_account ASC puts 0/false
         // first), newest-created first within each group.
@@ -94,7 +99,7 @@ final class CustomerAdminController extends AdminCrudController
         $stmt->execute($params);
         $customers = $stmt->fetchAll();
 
-        return $this->render('customers/index', compact('errors', 'search', 'customers') + ['pageTitle' => __('admin.customers')]);
+        return $this->render('customers/index', compact('errors', 'search', 'customers') + ['pending' => $this->container->make(Companies::class)->pending(), 'pageTitle' => __('admin.customers')]);
     }
 
     /**
@@ -160,7 +165,7 @@ final class CustomerAdminController extends AdminCrudController
              FROM customers c ORDER BY c.is_test_account, c.created_at DESC"
         )->fetchAll();
 
-        return $this->render('customers/index', compact('errors', 'search', 'customers') + ['pageTitle' => __('admin.customers')]);
+        return $this->render('customers/index', compact('errors', 'search', 'customers') + ['pending' => $this->container->make(Companies::class)->pending(), 'pageTitle' => __('admin.customers')]);
     }
 
     /**
@@ -183,7 +188,50 @@ final class CustomerAdminController extends AdminCrudController
         $orders = $orderStmt->fetchAll();
 
         $pageTitle = $customer['first_name'] . ' ' . $customer['last_name'];
-        return $this->render('customers/show', compact('customer', 'orders', 'pageTitle'));
+        $groups = (new TierPrices($this->pdo))->groups();
+        return $this->render('customers/show', compact('customer', 'orders', 'pageTitle', 'groups'));
+    }
+
+    /**
+     * Saves what belongs to a business customer: the company with its approval, and the customer
+     * group.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
+    public function saveCompany(Request $request): Response
+    {
+        if ($csrfFailure = $this->requireCsrf()) {
+            return $csrfFailure;
+        }
+        $id = (int)$request->routeParam('id', 0);
+        $customer = $this->fetchCustomer($id);
+        if (!$customer) {
+            $this->flash('error', __('admin.customer_view.not_found'));
+            return $this->redirect('/admin/customers');
+        }
+        $companies = $this->container->make(Companies::class);
+        $groupId = (int)$request->post('customer_group_id', 0) ?: null;
+        if (!$companies->isEnabled()) { // only the group is on the page
+            $this->pdo->prepare('UPDATE customers SET customer_group_id = ? WHERE id = ?')->execute([$groupId, $id]);
+            $this->flash('success', __('admin.customer_view.flash_updated'));
+            return $this->redirect("/admin/customers/$id");
+        }
+        $status = in_array($request->post('company_status'), Companies::STATUSES, true) ? (string)$request->post('company_status') : 'none';
+        [$values, $problems] = Companies::read($request->all());
+        if ($status === 'none') { // a private customer needs no company
+            unset($problems['company']);
+        }
+        $errors = [...$this->outdated('company', $id), ...$problems];
+        if ($errors) {
+            foreach ($errors as $error) {
+                $this->flash('error', $error);
+            }
+            return $this->redirect("/admin/customers/$id");
+        }
+        $companies->decide($customer, $status, (bool)$request->post('vat_id_checked'), $groupId, $values);
+        $this->flash('success', __('admin.customer_view.flash_updated'));
+        return $this->redirect("/admin/customers/$id");
     }
 
     /**

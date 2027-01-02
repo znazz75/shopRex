@@ -23,6 +23,7 @@ use ShopRex\Controllers\Storefront\OrderController;
 use ShopRex\Controllers\Storefront\PageController;
 use ShopRex\Controllers\Storefront\ProductController;
 use ShopRex\Controllers\Storefront\ProfileController;
+use ShopRex\Controllers\Storefront\QuoteController;
 use ShopRex\Controllers\Storefront\RegionController;
 use ShopRex\Controllers\Storefront\RmaController;
 use ShopRex\Controllers\Storefront\SearchController;
@@ -70,6 +71,7 @@ return function (Router $router, Container $container): void {
     $router->post('/cart/add', [CartController::class, 'handleAction']);
     $router->post('/cart/update', [CartController::class, 'handleAction']);
     $router->post('/cart/remove', [CartController::class, 'handleAction']);
+    $router->post('/cart/quote', [QuoteController::class, 'request']);
     $router->post('/cart/coupon', [CartController::class, 'coupon']);
     $router->post('/order/{orderNumber}/again', [CartController::class, 'again']);
 
@@ -86,6 +88,7 @@ return function (Router $router, Container $container): void {
     $router->get('/download/{token}', [DownloadController::class, 'show'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->get('/download/{token}/{item}/{file}', [DownloadController::class, 'file'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->get('/order/{orderNumber}/invoice', [OrderController::class, 'downloadInvoice'])->duringMaintenance(Maintenance::OPEN_FOR_STAFF);
+    $router->get('/order/{orderNumber}/invoice.xml', [OrderController::class, 'downloadInvoice'])->duringMaintenance(Maintenance::OPEN_FOR_STAFF);
 
     // Customer authentication (registration/login/password reset) - none of
     // these are capability-gated since they're public by nature; storefront
@@ -112,6 +115,10 @@ return function (Router $router, Container $container): void {
     $router->post('/account/email', [ProfileController::class, 'requestEmail'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->get('/account/email/confirm', [ProfileController::class, 'confirmEmail'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->post('/account/email/confirm', [ProfileController::class, 'changeEmail'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->post('/account/company', [ProfileController::class, 'saveCompany'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->get('/account/quotes', [QuoteController::class, 'index'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->get('/account/quotes/{id}', [QuoteController::class, 'show'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->post('/account/quotes/{id}', [QuoteController::class, 'answer']);
     $router->get('/account/address', [ProfileController::class, 'address'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->post('/account/address', [ProfileController::class, 'saveAddress'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->post('/account/address/delete', [ProfileController::class, 'deleteAddress'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);

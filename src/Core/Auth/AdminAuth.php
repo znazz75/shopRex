@@ -62,6 +62,8 @@ final class AdminAuth
         'refunds'          => ['super_admin'],
         'finance'          => ['super_admin'],
         'customers'        => ['super_admin'],
+        'customer_groups'  => ['super_admin', 'manager'], // goes with prices, like 'products'
+        'quotes'           => ['super_admin', 'manager'],
         'admins'           => ['super_admin'],
         'settings'         => ['super_admin'],
         // Closes the shop for visitors (Services\Maintenance).

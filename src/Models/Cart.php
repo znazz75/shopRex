@@ -7,6 +7,9 @@ use ShopRex\Core\Session;
 use ShopRex\Services\Coupons;
 use ShopRex\Services\I18n;
 use ShopRex\Services\Market;
+use ShopRex\Services\Quotes;
+use ShopRex\Services\SettingsRepository;
+use ShopRex\Services\ShownSums;
 use ShopRex\Services\TaxCalculator;
 use ShopRex\Services\TranslationOverlay;
 
@@ -31,6 +34,7 @@ final class Cart
     // wrapper - kept as a single constant so it's only ever written in one place.
     private const SESSION_KEY = 'cart';
     private const COUPON_KEY = 'cart_coupon';
+    private const QUOTE_KEY = 'cart_quote';
 
     /**
      * Result of the last getItems() call: ['key' => ..., 'cart' => ...].
@@ -38,6 +42,13 @@ final class Cart
      * @var array{key: string, cart: array<string, mixed>}|null
      */
     private ?array $priced = null;
+
+    /**
+     * The lines of the quote being ordered, read once: ['key' => ..., 'lines' => ...].
+     *
+     * @var array{key: string, lines: array<string, mixed>|null}|null
+     */
+    private ?array $quoted = null;
 
     /**
      * Stores what it is given, for the functions below. PHP does that by itself for parameters
@@ -49,6 +60,8 @@ final class Cart
      * @param TaxCalculator      $tax          Calculates with tax rates
      * @param Coupons            $coupons      Checks and applies coupons
      * @param Market             $market       Who is buying, and where
+     * @param SettingsRepository $settings     The shop's settings
+     * @param Quotes             $quotes       Offers the shop has made
      */
     public function __construct(
         private readonly Session $session,
@@ -57,6 +70,8 @@ final class Cart
         private readonly TaxCalculator $tax,
         private readonly Coupons $coupons,
         private readonly Market $market,
+        private readonly SettingsRepository $settings,
+        private readonly Quotes $quotes,
     ) {
     }
 
@@ -69,7 +84,51 @@ final class Cart
      */
     private function lines(): array
     {
-        return $this->session->get(self::SESSION_KEY, []);
+        return $this->quoteLines() ?? $this->session->get(self::SESSION_KEY, []);
+    }
+
+    /**
+     * The lines of the quote that is being ordered. They take the place of the cart, which is there
+     * again afterwards.
+     *
+     * @return array<string, mixed>|null Null without a quote
+     */
+    private function quoteLines(): ?array
+    {
+        $id = $this->quoteId();
+        if ($id === null) {
+            return null;
+        }
+        $key = $id . '|' . (CustomerAuth::current()['id'] ?? 0);
+        if (($this->quoted['key'] ?? null) !== $key) {
+            $this->quoted = ['key' => $key, 'lines' => $this->quotes->cartLines($id, (int)(CustomerAuth::current()['id'] ?? 0))];
+        }
+        if ($this->quoted['lines'] === null) {
+            $this->useQuote(null); // expired, ordered, or somebody else has signed in
+        }
+        return $this->quoted['lines'];
+    }
+
+    /**
+     * The quote that is being ordered.
+     *
+     * @return int|null Id of the quote, null if it is the usual cart
+     */
+    public function quoteId(): ?int
+    {
+        return (int)$this->session->get(self::QUOTE_KEY, 0) ?: null;
+    }
+
+    /**
+     * Puts a quote in the place of the cart, or ends that.
+     *
+     * @param int|null $id Id of the quote, null for the usual cart
+     * @return void
+     */
+    public function useQuote(?int $id): void
+    {
+        $this->quoted = null;
+        $id ? $this->session->set(self::QUOTE_KEY, $id) : $this->session->remove(self::QUOTE_KEY);
     }
 
     /**
@@ -228,6 +287,10 @@ final class Cart
      */
     public function clear(): void
     {
+        if ($this->quoteId() !== null) {
+            $this->useQuote(null); // the usual cart stays
+            return;
+        }
         $this->setLines([]);
         $this->setCoupon('');
     }
@@ -251,7 +314,7 @@ final class Cart
      */
     public function couponCode(): string
     {
-        return (string)$this->session->get(self::COUPON_KEY, '');
+        return $this->quoteId() !== null ? '' : (string)$this->session->get(self::COUPON_KEY, ''); // quotes have their own price
     }
 
     /**
@@ -344,13 +407,14 @@ final class Cart
      * @param int         $quantity       Number of pieces
      * @param int[]       $optionValueIds Ids of the chosen option values, one per option
      * @param string|null $lang           Language code, e.g. "de"
+     * @param float|null  $netPrice       Price without tax from a quote, null for the usual one
      * @return array<string, mixed>|null
      */
-    public function priceLine(int $productId, int $quantity, array $optionValueIds, ?string $lang = null): ?array
+    public function priceLine(int $productId, int $quantity, array $optionValueIds, ?string $lang = null, ?float $netPrice = null): ?array
     {
         $lang = $lang ?? I18n::current();
         $stmt = $this->pdo->prepare(
-            'SELECT p.id, p.sku, p.name, p.slug, p.price, p.tax_rate_id, p.discount_type, p.discount_value, p.discount_starts_at, p.discount_ends_at, p.stock_quantity, p.weight_kg, p.max_order_quantity, p.delivery_days_min, p.delivery_days_max, p.content_amount, p.content_unit, p.contains_battery, p.is_digital,
+            'SELECT p.id, p.sku, p.name, p.slug, p.price, p.tax_rate_id, p.discount_type, p.discount_value, p.discount_starts_at, p.discount_ends_at, p.stock_quantity, p.weight_kg, p.max_order_quantity, p.min_order_quantity, p.quantity_step, p.delivery_days_min, p.delivery_days_max, p.content_amount, p.content_unit, p.contains_battery, p.is_digital,
                     EXISTS (SELECT 1 FROM product_files WHERE product_id = p.id) AS has_files,
                     p.status, p.available_from, p.available_until,
                     (SELECT rate FROM tax_rates WHERE id = p.tax_rate_id) AS tax_rate_percent,
@@ -420,8 +484,12 @@ final class Cart
 
         // Never let a (mis-scoped or otherwise unexpected) negative
         // option modifier push a line into negative territory.
+        if ($netPrice !== null) { // from a quote, options included
+            $unitPrice = $netPrice * (1 + $this->tax->percentFor($product) / 100);
+        }
         $unitPrice = $this->tax->buyerPrice($product, round(max(0.0, $unitPrice), 2));
-        $lineTotal = round($unitPrice * $quantity, 2);
+        $lineTotal = TaxCalculator::lineTotal($unitPrice, $quantity, $taxRate, $this->market->showsNet());
+        $hasMinimums = $netPrice === null && $this->settings->get('b2b_minimums_enabled', '0') === '1';
         $lineTax = TaxCalculator::contained($lineTotal, $taxRate);
 
         return [
@@ -452,7 +520,9 @@ final class Cart
             'content_unit'       => $product['content_unit'],
             'contains_battery'   => (bool)$product['contains_battery'],
             'is_digital'         => (int)$product['is_digital'],
-            'max_order_quantity' => $product['max_order_quantity'] !== null ? (int)$product['max_order_quantity'] : null,
+            'max_order_quantity' => $product['max_order_quantity'] !== null && $netPrice === null ? (int)$product['max_order_quantity'] : null,
+            'min_order_quantity' => $hasMinimums ? max(1, (int)$product['min_order_quantity']) : 1,
+            'quantity_step'      => $hasMinimums ? max(1, (int)$product['quantity_step']) : 1,
         ];
     }
 
@@ -486,7 +556,7 @@ final class Cart
         // does the actual per-line work (see its docblock).
         foreach ($this->lines() as $key => $entry) {
             $optionValueIds = $entry['option_value_ids'];
-            $priced = $this->priceLine((int)$entry['product_id'], (int)$entry['quantity'], $optionValueIds, $lang);
+            $priced = $this->priceLine((int)$entry['product_id'], (int)$entry['quantity'], $optionValueIds, $lang, $entry['net_price'] ?? null);
             if ($priced === null) {
                 $gone[] = $key; // product deleted - also drop it from the counter in the page header
                 continue;
@@ -512,7 +582,7 @@ final class Cart
             $subtotal += $item['line_total'];
         }
 
-        if ($gone) {
+        if ($gone && $this->quoteId() === null) {
             $this->setLines(array_diff_key($this->lines(), array_flip($gone)));
             $cacheKey = md5(serialize($this->lines()) . I18n::current() . $this->couponCode() . $this->market->key());
         }
@@ -542,13 +612,73 @@ final class Cart
     }
 
     /**
+     * The next quantity of a product that can be ordered: at least the minimum, and whole packaging
+     * units. E.g. 7 becomes 10 for a product sold in boxes of 5.
+     *
+     * @param array<string, mixed> $item     Line from priceLine()
+     * @param int                  $quantity What the customer wants
+     * @param int|null             $limit    Not more than this, e.g. the stock; null for no limit
+     * @return int 0 if nothing is possible within the limit
+     */
+    public static function allowedQuantity(array $item, int $quantity, ?int $limit = null): int
+    {
+        $step = $item['quantity_step'];
+        $least = (int)ceil($item['min_order_quantity'] / $step) * $step;
+        $quantity = max($least, (int)ceil($quantity / $step) * $step);
+        if ($limit !== null && $quantity > $limit) {
+            $quantity = intdiv($limit, $step) * $step;
+        }
+        return $quantity >= $least ? $quantity : 0;
+    }
+
+    /**
+     * What keeps this cart from being ordered: too few pieces, or too little for the customer group.
+     *
+     * @return string[] Messages for the customer
+     */
+    public function shortfalls(): array
+    {
+        $cart = $this->getItems();
+        if ($this->quoteId() !== null || !$cart['items'] || $this->settings->get('b2b_minimums_enabled', '0') !== '1') {
+            return [];
+        }
+        $messages = [];
+        foreach ($cart['items'] as $item) {
+            if (self::allowedQuantity($item, $item['quantity']) !== $item['quantity']) {
+                $messages[] = self::quantityRule($item);
+            }
+        }
+        $minimum = $this->market->convert((float)($this->market->group()['min_order_value'] ?? 0));
+        if (ShownSums::ofCart($cart, 0.0, $this->market->showsNet())['subtotal'] < $minimum) {
+            $messages[] = __('cart.min_order_value', ['amount' => formatPrice($minimum)]);
+        }
+        return $messages;
+    }
+
+    /**
+     * How many pieces of a product can be ordered, in words.
+     *
+     * @param array<string, mixed> $item Line from priceLine()
+     * @return string Empty if there is no rule
+     */
+    public static function quantityRule(array $item): string
+    {
+        $least = self::allowedQuantity($item, 1);
+        return match (true) {
+            $item['quantity_step'] > 1 => __('cart.quantity_step', ['name' => $item['name'], 'min' => $least, 'step' => $item['quantity_step']]),
+            $least > 1 => __('cart.min_quantity', ['name' => $item['name'], 'min' => $least]),
+            default => '',
+        };
+    }
+
+    /**
      * Makes the next getItems() read prices and stock from the database again.
      *
      * @return void
      */
     public function refresh(): void
     {
-        $this->priced = null;
+        $this->priced = $this->quoted = null;
     }
 
     /**
@@ -740,7 +870,8 @@ final class Cart
             // What can be added: not more than ordered then, than there is in stock, or than one
             // customer may buy, each less what is already in the cart.
             $inCart = $this->quantityFor($this->key((int)$row['product_id'], $options));
-            $quantity = $product && $product['purchasable'] ? min((int)$row['quantity'], $product['available_stock'] - $inCart, ($product['max_order_quantity'] ?? PHP_INT_MAX) - $inCart) : 0;
+            $limit = $product && $product['purchasable'] ? min($product['available_stock'], $product['max_order_quantity'] ?? PHP_INT_MAX) : 0;
+            $quantity = $limit > 0 ? self::allowedQuantity($product, $inCart + (int)$row['quantity'], $limit) - $inCart : 0;
             if ($quantity > 0) {
                 $this->add((int)$row['product_id'], $options, $quantity);
                 $added++;

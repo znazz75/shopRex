@@ -33,6 +33,7 @@
   <?php /* Reuses the storefront's own invoice-download route (/order/{number}/invoice, the same one a customer uses) rather than a separate admin-only PDF endpoint - see Services\InvoiceGenerator. Only shown once an invoice actually exists for this order. */ ?>
   <?php if ($invoice): ?>
     <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order['order_number']) ?>/invoice" target="_blank"><?= e(__('admin.order_view.download_invoice', ['number' => $invoice['invoice_number']])) ?><?= newWindowHint() ?></a>
+    <?php if (\ShopRex\Services\InvoiceGenerator::xmlFile($invoice)): ?><a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order['order_number']) ?>/invoice.xml"><?= e(__('order.invoice_xml')) ?></a><?php endif; ?>
     <?php /* Re-sends the same PDF already shown by the download link above, as an email attachment - Services\Mailer::sendInvoiceEmail(). A plain POST form styled as a button, not a link, since it's a state-changing action (sends an email, writes to email_log). */ ?>
     <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/resend-invoice" style="display:inline;">
       <?= csrfField() ?>
@@ -96,7 +97,8 @@
     <?php if ($order['coupon_code']): ?><div style="display:flex;justify-content:space-between;"><span><?= e(__('coupon.discount', ['code' => $order['coupon_code']])) ?></span><span><?= (float)$order['discount_total'] > 0 ? '-' . formatPrice((float)$order['discount_total'], $order['currency']) : e(__('coupon.free_shipping')) ?></span></div><?php endif; ?>
     <?php if (needsShipping($items) || (float)$order['shipping_cost'] > 0): ?><div style="display:flex;justify-content:space-between;"><span><?= e(__('common.shipping')) ?><?= !empty($order['shipping_method_name']) ? ' (' . e($order['shipping_method_name']) . ')' : '' ?></span><span><?= formatPrice((float)$order['shipping_cost'], $order['currency']) ?></span></div><?php endif; ?>
     <div style="display:flex;justify-content:space-between;font-weight:700;border-top:1px solid var(--color-border);padding-top:6px;margin-top:6px;"><span><?= e(__('common.total')) ?></span><span><?= formatPrice((float)$order['total'], $order['currency']) ?></span></div>
-    <?php foreach (taxLines(\ShopRex\Services\TaxCalculator::ofOrder($order, $items)['rates'], $order['currency']) as $label => $amount): ?>
+    <?php if ($note = taxFreeNote($order['tax_treatment'])): ?><small><?= e($note) ?></small><?php endif; ?>
+    <?php foreach (taxLines(\ShopRex\Services\ShownSums::ofOrder(['shows_net' => 0] + $order, $items), $order['currency']) as $label => $amount): // staff always see the full prices ?>
       <div style="display:flex;justify-content:space-between;"><small><?= e($label) ?></small><small><?= $amount ?></small></div>
     <?php endforeach; ?>
   </div>

@@ -23,13 +23,10 @@
  *                                             (name/option_label/quantity/
  * line_total) - same shape as
  * cart/index.php's $items.
- * @var float      $subtotal Sum of every line item, before
- * shipping/tax.
  * @var float      $shipping Cost of $selectedShippingMethodId
  * specifically (not necessarily
  * the cheapest, unlike the cart
  * page's summary).
- * @var float      $total subtotal + shipping + tax.
  * @var array<int, array<string, mixed>> $shippingMethods Every currently-active shipping
  * method, each with its cost
  * already computed for this
@@ -68,7 +65,7 @@
  * @var bool $noDelivery Whether nothing can be sent to that country
  * @var bool $termsRequired Whether the customer has to tick a box for the terms
  * @var array<string, string> $legalLinks Links for the consent text: type of document => address
- * @var array<int|string, array{gross: float, tax: float}> $taxes Tax contained in the total, by rate
+ * @var array<string, mixed> $shown The sums as the customer sees them, from Services\ShownSums
  */
 ?>
 
@@ -83,7 +80,7 @@
 <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/checkout">
   <?= csrfField() . onceField() ?>
   <?php // What the customer agrees to: if a price changes before they order, they see the new one first ?>
-  <input type="hidden" name="seen_total[0]" value="<?= $total ?>">
+  <input type="hidden" name="seen_total[0]" value="<?= $shown['total'] ?>">
   <input type="hidden" name="seen_fee" value="<?= $paymentFee ?>">
   <?php foreach ($shippingMethods as $method): ?><input type="hidden" name="seen_total[<?= (int)$method['id'] ?>]" value="<?= $method['total'] ?>"><?php endforeach; ?>
 
@@ -180,7 +177,7 @@
                          <?= (int)$method['id'] === $selectedShippingMethodId ? 'checked' : '' ?>>
                   <span><?= e($method['name']) ?></span>
                 </span>
-                <span><?= $method['cost'] > 0 ? formatPrice($method['cost']) : e(__('common.free')) ?></span>
+                <span><?= $method['cost'] > 0 ? formatPrice($method['shown_cost']) : e(__('common.free')) ?></span>
               </label>
             <?php endforeach; ?>
           </div>
@@ -252,26 +249,31 @@
           <?php foreach ($items as $item): ?>
             <div class="d-flex justify-content-between small mb-2">
               <span><?= e($item['name']) ?> <?= $item['option_label'] ? '(' . e($item['option_label']) . ')' : '' ?> &times;<?= (int)$item['quantity'] ?><?php if ($delivery = deliveryTimeText($item)): ?><br><span class="text-secondary"><?= e($delivery) ?></span><?php endif; ?><?php if ($item['contains_battery']): ?><br><span class="text-secondary"><?= e(__('product.contains_battery')) ?></span><?php endif; ?></span>
-              <span><?= formatPrice($item['line_total']) ?></span>
+              <span><?= formatPrice(\ShopRex\Services\ShownSums::line($item, $shown['net'])['total']) ?></span>
             </div>
           <?php endforeach; ?>
           <hr>
-          <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.subtotal')) ?></span><span><?= formatPrice($subtotal) ?></span></div>
-          <?php if ($coupon): ?><div class="d-flex justify-content-between mb-2 text-success"><span><?= e(__('coupon.discount', ['code' => $coupon['code']])) ?></span><span><?= $discount > 0 ? '-' . formatPrice($discount) : e(__('coupon.free_shipping')) ?></span></div><?php endif; ?>
+          <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.subtotal')) ?></span><span><?= formatPrice($shown['subtotal']) ?></span></div>
+          <?php if ($coupon): ?><div class="d-flex justify-content-between mb-2 text-success"><span><?= e(__('coupon.discount', ['code' => $coupon['code']])) ?></span><span><?= $discount > 0 ? '-' . formatPrice($shown['discount']) : e(__('coupon.free_shipping')) ?></span></div><?php endif; ?>
           <?php // The shipping cost and grand total below carry id=""
                 // attributes specifically so the <script> at the bottom of
                 // this file can live-update them when the shopper picks a
                 // different shipping method, without a full page reload -
                 // purely cosmetic, see this file's top docblock for why that's
                 // safe (the real charge is always re-derived server-side). ?>
-          <?php if (needsShipping($items)): ?><div class="d-flex justify-content-between mb-2"><span><?= e(__('common.shipping')) ?></span><span id="checkoutShippingCost"><?= $shipping > 0 ? formatPrice($shipping) : e(__('common.free')) ?></span></div><?php endif; ?>
+          <?php if (needsShipping($items)): ?><div class="d-flex justify-content-between mb-2"><span><?= e(__('common.shipping')) ?></span><span id="checkoutShippingCost"><?= $shipping > 0 ? formatPrice($shown['shipping']) : e(__('common.free')) ?></span></div><?php endif; ?>
           <hr>
-          <div class="d-flex justify-content-between fw-bold fs-5" role="status"><span><?= e(__('common.total')) ?></span><span id="checkoutTotal"><?= formatPrice($total) ?></span></div>
+          <?php if (!$shown['net']): ?>
+          <div class="d-flex justify-content-between fw-bold fs-5" role="status"><span><?= e(__('common.total')) ?></span><span id="checkoutTotal"><?= formatPrice($shown['total']) ?></span></div>
+          <?php endif; // prices without tax: it is added before the total ?>
           <div id="checkoutTaxes" class="mb-3">
-            <?php foreach (taxLines($taxes) as $label => $amount): ?>
+            <?php foreach (taxLines($shown) as $label => $amount): ?>
               <div class="d-flex justify-content-between small text-secondary"><span><?= e($label) ?></span><span><?= $amount ?></span></div>
             <?php endforeach; ?>
           </div>
+          <?php if ($shown['net']): ?>
+          <div class="d-flex justify-content-between fw-bold fs-5" role="status"><span><?= e(__('common.total')) ?></span><span id="checkoutTotal"><?= formatPrice($shown['total']) ?></span></div>
+          <?php endif; ?>
           <?php // Disabled rather than hidden when there's no way to pay, so
                 // it's still visible as a clear dead-end instead of just
                 // vanishing - matches the warning box shown above in the

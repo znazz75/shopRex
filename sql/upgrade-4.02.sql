@@ -108,7 +108,8 @@ CREATE TABLE shipping_method_countries (
 ALTER TABLE orders
     ADD COLUMN currency VARCHAR(3) NOT NULL DEFAULT '' AFTER total,
     ADD COLUMN exchange_rate DECIMAL(14,6) UNSIGNED NOT NULL DEFAULT 1.000000 AFTER currency,
-    ADD COLUMN tax_treatment ENUM('home','country','eu_company','export') NOT NULL DEFAULT 'home' AFTER exchange_rate,
+    ADD COLUMN shows_net TINYINT(1) NOT NULL DEFAULT 0 AFTER exchange_rate,
+    ADD COLUMN tax_treatment ENUM('home','country','eu_company','export') NOT NULL DEFAULT 'home' AFTER shows_net,
     ADD COLUMN company VARCHAR(150) NULL AFTER tax_treatment,
     ADD COLUMN vat_id VARCHAR(20) NULL AFTER company,
     ADD COLUMN buyer_reference VARCHAR(50) NULL AFTER vat_id;
@@ -160,4 +161,75 @@ INSERT IGNORE INTO settings (setting_key, setting_value) VALUES
     ('b2b_tier_prices_enabled', '0'),
     ('b2b_net_prices_enabled', '0'),
     ('b2b_minimums_enabled', '0'),
-    ('b2b_quotes_enabled', '0');
+    ('b2b_quotes_enabled', '0'),
+    -- E-invoices for companies, and what has to be in them
+    ('einvoice_enabled', '0'), ('einvoice_street', ''), ('einvoice_postal_code', ''), ('einvoice_city', ''), ('einvoice_contact', ''), ('einvoice_phone', '');
+
+-- Quotes: a customer asks for a price for the cart, the shop names one - see
+-- Services\Quotes. Prices are without tax, in the currency of the shop.
+CREATE TABLE quotes (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    customer_id INT UNSIGNED NOT NULL,
+    status ENUM('requested','offered','rejected','declined','accepted') NOT NULL DEFAULT 'requested',
+    message TEXT NULL,        -- from the customer
+    answer TEXT NULL,         -- from the shop
+    valid_until DATE NULL,    -- last day
+    order_id INT UNSIGNED NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    answered_at DATETIME NULL,
+    FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE,
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE quote_items (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    quote_id INT UNSIGNED NOT NULL,
+    product_id INT UNSIGNED NULL,
+    option_value_ids VARCHAR(255) NULL,
+    product_name VARCHAR(200) NOT NULL,
+    sku VARCHAR(64) NULL,
+    option_summary VARCHAR(255) NULL,
+    quantity INT NOT NULL,
+    listed_price DECIMAL(12,4) NOT NULL, -- for one piece, when it was requested
+    price DECIMAL(12,4) NULL,            -- offered
+    FOREIGN KEY (quote_id) REFERENCES quotes(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+INSERT IGNORE INTO email_templates (template_key, language, subject, body_html) VALUES
+    ('company_request_notify_shop', 'en', 'New company account: {{company}}',
+     '<h2 style="margin-top:0;">A company wants to register</h2><p>{{customer_name}} has registered for a company. Please check the details and approve the account.</p><p>Company: {{company}}<br>VAT ID: {{vat_id}}</p><p style="text-align:center;margin:24px 0;"><a href="{{admin_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Check the company</a></p>'),
+    ('company_request_notify_shop', 'de', 'Neues Firmenkonto: {{company}}',
+     '<h2 style="margin-top:0;">Eine Firma möchte sich registrieren</h2><p>{{customer_name}} hat sich für eine Firma registriert. Bitte prüfen Sie die Angaben und geben Sie das Konto frei.</p><p>Firma: {{company}}<br>USt-IdNr.: {{vat_id}}</p><p style="text-align:center;margin:24px 0;"><a href="{{admin_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Firma prüfen</a></p>'),
+    ('company_request_notify_shop', 'fr', 'Nouveau compte entreprise : {{company}}',
+     '<h2 style="margin-top:0;">Une entreprise souhaite s''inscrire</h2><p>{{customer_name}} s''est inscrit pour une entreprise. Veuillez vérifier les informations et valider le compte.</p><p>Entreprise : {{company}}<br>N° de TVA : {{vat_id}}</p><p style="text-align:center;margin:24px 0;"><a href="{{admin_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Vérifier l''entreprise</a></p>'),
+    ('company_approved', 'en', 'Your company account at {{shop_name}} is approved',
+     '<h2 style="margin-top:0;">Your company account is approved</h2><p>Hi {{customer_name}}, we have approved the account for {{company}}. Your prices apply from now on as soon as you are signed in.</p><p style="text-align:center;margin:24px 0;"><a href="{{login_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Sign in</a></p>'),
+    ('company_approved', 'de', 'Ihr Firmenkonto bei {{shop_name}} ist freigegeben',
+     '<h2 style="margin-top:0;">Ihr Firmenkonto ist freigegeben</h2><p>Hallo {{customer_name}}, wir haben das Konto für {{company}} freigegeben. Ihre Preise gelten ab sofort, sobald Sie angemeldet sind.</p><p style="text-align:center;margin:24px 0;"><a href="{{login_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Anmelden</a></p>'),
+    ('company_approved', 'fr', 'Votre compte entreprise chez {{shop_name}} est validé',
+     '<h2 style="margin-top:0;">Votre compte entreprise est validé</h2><p>Bonjour {{customer_name}}, nous avons validé le compte de {{company}}. Vos prix s''appliquent dès maintenant lorsque vous êtes connecté.</p><p style="text-align:center;margin:24px 0;"><a href="{{login_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Se connecter</a></p>'),
+    ('company_rejected', 'en', 'Your company account at {{shop_name}}',
+     '<h2 style="margin-top:0;">We could not approve your company account</h2><p>Hi {{customer_name}}, unfortunately we could not approve the account for {{company}}. You can still order as a private customer. If you have any questions, just reply to this email.</p>'),
+    ('company_rejected', 'de', 'Ihr Firmenkonto bei {{shop_name}}',
+     '<h2 style="margin-top:0;">Wir konnten Ihr Firmenkonto nicht freigeben</h2><p>Hallo {{customer_name}}, leider konnten wir das Konto für {{company}} nicht freigeben. Sie können weiterhin als Privatkunde bestellen. Bei Fragen antworten Sie einfach auf diese E-Mail.</p>'),
+    ('company_rejected', 'fr', 'Votre compte entreprise chez {{shop_name}}',
+     '<h2 style="margin-top:0;">Nous n''avons pas pu valider votre compte entreprise</h2><p>Bonjour {{customer_name}}, nous n''avons malheureusement pas pu valider le compte de {{company}}. Vous pouvez toujours commander en tant que particulier. Pour toute question, répondez simplement à cet e-mail.</p>'),
+    ('quote_request_notify_shop', 'en', 'Quote request {{quote_number}}',
+     '<h2 style="margin-top:0;">A customer asks for a quote</h2><p>{{customer_name}} asks for a quote ({{quote_number}}).</p><p>{{message}}</p><p style="text-align:center;margin:24px 0;"><a href="{{admin_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Answer the request</a></p>'),
+    ('quote_request_notify_shop', 'de', 'Angebotsanfrage {{quote_number}}',
+     '<h2 style="margin-top:0;">Ein Kunde fragt ein Angebot an</h2><p>{{customer_name}} bittet um ein Angebot ({{quote_number}}).</p><p>{{message}}</p><p style="text-align:center;margin:24px 0;"><a href="{{admin_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Anfrage beantworten</a></p>'),
+    ('quote_request_notify_shop', 'fr', 'Demande de devis {{quote_number}}',
+     '<h2 style="margin-top:0;">Un client demande un devis</h2><p>{{customer_name}} demande un devis ({{quote_number}}).</p><p>{{message}}</p><p style="text-align:center;margin:24px 0;"><a href="{{admin_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Répondre à la demande</a></p>'),
+    ('quote_offered', 'en', 'Our quote {{quote_number}}',
+     '<h2 style="margin-top:0;">Our quote for you</h2><p>Hi {{customer_name}}, here is our quote {{quote_number}}. {{valid_until}}</p><p>{{answer}}</p><p style="text-align:center;margin:24px 0;"><a href="{{quote_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">View and order</a></p>'),
+    ('quote_offered', 'de', 'Unser Angebot {{quote_number}}',
+     '<h2 style="margin-top:0;">Unser Angebot für Sie</h2><p>Hallo {{customer_name}}, hier ist unser Angebot {{quote_number}}. {{valid_until}}</p><p>{{answer}}</p><p style="text-align:center;margin:24px 0;"><a href="{{quote_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Ansehen und bestellen</a></p>'),
+    ('quote_offered', 'fr', 'Notre devis {{quote_number}}',
+     '<h2 style="margin-top:0;">Notre devis pour vous</h2><p>Bonjour {{customer_name}}, voici notre devis {{quote_number}}. {{valid_until}}</p><p>{{answer}}</p><p style="text-align:center;margin:24px 0;"><a href="{{quote_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Voir et commander</a></p>'),
+    ('quote_rejected', 'en', 'Your quote request {{quote_number}}',
+     '<h2 style="margin-top:0;">We can''t make you an offer</h2><p>Hi {{customer_name}}, unfortunately we can''t make you an offer for your request {{quote_number}}.</p><p>{{answer}}</p>'),
+    ('quote_rejected', 'de', 'Ihre Angebotsanfrage {{quote_number}}',
+     '<h2 style="margin-top:0;">Wir können Ihnen kein Angebot machen</h2><p>Hallo {{customer_name}}, leider können wir Ihnen zu Ihrer Anfrage {{quote_number}} kein Angebot machen.</p><p>{{answer}}</p>'),
+    ('quote_rejected', 'fr', 'Votre demande de devis {{quote_number}}',
+     '<h2 style="margin-top:0;">Nous ne pouvons pas vous faire d''offre</h2><p>Bonjour {{customer_name}}, nous ne pouvons malheureusement pas vous faire d''offre pour votre demande {{quote_number}}.</p><p>{{answer}}</p>');

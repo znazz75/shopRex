@@ -7,6 +7,7 @@ use ShopRex\Core\Container;
 use ShopRex\Core\Controller;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
+use ShopRex\Services\Companies;
 use ShopRex\Services\AddressBook;
 use ShopRex\Services\Mailer;
 use ShopRex\Services\RateLimiter;
@@ -76,6 +77,29 @@ final class ProfileController extends Controller
         }
         $this->pdo->prepare('UPDATE customers SET first_name = ?, last_name = ?, phone = ? WHERE id = ?')->execute([$first, $last, $phone ?: null, $this->customerId()]);
         return $this->done(__('profile.saved'));
+    }
+
+    /**
+     * Saves the details of the customer's company. A new name or VAT ID has to be approved by the
+     * shop.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
+    public function saveCompany(Request $request): Response
+    {
+        if ($stop = $this->requireCustomerLogin() ?? $this->requireCsrf()) {
+            return $stop;
+        }
+        $companies = $this->container->make(Companies::class);
+        if (!$companies->isEnabled()) {
+            return $this->redirect('/account/profile');
+        }
+        [$values, $errors] = Companies::read($request->all());
+        if ($errors) {
+            return $this->page($errors);
+        }
+        return $this->done(__($companies->apply(CustomerAuth::current(), $values) ? 'company.pending' : 'profile.saved'));
     }
 
     /**

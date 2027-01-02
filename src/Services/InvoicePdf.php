@@ -17,16 +17,16 @@ final class InvoicePdf
     // language - looked up as $this->labels['key'] rather than going through the site-wide __()/i18n system,
     // since this text is baked into a downloadable file rather than
     // rendered live on a page.
-    private const LABELS = [
+    public const LABELS = [
         'en' => [
             'invoice' => 'Invoice', 'date' => 'Date', 'order_number' => 'Order number',
             'billing_address' => 'Billing address', 'item' => 'Item', 'discount' => 'Discount', 'qty' => 'Qty',
             'unit_price' => 'Unit price', 'vat' => 'VAT', 'total' => 'Total',
             'subtotal' => 'Subtotal', 'shipping' => 'Shipping', 'grand_total' => 'Total',
             'contained_vat' => 'Includes VAT {rate}%: {tax} (net {net})', 'delivery' => 'Unless stated otherwise, the month of delivery is the month of this invoice.', 'test_notice' => 'TEST ORDER - NO REAL PAYMENT WAS PROCESSED',
-            'vat_id' => 'Your VAT ID', 'reference' => 'Your reference',
+            'net_total' => 'Total without VAT', 'plus_vat' => 'plus VAT {rate}%', 'vat_id' => 'Your VAT ID', 'reference' => 'Your reference',
             'tax_eu_goods' => 'Tax-free supply within the European Union.', 'tax_eu_digital' => 'The recipient is liable for the VAT (reverse charge).',
-            'tax_export' => 'Tax-free export.', 'thank_you' => 'Thank you for your order!',
+            'tax_export' => 'Tax-free export.', 'tax_exempt' => 'Tax-exempt under the scheme for small businesses.', 'tax_in' => 'VAT in {currency}', 'thank_you' => 'Thank you for your order!',
         ],
         'de' => [
             'invoice' => 'Rechnung', 'date' => 'Datum', 'order_number' => 'Bestellnummer',
@@ -34,9 +34,9 @@ final class InvoicePdf
             'unit_price' => 'Einzelpreis', 'vat' => 'MwSt.', 'total' => 'Gesamt',
             'subtotal' => 'Zwischensumme', 'shipping' => 'Versand', 'grand_total' => 'Gesamtsumme',
             'contained_vat' => 'Enthaltene MwSt. {rate} %: {tax} (netto {net})', 'delivery' => 'Liefermonat ist, soweit nicht anders angegeben, der Monat dieser Rechnung.', 'test_notice' => 'TESTBESTELLUNG - ES WURDE KEINE ECHTE ZAHLUNG VERARBEITET',
-            'vat_id' => 'Ihre USt-IdNr.', 'reference' => 'Ihre Referenz',
+            'net_total' => 'Summe netto', 'plus_vat' => 'zzgl. MwSt. {rate} %', 'vat_id' => 'Ihre USt-IdNr.', 'reference' => 'Ihre Referenz',
             'tax_eu_goods' => 'Steuerfreie innergemeinschaftliche Lieferung.', 'tax_eu_digital' => 'Steuerschuldnerschaft des Leistungsempfängers.',
-            'tax_export' => 'Steuerfreie Ausfuhrlieferung.', 'thank_you' => 'Vielen Dank für Ihre Bestellung!',
+            'tax_export' => 'Steuerfreie Ausfuhrlieferung.', 'tax_exempt' => 'Steuerbefreit nach der Kleinunternehmerregelung.', 'tax_in' => 'MwSt. in {currency}', 'thank_you' => 'Vielen Dank für Ihre Bestellung!',
         ],
         // Accented characters here (é, è, à, ç, ...) are all within
         'fr' => [
@@ -51,9 +51,9 @@ final class InvoicePdf
             // still-common typographic convention (unlike every other
             // label here, which is normal mixed-case text and keeps its
             // accents, e.g. 'Numéro de commande' below).
-            'vat_id' => 'Votre n° de TVA', 'reference' => 'Votre référence',
+            'net_total' => 'Total hors TVA', 'plus_vat' => 'TVA {rate} %', 'vat_id' => 'Votre n° de TVA', 'reference' => 'Votre référence',
             'tax_eu_goods' => 'Exonération de TVA, livraison intracommunautaire.', 'tax_eu_digital' => 'Autoliquidation : TVA due par le preneur.',
-            'tax_export' => 'Exonération de TVA, exportation.', 'thank_you' => 'Merci pour votre commande !',
+            'tax_export' => 'Exonération de TVA, exportation.', 'tax_exempt' => 'Exonération de TVA, franchise en base des petites entreprises.', 'tax_in' => 'TVA en {currency}', 'thank_you' => 'Merci pour votre commande !',
         ],
     ];
 
@@ -68,6 +68,8 @@ final class InvoicePdf
     private readonly float $width;
     /** @var float */
     private float $y;
+    /** @var array<string, mixed> The sums as the buyer sees them, from ShownSums */
+    private readonly array $sums;
 
     // Right edges of the table's columns, measured from the right margin, so
     // that the table ends there whatever the page width.
@@ -92,6 +94,7 @@ final class InvoicePdf
     public function __construct(private readonly array $order, private readonly array $items, private readonly string $number, private readonly string $language)
     {
         $this->labels = self::LABELS[$language];
+        $this->sums = ShownSums::ofOrder($order, $items);
         $this->pdf = new SimplePdf();
         $this->width = $this->pdf->pageWidth();
         $this->y = $this->pdf->pageHeight() - self::MARGIN;
@@ -116,9 +119,10 @@ final class InvoicePdf
     /**
      * The finished file.
      *
+     * @param string|null $xml Data of an e-invoice to put into it, see EInvoice
      * @return string
      */
-    public function output(): string
+    public function output(?string $xml = null): string
     {
         $this->shop();
         $this->heading();
@@ -126,7 +130,7 @@ final class InvoicePdf
         $this->tableHeader();
         $this->itemRows();
         $this->totals();
-        return $this->pdf->output();
+        return $this->pdf->output($xml, $this->labels['invoice'] . ' ' . $this->number);
     }
 
     /**
@@ -256,13 +260,14 @@ final class InvoicePdf
             // wrapText() splits it, and only the *first* wrapped line ($j
             // === 0) also gets the quantity/price/tax/total columns, so
             // those numbers don't repeat once per wrapped line.
+            $line = ShownSums::line($item, $this->sums['net']);
             foreach ($this->pdf->wrapText($item['product_name'], $this->colQty - self::MARGIN - 40, 9) as $j => $lineText) {
                 $this->pdf->text(self::MARGIN, $this->y, $lineText, 9);
                 if ($j === 0) {
                     $this->pdf->textRight($this->colQty, $this->y, (string)$item['quantity'], 9);
-                    $this->pdf->textRight($this->colPrice, $this->y, formatPrice((float)$item['unit_price'], $this->order['currency']), 9);
+                    $this->pdf->textRight($this->colPrice, $this->y, formatPrice($line['unit'], $this->order['currency']), 9);
                     $this->pdf->textRight($this->colTax, $this->y, formatPercent((float)$item['tax_rate_percent'], $this->language), 9);
-                    $this->pdf->textRight($this->colTotal, $this->y, formatPrice((float)$item['total_price'], $this->order['currency']), 9);
+                    $this->pdf->textRight($this->colTotal, $this->y, formatPrice($line['total'], $this->order['currency']), 9);
                 }
                 $this->y -= 12;
             }
@@ -323,13 +328,21 @@ final class InvoicePdf
             }
         };
         // Discount and shipping only appear if there are any.
-        $row($this->labels['subtotal'], formatPrice((float)$this->order['subtotal'], $this->order['currency']));
+        $row($this->labels['subtotal'], formatPrice($this->sums['subtotal'], $this->order['currency']));
         if ((float)$this->order['discount_total'] > 0) {
-            $row($this->labels['discount'] . ' (' . $this->order['coupon_code'] . ')', '-' . formatPrice((float)$this->order['discount_total'], $this->order['currency']));
+            $row($this->labels['discount'] . ' (' . $this->order['coupon_code'] . ')', '-' . formatPrice($this->sums['discount'], $this->order['currency']));
         }
         $method = (string)($this->order['shipping_method_name'] ?? '');
         if (needsShipping($this->items)) {
-            $row($this->labels['shipping'] . ($method !== '' ? " ($method)" : ''), formatPrice((float)$this->order['shipping_cost'], $this->order['currency']));
+            $row($this->labels['shipping'] . ($method !== '' ? " ($method)" : ''), formatPrice($this->sums['shipping'], $this->order['currency']));
+        }
+        // For buyers who see prices without tax, it is added here. Else it is listed below the total.
+        if ($this->sums['net']) {
+            $row($this->labels['net_total'], formatPrice($this->sums['net_total'], $this->order['currency']));
+            foreach ($this->sums['taxes'] as $rate => $tax) {
+                $row(strtr($this->labels['plus_vat'], ['{rate}' => formatTaxRateNumber((float)$rate)]), formatPrice($tax, $this->order['currency']));
+            }
+            $taxes = [];
         }
         // The total in bold, below a line
         $this->y -= 8;
@@ -341,6 +354,13 @@ final class InvoicePdf
             $this->pdf->text($left, $this->y, strtr($this->labels['contained_vat'], [
                 '{rate}' => formatTaxRateNumber((float)$rate), '{tax}' => formatPrice($sum['tax'], $this->order['currency']), '{net}' => formatPrice($sum['gross'] - $sum['tax'], $this->order['currency']),
             ]), 8.5, false, [0.35, 0.35, 0.35]);
+            $this->y -= 13;
+        }
+        // In a foreign currency: the tax also in that of the shop, as the law wants it
+        $home = strtoupper((string)getSetting('currency', 'EUR'));
+        if ($this->order['currency'] && $this->order['currency'] !== $home && (float)$this->order['tax_total'] > 0) {
+            $tax = (float)$this->order['tax_total'] / ((float)$this->order['exchange_rate'] ?: 1.0);
+            $this->pdf->text($left, $this->y, I18n::withColon(strtr($this->labels['tax_in'], ['{currency}' => $home]), $this->language) . ' ' . formatPrice($tax, ''), 8.5, false, [0.35, 0.35, 0.35]);
             $this->y -= 13;
         }
         $this->y -= 18;

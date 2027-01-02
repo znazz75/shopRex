@@ -12,15 +12,15 @@ namespace ShopRex\Services;
  */
 final class SimplePdf
 {
-    /** @var \tFPDF */
-    private \tFPDF $pdf;
+    /** @var ArchivePdf */
+    private ArchivePdf $pdf;
 
     /**
      * Starts the document with one blank page ready to draw on.
      */
     public function __construct()
     {
-        $this->pdf = new \tFPDF('P', 'pt', 'A4');
+        $this->pdf = new ArchivePdf('P', 'pt', 'A4');
         $this->pdf->SetAutoPageBreak(false); // the callers know where a page may end
         $this->pdf->SetCreator('shopRex', true);
         $this->pdf->AddFont('DejaVu', '', 'DejaVuSansCondensed.ttf', true);
@@ -155,10 +155,15 @@ final class SimplePdf
     /**
      * The finished file.
      *
+     * @param string|null $xml   Data of an e-invoice to put into it
+     * @param string      $title Title of the document, only used together with that
      * @return string
      */
-    public function output(): string
+    public function output(?string $xml = null, string $title = ''): string
     {
+        if ($xml !== null) {
+            $this->pdf->attach($xml, self::printable($title));
+        }
         return $this->pdf->Output('S');
     }
 

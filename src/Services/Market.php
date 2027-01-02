@@ -183,6 +183,7 @@ final class Market
     public function forOrder(array $order, ?array $customer): void
     {
         $this->use($customer, $order['shipping_country_code'] ?? null, $order['currency'] ?: null);
+        $this->fixed['net'] = !empty($order['shows_net']);
         $this->fixed['treatment'] = $order['tax_treatment'] ?: 'home';
         $this->fixed['currency'] = $order['currency'] ?: $this->baseCurrency();
         $this->fixed['rate'] = (float)$order['exchange_rate'] ?: 1.0;
@@ -266,7 +267,7 @@ final class Market
      */
     public function showsNet(): bool
     {
-        return !empty($this->group()['shows_net']) && $this->settings->get('b2b_net_prices_enabled', '0') === '1';
+        return $this->now()['net'];
     }
 
     /**
@@ -277,7 +278,7 @@ final class Market
     public function key(): string
     {
         $now = $this->now();
-        return implode('|', [$now['country'], $now['currency'], $now['rate'], $now['treatment'], $now['group']['id'] ?? '']);
+        return implode('|', [$now['country'], $now['currency'], $now['rate'], $now['treatment'], $now['group']['id'] ?? '', (int)$now['net']]);
     }
 
     // ---------------------------------------------------------- calculating
@@ -420,9 +421,11 @@ final class Market
         $country = isset($this->countries()[$country]) ? $country : $this->home();
         $currency = isset($this->currencies()[$currency]) ? $currency : $this->baseCurrency();
         $rates = $this->countries()[$country]['rates'];
+        $group = $this->groupOf($customer);
         return [
+            'net' => !empty($group['shows_net']) && $this->settings->get('b2b_net_prices_enabled', '0') === '1',
             'country' => $country, 'currency' => $currency, 'rate' => (float)$this->currencies()[$currency]['rate'],
-            'treatment' => $this->treatment($customer, $country), 'rates' => $rates, 'group' => $this->groupOf($customer),
+            'treatment' => $this->treatment($customer, $country), 'rates' => $rates, 'group' => $group,
         ];
     }
 

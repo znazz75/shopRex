@@ -12,6 +12,7 @@
  * (rotating the session/CSRF token), and redirects to /account - this view
  * is only ever seen on the initial form or a failed attempt.
  *
+ * @var bool $companiesEnabled Whether customers can register for a company
  * @var array<string, string> $errors Validation error messages to show above the form;
  *                     empty array on a fresh GET or a successful submit
  *                     (which redirects away instead of re-rendering this).
@@ -34,6 +35,13 @@
           </div>
           <div class="mb-3"><label class="form-label" for="email"><?= e(__('common.email')) ?></label><input class="form-control" type="email" id="email" name="email" autocomplete="email" required value="<?= e($old['email'] ?? '') ?>"></div>
           <div class="mb-3"><label class="form-label" for="password"><?= e(__('common.password')) ?></label><input class="form-control" type="password" id="password" name="password" autocomplete="new-password" minlength="8" required></div>
+          <?php if ($companiesEnabled): ?>
+          <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="is_company" name="is_company" value="1" data-bs-toggle="collapse" data-bs-target="#companyFields" aria-controls="companyFields" <?= !empty($old['is_company']) ? 'checked' : '' ?>><label class="form-check-label" for="is_company"><?= e(__('company.register')) ?></label></div>
+          <div class="collapse<?= !empty($old['is_company']) ? ' show' : '' ?>" id="companyFields">
+            <?php $values = $old; require __DIR__ . '/../account/company_fields.php'; ?>
+            <p class="small text-secondary"><?= e(__('company.approval_hint')) ?></p>
+          </div>
+          <?php endif; ?>
           <?php if ($termsRequired): ?>
           <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="terms" name="terms" value="1" required><label class="form-check-label" for="terms"><?= strtr(e(__('terms.accept')), ['{terms}' => '<a href="' . e(rtrim(SITE_URL, '/')) . '/page/terms-conditions" target="_blank">' . e(__('terms.name')) . newWindowHint() . '</a>']) ?></label></div>
           <?php endif; ?>

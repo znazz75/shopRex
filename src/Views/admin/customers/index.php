@@ -7,6 +7,7 @@
  * decrements real stock, and is excluded from every financial figure -
  * this is the one and only place such an account gets created.
  *
+ * @var int $pending How many companies wait for approval
  * @var string[] $errors Validation error messages (e.g. from the create-test-user form) to show above the page.
  * @var string $search The current search-box value (customer name/email query), also used to keep the search box filled in after submitting.
  * @var array<int, array<string, mixed>> $customers The (already search-filtered) customer rows - name, email, phone, order_count, test_order_count, lifetime_value, status, created_at, is_test_account.
@@ -15,6 +16,7 @@
 ?>
 <div class="page-header"><h1><?= e(__('admin.customers')) ?></h1></div>
 <?= errorList($errors) ?>
+<?php if ($pending): ?><div class="flash flash-info"><a href="<?= rtrim(SITE_URL, '/') ?>/admin/customers?pending=1"><?= e(__('admin.customers.pending', ['n' => $pending])) ?></a></div><?php endif; ?>
 
 <?php /* Creates a real customers row flagged is_test_account = 1 - from then on, an admin can log into the storefront as this account (or hand its credentials to a tester) and every order it places is automatically routed through TestGateway instead of a real payment gateway. */ ?>
 <div class="card">

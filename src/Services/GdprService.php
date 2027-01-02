@@ -40,7 +40,7 @@ final class GdprService
      */
     public function exportData(int $customerId): ?array
     {
-        $stmt = $this->pdo->prepare('SELECT id, first_name, last_name, email, phone, language, status, terms_accepted_at, created_at FROM customers WHERE id = ?');
+        $stmt = $this->pdo->prepare('SELECT id, first_name, last_name, email, phone, language, status, company, vat_id, buyer_reference, company_status, terms_accepted_at, created_at FROM customers WHERE id = ?');
         $stmt->execute([$customerId]);
         $customer = $stmt->fetch();
         // No such customer - nothing to export.
@@ -59,7 +59,7 @@ final class GdprService
 
         $orderStmt = $this->pdo->prepare(
             'SELECT id, order_number, status, payment_method, payment_status, subtotal, coupon_code, discount_total, shipping_cost, tax_total, total,
-                    shipping_name, shipping_address1, shipping_address2, shipping_city, shipping_postal_code, shipping_country,
+                    shipping_name, shipping_address1, shipping_address2, shipping_city, shipping_postal_code, shipping_country, currency, company, vat_id, buyer_reference,
                     customer_notes, download_consent_at, created_at
              FROM orders WHERE customer_id = ? ORDER BY created_at DESC'
         );
@@ -96,6 +96,10 @@ final class GdprService
             'downloads'   => $this->rows(
                 'SELECT o.order_number, f.file_name, d.download_count, d.last_download_at FROM order_downloads d JOIN product_files f ON f.id = d.product_file_id
                  JOIN order_items i ON i.id = d.order_item_id JOIN orders o ON o.id = i.order_id WHERE o.customer_id = ? ORDER BY d.last_download_at', [$customerId]
+            ),
+            'quotes'      => $this->rows(
+                'SELECT q.id, q.status, q.message, q.answer, q.valid_until, q.created_at, i.product_name, i.option_summary, i.quantity, i.price FROM quotes q
+                 JOIN quote_items i ON i.quote_id = q.id WHERE q.customer_id = ? ORDER BY i.id', [$customerId]
             ),
             'withdrawals' => $this->rows(
                 'SELECT w.withdrawal_number, o.order_number, w.reason, w.status, w.requested_at FROM withdrawal_requests w JOIN orders o ON o.id = w.order_id
@@ -140,6 +144,7 @@ final class GdprService
             $this->pdo->prepare(
                 "UPDATE orders SET shipping_name = 'Deleted Customer', shipping_address1 = '', shipping_address2 = NULL,
                  shipping_city = '', shipping_postal_code = '', shipping_state = NULL, customer_notes = NULL, guest_email = NULL,
+                 company = NULL, vat_id = NULL, buyer_reference = NULL,
                  billing_name = NULL, billing_address1 = NULL, billing_address2 = NULL, billing_city = NULL, billing_state = NULL,
                  billing_postal_code = NULL, billing_country = NULL
                  WHERE customer_id = ?"

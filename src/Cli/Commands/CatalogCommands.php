@@ -13,13 +13,13 @@ final class CatalogCommands
     /** Product options that map 1:1 to a field of the product form. */
     private const PRODUCT_FIELDS = [
         'sku' => 'sku', 'status' => 'status', 'stock' => 'stock_quantity', 'low-stock' => 'stock_threshold',
-        'max-per-order' => 'max_order_quantity', 'weight' => 'weight_kg',
+        'max-per-order' => 'max_order_quantity', 'min-per-order' => 'min_order_quantity', 'quantity-step' => 'quantity_step', 'weight' => 'weight_kg',
         'delivery-min' => 'delivery_days_min', 'delivery-max' => 'delivery_days_max', 'content' => 'content_amount', 'content-unit' => 'content_unit',
         'warranty-months' => 'statutory_warranty_months', 'manufacturer-warranty-months' => 'manufacturer_warranty_months',
         'manufacturer-warranty-notes' => 'manufacturer_warranty_notes', 'battery' => 'contains_battery', 'hygiene' => 'is_hygiene_product', 'digital' => 'is_digital',
         'price' => 'price_input', 'price-mode' => 'price_entry_mode', 'discount-type' => 'discount_type', 'discount' => 'discount_value',
     ];
-    private const NUMBERS = ['stock' => true, 'low-stock' => true, 'max-per-order' => true, 'weight' => false, 'delivery-min' => true, 'delivery-max' => true, 'content' => false, 'warranty-months' => true, 'manufacturer-warranty-months' => true, 'price' => false, 'discount' => false];
+    private const NUMBERS = ['stock' => true, 'low-stock' => true, 'max-per-order' => true, 'min-per-order' => true, 'quantity-step' => true, 'weight' => false, 'delivery-min' => true, 'delivery-max' => true, 'content' => false, 'warranty-months' => true, 'manufacturer-warranty-months' => true, 'price' => false, 'discount' => false];
     private const DATES = ['discount-from' => 'discount_starts_at', 'discount-until' => 'discount_ends_at', 'available-from' => 'available_from', 'available-until' => 'available_until'];
 
     private const COUPON = [
@@ -55,6 +55,9 @@ final class CatalogCommands
             'stock=' => 'Stock (products without options)',
             'low-stock=' => 'Report low stock from this number',
             'max-per-order=' => 'Maximum quantity per order ("" = unlimited)',
+            'min-per-order=' => 'Minimum quantity per order, if minimum quantities are switched on ("" = 1)',
+            'quantity-step=' => 'Only sold in multiples of this, e.g. 6 for boxes of six ("" = 1)',
+            'tier-price=*' => 'Lower price from a quantity on: "10=8.50", or "Dealers:10=8.50" for a customer group; replaces all present ones ("" = none)',
             'weight=' => 'Weight in kg',
             'delivery-min=' => 'Delivery time in working days, from',
             'delivery-max=' => 'Delivery time in working days, up to',
@@ -363,11 +366,49 @@ final class CatalogCommands
             }
         }
         $fields = self::applyOptions($in, $fields, $lang, $default);
+        $fields = self::applyBusiness($in, $k, $fields, $product);
 
         // Send the finished form to the page for editing or creating products. It checks everything
         // once more.
         $result = $k->submit($product ? "/admin/products/{$product['id']}/edit" : '/admin/products/create', $fields);
         return $result->report(['id' => (int)($product['id'] ?? $k->lastId('products'))]);
+    }
+
+    /**
+     * Adds tier prices and minimum quantities to the fields of the product form. They only work if
+     * the shop has switched them on, so without that the command says so.
+     *
+     * @param Input                     $in      Arguments and options of the command
+     * @param Kernel                    $k       Runs requests against the shop, see Cli\Kernel
+     * @param array<string, mixed>      $fields  Form fields with their values
+     * @param array<string, mixed>|null $product Row from the products table, null for a new one
+     * @return array<string, mixed>
+     * @throws CliError
+     */
+    private static function applyBusiness(Input $in, Kernel $k, array $fields, ?array $product): array
+    {
+        if ($in->anyOf('min-per-order', 'quantity-step')) {
+            if (getSetting('b2b_minimums_enabled', '0') !== '1') {
+                throw new CliError('Minimum quantities are switched off. See: setting:set b2b_minimums_enabled 1');
+            }
+            $fields += ['minimums_sent' => '1', 'min_order_quantity' => (string)($product['min_order_quantity'] ?? ''), 'quantity_step' => (string)($product['quantity_step'] ?? '')];
+        }
+        if (!$in->has('tier-price')) {
+            return $fields; // not sent, so the present ones stay
+        }
+        if (getSetting('b2b_tier_prices_enabled', '0') !== '1') {
+            throw new CliError('Tier prices are switched off. See: setting:set b2b_tier_prices_enabled 1');
+        }
+        $fields['tier_prices_sent'] = '1';
+        foreach (array_filter((array)$in->get('tier-price')) as $tier) {
+            if (!preg_match('/^(?:(.+):)?(\d+)=(.+)$/', $tier, $m)) {
+                throw CliError::usage('--tier-price must look like "10=8.50" or "Dealers:10=8.50".');
+            }
+            $fields['price_tier_group'][] = $m[1] === '' ? '' : $k->find('customer_groups', $m[1], ['name'])['id'];
+            $fields['price_tier_quantity'][] = $m[2];
+            $fields['price_tier_price'][] = Input::number($m[3], 'Price in --tier-price');
+        }
+        return $fields;
     }
 
     /**

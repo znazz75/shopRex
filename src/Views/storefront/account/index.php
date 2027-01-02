@@ -23,7 +23,7 @@
 
 <h1 class="h3 mb-3"><?= e(__('account.title')) ?></h1>
 <p class="text-secondary"><?= e(__('account.signed_in_as', ['name' => $customer['first_name'] . ' ' . $customer['last_name'], 'email' => $customer['email']])) ?></p>
-<p><a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/profile"><i class="bi bi-person-gear me-1" aria-hidden="true"></i><?= e(__('profile.title')) ?></a><?php if (maintenanceMode() === 'off'): ?> <a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/wishlist"><i class="bi bi-heart me-1" aria-hidden="true"></i><?= e(__('wishlist.title')) ?></a><?php endif; ?></p>
+<p><a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/profile"><i class="bi bi-person-gear me-1" aria-hidden="true"></i><?= e(__('profile.title')) ?></a><?php if (getSetting('b2b_quotes_enabled', '0') === '1'): ?> <a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/quotes"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i><?= e(__('quote.list')) ?></a><?php endif; ?><?php if (maintenanceMode() === 'off'): ?> <a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/wishlist"><i class="bi bi-heart me-1" aria-hidden="true"></i><?= e(__('wishlist.title')) ?></a><?php endif; ?></p>
 
 <h2 class="h5 mt-4"><?= e(__('account.order_history')) ?></h2>
 <?php if (empty($orders)): ?>

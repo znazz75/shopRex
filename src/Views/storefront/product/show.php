@@ -14,6 +14,8 @@
  * same as a bad slug) - by the time this file runs, $product is guaranteed
  * to be a real, currently-available product.
  *
+ * @var array<int, float> $tiers From which quantity it costs less: quantity => price as shown
+ * @var array<string, mixed> $quantities min_order_quantity and quantity_step, 1 each if there is no rule
  * @var \ShopRex\Models\Product $product The product being shown - already
  * translation-overlaid for the
  * current language (name/
@@ -153,6 +155,12 @@
     <?php if ($vatEnabled): ?>
       <p class="text-secondary small mb-1"><?= e(taxNote($product->isDigital)) ?></p>
     <?php endif; ?>
+    <?php if ($tiers): ?>
+      <table class="table table-sm small w-auto" id="tierPrices" aria-label="<?= e(__('product.tier_prices')) ?>">
+        <thead><tr><th scope="col"><?= e(__('common.quantity')) ?></th><th scope="col"><?= e(__('product.price_each')) ?></th></tr></thead>
+        <tbody><?php foreach ($tiers as $tierQuantity => $tierPrice): ?><tr><td><?= e(__('product.from_quantity', ['n' => $tierQuantity])) ?></td><td><?= formatPrice($tierPrice) ?></td></tr><?php endforeach; ?></tbody>
+      </table>
+    <?php endif; ?>
     <?php // Human-readable discount date range (e.g. "Until Aug 20"), shown
           // only when there's an active discount with a bounded end date
           // (open-ended discounts return null); when there's nothing to
@@ -236,7 +244,9 @@
       ?>
       <div class="mb-3" style="max-width:140px;">
         <label class="form-label" for="quantity"><?= e(__('common.quantity')) ?></label>
-        <input class="form-control" type="number" id="quantity" name="quantity" value="1" min="1" max="<?= max(1, $qtyMax) ?>">
+        <?php $least = \ShopRex\Models\Cart::allowedQuantity($quantities, 1); ?>
+        <input class="form-control" type="number" id="quantity" name="quantity" value="<?= $least ?>" min="<?= $least ?>" step="<?= (int)$quantities['quantity_step'] ?>" max="<?= max($least, $qtyMax) ?>">
+        <?php if ($rule = \ShopRex\Models\Cart::quantityRule($quantities)): ?><small class="text-secondary"><?= e($rule) ?></small><?php endif; ?>
         <?php if (!empty($product->maxOrderQuantity)): ?>
           <small class="text-secondary"><?= e(__('product.max_order_quantity_note', ['n' => $product->maxOrderQuantity])) ?></small>
         <?php endif; ?>
@@ -382,8 +392,8 @@
     }
     if (!variant) return;
     var most = Math.min(99, variant.stock, productMaxOrderQty || 99);
-    quantity.max = Math.max(1, most);
-    if (Number(quantity.value) > most) quantity.value = Math.max(1, most);
+    quantity.max = Math.max(Number(quantity.min), most);
+    if (Number(quantity.value) > most) quantity.value = Math.max(Number(quantity.min), Math.floor(most / Number(quantity.step)) * Number(quantity.step));
     if (variant.stock <= 5) {
       note.textContent = variant.stock > 0 ? onlyLeftTpl.replace('%n%', variant.stock) : outOfStockLabel;
       note.className = 'small mb-3 ' + (variant.stock > 0 ? 'text-secondary' : 'text-danger');

@@ -276,7 +276,8 @@ final class Installer
      * string - e.g. inline CSS in a seeded HTML email template,
      * style="color:#fff;padding:4px;" - never gets mistaken for a statement
      * terminator. A naive explode(';', ...) would silently corrupt exactly
-     * that kind of content.
+     * that kind of content. Comments are skipped, so an apostrophe or a
+     * semicolon in them does no harm.
      *
      * @param string $sql Content of a .sql file
      * @return string[]
@@ -297,6 +298,11 @@ final class Installer
         // track "am I inside a string right now?" as it goes.
         for ($i = 0; $i < $length; $i++) {
             $char = $sql[$i];
+            if (!$inString && $char === '-' && substr($sql, $i, 3) === '-- ') {
+                // A comment: go on at the end of its line.
+                $i += strcspn($sql, "\n", $i) - 1;
+                continue;
+            }
             $current .= $char;
 
             if ($char === "'") {

@@ -70,7 +70,19 @@ final class InvoiceGenerator
             $invoiceNumber = $sequences->next('invoice');
         }
 
-        $pdf = (new InvoicePdf($order, $items, $invoiceNumber, $language))->output();
+        // For companies: the same as data, inside the PDF and for authorities as a file of its own.
+        // If that fails, there is still the usual invoice.
+        $xml = $xmlFile = null;
+        try {
+            if (EInvoice::isFor($order)) {
+                $eInvoice = new EInvoice($order, $items, $invoiceNumber, $language);
+                $xml = $eInvoice->xml(false);
+                $xmlFile = EInvoice::needsFile($order) ? $eInvoice->xml(true) : null;
+            }
+        } catch (\Throwable $e) {
+            error_log("shopRex: no e-invoice for $invoiceNumber: " . $e->getMessage());
+        }
+        $pdf = (new InvoicePdf($order, $items, $invoiceNumber, $language))->output($xml);
 
         // Make sure storage/invoices/ exists before trying to write into it
         // (e.g. on a very first invoice ever generated) - @ suppresses the
@@ -84,6 +96,12 @@ final class InvoiceGenerator
         if (file_put_contents($filePath, $pdf, LOCK_EX) === false) {
             error_log("shopRex: could not write $filePath");
             throw new \RuntimeException(__('invoice.not_written'));
+        }
+        $xmlPath = substr($filePath, 0, -4) . '.xml';
+        if ($xmlFile !== null) {
+            file_put_contents($xmlPath, $xmlFile, LOCK_EX);
+        } elseif (is_file($xmlPath)) {
+            unlink($xmlPath); // the order was changed, and the old data is wrong now
         }
 
         // $invoiceNumber above is the existing row's number on a retry (not
@@ -108,6 +126,18 @@ final class InvoiceGenerator
     public static function file(array $invoice): ?string
     {
         $path = INVOICE_DIR . basename($invoice['pdf_path']);
+        return is_file($path) ? $path : null;
+    }
+
+    /**
+     * Path of the XML file (XRechnung) that belongs to it, or null if there is none.
+     *
+     * @param array<string, mixed> $invoice Row from the invoices table
+     * @return string|null
+     */
+    public static function xmlFile(array $invoice): ?string
+    {
+        $path = INVOICE_DIR . basename($invoice['pdf_path'], '.pdf') . '.xml';
         return is_file($path) ? $path : null;
     }
 }

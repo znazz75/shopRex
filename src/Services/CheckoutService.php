@@ -35,6 +35,7 @@ final class CheckoutService
      * @param Downloads             $downloads The files of digital products
      * @param Terms                 $terms     The versions of the terms customers agree to
      * @param Market                $market    Who is buying, where, and in which currency
+     * @param Quotes                $quotes        Offers the shop has made
      */
     public function __construct(
         private readonly \PDO $pdo,
@@ -47,6 +48,7 @@ final class CheckoutService
         private readonly Downloads $downloads,
         private readonly Terms $terms,
         private readonly Market $market,
+        private readonly Quotes $quotes,
     ) {
     }
 
@@ -144,6 +146,9 @@ final class CheckoutService
         $this->cart->refresh();
         // The cart can be days old: products may have been archived or their
         // sale period may be over by now.
+        if ($this->cart->quoteId() !== null && in_array(false, array_column($this->cart->getItems()['items'], 'purchasable'), true)) {
+            throw new CheckoutException(__('quote.unavailable'), '/cart');
+        }
         if ($gone = $this->cart->removeUnavailable()) {
             throw new CheckoutException(__('cart.items_removed', ['names' => implode(', ', $gone)]), '/cart');
         }
@@ -156,6 +161,9 @@ final class CheckoutService
             if ($item['max_order_quantity'] !== null && $item['quantity'] > $item['max_order_quantity']) {
                 throw new CheckoutException(__('cart.quantity_limited', ['name' => $item['name'], 'n' => $item['max_order_quantity']]), '/cart');
             }
+        }
+        if ($shortfalls = $this->cart->shortfalls()) {
+            throw new CheckoutException($shortfalls[0], '/cart');
         }
         return $cart;
     }
@@ -338,15 +346,15 @@ final class CheckoutService
 
             $stmt = $this->pdo->prepare(
                 'INSERT INTO orders (order_number, customer_id, guest_email, status, payment_method, payment_status, is_test_order, language,
-                                      subtotal, coupon_code, coupon_type, coupon_value, discount_total, shipping_cost, shipping_tax, shipping_method_id, shipping_method_name, tax_total, total, currency, exchange_rate, tax_treatment, company, vat_id, buyer_reference,
+                                      subtotal, coupon_code, coupon_type, coupon_value, discount_total, shipping_cost, shipping_tax, shipping_method_id, shipping_method_name, tax_total, total, currency, exchange_rate, shows_net, tax_treatment, company, vat_id, buyer_reference,
                                       shipping_name, shipping_address1, shipping_address2, shipping_city, shipping_postal_code, shipping_country, shipping_country_code,
                                       billing_same_as_shipping, customer_notes, terms_version_id, download_consent_at)
-                 VALUES (?, ?, ?, "pending", ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, IF(? = 1, NOW(), NULL))'
+                 VALUES (?, ?, ?, "pending", ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, IF(? = 1, NOW(), NULL))'
             );
             $stmt->execute([
                 $orderNumber, $customer['id'] ?? null, $input['email'], $input['payment_method'], $isTestOrder ? 1 : 0, I18n::current(),
                 $cart['subtotal'], $coupon['code'] ?? null, $coupon['type'] ?? null, $coupon['value'] ?? 0, $cart['discount'], $shipping['cost'], $shippingTax, $shipping['id'], $shipping['name'], $taxTotal, $total,
-                $this->market->currency(), $this->market->exchangeRate(), $this->market->taxTreatment(), ...Companies::forOrder($customer),
+                $this->market->currency(), $this->market->exchangeRate(), $this->market->showsNet() ? 1 : 0, $this->market->taxTreatment(), ...Companies::forOrder($customer),
                 $input['shipping_name'], $input['shipping_address1'], $input['shipping_address2'], $input['shipping_city'], $input['shipping_postal_code'], $input['shipping_country'], $input['shipping_country_code'],
                 $input['customer_notes'], $input['terms_version_id'], $input['download_consent'] ? 1 : 0,
             ]);
@@ -355,6 +363,9 @@ final class CheckoutService
             $orderId = (int)$this->pdo->lastInsertId();
 
             $this->insertItems($orderId, $items);
+            if ($this->cart->quoteId() !== null) {
+                $this->quotes->ordered($this->cart->quoteId(), $orderId);
+            }
             // The actual stock decrement (oversell-safe guarded UPDATE +
             // rowCount() check, test-order exemption, inventory_log write)
             // lives in OrderStockService - shared with admin-created/edited

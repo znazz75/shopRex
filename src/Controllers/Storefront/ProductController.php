@@ -7,6 +7,7 @@ use ShopRex\Core\Container;
 use ShopRex\Core\Controller;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
+use ShopRex\Models\Cart;
 use ShopRex\Models\Page;
 use ShopRex\Models\Product;
 use ShopRex\Services\CategoryTreeService;
@@ -151,6 +152,8 @@ final class ProductController extends Controller
             'grossRegular'            => $grossRegular + $product->surchargeFrom,
             'grossCurrent'            => $grossCurrent + $product->surchargeFrom,
             'vatEnabled'              => $this->tax->vatEnabled(),
+            'tiers'                   => $this->tax->tiers($product->toArray()),
+            'quantities'              => $this->container->make(Cart::class)->priceLine($product->id, 1, []) ?? ['min_order_quantity' => 1, 'quantity_step' => 1, 'name' => ''],
         ]);
         return Response::html($html);
     }

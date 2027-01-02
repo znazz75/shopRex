@@ -54,6 +54,27 @@ final class OrderCommands
                 return CatalogCommands::pick($orders, ['id', 'order_number', 'created_at', 'customer_email', 'total', 'payment_method', 'payment_status', 'status', 'is_test_order']);
             }),
             new Command('order:show', 'Show an order with items, payments, invoice and history', ['order'], [], fn (Input $in, Kernel $k) => self::showOrder($k, self::order($k, $in->arg('order'))['id']), help: '<order> is an id or order number, here and in all other commands.'),
+            new Command('quote:list', 'List quotes that customers asked for', [], [], fn (Input $in, Kernel $k) => $k->get('/admin/quotes')['quotes']),
+            new Command('quote:show', 'Show a quote with its lines', ['quote'], [], function (Input $in, Kernel $k) {
+                $data = $k->get('/admin/quotes/' . (int)ltrim($in->arg('quote'), 'qQ-0'));
+                return $data['quote'] + ['items' => $data['items']];
+            }, help: '<quote> is a number like Q-00012 or 12.'),
+            new Command('quote:offer', 'Name prices for a quote and email them to the customer', ['quote'], ['price=*' => 'Price for one piece without tax: "ITEM=8.50" (ids: quote:show); without it the usual price', 'valid-until=' => 'Last day, YYYY-MM-DD (default: no end)', 'answer=' => 'Text for the customer'], function (Input $in, Kernel $k) {
+                $id = (int)ltrim($in->arg('quote'), 'qQ-0');
+                $prices = [];
+                foreach ($k->get("/admin/quotes/$id")['items'] as $item) {
+                    $prices[$item['id']] = (string)round((float)($item['price'] ?? $item['listed_price']), 2);
+                }
+                foreach ((array)$in->get('price', []) as $price) {
+                    [$item, $amount] = array_pad(explode('=', $price, 2), 2, '');
+                    if (!isset($prices[$item])) {
+                        throw new CliError("This quote has no line $item.");
+                    }
+                    $prices[$item] = Input::number($amount, 'Price in --price');
+                }
+                return $k->submit("/admin/quotes/$id", ['action' => 'send', 'price' => $prices, 'valid_until' => (string)$in->get('valid-until', ''), 'answer' => (string)$in->get('answer', '')])->report();
+            }),
+            new Command('quote:reject', 'Refuse a quote and tell the customer', ['quote'], ['answer=' => 'Text for the customer'], fn (Input $in, Kernel $k) => $k->submit('/admin/quotes/' . (int)ltrim($in->arg('quote'), 'qQ-0'), ['action' => 'rejected', 'answer' => (string)$in->get('answer', '')])->report()),
             new Command('order:create', 'Create an order by hand (like Admin -> Orders)', [], $new + ['currency=' => 'Currency of the order (default: the shop\'s)', 'paid' => 'Already paid', 'notes=' => 'Internal notes'], self::createOrder(...), help: "Needs --customer or --email, at least one --item, --payment and the address.\nSends no email. order:checkout does the same as a customer in the shop, including emails and invoice."),
             new Command('order:checkout', 'Place an order the way a customer does (invoice, emails, online payment)', [], $new + ['coupon=' => 'Coupon code', 'download-consent' => 'Needed for digital products: the customer wants the download at once and knows that this ends the right of withdrawal'], self::checkout(...), help: "Uses the shop's cart and checkout, so stock limits and enabled payment methods apply.\nFor online payments the payment link is printed."),
             new Command('order:update', 'Change status, payment status or notes', ['order'], ['status' . $status => 'Order status', 'payment-status=pending|paid|failed|refunded' => 'Payment status', 'carrier=' . implode('|', array_keys(\ShopRex\Models\Order::CARRIERS)) => 'Who delivers the parcel', 'tracking=' => 'Parcel number', 'payment-checked' => 'The warning about this payment has been dealt with'] + $request, function (Input $in, Kernel $k) {
@@ -104,11 +125,11 @@ final class OrderCommands
                 return $k->container()->make(CheckoutService::class)->checkOpenPayments(max(1, (int)Input::number((string)$in->get('days', '7'), '--days', true)));
             }, help: "A customer who closes the browser right after paying doesn't come back to the shop; this finds the payment.\n\"paid_but_cancelled\" lists orders that were cancelled in the meantime - refund these."),
             // Invoices and finances
-            new Command('invoice:save', 'Save an invoice as a PDF file', ['order'], ['output=' => 'File name (default: the invoice number)'], function (Input $in, Kernel $k) {
+            new Command('invoice:save', 'Save an invoice as a PDF file', ['order'], ['xml' => 'The data of the e-invoice (XRechnung) instead, if there is one', 'output=' => 'File name (default: the invoice number)'], function (Input $in, Kernel $k) {
                 $order = self::order($k, $in->arg('order'));
                 $invoice = $k->rows('SELECT invoice_number FROM invoices WHERE order_id = ?', [$order['id']])[0]['invoice_number'] ?? 'invoice';
-                $result = $k->request('GET', '/order/' . rawurlencode($order['order_number']) . '/invoice')->orFail();
-                return SystemCommands::save($result->response->body(), (string)$in->get('output', basename($invoice) . '.pdf'));
+                $result = $k->request('GET', '/order/' . rawurlencode($order['order_number']) . '/invoice' . ($in->has('xml') ? '.xml' : ''))->orFail();
+                return SystemCommands::save($result->response->body(), (string)$in->get('output', basename($invoice) . ($in->has('xml') ? '.xml' : '.pdf')));
             }),
             new Command('invoice:send', 'Email the invoice to the customer again', ['order'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/orders/' . self::order($k, $in->arg('order'))['id'] . '/resend-invoice')->report()),
             new Command('invoice:list', 'List invoices', [], [], fn (Input $in, Kernel $k) => $k->rows('SELECT i.id, i.invoice_number, o.order_number, o.total, i.created_at, i.pdf_path FROM invoices i JOIN orders o ON o.id = i.order_id ORDER BY i.id DESC')),

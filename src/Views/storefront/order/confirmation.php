@@ -16,6 +16,7 @@
  * none of those apply the controller renders order/not_found instead of
  * this file. This view has no further permission logic of its own.
  *
+ * @var bool $hasXml Whether the invoice also exists as data (XRechnung)
  * @var \ShopRex\Models\Order $order The order to display - already
  * access-checked (see above).
  * @var array<int, array<string, mixed>> $items This order's line items, each
@@ -95,6 +96,7 @@
   <?php require __DIR__ . '/download_list.php'; ?>
 <?php endif; ?>
 
+<?php $sums = \ShopRex\Services\ShownSums::ofOrder($order->toRow(), $items); ?>
 <div class="table-responsive mt-3">
   <table class="table" aria-label="<?= e(__('order.item')) ?>">
     <thead><tr><th scope="col"><?= e(__('order.item')) ?></th><th scope="col"><?= e(__('common.quantity')) ?></th><th scope="col" class="text-end"><?= e(__('common.total')) ?></th></tr></thead>
@@ -103,7 +105,7 @@
       <tr>
         <td><?= e($item['product_name']) ?><?= $item['option_summary'] ? '<br><small class="text-secondary">' . e($item['option_summary']) . '</small>' : '' ?></td>
         <td><?= (int)$item['quantity'] ?></td>
-        <td class="text-end"><?= formatPrice((float)$item['total_price'], $order->currency) ?></td>
+        <td class="text-end"><?= formatPrice(\ShopRex\Services\ShownSums::line($item, $sums['net'])['total'], $order->currency) ?></td>
       </tr>
     <?php endforeach; ?>
     </tbody>
@@ -112,14 +114,14 @@
 
 <div class="card" style="max-width:360px;margin-left:auto;">
   <div class="card-body">
-    <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.subtotal')) ?></span><span><?= formatPrice($order->subtotal, $order->currency) ?></span></div>
-    <?php if ($order->couponCode): ?><div class="d-flex justify-content-between mb-2"><span><?= e(__('coupon.discount', ['code' => $order->couponCode])) ?></span><span><?= $order->discountTotal > 0 ? '-' . formatPrice($order->discountTotal, $order->currency) : e(__('coupon.free_shipping')) ?></span></div><?php endif; ?>
-    <?php if (needsShipping($items)): ?><div class="d-flex justify-content-between mb-2"><span><?= e(__('common.shipping')) ?><?= $order->shippingMethodName ? ' (' . e($order->shippingMethodName) . ')' : '' ?></span><span><?= formatPrice($order->shippingCost, $order->currency) ?></span></div><?php endif; ?>
+    <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.subtotal')) ?></span><span><?= formatPrice($sums['subtotal'], $order->currency) ?></span></div>
+    <?php if ($order->couponCode): ?><div class="d-flex justify-content-between mb-2"><span><?= e(__('coupon.discount', ['code' => $order->couponCode])) ?></span><span><?= $order->discountTotal > 0 ? '-' . formatPrice($sums['discount'], $order->currency) : e(__('coupon.free_shipping')) ?></span></div><?php endif; ?>
+    <?php if (needsShipping($items)): ?><div class="d-flex justify-content-between mb-2"><span><?= e(__('common.shipping')) ?><?= $order->shippingMethodName ? ' (' . e($order->shippingMethodName) . ')' : '' ?></span><span><?= formatPrice($sums['shipping'], $order->currency) ?></span></div><?php endif; ?>
     <hr>
+    <?php if ($sums['net']): // prices without tax: it is added before the total ?><?php foreach (taxLines($sums, $order->currency) as $label => $amount): ?><div class="d-flex justify-content-between small text-secondary"><span><?= e($label) ?></span><span><?= $amount ?></span></div><?php endforeach; ?><?php endif; ?>
     <div class="d-flex justify-content-between fw-bold fs-5"><span><?= e(__('common.total')) ?></span><span><?= formatPrice($order->total, $order->currency) ?></span></div>
-    <?php foreach (taxLines(\ShopRex\Services\TaxCalculator::ofOrder($order->toRow(), $items)['rates'], $order->currency) as $label => $amount): ?>
-      <div class="d-flex justify-content-between small text-secondary"><span><?= e($label) ?></span><span><?= $amount ?></span></div>
-    <?php endforeach; ?>
+    <?php if (!$sums['net']): ?><?php foreach (taxLines($sums, $order->currency) as $label => $amount): ?><div class="d-flex justify-content-between small text-secondary"><span><?= e($label) ?></span><span><?= $amount ?></span></div><?php endforeach; ?><?php endif; ?>
+    <?php if ($note = taxFreeNote($order->taxTreatment)): ?><p class="small text-secondary mb-0"><?= e($note) ?></p><?php endif; ?>
   </div>
 </div>
 
@@ -129,7 +131,8 @@
       // re-checks ownership/admin access again independently when this
       // link is followed, so nothing here needs to be trusted for security. ?>
 <?php if ($invoiceExists): ?>
-  <p class="mt-4"><a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order->orderNumber) ?>/invoice"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i><?= e(__('order.invoice_download')) ?></a></p>
+  <p class="mt-4"><a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order->orderNumber) ?>/invoice"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i><?= e(__('order.invoice_download')) ?></a>
+    <?php if ($hasXml): ?><a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order->orderNumber) ?>/invoice.xml"><?= e(__('order.invoice_xml')) ?></a><?php endif; ?></p>
 <?php endif; ?>
 <?php if ($tracking = \ShopRex\Models\Order::trackingHtml($order->trackingCarrier, $order->trackingNumber)): ?>
   <p><i class="bi bi-truck me-1" aria-hidden="true"></i><?= e(withColon(__('order.tracking'))) ?> <?= $tracking // escaped there ?></p>

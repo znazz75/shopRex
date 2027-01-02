@@ -175,6 +175,11 @@ final class Mailer
         $mail->AltBody = self::plainText($htmlBody);
         if ($attachment !== null) {
             $mail->addStringAttachment($attachment, (string)preg_replace('/[^A-Za-z0-9._-]+/', '-', $attachmentName ?: 'invoice.pdf'), PHPMailer::ENCODING_BASE64, 'application/pdf');
+            // An invoice for an authority comes with its data as a file, see InvoiceGenerator.
+            $xmlPath = substr((string)$attachmentPath, 0, -4) . '.xml';
+            if (is_file($xmlPath)) {
+                $mail->addAttachment($xmlPath, '', PHPMailer::ENCODING_BASE64, 'application/xml');
+            }
         }
 
         error_clear_last();
@@ -404,6 +409,7 @@ final class Mailer
      */
     private static function renderOrderItemsTable(array $order, array $items): string
     {
+        $sums = ShownSums::ofOrder($order, $items);
         $rows = '';
         foreach ($items as $item) {
             // Chosen option combination (if any) shown as a small grey
@@ -412,7 +418,7 @@ final class Mailer
             $rows .= '<tr style="border-bottom:1px solid #e5e7eb;">'
                 . '<td style="padding:8px 4px;">' . e($item['product_name']) . $option . '</td>'
                 . '<td style="padding:8px 4px;">' . (int)$item['quantity'] . '</td>'
-                . '<td style="padding:8px 4px;text-align:right;">' . formatPrice((float)$item['total_price'], $order['currency']) . '</td>'
+                . '<td style="padding:8px 4px;text-align:right;">' . formatPrice(ShownSums::line($item, $sums['net'])['total'], $order['currency']) . '</td>'
                 . '</tr>';
         }
 
@@ -421,7 +427,7 @@ final class Mailer
         $shippingLabel = e(__('common.shipping')) . (!empty($order['shipping_method_name']) ? ' (' . e($order['shipping_method_name']) . ')' : '');
 
         $taxes = '';
-        foreach (taxLines(TaxCalculator::ofOrder($order, $items)['rates'], $order['currency']) as $label => $amount) {
+        foreach (taxLines($sums, $order['currency']) as $label => $amount) {
             $taxes .= '<tr style="color:#666;font-size:13px;"><td>' . e($label) . '</td><td style="text-align:right;">' . $amount . '</td></tr>';
         }
 
@@ -429,11 +435,12 @@ final class Mailer
             . '<thead><tr style="text-align:left;border-bottom:2px solid #e5e7eb;"><th scope="col" style="padding:8px 4px;">' . e(__('order.item')) . '</th><th scope="col" style="padding:8px 4px;">' . e(__('common.quantity')) . '</th><th scope="col" style="padding:8px 4px;text-align:right;">' . e(__('common.price')) . '</th></tr></thead>'
             . '<tbody>' . $rows . '</tbody></table>'
             . '<table role="presentation" style="width:100%;margin-top:12px;">'
-            . '<tr><td>' . e(__('common.subtotal')) . '</td><td style="text-align:right;">' . formatPrice((float)$order['subtotal'], $order['currency']) . '</td></tr>'
-            . ($order['coupon_code'] ? '<tr><td>' . e(__('coupon.discount', ['code' => $order['coupon_code']])) . '</td><td style="text-align:right;">' . ((float)$order['discount_total'] > 0 ? '-' . formatPrice((float)$order['discount_total'], $order['currency']) : e(__('coupon.free_shipping'))) . '</td></tr>' : '')
-            . (needsShipping($items) ? '<tr><td>' . $shippingLabel . '</td><td style="text-align:right;">' . formatPrice((float)$order['shipping_cost'], $order['currency']) . '</td></tr>' : '')
+            . '<tr><td>' . e(__('common.subtotal')) . '</td><td style="text-align:right;">' . formatPrice($sums['subtotal'], $order['currency']) . '</td></tr>'
+            . ($order['coupon_code'] ? '<tr><td>' . e(__('coupon.discount', ['code' => $order['coupon_code']])) . '</td><td style="text-align:right;">' . ((float)$order['discount_total'] > 0 ? '-' . formatPrice($sums['discount'], $order['currency']) : e(__('coupon.free_shipping'))) . '</td></tr>' : '')
+            . (needsShipping($items) ? '<tr><td>' . $shippingLabel . '</td><td style="text-align:right;">' . formatPrice($sums['shipping'], $order['currency']) . '</td></tr>' : '')
+            . ($sums['net'] ? $taxes : '')
             . '<tr style="font-weight:bold;font-size:16px;"><td style="padding-top:8px;">' . e(__('common.total')) . '</td><td style="text-align:right;padding-top:8px;">' . formatPrice((float)$order['total'], $order['currency']) . '</td></tr>'
-            . $taxes . '</table>';
+            . ($sums['net'] ? '' : $taxes) . '</table>' . (($note = taxFreeNote($order['tax_treatment'])) ? '<p style="color:#666;font-size:13px;">' . e($note) . '</p>' : '');
     }
 
     /**
@@ -703,6 +710,20 @@ final class Mailer
             'what_to_do'    => e(I18n::t($mustAccept ? 'terms.mail_accept' : 'terms.mail_info', [], $language)),
         ]);
         return self::send($customer['email'], $rendered['subject'], $rendered['html'], 'terms_changed');
+    }
+
+    /**
+     * Sends a customer one of the templates that only need some values, in the customer's language.
+     *
+     * @param string                $template Key of the template
+     * @param array<string, mixed>  $customer Row from the customers table
+     * @param array<string, string> $vars     Values for the placeholders in the text, by name, as HTML
+     * @return bool
+     */
+    public static function sendToCustomer(string $template, array $customer, array $vars): bool
+    {
+        $rendered = self::render($template, $customer['language'] ?? 'en', $vars + ['customer_name' => e($customer['first_name'])]);
+        return self::send($customer['email'], $rendered['subject'], $rendered['html'], $template);
     }
 
     /**

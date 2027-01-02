@@ -91,19 +91,42 @@ function taxNote(bool $isDigital = false): string
 }
 
 /**
- * The tax contained in an order as lines for below its total.
+ * The tax of an order as lines: contained in the total and below it, or for buyers who see prices
+ * without tax above the total and added to the net sum.
  *
- * @param array<int|string, array{gross: float, tax: float}> $taxes    As from TaxCalculator::breakdown()
- * @param string|null                                        $currency What the amounts are in, see formatPrice()
+ * @param array<string, mixed> $sums     From ShownSums
+ * @param string|null          $currency What the amounts are in, see formatPrice()
  * @return array<string, string> Label => formatted amount
  */
-function taxLines(array $taxes, ?string $currency = null): array
+function taxLines(array $sums, ?string $currency = null): array
 {
-    $lines = [];
-    foreach ($taxes as $rate => $sum) {
-        $lines[__('cart.vat_amount', ['rate' => formatTaxRateNumber((float)$rate)])] = formatPrice($sum['tax'], $currency);
+    $lines = $sums['net'] ? [__('cart.net_total') => formatPrice($sums['net_total'], $currency)] : [];
+    foreach ($sums['taxes'] as $rate => $tax) {
+        $lines[__($sums['net'] ? 'cart.vat_added' : 'cart.vat_amount', ['rate' => formatTaxRateNumber((float)$rate)])] = formatPrice($tax, $currency);
     }
     return $lines;
+}
+
+/**
+ * Why there is no tax on an order that goes abroad.
+ *
+ * @param string $treatment From Market::taxTreatment(), or the column tax_treatment of an order
+ * @return string Empty if there is tax
+ */
+function taxFreeNote(string $treatment): string
+{
+    return in_array($treatment, ['eu_company', 'export'], true) ? __("tax_treatment.$treatment") : '';
+}
+
+/**
+ * The state of a quote in words.
+ *
+ * @param array<string, mixed> $quote Row from the quotes table plus is_expired
+ * @return string
+ */
+function quoteStatus(array $quote): string
+{
+    return __('quote.status_' . ($quote['status'] === 'offered' && $quote['is_expired'] ? 'expired' : $quote['status']));
 }
 
 /**
