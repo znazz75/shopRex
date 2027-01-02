@@ -41,8 +41,9 @@ $sendmail = "$tmp/sendmail";
 /** Servers started by a test; stopped at the end. */
 $servers = [];
 
+$failures = []; // with their details
 $pdo = null;
-register_shutdown_function(function () use (&$pdo, &$servers, $db, $tmp) {
+register_shutdown_function(function () use (&$pdo, &$servers, &$failures, $db, $tmp) {
     foreach ($servers as $server) {
         proc_terminate($server);
         proc_close($server);
@@ -54,6 +55,14 @@ register_shutdown_function(function () use (&$pdo, &$servers, $db, $tmp) {
         $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
     }
     rmdir($tmp);
+    // On GitHub the failures appear on the page of the run, readable without signing in
+    $fatal = error_get_last();
+    if ($fatal && ($fatal['type'] & (E_ERROR | E_PARSE | E_COMPILE_ERROR))) {
+        $failures[] = "$fatal[message] in $fatal[file]:$fatal[line]";
+    }
+    if (getenv('GITHUB_ACTIONS') && $failures) {
+        echo '::error title=' . basename($_SERVER['argv'][0]) . ', PHP ' . PHP_VERSION . '::' . strtr(implode("\n", $failures), ['%' => '%25', "\r" => '%0D', "\n" => '%0A']) . "\n";
+    }
 });
 
 $passed = 0;
@@ -79,13 +88,15 @@ function run(array $args, string $stdin = '', bool $json = true, array $env = []
 
 function check(string $what, bool $ok, mixed $detail = null): void
 {
-    global $passed, $failed;
+    global $passed, $failed, $failures;
     if ($ok) {
         $passed++;
         return;
     }
     $failed[] = $what;
-    echo "FAILED: $what" . ($detail !== null ? "\n        " . json_encode($detail, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '') . "\n";
+    $detail = $detail !== null ? "\n        " . json_encode($detail, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) : '';
+    $failures[] = mb_substr("$what$detail", 0, 2500);
+    echo "FAILED: $what$detail\n";
 }
 
 /** The command must succeed; returns its data. */
