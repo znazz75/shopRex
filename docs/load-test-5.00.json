@@ -1,0 +1,164 @@
+[
+ {
+  "visitors": 750,
+  "shops": 3,
+  "median": 1086.9,
+  "p95": 8185.3,
+  "max": 15375.7,
+  "pages": 8558,
+  "requests": 21314,
+  "pagesPerSecond": 57.0,
+  "errorRate": 0,
+  "orders": 150,
+  "ordersPerShop": [
+   52,
+   50,
+   48
+  ],
+  "failedOrders": 0,
+  "staff": {
+   "people": 16,
+   "requests": 324,
+   "median": 600.3,
+   "p95": 8439.4,
+   "max": 15376.8,
+   "saved": 39,
+   "conflicts": 0,
+   "refused": 0
+  },
+  "byPage": {
+   "home": {
+    "requests": 2072,
+    "median": 2344.0,
+    "p95": 8356.2
+   },
+   "category": {
+    "requests": 2072,
+    "median": 1886.3,
+    "p95": 11957.4
+   },
+   "product": {
+    "requests": 2071,
+    "median": 103.1,
+    "p95": 2540.6
+   },
+   "search": {
+    "requests": 371,
+    "median": 950.1,
+    "p95": 2729.1
+   },
+   "cart": {
+    "requests": 1490,
+    "median": 30.1,
+    "p95": 2367.0
+   },
+   "checkout": {
+    "requests": 182,
+    "median": 1782.5,
+    "p95": 3339.3
+   },
+   "order": {
+    "requests": 300,
+    "median": 86.2,
+    "p95": 2718.9
+   },
+   "staff sign-in": {
+    "requests": 48,
+    "median": 624.6,
+    "p95": 6071.0
+   },
+   "staff pages": {
+    "requests": 198,
+    "median": 1330.7,
+    "p95": 11727.6
+   },
+   "staff saving": {
+    "requests": 78,
+    "median": 34.2,
+    "p95": 2475.9
+   }
+  },
+  "browser": "2690 ms"
+ },
+ {
+  "visitors": 750,
+  "shops": 3,
+  "median": 916.5,
+  "p95": 7143.1,
+  "max": 14435.1,
+  "pages": 8938,
+  "requests": 22094,
+  "pagesPerSecond": 59.6,
+  "errorRate": 0,
+  "orders": 177,
+  "ordersPerShop": [
+   59,
+   60,
+   58
+  ],
+  "failedOrders": 0,
+  "staff": {
+   "people": 16,
+   "requests": 322,
+   "median": 594.0,
+   "p95": 8550.6,
+   "max": 14330.5,
+   "saved": 36,
+   "conflicts": 1,
+   "refused": 0
+  },
+  "byPage": {
+   "home": {
+    "requests": 2139,
+    "median": 1598.2,
+    "p95": 7650.4
+   },
+   "category": {
+    "requests": 2139,
+    "median": 1349.2,
+    "p95": 11714.9
+   },
+   "product": {
+    "requests": 2139,
+    "median": 135.5,
+    "p95": 2284.3
+   },
+   "search": {
+    "requests": 422,
+    "median": 582.7,
+    "p95": 2449.9
+   },
+   "cart": {
+    "requests": 1547,
+    "median": 31.3,
+    "p95": 1826.6
+   },
+   "checkout": {
+    "requests": 198,
+    "median": 1335.5,
+    "p95": 2739.1
+   },
+   "order": {
+    "requests": 354,
+    "median": 89.9,
+    "p95": 1855.1
+   },
+   "staff sign-in": {
+    "requests": 48,
+    "median": 406.6,
+    "p95": 5231.3
+   },
+   "staff pages": {
+    "requests": 200,
+    "median": 1191.0,
+    "p95": 10768.2
+   },
+   "staff saving": {
+    "requests": 74,
+    "median": 32.3,
+    "p95": 2355.9
+   }
+  },
+  "browser": "2652 ms"
+ }
+]

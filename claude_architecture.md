@@ -475,7 +475,7 @@ One installation serves any number of shops (table `shops`), each with its own a
 - `WebhookController` never believes a notification. Its content only says which
   payment to look at; `CheckoutService::paymentReported()` then asks the provider.
 - `Services\Coupons::apply()` spreads a discount over the lines. Always true:
-  `total = subtotal - discount_total + shipping_cost + tax_total`, and
+  `total = subtotal - discount_total + shipping_cost` (`tax_total` is contained), and
   `order_items.tax_amount` is the tax **after** the discount. The order keeps the
   coupon's type and value, so editing it works even after the coupon is gone.
 - `Services\TwoFactor`: between password and code nobody is signed in; the session

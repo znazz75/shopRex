@@ -28,6 +28,41 @@ transfer. The shop then books the stock, creates the invoice and sends the
 email. Visitors who are done start again. Each step lasted 120 seconds, and
 all its visitors arrived within the first 8 seconds.
 
+## shopRex 5.00: three shops with 250 visitors each, and 16 staff
+
+Measured on 2027-01-02, same server and Apache setting as run B, 120 seconds,
+twice. Raw numbers: [load-test-5.00.json](load-test-5.00.json).
+
+One installation with three addresses: the main shop, one in a subfolder and
+one on another host. Each had 250 visitors, 750 together. At the same time two
+admins, four managers and ten people from customer service worked in the back
+office, nine of them limited to one shop: they opened orders, changed their
+status (with an email to the customer), edited products and answered messages.
+
+| Run | Page requests/s | Median | 95 % within | Slowest | Errors | Orders per shop | Failed orders | CPU |
+|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| 1 | 57.0 | 1,087 ms | 8,185 ms | 15,376 ms | 0% | 52 / 50 / 48 | 0 | 68 % |
+| 2 | 59.6 | 917 ms | 7,143 ms | 14,435 ms | 0% | 59 / 60 / 58 | 0 | 71 % |
+
+| Back office | Requests | Median | 95 % within | Forms saved | Refused because somebody else was faster |
+|--:|--:|--:|--:|--:|--:|
+| 1 | 324 | 600 ms | 8,439 ms | 39 | 0 |
+| 2 | 322 | 594 ms | 8,551 ms | 36 | 1 |
+
+**Correct, but slow.** All 327 orders got an invoice with a number of its own
+and their email, the stock all shops share went down by exactly the items
+sold, and nothing ended up in the wrong shop. But visitors had to wait: a real
+browser saw the page after 2.7 seconds, 112 ms without load.
+
+The limit was the number of Apache processes, not the processor: all 140 were
+taken, up to 1,733 connections waited in line, and in such moments the
+processor was sometimes more than 90 % idle. A process also stays taken for a
+second after its last answer (`KeepAliveTimeout 1`), and since 4.00 every new
+visitor fetches six files from this server. That makes the numbers worse than
+those of 3.15 below. At least 471 MB of memory stayed available. For this many
+visitors on one server, use PHP-FPM with Apache's event module (not measured
+here), which doesn't keep a PHP process waiting for idle connections.
+
 ## shopRex 4.00: one run with 250 visitors
 
 Measured on 2027-01-02, same server and Apache setting as run B, 120 seconds.

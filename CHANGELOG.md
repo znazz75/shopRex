@@ -29,6 +29,7 @@ are supported. From 5.00 on, databases are updated with one click again.
   `--shop=` for every command, and `--shops=` for products, categories and accounts. CSV
   files of products have a column `shops`.
 - A setting for the language at the first visit, for each shop.
+- Load test with three shops and 16 staff at the same time: `docs/LOAD_TEST.md`.
 
 ### Changed
 
