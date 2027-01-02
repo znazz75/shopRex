@@ -48,6 +48,8 @@ stays as it is.
 
 - The Tab key was trapped in the text editor of pages and emails.
 - The groups of payment and shipping methods had no name for screen readers.
+- Page numbers in the back office were a bare list; they stand in one line now.
+- The values of options were cut off on phones.
 
 ## [4.00] - 2027-01-02
 
