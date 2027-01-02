@@ -1466,4 +1466,6 @@ return [
     'admin.audit_log.do.disable' => 'double authentification désactivée',
     'admin.audit_log.do.delivery' => 'bons de livraison imprimés',
     'admin.audit_log.do.packing' => 'liste de colisage imprimée',
+    'admin.settings.email_log_days' => 'Supprimer le journal des e-mails après (jours)',
+    'admin.settings.email_log_days_hint' => 'De 7 à 365. Le journal contient le destinataire et l’objet de chaque e-mail envoyé.',
 ];

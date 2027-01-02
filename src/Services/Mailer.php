@@ -27,6 +27,11 @@ use PHPMailer\PHPMailer\PHPMailer;
  */
 final class Mailer
 {
+    /** How long email_log is kept. At least a week, because the dashboard counts the failed emails of the last 7 days. */
+    public const LOG_DAYS = 90;
+    public const LOG_MIN_DAYS = 7;
+    public const LOG_MAX_DAYS = 365;
+
     /**
      * Raw send + log. Prefer the send*() convenience methods below, which
      * render a template first; this is also used directly by anything
@@ -59,8 +64,34 @@ final class Mailer
         } catch (\Throwable $e) {
             error_log('shopRex: could not write to email_log: ' . $e->getMessage());
         }
+        try {
+            self::purgeLog();
+        } catch (\Throwable $e) {
+            error_log('shopRex: could not delete old entries of email_log: ' . $e->getMessage());
+        }
 
         return $success;
+    }
+
+    /**
+     * The log holds email addresses, so entries are deleted after
+     * `email_log_days`: after every email and in cron:gdpr. Failed payment
+     * reminders of an unpaid order only lose their contents, because
+     * PaymentReminderService counts them to know when to give up.
+     *
+     * @return int Number of entries deleted
+     */
+    public static function purgeLog(): int
+    {
+        $days = min(self::LOG_MAX_DAYS, max(self::LOG_MIN_DAYS, (int)getSetting('email_log_days', (string)self::LOG_DAYS)));
+        $old = "created_at < NOW() - INTERVAL $days DAY";
+        // Asked first: reading doesn't make emails sent at the same moment wait.
+        if (!db()->query("SELECT 1 FROM email_log WHERE $old LIMIT 1")->fetchColumn()) {
+            return 0;
+        }
+        $counted = "l.template = 'payment_reminder' AND l.status = 'failed' AND o.payment_status = 'pending' AND o.status NOT IN ('cancelled', 'refunded')";
+        db()->exec("UPDATE email_log l JOIN orders o ON o.id = l.order_id SET l.recipient = '', l.subject = '', l.error_message = NULL WHERE l.$old AND l.recipient <> '' AND $counted");
+        return (int)db()->exec("DELETE l FROM email_log l LEFT JOIN orders o ON o.id = l.order_id WHERE l.$old AND NOT COALESCE($counted, FALSE)");
     }
 
     /**

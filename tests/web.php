@@ -1397,6 +1397,25 @@ same('never longer than a year', '365', row("SELECT setting_value v FROM setting
 ok('setting:set', 'audit_log_days', '90');
 mails();
 
+// ------------------------------------------------------------- email log
+$entry = fn (int $age, string $to, string $template, ?int $order, string $status) => $pdo->prepare('INSERT INTO email_log (recipient, subject, template, order_id, status, error_message, created_at) VALUES (?, ?, ?, ?, ?, ?, NOW() - INTERVAL ? DAY)')->execute([$to, 'Betreff', $template, $order, $status, $status === 'failed' ? "Unknown $to" : null, $age]);
+$left = fn () => $pdo->query("SELECT CONCAT(recipient, '|', subject, '|', template, '|', IFNULL(error_message, '')) FROM email_log WHERE created_at < NOW() - INTERVAL 20 DAY ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
+$pdo->exec('DELETE FROM email_log WHERE created_at < NOW() - INTERVAL 20 DAY');
+$unpaid = $buy(browser(), 'bank_transfer');
+$entry(89, 'gast89@example.com', 'order_confirmation', null, 'sent');
+$entry(91, 'gast91@example.com', 'order_confirmation', null, 'sent');
+$entry(91, 'gast92@example.com', 'payment_reminder', (int)$unpaid['id'], 'sent');
+$entry(91, 'gast93@example.com', 'payment_reminder', (int)$unpaid['id'], 'failed');
+browser()->get('/contact')->post('/contact', ['name' => 'Ute', 'email' => 'ute@example.com', 'subject' => 'x', 'message' => 'x', 'website' => '']);
+same('sending an email deletes old entries; a failed reminder stays without its contents', ['gast89@example.com|Betreff|order_confirmation|', '||payment_reminder|'], $left());
+$pdo->exec("UPDATE orders SET payment_status = 'paid' WHERE id = {$unpaid['id']}");
+ok('setting:set', 'email_log_days', '30');
+same('daily job: the reminder goes once the order is paid, the shorter period counts', [2, []], [ok('cron:gdpr')['emails_deleted_from_log'], $left()]);
+fails('at least 7', 'setting:set', 'email_log_days', '1');
+ok('setting:set', 'email_log_days', '90');
+check('period in the settings', $boss->get('/admin/settings')->has('name="email_log_days" min="7" max="365" value="90"'));
+mails();
+
 $open = $buy($payer, 'paypal');
 mails();
 $boss->get('/admin/maintenance')->post('/admin/maintenance', ['mode' => 'accounts', 'texts' => ['accounts' => ['de' => ['title' => 'Umbau <b>heute</b>', 'text' => "Zeile 1\r\nZeile 2"]]]])->follow();

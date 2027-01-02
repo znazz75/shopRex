@@ -1471,4 +1471,6 @@ return [
     'admin.audit_log.do.disable' => 'two-factor sign-in turned off',
     'admin.audit_log.do.delivery' => 'delivery notes printed',
     'admin.audit_log.do.packing' => 'packing list printed',
+    'admin.settings.email_log_days' => 'Delete email log after (days)',
+    'admin.settings.email_log_days_hint' => '7 to 365. The log contains recipient and subject of every email sent.',
 ];

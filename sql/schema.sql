@@ -660,7 +660,8 @@ CREATE TABLE admin_action_log (
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
--- Email notification log
+-- Email notification log. Holds email addresses: entries are deleted after
+-- settings.email_log_days (Services\Mailer::purgeLog()).
 -- ------------------------------------------------------------
 CREATE TABLE email_log (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -673,7 +674,8 @@ CREATE TABLE email_log (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL,
     INDEX idx_email_log_status (status, created_at),
-    INDEX idx_email_log_recipient (recipient)
+    INDEX idx_email_log_recipient (recipient),
+    INDEX idx_email_log_created (created_at)
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
@@ -740,6 +742,8 @@ INSERT INTO settings (setting_key, setting_value) VALUES
     ('gdpr_inactivity_months', '24'),
     -- Days until entries of the audit log are deleted (1-365)
     ('audit_log_days', '90'),
+    -- The same for the log of emails (7-365)
+    ('email_log_days', '90'),
     -- Services\PaymentReminderService. Days-unpaid threshold before
     -- an order becomes eligible for a reminder; auto_send is off by
     -- default (a manager still always has the manual "Send Reminder Now"

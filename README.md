@@ -714,6 +714,10 @@ embedded font.
   employees, mention the log in your privacy information for them; where there
   is a works council, it may have a say.
 
+- **Email log**: recipient, subject and result of every email, to find out why
+  one didn't arrive (`bin/shoprex email:log`). Entries are deleted after 90
+  days, adjustable from 7 to 365, and earlier when the customer is deleted.
+
 ## External libraries
 
 All included in `assets/vendor/` and `src/vendor/`, each with its license - no

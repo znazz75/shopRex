@@ -345,6 +345,7 @@ final class SettingsAdminController extends AdminCrudController
         $gdprMonths = max(4, (int)$request->post('gdpr_inactivity_months', 24));
         $this->settings->update('gdpr_inactivity_months', (string)$gdprMonths);
         $this->settings->update('audit_log_days', (string)min(AuditLogService::MAX_DAYS, max(1, (int)$request->post('audit_log_days', AuditLogService::DEFAULT_DAYS))));
+        $this->settings->update('email_log_days', (string)min(Mailer::LOG_MAX_DAYS, max(Mailer::LOG_MIN_DAYS, (int)$request->post('email_log_days', Mailer::LOG_DAYS))));
 
         // Clamped to a 1-day minimum, same defensive reasoning as GDPR's
         // month floor just above.

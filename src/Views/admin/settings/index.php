@@ -275,6 +275,11 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
       <input type="number" id="audit_log_days" name="audit_log_days" min="1" max="<?= \ShopRex\Services\AuditLogService::MAX_DAYS ?>" value="<?= e($current['audit_log_days'] ?? \ShopRex\Services\AuditLogService::DEFAULT_DAYS) ?>">
       <small style="color:var(--color-muted);"><?= e(__('admin.settings.audit_log_days_hint')) ?></small>
     </div>
+    <div class="form-group" style="max-width:280px;">
+      <label for="email_log_days"><?= e(__('admin.settings.email_log_days')) ?></label>
+      <input type="number" id="email_log_days" name="email_log_days" min="<?= \ShopRex\Services\Mailer::LOG_MIN_DAYS ?>" max="<?= \ShopRex\Services\Mailer::LOG_MAX_DAYS ?>" value="<?= e($current['email_log_days'] ?? \ShopRex\Services\Mailer::LOG_DAYS) ?>">
+      <small style="color:var(--color-muted);"><?= e(__('admin.settings.email_log_days_hint')) ?></small>
+    </div>
   </div>
 
   <?php /* Services\PaymentReminderService. The days threshold + on/off toggle are saved as part of this same big #settingsForm (unlike Site URL/Favicon above, this has no side effect beyond a plain key/value write); the actual per-order "send now" action lives on the order detail page instead, always available regardless of this toggle. */ ?>

@@ -786,6 +786,11 @@ Schriftart.
   Protokoll in deren Datenschutzhinweisen nennen; ein Betriebsrat kann
   mitzubestimmen haben.
 
+- **E-Mail-Protokoll**: Empfänger, Betreff und Ergebnis jeder E-Mail, um zu
+  klären, warum eine nicht ankam (`bin/shoprex email:log`). Einträge werden
+  nach 90 Tagen gelöscht, einstellbar von 7 bis 365, und früher, wenn der Kunde
+  gelöscht wird.
+
 ## Externe Bibliotheken
 
 Alle liegen samt Lizenz in `assets/vendor/` und `src/vendor/` - kein

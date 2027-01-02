@@ -1466,4 +1466,6 @@ return [
     'admin.audit_log.do.disable' => 'Zwei-Faktor-Anmeldung ausgeschaltet',
     'admin.audit_log.do.delivery' => 'Lieferscheine gedruckt',
     'admin.audit_log.do.packing' => 'Packliste gedruckt',
+    'admin.settings.email_log_days' => 'E-Mail-Protokoll löschen nach (Tage)',
+    'admin.settings.email_log_days_hint' => '7 bis 365. Das Protokoll enthält Empfänger und Betreff aller verschickten E-Mails.',
 ];

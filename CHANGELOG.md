@@ -90,6 +90,8 @@ All of it also works on the command line.
   (1 to 365 in the settings), and everybody with an account can read on "My
   account" what is recorded. New: sign-out, exports, actions that weren't
   allowed, names of products and orders with a link, and filters.
+- **The log of sent emails** is deleted after 90 days too (7 to 365 in the
+  settings). Before, the addresses of guests stayed for ever.
 - **Menu of the back office** in groups, orders first. The audit log and the
   notes of bookings are in words and in the chosen language.
 - **"Page not found"** comes with menu and search.
