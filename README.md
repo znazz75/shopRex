@@ -781,6 +781,11 @@ embedded font.
   ```bash
   */15 * * * * php /path/to/shopRex/bin/shoprex order:check-payments
   ```
+  Emails to all customers, for example about new terms and conditions, are sent
+  bit by bit. Without this job there is a button on the dashboard:
+  ```bash
+  */10 * * * * php /path/to/shopRex/bin/shoprex cron:mails
+  ```
   Same HTTP-blocked/CLI-only posture as the GDPR cleanup script above. A
   manager or admin can also send one manually at any time from an order's
   own detail page's **Send Payment Reminder** button, regardless of the

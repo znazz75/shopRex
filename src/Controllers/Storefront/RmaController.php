@@ -60,7 +60,7 @@ final class RmaController extends Controller
      */
     public function show(Request $request): Response
     {
-        if ($guard = $this->requireCustomerLogin()) {
+        if ($guard = $this->requireCustomerLogin(needsTerms: false)) {
             return $guard;
         }
         [$order, $errorResponse] = $this->loadOwnedOrder($request);
@@ -89,7 +89,7 @@ final class RmaController extends Controller
      */
     public function submit(Request $request): Response
     {
-        if ($guard = $this->requireCustomerLogin()) {
+        if ($guard = $this->requireCustomerLogin(needsTerms: false)) {
             return $guard;
         }
         if ($csrfFailure = $this->requireCsrf()) {

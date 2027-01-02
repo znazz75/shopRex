@@ -820,6 +820,12 @@ de tFPDF (inclus), avec une police intégrée.
   ```bash
   */15 * * * * php /path/to/shopRex/bin/shoprex order:check-payments
   ```
+  Les e-mails à tous les clients, par exemple sur de nouvelles conditions
+  générales, sont envoyés petit à petit. Sans cette tâche, un bouton du tableau
+  de bord s'en charge :
+  ```bash
+  */10 * * * * php /path/to/shopRex/bin/shoprex cron:mails
+  ```
   Comme le nettoyage RGPD ci-dessus, ces tâches ne sont accessibles qu'en ligne
   de commande et jamais par le web. Un Gestionnaire ou un administrateur peut
   aussi envoyer un rappel à tout moment avec le bouton **Envoyer un rappel de

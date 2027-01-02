@@ -257,13 +257,13 @@ $look('register with errors', $guest->get('/register')->post('/register', ['firs
 foreach (['last_name', 'email', 'password'] as $field) {
     check("register: error leads to $field", $guest->has('<a href="#' . $field . '">') && $guest->has('role="alert"'));
 }
-check('register: entries stay, except the password', $guest->has('value="Ada"') && !$guest->has('value="1"'));
+check('register: entries stay, except the password', $guest->has('value="Ada"') && !preg_match('/<input[^>]*name="password"[^>]*value=/', $guest->body));
 $look('contact with errors', $guest->get('/contact')->post('/contact', ['name' => 'Ada', 'email' => 'x', 'subject' => 'Frage', 'message' => 'Hallo zusammen']));
 check('contact: entries stay', $guest->has('value="Frage"') && $guest->has('Hallo zusammen</textarea>'));
 
 // An order, and the account
 $customer = browser();
-$customer->get('/register')->post('/register', ['first_name' => 'Ada', 'last_name' => 'Lang', 'email' => 'ada@example.com', 'password' => 'long-password'])->follow();
+$customer->get('/register')->post('/register', ['first_name' => 'Ada', 'last_name' => 'Lang', 'email' => 'ada@example.com', 'password' => 'long-password', 'terms' => '1'])->follow();
 $customer->get("/product/$plainSlug")->post('/cart/add', ['action' => 'add', 'product_id' => $plain, 'quantity' => 1])->follow();
 $look('/cart with a product', $customer->get('/cart'));
 check('cart: has the product in it', $customer->has('role="columnheader"'));

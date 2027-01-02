@@ -25,6 +25,7 @@ use ShopRex\Controllers\Storefront\ProductController;
 use ShopRex\Controllers\Storefront\ProfileController;
 use ShopRex\Controllers\Storefront\RmaController;
 use ShopRex\Controllers\Storefront\SearchController;
+use ShopRex\Controllers\Storefront\TermsController;
 use ShopRex\Controllers\Storefront\WebhookController;
 use ShopRex\Controllers\Storefront\WishlistController;
 use ShopRex\Controllers\Storefront\WithdrawalController;
@@ -101,6 +102,8 @@ return function (Router $router, Container $container): void {
     // Logged-in customer's account area (order history, GDPR data export/
     // account deletion).
     $router->get('/account', [AccountController::class, 'index'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->get('/account/terms', [TermsController::class, 'show'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->post('/account/terms', [TermsController::class, 'accept'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->get('/account/profile', [ProfileController::class, 'show'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->post('/account/profile', [ProfileController::class, 'save'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->post('/account/password', [ProfileController::class, 'password'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);

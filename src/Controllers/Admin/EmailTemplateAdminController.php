@@ -63,6 +63,7 @@ final class EmailTemplateAdminController extends AdminCrudController
             'email_change_confirm'     => ['label' => __('admin.email_templates.key_email_change_confirm'), 'tokens' => ['shop_name', 'customer_name', 'confirm_link'], 'has_subject' => true],
             'email_changed'            => ['label' => __('admin.email_templates.key_email_changed'), 'tokens' => ['shop_name', 'customer_name', 'shop_email'], 'has_subject' => true],
             'account_deletion_warning' => ['label' => __('admin.email_templates.key_account_deletion_warning'), 'tokens' => ['shop_name', 'customer_name', 'deletion_date', 'login_url'], 'has_subject' => true],
+            'terms_changed' => ['label' => __('admin.email_templates.key_terms_changed'), 'tokens' => ['shop_name', 'customer_name', 'terms_url', 'what_to_do'], 'has_subject' => true],
             'payment_reminder' => ['label' => __('admin.email_templates.key_payment_reminder'), 'tokens' => ['shop_name', 'customer_name', 'order_number', 'order_date', 'order_total', 'days_since_order'], 'has_subject' => true],
             'contact_form_notify_shop' => ['label' => __('admin.email_templates.key_contact_form_notify_shop'), 'tokens' => ['shop_name', 'name', 'email', 'subject', 'message'], 'has_subject' => true],
             'contact_form_confirmation' => ['label' => __('admin.email_templates.key_contact_form_confirmation'), 'tokens' => ['shop_name', 'name'], 'has_subject' => true],

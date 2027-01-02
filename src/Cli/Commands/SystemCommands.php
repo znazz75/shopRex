@@ -9,6 +9,7 @@ use ShopRex\Cli\Kernel;
 use ShopRex\Services\AuditLogService;
 use ShopRex\Services\GdprService;
 use ShopRex\Services\Installer;
+use ShopRex\Services\MailQueue;
 use ShopRex\Services\PaymentReminderService;
 
 /** Installation, health check, dashboard, audit log, scheduled jobs and direct access to every route. */
@@ -62,6 +63,7 @@ final class SystemCommands
             // For a daily job (cron) on the server
             new Command('cron:gdpr', 'Warn and delete inactive customers, delete old entries of the audit log and the email log (daily job)', [], [], fn (Input $in, Kernel $k) => $k->container()->make(GdprService::class)->runInactivityCleanup() + ['log_entries_deleted' => $k->container()->make(AuditLogService::class)->purge(), 'emails_deleted_from_log' => \ShopRex\Services\Mailer::purgeLog()]),
             new Command('cron:reminders', 'Send due payment reminders, if enabled (daily job)', [], [], fn (Input $in, Kernel $k) => $k->container()->make(PaymentReminderService::class)->runAutomaticReminders()),
+            new Command('cron:mails', 'Send the next emails that are waiting, e.g. about new terms (every few minutes)', [], ['limit=' => 'How many at most (default: ' . MailQueue::PORTION . ')'], fn (Input $in, Kernel $k) => $k->container()->make(MailQueue::class)->run(max(1, (int)Input::number((string)$in->get('limit', (string)MailQueue::PORTION), '--limit', true)))),
             // Any page of the shop, also those without a command of their own
             new Command('route:list', 'List every page and form of the shop', [], [], self::routes(...)),
             new Command('route:call', 'Open any page or submit any form directly', ['method', 'path'], ['data=*' => 'Form field or query parameter: "name=value", "ids[]=3"', 'file=*' => 'File for an upload field: "image=photo.jpg"', 'customer=' => 'As this customer (id or email)', 'output=' => 'Save the response (e.g. a PDF) to this file'], self::call(...), help: "For everything that has no command of its own. Prints the data behind the page.\nExample: bin/shoprex route:call GET /search --data q=shirt"),

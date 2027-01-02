@@ -22,7 +22,7 @@ final class ContentCommands
     public static function all(): array
     {
         // Options that creating and changing have in common
-        $page = ['title=' => 'Title', 'content=' => 'HTML text, e.g. --content=@page.html', 'slug=' => 'Address of the page (default: from the title)'];
+        $page = ['title=' => 'Title', 'content=' => 'HTML text, e.g. --content=@page.html', 'slug=' => 'Address of the page (default: from the title)', 'terms-accept' => 'Only for the terms: customers with an account must agree again', 'terms-notify' => 'Only for the terms: email all customers about the change'];
         $menu = ['label=' => 'Text of the link', 'link=' => 'Target: "page:about-us", "category:shoes" or an address like "/contact"', 'parent=' => 'Id of the parent item ("" = top level)', 'new-tab' => 'Open in a new tab', 'active' => 'Visible (--no-active hides it)', 'lang=' => 'Language of --label (default: the shop\'s)'];
         return [
             // Pages. A page with the same slug in another language is its translation.
@@ -30,14 +30,17 @@ final class ContentCommands
             new Command('page:show', 'Show a page', ['page'], ['lang=' => 'Language, if <page> is a slug'], fn (Input $in, Kernel $k) => self::page($in, $k), help: '<page> is an id or slug, here and in page:update/page:delete.'),
             new Command('page:create', 'Create a page, or a translation of one (same --slug)', [], $page + ['lang=' => 'Language (default: the shop\'s)'], function (Input $in, Kernel $k) {
                 $lang = $k->checkLanguage((string)$in->get('lang', $k->defaultLanguage()));
-                $fields = $in->apply(['language' => $lang], ['title' => 'title', 'content' => 'content', 'slug' => 'slug']);
+                $fields = $in->apply(['language' => $lang], ['title' => 'title', 'content' => 'content', 'slug' => 'slug', 'terms-accept' => 'terms_must_accept', 'terms-notify' => 'terms_notify']);
                 return $k->submit('/admin/pages', $fields)->report(['id' => $k->lastId('pages')]);
             }),
             new Command('page:update', 'Change a page - only what you pass', ['page'], $page + ['lang=' => 'Language, if <page> is a slug'], function (Input $in, Kernel $k) {
                 $page = self::page($in, $k);
-                return $k->submit('/admin/pages', $in->apply(['id' => $page['id'], 'language' => $page['language'], 'title' => $page['title'], 'slug' => $page['slug'], 'content' => $page['content']], ['title' => 'title', 'content' => 'content', 'slug' => 'slug']))->report();
+                return $k->submit('/admin/pages', $in->apply(['id' => $page['id'], 'language' => $page['language'], 'title' => $page['title'], 'slug' => $page['slug'], 'content' => $page['content']], ['title' => 'title', 'content' => 'content', 'slug' => 'slug', 'terms-accept' => 'terms_must_accept', 'terms-notify' => 'terms_notify']))->report();
             }),
             new Command('page:delete', 'Delete a page (system pages are protected)', ['page'], ['lang=' => 'Language, if <page> is a slug'], fn (Input $in, Kernel $k) => $k->submit('/admin/pages', ['delete_id' => self::page($in, $k)['id']])->report(), 'Delete this page'),
+
+            new Command('terms:list', 'List the versions of the terms with the customers and orders they belong to', [], [], fn (Input $in, Kernel $k) => $k->get('/admin/terms')['versions']),
+            new Command('terms:show', 'Show the text of a version', ['version'], [], fn (Input $in, Kernel $k) => $k->get('/admin/terms', ['version' => $in->arg('version')])['shown'] ?? throw new CliError('There is no such version. See: bin/shoprex terms:list')),
 
             // Menus
             new Command('menu:list', 'List menu items as a tree', [], ['location=main|footer' => 'Only this menu'], function (Input $in, Kernel $k) {

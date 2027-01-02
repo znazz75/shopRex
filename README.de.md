@@ -853,6 +853,11 @@ Schriftart.
   ```bash
   */15 * * * * php /path/to/shopRex/bin/shoprex order:check-payments
   ```
+  E-Mails an alle Kunden, zum Beispiel über neue AGB, werden nach und nach
+  verschickt. Ohne diesen Job gibt es dafür eine Schaltfläche auf der Übersicht:
+  ```bash
+  */10 * * * * php /path/to/shopRex/bin/shoprex cron:mails
+  ```
   Gleiche HTTP-gesperrte/Nur-CLI-Absicherung wie das GDPR-Bereinigungsskript
   oben. Ein Manager oder Admin kann jederzeit auch manuell über den
   Button **Zahlungserinnerung senden** auf der jeweiligen Bestellseite eine

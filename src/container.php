@@ -104,7 +104,8 @@ return function (bool $isAdmin = false): Container {
         $c->make(\ShopRex\Services\NumberSequenceService::class),
         $c->make(\ShopRex\Services\OrderStockService::class),
         $c->make(\ShopRex\Services\Coupons::class),
-        $c->make(\ShopRex\Services\Downloads::class)
+        $c->make(\ShopRex\Services\Downloads::class),
+        $c->make(\ShopRex\Services\Terms::class)
     ));
 
     $container->singleton(\ShopRex\Services\RefundService::class, fn (Container $c) => new \ShopRex\Services\RefundService($c->make(\PDO::class), $c->make(PaymentGatewayFactory::class)));
@@ -126,6 +127,10 @@ return function (bool $isAdmin = false): Container {
     // Second RateLimiter instance, same class, bound to a different table -
     // see Services\RateLimiter's docblock.
     $container->singleton('RateLimiter.contact', fn (Container $c) => new \ShopRex\Services\RateLimiter($c->make(\PDO::class), 'contact_message_attempts'));
+    // Emails to many people, and the versions of the terms customers agree to
+    $container->singleton(\ShopRex\Services\MailQueue::class, fn (Container $c) => new \ShopRex\Services\MailQueue($c->make(\PDO::class)));
+    $container->singleton(\ShopRex\Services\Terms::class, fn (Container $c) => new \ShopRex\Services\Terms($c->make(\PDO::class), $c->make(SettingsRepository::class), $c->make(\ShopRex\Services\MailQueue::class)));
+
     $container->singleton(\ShopRex\Services\GdprService::class, fn (Container $c) => new \ShopRex\Services\GdprService($c->make(\PDO::class), $c->make(SettingsRepository::class)));
     $container->singleton(\ShopRex\Services\PaymentReminderService::class, fn (Container $c) => new \ShopRex\Services\PaymentReminderService($c->make(\PDO::class), $c->make(SettingsRepository::class)));
     $container->singleton(\ShopRex\Services\AuditLogService::class, fn (Container $c) => new \ShopRex\Services\AuditLogService($c->make(\PDO::class), $c->make(\ShopRex\Services\SettingsRepository::class)));

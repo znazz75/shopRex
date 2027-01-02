@@ -65,6 +65,14 @@
       <label for="contentField"><?= e(__('admin.pages.content')) ?></label>
       <textarea name="content" id="contentField" rows="16" style="width:100%;font-family:monospace;" data-editor="<?= e(\ShopRex\Services\I18n::current()) ?>"><?= e($editPage['content'] ?? '') ?></textarea>
     </div>
+    <?php if (($editPage['slug'] ?? '') === \ShopRex\Services\Terms::SLUG): // never ticked beforehand: an email to all customers must be a decision ?>
+    <fieldset>
+      <legend><?= e(__('admin.terms.customers')) ?></legend>
+      <p style="color:var(--color-muted);font-size:0.8125rem;margin-top:0;"><?= e(__('admin.terms.hint')) ?> <a href="<?= rtrim(SITE_URL, '/') ?>/admin/terms"><?= e(__('admin.terms.versions')) ?></a></p>
+      <div class="form-group"><label><input type="checkbox" name="terms_must_accept" value="1" style="width:auto;"> <?= e(__('admin.terms.must_accept')) ?></label></div>
+      <div class="form-group"><label><input type="checkbox" name="terms_notify" value="1" style="width:auto;"> <?= e(__('admin.terms.notify')) ?></label></div>
+    </fieldset>
+    <?php endif; ?>
     <button class="btn" type="submit"><?= e(__('admin.pages.save')) ?></button>
     <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/pages?lang=<?= e($lang) ?>"><?= e(__('common.cancel')) ?></a>
   </form>

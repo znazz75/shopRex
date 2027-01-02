@@ -41,6 +41,7 @@ use ShopRex\Controllers\Admin\RmaAdminController;
 use ShopRex\Controllers\Admin\SettingsAdminController;
 use ShopRex\Controllers\Admin\ShippingAdminController;
 use ShopRex\Controllers\Admin\TaxRateAdminController;
+use ShopRex\Controllers\Admin\TermsAdminController;
 use ShopRex\Controllers\Admin\UpdateAdminController;
 use ShopRex\Controllers\Admin\WithdrawalAdminController;
 use ShopRex\Core\Router;
@@ -95,6 +96,9 @@ return function (Router $router, Container $container): void {
 
     $router->get('/admin/pages', [PageAdminController::class, 'index'])->capability('pages');
     $router->post('/admin/pages', [PageAdminController::class, 'save'])->capability('pages');
+
+    $router->get('/admin/terms', [TermsAdminController::class, 'index'])->capability('pages');
+    $router->post('/admin/mail-queue', [TermsAdminController::class, 'sendMails'])->capability('mail_queue');
 
     $router->get('/admin', [DashboardController::class, 'index'])->capability('dashboard');
 

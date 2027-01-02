@@ -688,6 +688,24 @@ final class Mailer
     }
 
     /**
+     * Tells a customer that the terms have changed.
+     *
+     * @param array<string, mixed> $customer   Row from the customers table
+     * @param bool                 $mustAccept Whether the customer has to agree again
+     * @return bool
+     */
+    public static function sendTermsChanged(array $customer, bool $mustAccept): bool
+    {
+        $language = $customer['language'] ?? 'en';
+        $rendered = self::render('terms_changed', $language, [
+            'customer_name' => e($customer['first_name']),
+            'terms_url'     => e(rtrim(SITE_URL, '/') . '/page/' . Terms::SLUG . '?lang=' . $language),
+            'what_to_do'    => e(I18n::t($mustAccept ? 'terms.mail_accept' : 'terms.mail_info', [], $language)),
+        ]);
+        return self::send($customer['email'], $rendered['subject'], $rendered['html'], 'terms_changed');
+    }
+
+    /**
      * The law wants the customer's consent confirmed in writing (§ 312f Abs. 3 BGB, Art. 8(7) of
      * Directive 2011/83/EU).
      *

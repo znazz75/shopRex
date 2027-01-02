@@ -16,7 +16,7 @@ foreach (['default_language' => 'de', 'shop_name' => 'Müller & Söhne, "Laden"'
 $pdo->exec('UPDATE shipping_methods SET is_active = 0');
 $parcel = (string)ok('shipping:create', '--name=Paket', '--tier=50=5')['id'];
 $lamp = (int)ok('product:create', '--name=Lampe', '--sku=LAMPE', '--price=20', '--price-mode=gross', '--stock=100', '--status=active')['id'];
-$address = ['shipping_name' => 'Anna Zwei', 'shipping_address1' => 'Weg 1', 'shipping_city' => 'Ulm', 'shipping_postal_code' => '12345', 'shipping_country' => 'Deutschland', 'shipping_method_id' => $parcel];
+$address = ['shipping_name' => 'Anna Zwei', 'shipping_address1' => 'Weg 1', 'shipping_city' => 'Ulm', 'shipping_postal_code' => '12345', 'shipping_country' => 'Deutschland', 'shipping_method_id' => $parcel, 'terms' => '1'];
 $boss = browser()->get('/admin/login')->post('/admin/login', ['username' => 'boss', 'password' => 'first-password']);
 
 /**
@@ -115,6 +115,54 @@ check('cash on pickup: the shop can note the money', ok('order:update', $order['
 $made = ok('order:create', '--email=telefon@example.com', '--item=LAMPE', '--payment=cash_on_delivery', "--shipping-method=$parcel", '--ship-name=T', '--address=W 1', '--postal-code=1', '--city=O', '--country=DE');
 same('order by hand with the fee', '8.50', lastOrder()['shipping_cost']);
 check('settings page lists all methods', substr_count($boss->get('/admin/settings')->body, 'name="payment_method_') === 13);
+
+// ------------------------------------------------------------------ terms
+$page = (string)row("SELECT id FROM pages WHERE slug = 'terms-conditions' AND language = 'de'")['id'];
+$pdo->exec("UPDATE pages SET content = '<p>Fassung eins</p>' WHERE id = $page");
+$lisa = browser();
+$person = ['first_name' => 'Lisa', 'last_name' => 'Muster', 'email' => 'lisa@example.com', 'password' => 'customer-password'];
+$lisa->get('/register?lang=de')->post('/register', $person);
+check('registering needs the agreement', $lisa->has('Bitte stimmen Sie den AGB zu.') && $lisa->has('name="terms"') && !row("SELECT id FROM customers WHERE email = 'lisa@example.com'"));
+$lisa->post('/register', $person + ['terms' => '1'])->follow();
+$customer = row("SELECT * FROM customers WHERE email = 'lisa@example.com'");
+check('registering: version and time are kept', $customer['terms_version_id'] > 0 && $customer['terms_accepted_at'] !== null, $customer);
+$add($lisa, $lamp);
+check('checkout: the box is not ticked', preg_match('/<input[^>]*name="terms"[^>]*>/', $lisa->get('/checkout')->body, $m) && !str_contains($m[0], 'checked'));
+$before = lastOrder()['id'];
+$lisa->post('/checkout', array_diff_key($address, ['terms' => 1]) + ['email' => 'lisa@example.com', 'payment_method' => 'bank_transfer']);
+check('no order without the agreement', lastOrder()['id'] === $before && $lisa->follow()->has('Bitte stimmen Sie den AGB zu.'));
+$order = $checkout($lisa, 'bank_transfer');
+same('the order knows the version', $customer['terms_version_id'], $order['terms_version_id']);
+$save = function (string $text, array $more = []) use ($boss, $page): void {
+    $form = form($boss, "/admin/pages?edit=$page", 'content');
+    $boss->post('/admin/pages', $more + ['content' => $text] + $form)->follow();
+};
+mails();
+$save('<p>Fassung zwei</p>');
+same('a correction: no email, nobody has to agree', [0, 0], [(int)row('SELECT COUNT(*) n FROM mail_queue')['n'], (int)row('SELECT must_accept m FROM terms_versions ORDER BY id DESC LIMIT 1')['m']]);
+check('a correction: the account stays open', $lisa->get('/account')->status === 200);
+$save('<p>Fassung drei</p>', ['terms_must_accept' => '1']);
+same('agree again, but no email', 0, (int)row('SELECT COUNT(*) n FROM mail_queue')['n']);
+check('the account leads to the new terms', str_ends_with($lisa->get('/account')->location(), '/account/terms') && str_ends_with($lisa->get('/account/profile')->location(), '/account/terms'), $lisa->location());
+check('the new terms are shown', $lisa->get('/account/terms')->has('Fassung drei') && $lisa->has('name="terms"'));
+check('data and deletion stay possible', $lisa->get('/account/export')->status === 200 && $lisa->get('/account/delete')->status === 200);
+check('not without the box', $lisa->get('/account/terms')->post('/account/terms', [])->has('Bitte stimmen Sie den AGB zu.') && str_ends_with($lisa->get('/account')->location(), '/account/terms'));
+$lisa->get('/account/terms')->post('/account/terms', ['terms' => '1'])->follow();
+check('agreed: the account is open again', $lisa->get('/account')->status === 200 && row("SELECT terms_version_id v FROM customers WHERE email = 'lisa@example.com'")['v'] === row('SELECT MAX(id) v FROM terms_versions')['v']);
+ok('customer:create', '--first-name=Tim', '--last-name=Test', '--email=tim@example.com', '--password=customer-password', '--test');
+same('on the command line nobody agrees for a customer', null, row("SELECT terms_version_id v FROM customers WHERE id = (SELECT MAX(id) FROM customers)")['v']);
+mails();
+$save('<p>Fassung vier</p>', ['terms_notify' => '1']);
+check('email only if the editor wants it', $boss->has('1 E-Mails warten') && $boss->get('/admin')->has('1 E-Mails warten auf den Versand'), $boss->body);
+$save('<p>Fassung vier</p>', ['terms_notify' => '1']);
+same('nobody is told twice about a version', 1, (int)row('SELECT COUNT(*) n FROM mail_queue')['n']);
+same('sent bit by bit, not to test accounts', ['sent' => 1, 'failed' => 0, 'waiting' => 0], ok('cron:mails', '--limit=50'));
+$mail = mailTo('lisa@example.com', 'Neue AGB');
+check('email: link and what to do', str_contains($mail['HTML'], '/page/terms-conditions?lang=de') && str_contains($mail['Text'], 'Sie müssen nichts weiter tun.'), $mail['Text']);
+check('the version of an old order can still be read', $boss->get('/admin/orders/' . $order['id'])->has('/admin/terms?version=' . $order['terms_version_id']) && $boss->get('/admin/terms?version=' . $order['terms_version_id'])->has('Fassung eins'));
+ok('setting:set', 'terms_consent_enabled', '0');
+check('can be switched off', !$guest->get('/register')->has('name="terms"'));
+ok('setting:set', 'terms_consent_enabled', '1');
 
 $log = array_filter(explode("\n", (string)@file_get_contents("$tmp/php.log")), fn ($line) => $line !== '' && !str_contains($line, 'needs a look'));
 same('no PHP errors logged', [], array_values($log));

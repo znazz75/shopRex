@@ -69,6 +69,7 @@
     <?= e($order['shipping_postal_code']) ?> <?= e($order['shipping_city']) ?><br>
     <?= e($order['shipping_country']) ?>
   </p>
+  <?php if ($order['terms_version_id']): ?><p><small><?= e(__('admin.terms.order', ['date' => formatLocalDate($order['created_at'], true)])) ?><?php if (adminCan(currentAdmin(), 'pages')): ?> <a href="<?= rtrim(SITE_URL, '/') ?>/admin/terms?version=<?= (int)$order['terms_version_id'] ?>"><?= e(__('admin.terms.read')) ?></a><?php endif; ?></small></p><?php endif; ?>
   <?php /* Customer-submitted notes are optional, so only shown when present; nl2br(e(...)) escapes the text first (safe from injected HTML) and then converts the customer's own line breaks into <br> tags so multi-line notes still read correctly. */ ?>
   <?php if ($order['customer_notes']): ?><p><strong><?= e(withColon(__('admin.order_view.customer_notes'))) ?></strong> <?= nl2br(e($order['customer_notes'])) ?></p><?php endif; ?>
 </div>

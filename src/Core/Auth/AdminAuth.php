@@ -50,6 +50,7 @@ final class AdminAuth
         'categories'       => ['super_admin', 'manager'],
         'inventory'        => ['super_admin', 'manager'],
         'pages'            => ['super_admin', 'manager'],
+        'mail_queue'       => ['super_admin', 'manager'], // send waiting emails, for shops without a cron job
         'menus'            => ['super_admin', 'manager'],
         // Managers can view/create/edit orders (including line
         // items); cancelling one (the one irreversible action - stock

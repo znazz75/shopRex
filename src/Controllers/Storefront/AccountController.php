@@ -77,7 +77,7 @@ final class AccountController extends Controller
      */
     public function export(Request $request): Response
     {
-        if ($guard = $this->requireCustomerLogin()) {
+        if ($guard = $this->requireCustomerLogin(needsTerms: false)) {
             return $guard;
         }
         $customer = CustomerAuth::current();
@@ -97,7 +97,7 @@ final class AccountController extends Controller
      */
     public function confirmDelete(Request $request): Response
     {
-        if ($guard = $this->requireCustomerLogin()) {
+        if ($guard = $this->requireCustomerLogin(needsTerms: false)) {
             return $guard;
         }
         return $this->render('account/delete_confirm', ['error' => null, 'pageTitle' => __('account.delete_confirm_title')]);
@@ -113,7 +113,7 @@ final class AccountController extends Controller
      */
     public function delete(Request $request): Response
     {
-        if ($guard = $this->requireCustomerLogin()) {
+        if ($guard = $this->requireCustomerLogin(needsTerms: false)) {
             return $guard;
         }
         if ($csrfFailure = $this->requireCsrf()) {

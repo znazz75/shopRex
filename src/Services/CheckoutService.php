@@ -33,6 +33,7 @@ final class CheckoutService
      * @param OrderStockService     $stock     Books goods in and out
      * @param Coupons               $coupons   Checks and applies coupons
      * @param Downloads             $downloads The files of digital products
+     * @param Terms                 $terms     The versions of the terms customers agree to
      */
     public function __construct(
         private readonly \PDO $pdo,
@@ -43,6 +44,7 @@ final class CheckoutService
         private readonly OrderStockService $stock,
         private readonly Coupons $coupons,
         private readonly Downloads $downloads,
+        private readonly Terms $terms,
     ) {
     }
 
@@ -67,6 +69,11 @@ final class CheckoutService
         if ($input['download_consent'] && empty($post['download_consent'])) {
             throw new CheckoutException(__('checkout.download_consent_required'));
         }
+        if ($this->terms->isMissing($post)) {
+            throw new CheckoutException(__('terms.required'));
+        }
+        // Which version the customer has agreed to. Empty if the shop doesn't ask.
+        $input['terms_version_id'] = !empty($post['terms']) && $this->terms->isRequired() ? $this->terms->current() : null;
         $shipping = $this->checkedShipping($input['shipping_method_id'], $input['payment_method']);
         if ($cart['coupon_problem']) {
             $this->dropCoupon($cart['coupon_problem']);
@@ -82,6 +89,9 @@ final class CheckoutService
         }
 
         $order = Order::findByNumber($this->store($cart, $input, $shipping, $customer));
+        if ($customer && $input['terms_version_id']) {
+            $this->terms->accept((int)$customer['id']);
+        }
         [$order, $result] = $this->startPayment($order);
         $this->finish($order);
 
@@ -293,14 +303,14 @@ final class CheckoutService
                 'INSERT INTO orders (order_number, customer_id, guest_email, status, payment_method, payment_status, is_test_order, language,
                                       subtotal, coupon_code, coupon_type, coupon_value, discount_total, shipping_cost, shipping_tax, shipping_method_id, shipping_method_name, tax_total, total,
                                       shipping_name, shipping_address1, shipping_address2, shipping_city, shipping_postal_code, shipping_country,
-                                      billing_same_as_shipping, customer_notes, download_consent_at)
-                 VALUES (?, ?, ?, "pending", ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, IF(? = 1, NOW(), NULL))'
+                                      billing_same_as_shipping, customer_notes, terms_version_id, download_consent_at)
+                 VALUES (?, ?, ?, "pending", ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, IF(? = 1, NOW(), NULL))'
             );
             $stmt->execute([
                 $orderNumber, $customer['id'] ?? null, $input['email'], $input['payment_method'], $isTestOrder ? 1 : 0, I18n::current(),
                 $cart['subtotal'], $coupon['code'] ?? null, $coupon['type'] ?? null, $coupon['value'] ?? 0, $cart['discount'], $shipping['cost'], $shippingTax, $shipping['id'], $shipping['name'], $taxTotal, $total,
                 $input['shipping_name'], $input['shipping_address1'], $input['shipping_address2'], $input['shipping_city'], $input['shipping_postal_code'], $input['shipping_country'],
-                $input['customer_notes'], $input['download_consent'] ? 1 : 0,
+                $input['customer_notes'], $input['terms_version_id'], $input['download_consent'] ? 1 : 0,
             ]);
             // lastInsertId() reads back the auto-increment ID the order row
             // was just assigned, needed below to attach line items/payments to it.

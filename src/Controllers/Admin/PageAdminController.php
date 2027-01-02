@@ -7,6 +7,7 @@ use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Services\I18n;
 use ShopRex\Services\SettingsRepository;
+use ShopRex\Services\Terms;
 use ShopRex\Support\Slugger;
 
 /**
@@ -202,6 +203,9 @@ final class PageAdminController extends AdminCrudController
                     $stmt->execute([$title, $slug, $postLang, $content, $isSystem ? 1 : 0]);
                     $this->flash('success', __('admin.pages.flash_created'));
                 }
+                if ($slug === Terms::SLUG) {
+                    $this->publishTerms($request);
+                }
                 return $this->redirect('/admin/pages?lang=' . urlencode($postLang));
             } catch (\PDOException $e) {
                 // (slug, language) is presumably a unique constraint in the schema -
@@ -220,6 +224,22 @@ final class PageAdminController extends AdminCrudController
         [$pages, $missingTranslations] = $this->listAndMissing($lang, $availableLangs);
 
         return $this->render('pages/index', [...compact('errors', 'availableLangs', 'lang', 'editPage', 'pages', 'missingTranslations'), 'pageTitle' => __('admin.pages')]);
+    }
+
+    /**
+     * The terms were saved: keep this version, and do what the editor has ticked. Customers only get
+     * an email if they want that.
+     *
+     * @param Request $request The request being answered
+     * @return void
+     */
+    private function publishTerms(Request $request): void
+    {
+        $notify = (bool)$request->post('terms_notify');
+        $waiting = $this->container->make(Terms::class)->publish((bool)$request->post('terms_must_accept'), $notify, $this->admin['id'] ?? null);
+        if ($notify) {
+            $this->flash($waiting ? 'success' : 'error', __($waiting ? 'admin.terms.mails_waiting' : 'admin.terms.mails_none', ['n' => $waiting]));
+        }
     }
 
     /**

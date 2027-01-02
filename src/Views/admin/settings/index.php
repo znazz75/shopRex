@@ -271,6 +271,9 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
       </select>
       <small style="color:var(--color-muted);"><?= e(__('admin.settings.items_per_page_hint')) ?></small>
     </div>
+    <div class="form-group">
+      <label><input type="checkbox" name="terms_consent_enabled" value="1" style="width:auto;" <?= ($current['terms_consent_enabled'] ?? '1') === '1' ? 'checked' : '' ?>> <?= e(__('admin.settings.terms_consent')) ?></label>
+    </div>
     <div class="form-group"><label><input type="checkbox" name="reviews_enabled" value="1" style="width:auto;" <?= ($current['reviews_enabled'] ?? '1') === '1' ? 'checked' : '' ?>> <?= e(__('admin.settings.reviews_enabled')) ?></label></div>
   </div>
 

@@ -27,6 +27,7 @@
  * @var array<int, array<string, mixed>> $recentOrders The most recent handful of real orders, for the table below.
  * @var int $failedEmails Number of emails that could not be sent
  * @var array<int, array<string, mixed>> $paymentProblems Orders whose payment somebody has to look at
+ * @var int $waitingMails Number of emails in the queue (Services\MailQueue)
  * @var array<string, int> $waiting What waits for an answer: kind => number
  */
 ?>
@@ -36,6 +37,10 @@
 <?php endforeach; ?>
 <?php if ($failedEmails && adminCan(currentAdmin(), 'settings')): ?>
   <div class="flash flash-error"><?= e(__('admin.dashboard.failed_emails', ['n' => $failedEmails])) ?> <a href="<?= rtrim(SITE_URL, '/') ?>/admin/settings#email"><?= e(__('admin.dashboard.failed_emails_settings')) ?></a></div>
+<?php endif; ?>
+<?php if ($waitingMails): ?>
+  <div class="flash flash-info"><?= e(__('admin.mail_queue.waiting', ['n' => $waitingMails])) ?>
+    <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/mail-queue" style="display:inline;"><?= csrfField() ?><button class="btn btn-sm" type="submit"><?= e(__('admin.mail_queue.send')) ?></button></form></div>
 <?php endif; ?>
 
 <div class="stat-grid">

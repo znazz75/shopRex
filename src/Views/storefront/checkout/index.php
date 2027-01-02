@@ -62,6 +62,7 @@
  * @var array<int, array<string, mixed>> $addresses The customer's saved addresses
  * @var array<string, mixed>|null $coupon The coupon that was entered, null if there is none
  * @var float $discount What the coupon takes off
+ * @var bool $termsRequired Whether the customer has to tick a box for the terms
  * @var array<string, string> $legalLinks Links for the consent text: type of document => address
  * @var array<int|string, array{gross: float, tax: float}> $taxes Tax contained in the total, by rate
  */
@@ -263,7 +264,10 @@
                 // it's still visible as a clear dead-end instead of just
                 // vanishing - matches the warning box shown above in the
                 // payment-method fieldset. ?>
-          <p class="small text-secondary"><?= strtr(e(__('checkout.legal_note')), $legalLinks) ?></p>
+          <p class="small text-secondary"><?= strtr(e(__($termsRequired ? 'checkout.legal_note_short' : 'checkout.legal_note')), $legalLinks) ?></p>
+          <?php if ($termsRequired): // never ticked beforehand ?>
+          <div class="form-check small mb-3"><input class="form-check-input" type="checkbox" id="terms" name="terms" value="1" required><label class="form-check-label" for="terms"><?= strtr(e(__('terms.accept')), $legalLinks) ?></label></div>
+          <?php endif; ?>
           <?php if (array_filter(array_column($items, 'is_digital'))): // never ticked beforehand: the law wants an express consent ?>
           <div class="form-check small mb-3"><input class="form-check-input" type="checkbox" id="download_consent" name="download_consent" value="1" required><label class="form-check-label" for="download_consent"><?= e(__('checkout.download_consent')) ?></label></div>
           <?php endif; ?>

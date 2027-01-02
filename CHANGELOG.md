@@ -21,6 +21,14 @@ database update in the back office (or run `bin/shoprex db:update`).
 - A direct debit that the bank is still working on is shown as such: the
   customer isn't asked to pay twice, and the shop is told if the bank refuses it.
 - Shipping methods can be marked as pickup.
+- **Customers agree to the terms and conditions** with a box that is never
+  ticked beforehand, when ordering and when registering. The shop keeps every
+  version of the text, and each order knows which one it belongs to.
+- **When the terms change**, whoever edits them decides with two separate boxes
+  whether customers have to agree again after signing in, and whether they are
+  told by email. Without the second box no email is sent.
+- Emails to many people wait in a queue and are sent bit by bit, with
+  `bin/shoprex cron:mails` or a button on the dashboard.
 
 ### Changed
 

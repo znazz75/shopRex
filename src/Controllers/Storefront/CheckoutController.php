@@ -17,6 +17,7 @@ use ShopRex\Services\AddressBook;
 use ShopRex\Services\CheckoutException;
 use ShopRex\Services\CheckoutService;
 use ShopRex\Services\SettingsRepository;
+use ShopRex\Services\Terms;
 
 /**
  * Drives the checkout flow: showing the checkout page (shipping/payment
@@ -137,6 +138,7 @@ final class CheckoutController extends Controller
         $availablePaymentMethods = array_values(array_intersect($allowed, array_merge(...array_column($sums, 'methods'))));
 
         $pageTitle = __('checkout.title');
+        $termsRequired = $this->container->make(Terms::class)->isRequired();
         $legalLinks = [];
         foreach (['{terms}' => 'terms-conditions', '{withdrawal}' => 'right-of-withdrawal', '{privacy}' => 'privacy-policy'] as $token => $slug) {
             $page = Page::findForSlugAndLanguage($slug, I18n::current(), $this->settings);
@@ -147,7 +149,7 @@ final class CheckoutController extends Controller
         return $this->render('checkout/index', compact(
             'items', 'subtotal', 'discount', 'coupon', 'shipping', 'taxes', 'total',
             'shippingMethods', 'selectedShippingMethodId', 'customer', 'addresses',
-            'availablePaymentMethods', 'paymentFee', 'sums', 'pageTitle', 'cancelled', 'legalLinks'
+            'availablePaymentMethods', 'paymentFee', 'sums', 'pageTitle', 'cancelled', 'legalLinks', 'termsRequired'
         ));
     }
 

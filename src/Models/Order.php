@@ -197,6 +197,12 @@ class Order extends Model
     // Digital products - see Services\Downloads and the comment in sql/schema.sql
     /** @var string|null */
     public ?string $downloadConsentAt = null;
+    /**
+     * The version of the terms the customer has agreed to, see Services\Terms.
+     *
+     * @var int|null
+     */
+    public ?int $termsVersionId = null;
     /** @var string|null */
     public ?string $downloadsReleasedAt = null;
     /** @var string|null */

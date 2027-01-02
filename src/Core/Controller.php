@@ -3,6 +3,7 @@
 namespace ShopRex\Core;
 
 use ShopRex\Core\Auth\CustomerAuth;
+use ShopRex\Services\Terms;
 
 /**
  * Base for every storefront controller. Holds the Request and Container
@@ -126,12 +127,17 @@ abstract class Controller
      * Response redirecting to /login with an explanatory flash message
      * otherwise. Callers write `if ($resp = $this->requireCustomerLogin()) return $resp;`.
      *
+     * It also leads customers to the new terms if the shop wants them to agree
+     * again. Pages that the law gives them a right to (their data, deleting the
+     * account, returning goods) pass false and stay open.
+     *
+     * @param bool $needsTerms Whether the page waits for the agreement to new terms
      * @return Response|null
      */
-    protected function requireCustomerLogin(): ?Response
+    protected function requireCustomerLogin(bool $needsTerms = true): ?Response
     {
         if (CustomerAuth::check()) {
-            return null;
+            return $needsTerms && $this->container->make(Terms::class)->isPendingFor(CustomerAuth::current()) ? $this->redirect('/account/terms') : null;
         }
         $this->flash('error', __('auth.please_sign_in'));
         return $this->redirect('/login');

@@ -23,14 +23,14 @@ $lamp = (int)ok('product:create', '--name=Lampe <b>"Süß" & Co', '--sku=LAMPE',
 $lampUrl = '/product/' . row("SELECT slug FROM products WHERE id = $lamp")['slug'];
 $hidden = (int)ok('product:create', '--name=Entwurf', '--sku=ENTWURF', '--price=5', '--stock=5', '--status=draft')['id'];
 $shirt = (int)ok('product:create', '--name=Hemd', '--sku=HEMD', '--price=20', '--status=active', '--option=Größe=S,M', '--variant=S=1')['id'];
-$address = ['shipping_name' => 'Eva Größe', 'shipping_country' => 'Deutschland', 'shipping_address1' => 'Weg 1', 'shipping_address2' => '', 'shipping_postal_code' => '12345', 'shipping_city' => 'Köln', 'shipping_method_id' => $shipping, 'customer_notes' => ''];
+$address = ['shipping_name' => 'Eva Größe', 'shipping_country' => 'Deutschland', 'shipping_address1' => 'Weg 1', 'shipping_address2' => '', 'shipping_postal_code' => '12345', 'shipping_city' => 'Köln', 'shipping_method_id' => $shipping, 'customer_notes' => '', 'terms' => '1'];
 ok('setting:set', 'currency_symbol', 'CHF');
 mails();
 
 // --------------------------------------------------------------- sessions
 $eva = browser()->get('/register');
 check('session cookie is protected', (bool)preg_match('/^Set-Cookie: shoprex_\w+=.*HttpOnly; SameSite=Lax/mi', $eva->headers), $eva->headers);
-$form = ['first_name' => 'Eva', 'last_name' => "O'Größe", 'email' => 'eva@example.com', 'password' => 'customer-password'];
+$form = ['first_name' => 'Eva', 'last_name' => "O'Größe", 'email' => 'eva@example.com', 'password' => 'customer-password', 'terms' => '1'];
 browser()->post('/register', $form);
 same('no registration without the form token', 0, (int)row('SELECT COUNT(*) n FROM customers WHERE email = "eva@example.com"')['n']);
 $before = $eva->session();
@@ -43,7 +43,7 @@ $fixed = explode('=', $before)[0] . '=' . str_repeat('a', 32);
 $victim = browser()->get('/login', [CURLOPT_COOKIE => $fixed]);
 check('an unknown session id is not accepted', !str_contains($victim->headers, str_repeat('a', 32)) && $victim->session() !== $fixed && $victim->session() !== '');
 $anna = browser()->get('/register');
-$anna->post('/register', ['first_name' => 'Anna', 'last_name' => 'Zwei', 'email' => 'anna@example.com', 'password' => 'customer-password']);
+$anna->post('/register', ['first_name' => 'Anna', 'last_name' => 'Zwei', 'email' => 'anna@example.com', 'password' => 'customer-password', 'terms' => '1']);
 mails();
 
 // ------------------------------------------------------------- strange input
@@ -453,7 +453,7 @@ mails();
 
 // ------------------------------- coupons, wishlist, reviews, order again
 $ruth = browser()->get('/register');
-$ruth->post('/register', ['first_name' => 'Ruth', 'last_name' => 'Probe', 'email' => 'ruth@example.com', 'password' => 'customer-password'])->follow();
+$ruth->post('/register', ['first_name' => 'Ruth', 'last_name' => 'Probe', 'email' => 'ruth@example.com', 'password' => 'customer-password', 'terms' => '1'])->follow();
 $book = (int)ok('product:create', '--name=Buch', '--sku=BUCH', '--price=10.70', '--price-mode=gross', '--stock=50', '--status=active', '--tax-rate=' . ok('tax:create', '--name=Sieben', '--rate=7')['id'])['id'];
 $pdo->exec("UPDATE products SET stock_quantity = 100 WHERE id = $lamp");
 ok('coupon:create', '--code=minus5', '--type=fixed', '--value=5', '--once');
@@ -725,7 +725,7 @@ mails();
 
 // ------------------------------------------- profile, guest withdrawal
 $lena = browser();
-$lena->get('/register?lang=de')->post('/register', ['first_name' => 'Lena', 'last_name' => 'Alt', 'email' => 'lena@example.com', 'password' => 'lenas-password'])->follow();
+$lena->get('/register?lang=de')->post('/register', ['first_name' => 'Lena', 'last_name' => 'Alt', 'email' => 'lena@example.com', 'password' => 'lenas-password', 'terms' => '1'])->follow();
 mails();
 same('profile needs a login', 302, browser()->get('/account/profile')->status);
 $lena->get('/account/profile')->post('/account/profile', ['first_name' => '<b>Lena</b>', 'last_name' => 'Neu', 'phone' => '0123'])->follow();
@@ -1155,9 +1155,9 @@ check('own text, escaped, with line breaks', $visitor->has('Umbau &lt;b&gt;heute
 check('no links to closed pages', !preg_match('~href="[^"]*/(cart|register|search|category/|product/)|action="[^"]*/search~', preg_replace('~<footer.*~s', '', $visitor->body)) && $visitor->has('/login'));
 check('other languages keep their standard text', $visitor->get('/?lang=fr')->has('Nous revenons bientôt'));
 same('only these pages stay open', [
-    'GET /account', 'GET /account/address', 'GET /account/email/confirm', 'GET /account/export', 'GET /account/orders/{orderNumber}/rma', 'GET /account/profile', 'GET /checkout/capture', 'GET /contact', 'GET /download/{token}', 'GET /download/{token}/{item}/{file}', 'GET /forgot-password',
+    'GET /account', 'GET /account/address', 'GET /account/email/confirm', 'GET /account/export', 'GET /account/orders/{orderNumber}/rma', 'GET /account/profile', 'GET /account/terms', 'GET /checkout/capture', 'GET /contact', 'GET /download/{token}', 'GET /download/{token}/{item}/{file}', 'GET /forgot-password',
     'GET /legal/{type}', 'GET /login', 'GET /logout', 'GET /order/{orderNumber}', 'GET /order/{orderNumber}/invoice', 'GET /page/{slug}', 'GET /reset-password', 'GET /uploads/products/thumbs/{width:\d+}/{file}', 'GET /withdrawal', 'GET /withdrawal/{orderNumber}',
-    'POST /account/address', 'POST /account/address/delete', 'POST /account/email', 'POST /account/email/confirm', 'POST /account/orders/{orderNumber}/rma', 'POST /account/password', 'POST /account/profile', 'POST /contact', 'POST /forgot-password', 'POST /login', 'POST /order/{orderNumber}/pay', 'POST /reset-password', 'POST /webhooks/paypal', 'POST /webhooks/stripe', 'POST /withdrawal', 'POST /withdrawal/{orderNumber}',
+    'POST /account/address', 'POST /account/address/delete', 'POST /account/email', 'POST /account/email/confirm', 'POST /account/orders/{orderNumber}/rma', 'POST /account/password', 'POST /account/profile', 'POST /account/terms', 'POST /contact', 'POST /forgot-password', 'POST /login', 'POST /order/{orderNumber}/pay', 'POST /reset-password', 'POST /webhooks/paypal', 'POST /webhooks/stripe', 'POST /withdrawal', 'POST /withdrawal/{orderNumber}',
 ], $openPages($visitor));
 same('unknown address stays unknown', 404, $visitor->get('/nowhere')->status);
 $orders = (int)row('SELECT COUNT(*) n FROM orders')['n'];
@@ -1208,7 +1208,7 @@ $make = require $argv[1] . '/src/bootstrap.php'; $make(false);
 foreach (db()->query('SELECT template_key k, language l FROM email_templates WHERE template_key NOT LIKE "\\_%"') as $t) {
     $vars = [];
     foreach (['customer_name', 'name', 'order_number', 'invoice_number', 'order_date', 'order_total', 'days_since_order', 'status', 'subject', 'message', 'reason', 'product_name', 'warranty_claim_type', 'defect_description', 'deletion_date', 'admin_notes', 'resolution_notes', 'email', 'order_items_table', 'bank_transfer_details', 'request_number', 'submitted_at', 'withdrawal_items', 'customer_email', 'shop_email'] as $v) { $vars[$v] = '#' . $v . '#'; }
-    foreach (['account_url', 'reset_link', 'login_url', 'download_url', 'confirm_link', 'order_url'] as $v) { $vars[$v] = SITE_URL . '/' . $v; }
+    foreach (['account_url', 'reset_link', 'login_url', 'download_url', 'confirm_link', 'order_url', 'terms_url'] as $v) { $vars[$v] = SITE_URL . '/' . $v; }
     $r = ShopRex\Services\Mailer::render($t['k'], $t['l'], $vars);
     ShopRex\Services\Mailer::send($t['k'] . '.' . $t['l'] . '@example.com', $r['subject'], $r['html'], $t['k']);
 }
@@ -1220,7 +1220,7 @@ foreach (mails() as $mail) {
     $all[$key][$language] = $mail['Subject'];
 }
 $incomplete = array_filter($all, fn ($languages) => count(array_unique($languages)) < 3);
-same(count($all) . ' emails exist in three languages', [21, []], [count($all), $incomplete]);
+same(count($all) . ' emails exist in three languages', [22, []], [count($all), $incomplete]);
 $html = mailApi('message/' . $mail['ID'] . '/html-check');
 check('email programs support the layout (' . round($html['Total']['Supported'] ?? 0) . ' %)', ($html['Total']['Supported'] ?? 0) > 80, $html['Total'] ?? null);
 
@@ -1258,7 +1258,7 @@ $downPort = freePort();
 $shopServer($downPort, "$mailpit sendmail -S 127.0.0.1:" . freePort());
 $base = "http://127.0.0.1:$downPort";
 $late = browser();
-$late->get('/register')->post('/register', ['first_name' => 'Ohne', 'last_name' => 'Post', 'email' => 'ohne@example.com', 'password' => 'customer-password']);
+$late->get('/register')->post('/register', ['first_name' => 'Ohne', 'last_name' => 'Post', 'email' => 'ohne@example.com', 'password' => 'customer-password', 'terms' => '1']);
 check('without email server: registration works', $late->status === 302 && row('SELECT id FROM customers WHERE email = "ohne@example.com"'), $late->status);
 $add($late, $lamp);
 $late->get('/checkout')->post('/checkout', $address + ['email' => 'ohne@example.com', 'payment_method' => 'bank_transfer']);

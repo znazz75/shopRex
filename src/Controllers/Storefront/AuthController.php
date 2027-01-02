@@ -12,6 +12,7 @@ use ShopRex\Services\I18n;
 use ShopRex\Services\Mailer;
 use ShopRex\Services\NumberSequenceService;
 use ShopRex\Services\RateLimiter;
+use ShopRex\Services\Terms;
 
 /**
  * Everything a storefront visitor needs to manage their own customer
@@ -134,7 +135,19 @@ final class AuthController extends Controller
         if (CustomerAuth::check()) {
             return $this->redirect('/account');
         }
-        return $this->render('auth/register', ['errors' => [], 'old' => [], 'pageTitle' => __('nav.create_account')]);
+        return $this->registerPage([], []);
+    }
+
+    /**
+     * The registration form, empty or with what was entered before.
+     *
+     * @param array<string, string> $errors Messages by field
+     * @param array<string, string> $old    What was entered before, by field
+     * @return Response
+     */
+    private function registerPage(array $errors, array $old): Response
+    {
+        return $this->render('auth/register', ['errors' => $errors, 'old' => $old, 'termsRequired' => $this->container->make(Terms::class)->isRequired(), 'pageTitle' => __('nav.create_account')]);
     }
 
     /**
@@ -168,6 +181,11 @@ final class AuthController extends Controller
         }
         if (strlen($password) < 8) {
             $errors['password'] = __('validation.password_min_length');
+        }
+
+        $terms = $this->container->make(Terms::class);
+        if ($terms->isMissing(['terms' => $request->post('terms')])) {
+            $errors['terms'] = __('terms.required');
         }
 
         if (mb_strlen($firstName) > 100 || mb_strlen($lastName) > 100 || ($email && strlen($email) > 190)) {
@@ -206,20 +224,23 @@ final class AuthController extends Controller
                     throw $e;
                 }
                 // Sent twice at the same moment: the other one was faster
-                return $this->render('auth/register', ['errors' => ['email' => __('validation.email_already_exists')], 'old' => $old, 'pageTitle' => __('nav.create_account')]);
+                return $this->registerPage(['email' => __('validation.email_already_exists')], $old);
             }
             $newCustomerId = (int)$this->pdo->lastInsertId();
             // Same session-fixation defenses as login() - a freshly
             // registered account is a fresh authentication event too.
             $this->request->session()->regenerate();
             $this->csrf->rotate();
+            if ($request->post('terms') && $terms->isRequired()) {
+                $terms->accept($newCustomerId);
+            }
             CustomerAuth::login(['id' => $newCustomerId, 'password_hash' => $passwordHash]);
             $this->flash('success', __('auth.welcome', ['name' => $firstName]));
             Mailer::sendRegistrationWelcome($newCustomerId);
             return $this->redirect('/account');
         }
 
-        return $this->render('auth/register', ['errors' => $errors, 'old' => $old, 'pageTitle' => __('nav.create_account')]);
+        return $this->registerPage($errors, $old);
     }
 
     /**

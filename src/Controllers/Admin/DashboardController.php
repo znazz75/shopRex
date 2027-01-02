@@ -125,6 +125,7 @@ final class DashboardController extends AdminCrudController
 
         return $this->render('dashboard/index', [
             'waiting' => $waiting,
+            'waitingMails' => AdminAuth::can('mail_queue') ? $this->container->make(\ShopRex\Services\MailQueue::class)->waiting() : 0,
             'paymentProblems' => $paymentProblems,
             'failedEmails' => $failedEmails,
             'isSuperAdmin' => $isSuperAdmin, 'productCount' => $productCount, 'lowStockCount' => $lowStockCount,

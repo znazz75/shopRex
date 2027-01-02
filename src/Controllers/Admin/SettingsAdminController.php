@@ -46,6 +46,7 @@ final class SettingsAdminController extends AdminCrudController
         'enabled_languages' => 'admin.settings.enabled_languages',
         'reviews_enabled' => 'admin.settings.reviews_enabled',
         'vat_enabled' => 'admin.settings.enable_vat',
+        'terms_consent_enabled' => 'admin.settings.terms_consent',
         'cash_on_delivery_fee' => 'admin.settings.cash_on_delivery_fee',
         'gdpr_inactivity_months' => 'admin.settings.gdpr_months_label',
         'audit_log_days' => 'admin.settings.audit_log_days',
@@ -431,6 +432,7 @@ final class SettingsAdminController extends AdminCrudController
         $save('default_language', $lang);
         $save('enabled_languages', implode(',', $submittedLangs));
 
+        $save('terms_consent_enabled', $request->post('terms_consent_enabled') ? '1' : '0');
         $save('reviews_enabled', $request->post('reviews_enabled') ? '1' : '0');
         $vatEnabled = $request->post('vat_enabled') ? '1' : '0';
         $save('vat_enabled', $vatEnabled);

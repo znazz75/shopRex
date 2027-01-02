@@ -341,6 +341,9 @@ CREATE TABLE customers (
     pending_email VARCHAR(190) NULL,
     pending_email_token VARCHAR(64) NULL,
     pending_email_expires_at DATETIME NULL,
+    -- Version of the terms this customer has agreed to last, and when (terms_versions)
+    terms_version_id INT UNSIGNED NULL,
+    terms_accepted_at DATETIME NULL,
     last_login_at DATETIME NULL,
     deletion_warning_sent_at DATETIME NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -388,6 +391,42 @@ CREATE TABLE admin_users (
     password_reset_expires_at DATETIME NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_login DATETIME NULL
+) ENGINE=InnoDB;
+
+-- ------------------------------------------------------------
+-- Every version of the terms (the page "terms-conditions"), so that the shop
+-- can show what a customer agreed to - see src/Services/Terms.php
+-- ------------------------------------------------------------
+CREATE TABLE terms_versions (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    text_hash CHAR(64) NOT NULL,                -- of all languages together
+    must_accept TINYINT(1) NOT NULL DEFAULT 0,  -- customers with an account have to agree again
+    notified_at DATETIME NULL,                  -- when the emails about it were put in the queue
+    created_by INT UNSIGNED NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (created_by) REFERENCES admin_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE terms_version_texts (
+    terms_version_id INT UNSIGNED NOT NULL,
+    language VARCHAR(5) NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    content LONGTEXT NOT NULL,
+    PRIMARY KEY (terms_version_id, language),
+    FOREIGN KEY (terms_version_id) REFERENCES terms_versions(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+ALTER TABLE customers ADD FOREIGN KEY (terms_version_id) REFERENCES terms_versions(id) ON DELETE SET NULL;
+
+-- Emails to many people, sent bit by bit - see src/Services/MailQueue.php
+CREATE TABLE mail_queue (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    kind VARCHAR(20) NOT NULL,     -- what it is about, see Services\MailQueue::send()
+    ref_id INT UNSIGNED NOT NULL,  -- e.g. id of the version of the terms
+    customer_id INT UNSIGNED NULL,
+    attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_mail_queue_customer (kind, ref_id, customer_id),
+    FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
@@ -521,6 +560,7 @@ CREATE TABLE orders (
     billing_postal_code VARCHAR(20) NULL,
     billing_country VARCHAR(100) NULL,
     customer_notes VARCHAR(500) NULL,
+    terms_version_id INT UNSIGNED NULL, -- which version the customer agreed to
     admin_notes VARCHAR(500) NULL,
     -- Stamped the first time an admin transitions this order to
     -- 'shipped' (Admin -> Orders). Models\WithdrawalRequest::calculateDeadline()
@@ -551,6 +591,7 @@ CREATE TABLE orders (
     payment_reminder_sent_at DATETIME NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (terms_version_id) REFERENCES terms_versions(id) ON DELETE SET NULL,
     FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,
     FOREIGN KEY (shipping_method_id) REFERENCES shipping_methods(id) ON DELETE SET NULL,
     INDEX idx_orders_status (status),
@@ -813,6 +854,8 @@ INSERT INTO settings (setting_key, setting_value) VALUES
     ('items_per_page_default', '20'),
     ('default_language', 'en'),
     ('vat_enabled', '1'),
+    -- Customers tick a box for the terms when they order or register
+    ('terms_consent_enabled', '1'),
     ('gdpr_inactivity_months', '24'),
     -- Days until entries of the audit log are deleted (1-365)
     ('audit_log_days', '90'),
@@ -1614,3 +1657,14 @@ INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
      '<h2 style="margin-top:0;">Die E-Mail-Adresse Ihres Kontos wurde geändert</h2><p>Hallo {{customer_name}}, Ihr Konto bei {{shop_name}} verwendet jetzt eine andere E-Mail-Adresse. Mit dieser Adresse können Sie sich nicht mehr anmelden.</p><p>Waren Sie das nicht, melden Sie sich bitte sofort bei uns: {{shop_email}}</p>'),
     ('email_changed', 'fr', 'L''adresse e-mail de votre compte a été modifiée',
      '<h2 style="margin-top:0;">L''adresse e-mail de votre compte a été modifiée</h2><p>Bonjour {{customer_name}}, votre compte chez {{shop_name}} utilise désormais une autre adresse e-mail. Cette adresse ne permet plus de se connecter.</p><p>Si ce n''était pas vous, contactez-nous immédiatement : {{shop_email}}</p>');
+
+-- ------------------------------------------------------------
+-- Emails added later, in all languages
+-- ------------------------------------------------------------
+INSERT IGNORE INTO email_templates (template_key, language, subject, body_html) VALUES
+    ('terms_changed', 'en', 'New terms and conditions at {{shop_name}}',
+     '<h2 style="margin-top:0;">Our terms and conditions have changed</h2><p>Hi {{customer_name}}, we have changed our general terms and conditions. You can read the new version here:</p><p><a href="{{terms_url}}">Read the new terms and conditions</a></p><p>{{what_to_do}}</p>'),
+    ('terms_changed', 'de', 'Neue AGB bei {{shop_name}}',
+     '<h2 style="margin-top:0;">Unsere AGB haben sich geändert</h2><p>Hallo {{customer_name}}, wir haben unsere Allgemeinen Geschäftsbedingungen geändert. Die neue Fassung finden Sie hier:</p><p><a href="{{terms_url}}">Neue AGB lesen</a></p><p>{{what_to_do}}</p>'),
+    ('terms_changed', 'fr', 'Nouvelles conditions générales chez {{shop_name}}',
+     '<h2 style="margin-top:0;">Nos conditions générales ont changé</h2><p>Bonjour {{customer_name}}, nous avons modifié nos conditions générales de vente. Vous trouverez la nouvelle version ici :</p><p><a href="{{terms_url}}">Lire les nouvelles conditions générales</a></p><p>{{what_to_do}}</p>');

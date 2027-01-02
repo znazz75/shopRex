@@ -40,7 +40,7 @@ final class GdprService
      */
     public function exportData(int $customerId): ?array
     {
-        $stmt = $this->pdo->prepare('SELECT id, first_name, last_name, email, phone, language, status, created_at FROM customers WHERE id = ?');
+        $stmt = $this->pdo->prepare('SELECT id, first_name, last_name, email, phone, language, status, terms_accepted_at, created_at FROM customers WHERE id = ?');
         $stmt->execute([$customerId]);
         $customer = $stmt->fetch();
         // No such customer - nothing to export.

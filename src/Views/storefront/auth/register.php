@@ -15,6 +15,7 @@
  * @var array<string, string> $errors Validation error messages to show above the form;
  *                     empty array on a fresh GET or a successful submit
  *                     (which redirects away instead of re-rendering this).
+ * @var bool $termsRequired Whether the customer has to tick a box for the terms
  * @var array<string, string> $old What was entered before, by field
  */
 ?>
@@ -33,6 +34,9 @@
           </div>
           <div class="mb-3"><label class="form-label" for="email"><?= e(__('common.email')) ?></label><input class="form-control" type="email" id="email" name="email" autocomplete="email" required value="<?= e($old['email'] ?? '') ?>"></div>
           <div class="mb-3"><label class="form-label" for="password"><?= e(__('common.password')) ?></label><input class="form-control" type="password" id="password" name="password" autocomplete="new-password" minlength="8" required></div>
+          <?php if ($termsRequired): ?>
+          <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="terms" name="terms" value="1" required><label class="form-check-label" for="terms"><?= strtr(e(__('terms.accept')), ['{terms}' => '<a href="' . e(rtrim(SITE_URL, '/')) . '/page/terms-conditions" target="_blank">' . e(__('terms.name')) . newWindowHint() . '</a>']) ?></label></div>
+          <?php endif; ?>
           <button class="btn btn-primary w-100" type="submit"><?= e(__('nav.create_account')) ?></button>
         </form>
         <p class="mt-3 mb-0"><?= e(__('auth.have_account')) ?> <a href="<?= rtrim(SITE_URL, '/') ?>/login"><?= e(__('auth.sign_in_link')) ?></a></p>
