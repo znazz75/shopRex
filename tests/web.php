@@ -646,6 +646,7 @@ check('smaller image: kept as a file', is_file("$shop$thumb"));
 same('smaller image: only the sizes offered', 302, $visitor->get(str_replace('/400/', '/401/', $thumb))->status);
 same('smaller image: nothing else', [404, 404], [$visitor->get('/uploads/products/thumbs/400/..%2f..%2f..%2fconfig%2fconfig.php')->status, $visitor->get('/uploads/products/thumbs/400/.htaccess')->status]);
 ok('image:delete', $imageId, '--yes');
+clearstatcache();
 check('smaller image: deleted with the image', !is_file("$shop$thumb"));
 
 // ------------------------------- customer service, two-factor, own account
@@ -1444,6 +1445,7 @@ same('new shop: everything in German', ['de', 'Standardversand', 'Regelsteuersat
 check('new shop: opens, and the first administrator can sign in', browser()->get('/')->has('Klassisches T-Shirt') && browser()->get('/admin/login')->post('/admin/login', ['username' => 'chefin', 'password' => 'first-password'])->status === 302);
 $pdo->exec("DROP DATABASE $other");
 rename("$tmp/installed2.php", "$shop/config/installed.php");
+sleep(3); // the server's OPcache looks for changed files every 2 seconds
 check('the old administrator can still sign in', browser()->get('/admin/login')->post('/admin/login', ['username' => 'boss', 'password' => 'second-password'])->status === 302);
 
 $log = array_filter(explode("\n", (string)@file_get_contents("$tmp/php.log")), fn ($l) => $l !== '' && !preg_match('/needs a look|was not sent|v1\/refunds|sendmail|connect|dial tcp|POST Content-Length|is missing in storage\/downloads/i', $l));

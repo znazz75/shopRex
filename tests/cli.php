@@ -21,7 +21,7 @@ function mails(): array
     $mails = [];
     foreach (glob("$tmp/mail/*") as $file) {
         [$head, $body] = explode("\n\n", str_replace("\r\n", "\n", (string)file_get_contents($file)), 2);
-        $mails[] = preg_replace_callback('/^Subject: (.+(?:\n[ \t].+)*)/m', fn ($m) => 'Subject: ' . mb_decode_mimeheader($m[1]), $head) . "\n\n" . quoted_printable_decode($body);
+        $mails[] = preg_replace_callback('/^Subject: (.+(?:\n[ \t].+)*)/m', fn ($m) => 'Subject: ' . iconv_mime_decode($m[1], 0, 'UTF-8'), $head) . "\n\n" . quoted_printable_decode($body);
         unlink($file);
     }
     return $mails;

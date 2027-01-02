@@ -194,7 +194,14 @@ final class Installer
             . "define('DB_USER', " . var_export($user, true) . ");\n"
             . "define('DB_PASS', " . var_export($pass, true) . ");\n"
             . "define('SITE_URL', " . var_export(rtrim($siteUrl, '/'), true) . ");\n";
-        return file_put_contents(SHOPREX_INSTALLED_FILE, $content) !== false;
+        if (file_put_contents(SHOPREX_INSTALLED_FILE, $content) === false) {
+            return false;
+        }
+        // PHP's cache may go on using the previous file for some seconds otherwise
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate(SHOPREX_INSTALLED_FILE, true);
+        }
+        return true;
     }
 
     /**
