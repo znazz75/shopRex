@@ -146,6 +146,7 @@ final class WithdrawalController extends Controller
         }
     }
 
+    /** The form with which guests find their order, by order number and email address. */
     private function lookupForm(string $orderNumber, string $email, ?string $error): Response
     {
         return $this->render('withdrawal/lookup', compact('orderNumber', 'email', 'error') + ['pageTitle' => __('withdrawal.link')]);

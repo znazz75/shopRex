@@ -44,6 +44,10 @@ final class InvoiceGenerator
         }
     }
 
+    /**
+     * Creates the PDF. An order keeps its invoice number for good, so generating
+     * it again uses the same one.
+     */
     private static function generate(array $order, array $items, NumberSequenceService $sequences, string $language): array
     {
         $existingStmt = db()->prepare('SELECT invoice_number FROM invoices WHERE order_id = ?');

@@ -42,6 +42,7 @@ final class PageMeta
         return $html;
     }
 
+    /** Plain text of at most 160 characters for search engines, cut between two words. */
     public static function shorten(string $text): string
     {
         $text = trim((string)preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace('<', ' <', $text)), ENT_QUOTES | ENT_HTML5, 'UTF-8')));

@@ -24,6 +24,7 @@ final class Command
     ) {
     }
 
+    /** The line that shows how to type this command: <required>, [<optional>]. */
     public function usage(): string
     {
         $args = array_map(fn ($a) => str_ends_with($a, '?') ? '[<' . rtrim($a, '?') . '>]' : '<' . $a . '>', $this->args);

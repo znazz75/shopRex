@@ -27,11 +27,16 @@ final class AccountAdminController extends AdminController
         $this->rateLimiter = $container->make(RateLimiter::class);
     }
 
+    /** GET /admin/account: the signed-in person's own account. */
     public function show(Request $request): Response
     {
         return $this->page();
     }
 
+    /**
+     * Changes one's own password. The present one has to be entered as well, in
+     * case somebody else sits at the open computer.
+     */
     public function password(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -97,6 +102,10 @@ final class AccountAdminController extends AdminController
         return $this->redirect('/admin/account');
     }
 
+    /**
+     * Checks the present password. Returns what is wrong, or null. Wrong attempts
+     * are counted, so that nobody can try out thousands of them.
+     */
     private function passwordError(): ?string
     {
         $limit = 'admin-password|' . $this->admin['id'];

@@ -222,6 +222,11 @@ class Order extends Model
         }
     }
 
+    /**
+     * Marks the order as paid and stores the payment. Safe to call twice: PayPal
+     * and Stripe report a payment both through the returning customer and through
+     * a webhook, often at the same moment.
+     */
     private function recordPayment(?string $transactionId, string $gatewayResponse, \PDO $pdo): void
     {
         // Only a new order moves on to "processing". One that is already

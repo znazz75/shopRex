@@ -140,21 +140,35 @@ final class ProductListing
         return $other[0] === '' ? $one : ["{$one[0]} AND {$other[0]}", [...$one[1], ...$other[1]]];
     }
 
+    /**
+     * Adds the table of translations to a query, unless the visitor reads the
+     * shop's own language. LEFT JOIN keeps products without a translation.
+     */
     private function join(): string
     {
         return $this->translated ? 'LEFT JOIN product_translations pt ON pt.product_id = p.id AND pt.language = ?' : '';
     }
 
+    /** The values for the question marks in join(). */
     private function joinParams(): array
     {
         return $this->translated ? [$this->language] : [];
     }
 
+    /**
+     * The product's name in SQL: the translation, or the original if that is
+     * missing or empty. NULLIF turns "" into NULL, COALESCE takes the first value
+     * that isn't NULL.
+     */
     private function name(): string
     {
         return $this->translated ? "COALESCE(NULLIF(pt.name, ''), p.name)" : 'p.name';
     }
 
+    /**
+     * How many products fit. Every condition is an array: the SQL text, and the
+     * values for its question marks.
+     */
     private function count(array $condition): int
     {
         $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM products p {$this->join()} WHERE {$condition[0]}");
@@ -177,6 +191,10 @@ final class ProductListing
     private const OPTION = 'EXISTS (SELECT 1 FROM product_options o JOIN product_option_values v ON v.product_option_id = o.id
         LEFT JOIN product_option_value_translations vt ON vt.product_option_value_id = v.id AND vt.language = ? WHERE o.product_id = p.id AND (v.value LIKE ? OR vt.value LIKE ?))';
 
+    /**
+     * The condition for the search: every word has to appear somewhere (AND), in
+     * any of the searched fields (OR).
+     */
     private function matching(array $words): array
     {
         $sql = $params = [];
@@ -222,6 +240,7 @@ final class ProductListing
         return ['(' . implode(' + ', $sql) . ')', $params];
     }
 
+    /** The condition for price, options and the other filters. */
     private function filtering(array $filters): array
     {
         $sql = $params = [];
@@ -301,6 +320,7 @@ final class ProductListing
         }, $words);
     }
 
+    /** A word without accents and in small letters, to compare it the way the database does. */
     private static function plain(string $word): string
     {
         return strtr(mb_strtolower($word), ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 'ss', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'à' => 'a', 'ç' => 'c', 'ae' => 'a', 'oe' => 'o', 'ue' => 'u']);

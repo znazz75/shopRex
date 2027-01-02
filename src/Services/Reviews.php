@@ -11,6 +11,7 @@ final class Reviews
     {
     }
 
+    /** Are reviews switched on (Admin -> Settings)? */
     public function enabled(): bool
     {
         return $this->settings->get('reviews_enabled', '1') === '1';
@@ -24,6 +25,7 @@ final class Reviews
         return $stmt->fetchAll();
     }
 
+    /** The review this customer wrote about the product, or null. */
     public function own(int $productId, int $customerId): ?array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM product_reviews WHERE product_id = ? AND customer_id = ?');
@@ -31,6 +33,7 @@ final class Reviews
         return $stmt->fetch() ?: null;
     }
 
+    /** Only customers whose order with this product was sent may review it. */
     public function mayWrite(int $productId, int $customerId): bool
     {
         if (!$this->enabled()) {
@@ -69,6 +72,10 @@ final class Reviews
         return true;
     }
 
+    /**
+     * Calculates number and average of a product's reviews. They are stored with
+     * the product, so lists don't have to count each time.
+     */
     public function recount(int $productId): void
     {
         $this->pdo->prepare("UPDATE products p SET rating_count = (SELECT COUNT(*) FROM product_reviews r WHERE r.product_id = p.id AND r.status = 'approved'),

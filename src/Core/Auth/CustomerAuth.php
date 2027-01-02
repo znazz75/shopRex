@@ -51,6 +51,7 @@ final class CustomerAuth
         self::forget();
     }
 
+    /** Signs the customer out. Only these keys are removed, the cart in the session stays. */
     public static function logout(): void
     {
         unset($_SESSION['customer_id'], $_SESSION['customer_key']);

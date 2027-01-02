@@ -150,6 +150,7 @@ final class CategoryAdminController extends AdminCrudController
         return $this->redirect('/admin/categories');
     }
 
+    /** Shows the list of categories together with the form to add or change one. */
     private function form(string $lang, ?array $editCategory, string $nameForLang, string $introText, array $errors = []): Response
     {
         return $this->render('categories/index', compact('lang', 'editCategory', 'nameForLang', 'introText', 'errors') + [
@@ -161,6 +162,7 @@ final class CategoryAdminController extends AdminCrudController
         ]);
     }
 
+    /** One category, or null if there is none with this id. */
     private function find(int $id): ?array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM categories WHERE id = ?');
@@ -168,6 +170,7 @@ final class CategoryAdminController extends AdminCrudController
         return $stmt->fetch() ?: null;
     }
 
+    /** The chosen language, or the shop's own one if the address names a language that isn't enabled. */
     private function language(string $code): string
     {
         return isset(I18n::enabledLanguages()[$code]) ? $code : $this->defaultLang;

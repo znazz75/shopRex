@@ -869,6 +869,9 @@ Bug reports, feature requests, and PRs are welcome - see
 [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, coding
 guidelines, and how to report a security issue privately.
 
+New to PHP, MySQL, JavaScript, HTML or CSS? [docs/CODE_GUIDE.md](docs/CODE_GUIDE.md)
+follows one page through the code and explains the techniques along the way.
+
 Want to develop shopRex further with your own Claude?
 [claude_takeover.md](claude_takeover.md) gets you and Claude started.
 

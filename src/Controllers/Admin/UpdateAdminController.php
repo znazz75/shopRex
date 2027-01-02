@@ -19,11 +19,16 @@ final class UpdateAdminController extends AdminController
         $this->migrator = $container->make(Migrator::class);
     }
 
+    /** Shows which version the database has and what is waiting. */
     public function index(Request $request): Response
     {
         return $this->page([]);
     }
 
+    /**
+     * Carries out the waiting changes. set_time_limit(0) lifts PHP's time limit,
+     * since changing a large table can take a while.
+     */
     public function run(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -38,6 +43,7 @@ final class UpdateAdminController extends AdminController
         return $this->redirect('/admin/update');
     }
 
+    /** Shows the page, with errors if something went wrong. */
     private function page(array $errors): Response
     {
         return $this->render('update/index', [

@@ -32,10 +32,10 @@ final class Router
     /** @var Route[] */
     private array $routes = [];
 
-    /** @var (\Closure(?Route): ?Response)|null */
     /** How long a change in the back office waits for somebody else's in the same section. */
     private const LOCK_SECONDS = 10;
 
+    /** Asked before every route, see guard(). @var (\Closure(?Route): ?Response)|null */
     private ?\Closure $guard = null;
 
     public function __construct(private readonly Container $container)

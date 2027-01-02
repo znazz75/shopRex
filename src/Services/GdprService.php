@@ -154,6 +154,7 @@ final class GdprService
         }
     }
 
+    /** All rows of a query, with its values passed separately. */
     private function rows(string $sql, array $params): array
     {
         $stmt = $this->pdo->prepare($sql);
@@ -178,6 +179,10 @@ final class GdprService
         }
     }
 
+    /**
+     * Warns customers who haven't been here for a long time, and deletes the
+     * accounts of those who didn't react. Returns the numbers for the back office.
+     */
     private function warnAndDelete(): array
     {
         // Admin-configurable "how many months of inactivity before we start

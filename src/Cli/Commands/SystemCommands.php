@@ -74,6 +74,7 @@ final class SystemCommands
         return array_map(fn ($file) => basename($file, '.php'), glob(dirname(__DIR__, 3) . '/lang/*.php') ?: ['en']);
     }
 
+    /** Installs the shop without a browser. Does the same as install.php. */
     private static function install(Input $in): array
     {
         if (IS_INSTALLED) {
@@ -108,6 +109,7 @@ final class SystemCommands
         return ['messages' => [$keep ? 'shopRex is installed and uses the existing data. Copy the old uploads/ folder too if it is missing.' : 'shopRex is installed.'], 'shop' => rtrim($in->need('url'), '/') . '/', 'back_office' => rtrim($in->need('url'), '/') . '/admin'];
     }
 
+    /** Checks what a working shop needs and lists the result of each check. */
     private static function doctor(Input $in, ?Kernel $k): array
     {
         $checks = [];
@@ -148,6 +150,7 @@ final class SystemCommands
         return $checks;
     }
 
+    /** Lists all addresses the shop knows, by loading both route files into a router of its own. */
     private static function routes(Input $in, Kernel $k): array
     {
         $rows = [];
@@ -161,6 +164,7 @@ final class SystemCommands
         return $rows;
     }
 
+    /** Opens any page or submits any form, and returns the data its view would have got. */
     private static function call(Input $in, Kernel $k): mixed
     {
         $method = strtoupper((string)$in->arg('method'));

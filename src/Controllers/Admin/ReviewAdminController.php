@@ -12,6 +12,10 @@ final class ReviewAdminController extends AdminController
 {
     private const STATUSES = ['pending', 'approved', 'rejected'];
 
+    /**
+     * Lists the reviews. Those waiting for a decision come first: a comparison in
+     * ORDER BY counts as 1 (true) or 0.
+     */
     public function index(Request $request): Response
     {
         $status = (string)$request->get('status', '');
@@ -22,6 +26,7 @@ final class ReviewAdminController extends AdminController
         return $this->render('reviews/index', ['reviews' => $stmt->fetchAll(), 'statuses' => self::STATUSES, 'statusFilter' => $status, 'enabled' => $this->container->make(Reviews::class)->enabled(), 'pageTitle' => __('admin.reviews')]);
     }
 
+    /** Publishes, rejects or deletes a review. */
     public function decide(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {

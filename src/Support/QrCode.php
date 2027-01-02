@@ -102,6 +102,10 @@ final class QrCode
         return array_slice($rest, count($data));
     }
 
+    /**
+     * Places the bits on the grid and returns it, true = dark. The corner marks
+     * and lines come first, then the data fills what is left.
+     */
     private static function draw(int $version, array $align, string $bits): array
     {
         $size = 17 + 4 * $version;
@@ -169,6 +173,10 @@ final class QrCode
         return $best[1];
     }
 
+    /**
+     * Does this mask pattern invert the module (the small square) at x, y? The
+     * eight formulas are part of the QR standard.
+     */
     private static function masked(int $mask, int $x, int $y): bool
     {
         return 0 === match ($mask) {
@@ -183,6 +191,10 @@ final class QrCode
         };
     }
 
+    /**
+     * Writes down which mask and error correction are used. It is stored twice, in
+     * case one place is unreadable.
+     */
     private static function format(array &$grid, int $size, int $mask): void
     {
         $data = 1 << 3 | $mask; // 01 = error correction L
@@ -195,6 +207,10 @@ final class QrCode
         $grid[$size - 8][8] = true;
     }
 
+    /**
+     * The remainder of a division without carrying, done with XOR (^). It serves
+     * as a checksum that the reader calculates as well.
+     */
     private static function remainder(int $value, int $divisor, int $degree): int
     {
         for ($bit = 24; $bit >= $degree; $bit--) {

@@ -98,6 +98,7 @@ final class EmailTemplateAdminController extends AdminCrudController
         return $this->page($lang, $editKey, $current);
     }
 
+    /** Shows the list of templates and, if one is chosen, the form to edit it. */
     private function page(string $lang, ?string $editKey, ?array $current, array $errors = []): Response
     {
         $availableLangs = I18n::enabledLanguages();

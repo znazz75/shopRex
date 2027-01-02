@@ -177,6 +177,7 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway, Refundab
     {
     }
 
+    /** Sends money back through PayPal. $key makes PayPal carry out a repeated request only once. */
     public function refund(string $storedIdentifier, float $amount, string $currency, string $key): RefundResult
     {
         $token = $this->getAccessToken();

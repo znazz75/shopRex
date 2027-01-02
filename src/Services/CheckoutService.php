@@ -288,6 +288,10 @@ final class CheckoutService
         return $orderNumber;
     }
 
+    /**
+     * Copies the cart into the order. Names and prices are stored again on
+     * purpose: the order has to stay as it was when the product changes later.
+     */
     private function insertItems(int $orderId, array $items): void
     {
         $itemStmt = $this->pdo->prepare(
@@ -439,6 +443,10 @@ final class CheckoutService
         return $stmt->fetchAll(\PDO::FETCH_COLUMN);
     }
 
+    /**
+     * The class that talks to the order's payment provider, or null if nobody has
+     * to be asked (bank transfer, invoice, test orders).
+     */
     private function gatewayFor(Order $order): ?CapturableGateway
     {
         $gateway = in_array($order->paymentMethod, ['paypal', 'credit_card'], true) && !$order->isTestOrder ? $this->gateways->make($order->paymentMethod) : null;

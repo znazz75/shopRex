@@ -33,16 +33,19 @@ final class Kernel
         $this->container = $makeContainer(true);
     }
 
+    /** The database connection, shared by everything that runs in this command. */
     public function pdo(): \PDO
     {
         return $this->container->make(\PDO::class);
     }
 
+    /** The box with all services, see Core\Container. */
     public function container(): Container
     {
         return $this->container;
     }
 
+    /** A setting of the shop as text. */
     public function setting(string $key, string $default = ''): string
     {
         return (string)$this->container->make(SettingsRepository::class)->get($key, $default);
@@ -55,6 +58,7 @@ final class Kernel
         $_SESSION['language'] = $lang;
     }
 
+    /** The shop's own language, in which names and descriptions are stored first. */
     public function defaultLanguage(): string
     {
         return $this->setting('default_language', 'en');
@@ -140,6 +144,7 @@ final class Kernel
         return ['name' => basename($path), 'tmp_name' => $path, 'size' => (int)filesize($path), 'error' => UPLOAD_ERR_OK, 'type' => ''];
     }
 
+    /** All rows of a query. Values always go into $params, never into the SQL text itself. */
     public function rows(string $sql, array $params = []): array
     {
         $stmt = $this->pdo()->prepare($sql);
@@ -172,6 +177,10 @@ final class Kernel
         throw new CliError("Nothing found in $table for \"$value\"" . ($columns ? ' (id, ' . implode(', ', $columns) . ')' : ' (id)') . '.');
     }
 
+    /**
+     * The newest id in a table. $table only ever comes from the code, because a
+     * table name can't be a parameter of a prepared statement.
+     */
     public function lastId(string $table): int
     {
         return (int)$this->rows("SELECT MAX(id) AS id FROM $table")[0]['id'];

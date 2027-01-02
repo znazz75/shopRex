@@ -31,11 +31,13 @@ final class SimplePdf
         $this->pdf->AddPage();
     }
 
+    /** In points, the unit of PDF: 72 points are one inch. */
     public function pageWidth(): float
     {
         return $this->pdf->GetPageWidth();
     }
 
+    /** In points. */
     public function pageHeight(): float
     {
         return $this->pdf->GetPageHeight();

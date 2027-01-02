@@ -19,6 +19,10 @@ if (IS_INSTALLED) {
     require SHOPREX_INSTALLED_FILE;
 }
 
+/**
+ * Did the visitor come over HTTPS? Behind a proxy the connection to PHP itself can
+ * be plain HTTP; the proxy then says so in the second header.
+ */
 function isHttpsRequest(): bool
 {
     return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')

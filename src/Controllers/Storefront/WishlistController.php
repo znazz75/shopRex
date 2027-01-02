@@ -12,6 +12,7 @@ use ShopRex\Services\TranslationOverlay;
 /** The signed-in customer's wishlist. */
 final class WishlistController extends Controller
 {
+    /** The signed-in customer's wishlist, newest entry first. */
     public function index(Request $request): Response
     {
         if ($guard = $this->requireCustomerLogin()) {

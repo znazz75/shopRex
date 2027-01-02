@@ -14,16 +14,23 @@ final class ProductCsvController extends AdminController
 {
     private const MAX_BYTES = 5_000_000;
 
+    /** Downloads all products as a CSV file, which any spreadsheet program can open. */
     public function export(Request $request): Response
     {
         return Csv::download($this->container->make(ProductCsv::class)->export(), 'products');
     }
 
+    /** The page to upload a CSV file. */
     public function form(Request $request): Response
     {
         return $this->page();
     }
 
+    /**
+     * First shows what the file would change, and only carries it out after a
+     * second click. Meanwhile the file waits in the server's temporary folder, and
+     * the session remembers where.
+     */
     public function import(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -70,6 +77,7 @@ final class ProductCsvController extends AdminController
         }
     }
 
+    /** Shows the upload form, with a preview or an error if there is one. */
     private function page(?array $preview = null, ?string $error = null): Response
     {
         return $this->render('products/import', ['preview' => $preview, 'error' => $error, 'columns' => array_keys(ProductCsv::COLUMNS), 'pageTitle' => __('admin.import.title')]);

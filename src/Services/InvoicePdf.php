@@ -98,12 +98,14 @@ final class InvoicePdf
         return $this->pdf->output();
     }
 
+    /** Starts a new page. PDF counts from the bottom: $y starts at the top edge and gets smaller. */
     private function newPage(): void
     {
         $this->pdf->addPage();
         $this->y = $this->pdf->pageHeight() - self::MARGIN;
     }
 
+    /** The shop's name and address at the top. */
     private function shop(): void
     {
         $shopName = getSetting('shop_name', SITE_NAME);
@@ -123,6 +125,7 @@ final class InvoicePdf
         }
     }
 
+    /** The word "Invoice", with number and date. */
     private function heading(): void
     {
         // Stamp a red "TEST ORDER" warning near the top of test-account
@@ -143,6 +146,7 @@ final class InvoicePdf
         $this->y -= 28;
     }
 
+    /** The address of the customer who pays. */
     private function address(): void
     {
         $this->pdf->text(self::MARGIN, $this->y, I18n::withColon($this->labels['billing_address'], $this->language), 10, true);
@@ -178,6 +182,7 @@ final class InvoicePdf
         $this->y -= 14;
     }
 
+    /** One line per product. */
     private function itemRows(): void
     {
         foreach ($this->items as $item) {
@@ -215,6 +220,7 @@ final class InvoicePdf
         }
     }
 
+    /** Subtotal, discount, shipping, taxes and the total. */
     private function totals(): void
     {
         $this->y -= 6;

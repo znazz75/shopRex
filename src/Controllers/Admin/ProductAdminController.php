@@ -145,6 +145,10 @@ final class ProductAdminController extends AdminCrudController
         return $this->redirect('/admin/products/' . $newId . '/edit');
     }
 
+    /**
+     * Deletes the image files of a product. Its rows in the database go by
+     * themselves (ON DELETE CASCADE), files don't.
+     */
     private function removeImages(int $productId): void
     {
         $stmt = $this->pdo->prepare('SELECT image_path, cropped_path FROM product_images WHERE product_id = ?');

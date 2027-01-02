@@ -73,6 +73,10 @@ final class Application
         }
     }
 
+    /**
+     * Finds a command by its name, or stops with suggestions: levenshtein() counts
+     * how many letters differ, so "product:lst" still finds "product:list".
+     */
     private function command(string $name): Command
     {
         if (isset($this->commands[$name])) {
@@ -82,6 +86,10 @@ final class Application
         throw CliError::usage("Unknown command \"$name\"." . ($similar ? "\nDid you mean: " . implode(', ', $similar) : "\nSee: bin/shoprex help"));
     }
 
+    /**
+     * Asks a yes/no question before something that can't be undone. Without a
+     * keyboard (a cron job, a pipe) nobody can answer, so --yes is needed there.
+     */
     private function confirm(string $question): void
     {
         if (!stream_isatty(STDIN)) {
@@ -93,6 +101,7 @@ final class Application
         }
     }
 
+    /** The text of "bin/shoprex help": all commands, grouped by what stands in front of the colon. */
     private function overview(): string
     {
         $text = 'shopRex ' . SHOPREX_VERSION . " command line\n\nUsage: bin/shoprex <command> [arguments] [options]\n       bin/shoprex help <command>\n";
@@ -110,6 +119,7 @@ final class Application
             . "\nA value of @file is read from that file, - from standard input.\n";
     }
 
+    /** The text of "bin/shoprex help <command>": description, usage and options of one command. */
     private function commandHelp(Command $command): string
     {
         return $command->description . "\n\nUsage: " . $command->usage() . "\n"

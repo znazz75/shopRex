@@ -21,6 +21,7 @@ final class AddressBook
         return $stmt->fetchAll();
     }
 
+    /** One address. The customer's id is part of the question, so nobody gets to see somebody else's. */
     public function find(int $customerId, int $id): ?array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM customer_addresses WHERE customer_id = ? AND id = ?');
@@ -74,6 +75,7 @@ final class AddressBook
         }
     }
 
+    /** Deletes an address. If it was the default one, the next one takes over. */
     public function delete(int $customerId, int $id): void
     {
         $this->pdo->prepare('DELETE FROM customer_addresses WHERE customer_id = ? AND id = ?')->execute([$customerId, $id]);

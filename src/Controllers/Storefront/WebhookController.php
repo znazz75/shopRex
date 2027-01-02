@@ -16,24 +16,37 @@ use ShopRex\Services\CheckoutService;
  */
 final class WebhookController extends Controller
 {
+    /** POST /webhooks/stripe: Stripe says that something happened to a payment. */
     public function stripe(Request $request): Response
     {
         $object = self::message()['data']['object'] ?? [];
         return $this->check('credit_card', $object['id'] ?? null);
     }
 
+    /**
+     * POST /webhooks/paypal: the same for PayPal, which puts the number in
+     * different places depending on the event.
+     */
     public function paypal(Request $request): Response
     {
         $resource = self::message()['resource'] ?? [];
         return $this->check('paypal', $resource['supplementary_data']['related_ids']['order_id'] ?? $resource['id'] ?? null);
     }
 
+    /**
+     * The JSON text that was sent. php://input is the raw content of the request;
+     * it isn't a form, so $_POST is empty.
+     */
     private static function message(): array
     {
         $data = json_decode((string)file_get_contents('php://input', length: 1_000_000), true);
         return is_array($data) ? $data : [];
     }
 
+    /**
+     * Asks the provider itself what became of the payment. The message alone
+     * proves nothing, since anyone could send one.
+     */
     private function check(string $method, mixed $identifier): Response
     {
         $known = is_string($identifier) && $identifier !== '' ? $this->container->make(CheckoutService::class)->paymentReported($method, $identifier) : true;

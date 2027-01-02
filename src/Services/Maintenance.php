@@ -41,6 +41,7 @@ final class Maintenance
     {
     }
 
+    /** Is the shop open, closed, or only open for existing customers? Anything unknown counts as open. */
     public function mode(): string
     {
         $mode = (string)$this->settings->get('maintenance_mode', self::OFF);
@@ -53,6 +54,7 @@ final class Maintenance
         return "maintenance_{$mode}_{$field}_$lang";
     }
 
+    /** The standard text for visitors, in English if the language has none. */
     public static function defaultText(string $mode, string $field, string $lang): string
     {
         $key = "maintenance.{$mode}_$field";
@@ -74,11 +76,13 @@ final class Maintenance
         $this->settings->upsert(self::textKey($mode, $field, $lang), $value === self::defaultText($mode, $field, $lang) ? '' : $value);
     }
 
+    /** Brings line breaks into one form: Windows sends \r\n, others \n. */
     public static function clean(string $value): string
     {
         return trim(str_replace(["\r\n", "\r"], "\n", $value));
     }
 
+    /** Opens or closes the shop. */
     public function saveMode(string $mode): void
     {
         $this->settings->upsert('maintenance_mode', $mode);

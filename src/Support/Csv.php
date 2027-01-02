@@ -77,6 +77,7 @@ final class Csv
         return is_numeric($text) ? (float)$text : null;
     }
 
+    /** An answer that the browser saves as a file. "no-store" keeps the content out of its cache. */
     public static function download(string $content, string $name): \ShopRex\Core\Response
     {
         return \ShopRex\Core\Response::html($content)->withHeader('Content-Type', 'text/csv; charset=UTF-8')

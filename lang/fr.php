@@ -819,7 +819,7 @@ return [
     'admin.image_crop.drag_hint' => 'Sélectionnez la zone à la souris dans l\'image ci-dessus ou saisissez-la ici en pixels. La taille de sortie est celle de l\'image finale.',
     'admin.image_crop.save_crop'            => 'Enregistrer le recadrage',
 
-    // ---- Formulaire de contact ----
+    // ---- Contact form ----
     'contact.title'            => 'Contact',
     'contact.sent'              => 'Merci de nous avoir contactés - nous vous répondrons dès que possible.',
     'contact.name'               => 'Nom',
@@ -829,7 +829,7 @@ return [
     'contact.send'                    => 'Envoyer le message',
     'contact.message_required'         => 'Veuillez saisir un message.',
 
-    // ---- Droit de rétractation ----
+    // ---- Right of withdrawal ----
     'withdrawal.title'                  => 'Droit de rétractation',
     'withdrawal.status_label'            => 'Statut',
     'withdrawal.request_number'          => 'Demande n° {number}',
@@ -844,7 +844,7 @@ return [
     'withdrawal.select_at_least_one_item'         => 'Veuillez sélectionner au moins un article éligible.',
     'withdrawal.submitted'                         => 'Votre demande de rétractation a été envoyée.',
 
-    // ---- Tickets RMA / défauts ----
+    // ---- RMA / defect tickets ----
     'rma.title'                => 'Signaler un problème',
     'rma.existing_ticket'        => 'Vous avez déjà un ticket pour cet article - statut : {status}',
     'rma.ticket_number' => 'Réclamation n° {number}',
@@ -858,13 +858,13 @@ return [
     'rma.invalid_submission'                => 'Veuillez sélectionner un article et décrire le problème.',
     'rma.submitted'                           => 'Votre signalement a été envoyé.',
 
-    // ---- Page produit ----
+    // ---- Product page additions ----
     'product.contains_battery'      => 'Ce produit contient une pile ou une batterie.',
     'product.battery_return_link'    => 'Comment la retourner',
     'product.statutory_warranty'      => 'Garantie légale de {months} mois',
     'product.manufacturer_warranty'    => 'Garantie du fabricant de {months} mois',
 
-    // ---- Admin : Messages de contact / Rétractations / Tickets SAV / Documents légaux ----
+    // ---- Admin: Contact Messages / Withdrawals / RMA Tickets / Legal Documents ----
     'admin.contact_messages'                     => 'Messages de contact',
     'admin.contact_messages.not_found'            => 'Message introuvable.',
     'admin.contact_messages.all_statuses'          => 'Tous les statuts',

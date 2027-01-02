@@ -362,6 +362,7 @@ final class OrderAdminController extends AdminCrudController
         ], $rows), 'orders');
     }
 
+    /** Sends a PDF. "inline" lets the browser show it instead of saving it. */
     private static function pdf(string $content, string $name): Response
     {
         return Response::html($content)->withHeader('Content-Type', 'application/pdf')->withHeader('Content-Disposition', 'inline; filename="' . $name . '.pdf"')->withHeader('Cache-Control', 'no-store');
@@ -588,6 +589,11 @@ final class OrderAdminController extends AdminCrudController
         return $this->redirect('/admin/orders/' . $id);
     }
 
+    /**
+     * Runs $send, which asks the payment provider for a refund, and tells the
+     * person how it went; $expected is another status that counts as good news.
+     * Returns true only if the money is on its way.
+     */
     private function sendRefund(callable $send, string $expected = 'completed'): bool
     {
         try {

@@ -11,6 +11,7 @@ use ShopRex\Services\ProductListing;
 /** GET /search?q=... - products of all categories, and categories whose name fits. Without words it only shows the field. */
 final class SearchController extends Controller
 {
+    /** The search results: products, and categories whose name fits. */
     public function index(Request $request): Response
     {
         $list = $this->container->make(ProductListing::class)->load($request);

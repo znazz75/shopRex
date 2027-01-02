@@ -54,6 +54,7 @@ final class TwoFactor
         return array_map(fn ($c) => substr($c, 0, 5) . '-' . substr($c, 5), $codes);
     }
 
+    /** Switches the second step off and deletes the secret and the recovery codes. */
     public function disable(int $adminId): void
     {
         $this->pdo->prepare('UPDATE admin_users SET totp_secret = NULL, totp_last_step = NULL, totp_recovery = NULL WHERE id = ?')->execute([$adminId]);

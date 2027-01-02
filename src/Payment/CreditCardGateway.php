@@ -129,6 +129,10 @@ final class CreditCardGateway implements PaymentGateway, CapturableGateway, Refu
         return new CaptureResult($success, $identifier, $raw, needsReview: !$success);
     }
 
+    /**
+     * Ends an unfinished payment page at Stripe, so that an order that was
+     * cancelled or changed can't be paid there any more.
+     */
     public function close(string $identifier): void
     {
         $address = $this->settings->stripeApiBase() . '/v1/checkout/sessions/' . urlencode($identifier);
@@ -138,6 +142,7 @@ final class CreditCardGateway implements PaymentGateway, CapturableGateway, Refu
         }
     }
 
+    /** Sends money back through Stripe. $key makes Stripe carry out a repeated request only once. */
     public function refund(string $storedIdentifier, float $amount, string $currency, string $key): RefundResult
     {
         $auth = $this->settings->stripeSecretKey() . ':';

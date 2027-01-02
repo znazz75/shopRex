@@ -88,6 +88,7 @@ final class RefundService
         return $action === 'completed' ? 'completed' : 'failed';
     }
 
+    /** Asks the payment provider to send the money back, and returns the status. */
     private function send(Order $order, int $refundId, ?int $adminId): string
     {
         $stmt = $this->pdo->prepare('SELECT r.amount, p.transaction_id, p.currency FROM refunds r JOIN payments p ON p.order_id = r.order_id WHERE r.id = ? ORDER BY p.id DESC LIMIT 1');
@@ -104,6 +105,10 @@ final class RefundService
         return $result->status;
     }
 
+    /**
+     * Notes how the refund ended. "AND status = 'pending'" makes sure that this
+     * only happens once, even if two answers arrive.
+     */
     private function finish(int $orderId, int $refundId, string $status, ?string $providerId, string $message, ?int $adminId): void
     {
         $this->pdo->beginTransaction();

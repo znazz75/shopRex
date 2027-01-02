@@ -9,11 +9,13 @@ final class RefundResult
     {
     }
 
+    /** The provider has sent the money back. $providerId is its number for the refund. */
     public static function completed(string $providerId): self
     {
         return new self('completed', $providerId);
     }
 
+    /** The provider refused, or couldn't be reached. $message explains why, for the staff. */
     public static function failed(string $message): self
     {
         return new self('failed', null, mb_substr($message, 0, 250));

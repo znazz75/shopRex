@@ -186,6 +186,10 @@ final class CatalogCommands
         ];
     }
 
+    /**
+     * Help text about options. <<<'TEXT' ... TEXT is a "nowdoc": a text over
+     * several lines, in which PHP replaces nothing.
+     */
     private static function optionHelp(): string
     {
         return <<<'TEXT'
@@ -198,6 +202,7 @@ final class CatalogCommands
         TEXT;
     }
 
+    /** The product with this id, SKU or slug; stops with an error if there is none. */
     public static function product(Kernel $k, string $value): array
     {
         return $k->find('products', $value, ['sku', 'slug']);
@@ -220,6 +225,10 @@ final class CatalogCommands
         return array_values(array_unique([...$first, ...$existing]));
     }
 
+    /**
+     * Runs the back office's product list with these filters and keeps the columns
+     * that matter in a terminal.
+     */
     private static function listProducts(Input $in, Kernel $k): array
     {
         $products = $k->get('/admin/products', [
@@ -228,6 +237,7 @@ final class CatalogCommands
         return self::pick($products, ['id', 'sku', 'name', 'category_name', 'price', 'tax_rate_percent', 'available_stock', 'status']);
     }
 
+    /** Everything about one product. It is read through the product form, so both always show the same. */
     private static function showProduct(Kernel $k, int|string $id): array
     {
         $form = $k->get("/admin/products/$id/edit");
@@ -241,6 +251,11 @@ final class CatalogCommands
         ];
     }
 
+    /**
+     * Fills in the product form and submits it. $product is null for a new
+     * product; otherwise the form starts with the saved values and only what was
+     * passed changes.
+     */
     private static function saveProduct(Input $in, Kernel $k, ?array $product): array
     {
         $default = $k->defaultLanguage();
@@ -326,6 +341,10 @@ final class CatalogCommands
         return $fields;
     }
 
+    /**
+     * Translates --option, --variant and the like into the field options_json of
+     * the product form (see Services\ProductOptions).
+     */
     private static function applyOptions(Input $in, array $fields, string $lang, string $default): array
     {
         $options = $in->get('clear-options') ? [] : json_decode($fields['options_json'] ?? '', true);
@@ -436,11 +455,19 @@ final class CatalogCommands
         return array_map(fn ($value) => trim(str_replace('\,', ',', $value)), preg_split('/(?<!\\\\),/', $values));
     }
 
+    /**
+     * Joins values with commas. A comma inside a value becomes "\,", so that the
+     * text can be split again without mistakes.
+     */
     public static function join(array $values): string
     {
         return implode(',', array_map(fn ($value) => str_replace(',', '\,', $value), $values));
     }
 
+    /**
+     * The name of a combination, e.g. "S,Red". $places holds the position of the
+     * chosen value in each group.
+     */
     private static function combination(array $groups, array $places): string
     {
         return self::join(array_map(fn ($group, $place) => $group['values'][$place]['value'], $groups, $places));
@@ -456,6 +483,10 @@ final class CatalogCommands
         return $time ? date('Y-m-d\TH:i', $time) : throw CliError::usage("$what: \"$value\" is not a date like \"2027-01-31 08:00\".");
     }
 
+    /**
+     * Adds to or takes from the stock of a product or of one of its combinations,
+     * through the back office's inventory page.
+     */
     private static function adjustStock(Input $in, Kernel $k): array
     {
         $product = self::product($k, $in->arg('product'));
@@ -483,6 +514,7 @@ final class CatalogCommands
         return $result->report(['stock' => (int)$stock['stock_quantity']]);
     }
 
+    /** The options that category:create and category:update have in common. */
     private static function categoryOptions(): array
     {
         return [
@@ -494,6 +526,7 @@ final class CatalogCommands
         ];
     }
 
+    /** Fills in and submits the category form; $category is null for a new one. */
     private static function saveCategory(Input $in, Kernel $k, ?array $category): array
     {
         $default = $k->defaultLanguage();
@@ -521,6 +554,7 @@ final class CatalogCommands
         return $result->report(['id' => (int)($category['id'] ?? $k->lastId('categories'))]);
     }
 
+    /** Fills in and submits the coupon form; $coupon is null for a new one. */
     private static function saveCoupon(Input $in, Kernel $k, ?array $coupon): array
     {
         $fields = $coupon ? array_map(strval(...), $coupon) : ['type' => 'percent', 'is_active' => '1'];

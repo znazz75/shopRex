@@ -23,12 +23,14 @@ final class FormOnce
     {
     }
 
+    /** The hidden field that marks this copy of the form. All forms of one page share the same value. */
     public function field(): string
     {
         $this->value ??= bin2hex(random_bytes(8));
         return '<input type="hidden" name="once" value="' . $this->value . '">';
     }
 
+    /** The answer that the same form got before, or null if this is the first time it is sent. */
     public function earlierAnswer(Request $request): ?Response
     {
         $location = ($key = self::key($request)) ? ((array)$this->session->get(self::KEY, []))[$key] ?? null : null;
@@ -44,6 +46,11 @@ final class FormOnce
         }
     }
 
+    /**
+     * A fingerprint of everything that was sent: equal only if the address, all
+     * fields and the names and sizes of the files are. Null for requests that
+     * don't send such a form.
+     */
     private static function key(Request $request): ?string
     {
         if ($request->method() !== 'POST' || !is_string($request->post('once')) || $request->post('once') === '') {

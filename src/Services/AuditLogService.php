@@ -93,6 +93,7 @@ final class AuditLogService
         $this->purge();
     }
 
+    /** How many days entries are kept: the setting, but never less than one day or more than the maximum. */
     public function days(): int
     {
         return min(self::MAX_DAYS, max(1, (int)$this->settings->get('audit_log_days', (string)self::DEFAULT_DAYS)));
@@ -115,6 +116,7 @@ final class AuditLogService
         return I18n::withColon(self::sectionLabel($entry['section']) . ($name !== null ? ' ' . $name : '')) . ' ' . $action;
     }
 
+    /** The name of a section of the back office in the reader's language, taken from the menu. */
     public static function sectionLabel(string $section): string
     {
         $key = 'admin.' . (['' => 'dashboard', 'admins' => 'admin_accounts', 'images' => 'products'][$section] ?? str_replace('-', '_', $section));
@@ -130,6 +132,10 @@ final class AuditLogService
         return $page && $entry['record_id'] !== null && !$gone ? sprintf($page, $entry['record_id']) : null;
     }
 
+    /**
+     * What was done, as a word in the reader's language. __() returns the key
+     * itself if there is no text for it.
+     */
     private static function word(string $action): string
     {
         $key = 'admin.audit_log.do.' . $action;
@@ -137,6 +143,7 @@ final class AuditLogService
         return $text === $key ? $action : $text;
     }
 
+    /** What the change was about, e.g. the number of an order. Null if it doesn't exist (any more). */
     private function subject(string $section, int $id): ?string
     {
         if (!isset(self::SUBJECTS[$section])) {

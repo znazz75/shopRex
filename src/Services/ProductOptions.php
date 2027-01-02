@@ -274,6 +274,10 @@ final class ProductOptions
         return $ids;
     }
 
+    /**
+     * Replaces all translations of an option or value. $table and $column come
+     * from the code, the texts from the form.
+     */
     private function saveTranslations(string $table, string $column, int $id, array $texts): void
     {
         $this->run("DELETE FROM {$table}_translations WHERE {$table}_id = ?", [$id]);
@@ -282,6 +286,10 @@ final class ProductOptions
         }
     }
 
+    /**
+     * The saved combinations; value_ids lists the ids of their values, e.g. "3,7".
+     * $lock is "FOR UPDATE" when they are about to be changed.
+     */
     private function variantRows(int $productId, string $lock = ''): array
     {
         return $this->run(
@@ -367,6 +375,10 @@ final class ProductOptions
         }
     }
 
+    /**
+     * Prepares and runs a query. The values are sent separately, so none of them
+     * can change what the SQL means (SQL injection).
+     */
     private function run(string $sql, array $params): \PDOStatement
     {
         $stmt = $this->pdo->prepare($sql);

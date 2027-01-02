@@ -30,6 +30,7 @@ final class ProductCsv
     {
     }
 
+    /** All products as CSV text, with the same columns that the import understands. */
     public function export(): string
     {
         $rows = $this->pdo->query('SELECT p.*, c.slug AS category, t.rate AS tax_rate, EXISTS(SELECT 1 FROM product_variants v WHERE v.product_id = p.id) AS has_variants

@@ -28,6 +28,10 @@ docs corrections, and translations don't need this step.
   [Languages](README.md#languages) - `en.php`, `de.php`, and `fr.php` all
   need the new keys), CSRF protection on every state-changing form
   (`csrfField()` / `requireCsrf()`).
+- **Write comments for somebody who is just starting**, in English: every class
+  and function gets a sentence on what it does, and unusual code the reason why.
+  New to PHP, MySQL or JavaScript? [docs/CODE_GUIDE.md](docs/CODE_GUIDE.md)
+  follows a page through the code and explains the techniques used.
 - **Security-sensitive areas** - authentication, file uploads, payment
   handling, admin access control - get extra scrutiny; explain your
   reasoning in the PR description.

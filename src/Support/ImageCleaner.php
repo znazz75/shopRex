@@ -60,6 +60,11 @@ final class ImageCleaner
         }
     }
 
+    /**
+     * A JPEG without its hidden data. The file is a row of segments, each starting
+     * with a marker; only those needed for the picture are kept. Null if the file
+     * can't be understood.
+     */
     private static function jpeg(string $data): ?string
     {
         [$segments, $picture] = self::segments($data) ?? [null, 0];
@@ -102,6 +107,10 @@ final class ImageCleaner
         return 1;
     }
 
+    /**
+     * Turns the picture itself the way its hidden data asked for, since that hint
+     * is removed. Returns whether it worked.
+     */
     private static function turn(string $path, int $orientation): bool
     {
         $size = @getimagesize($path);
@@ -120,6 +129,10 @@ final class ImageCleaner
         return imagejpeg($image, $path, 92);
     }
 
+    /**
+     * A PNG without its hidden data. The file is a row of blocks: length, type,
+     * content, checksum. unpack('N') reads a number of four bytes.
+     */
     private static function png(string $data): ?string
     {
         $clean = substr($data, 0, 8);
@@ -139,6 +152,10 @@ final class ImageCleaner
         return null;
     }
 
+    /**
+     * A WebP without its hidden data. Blocks like in a PNG, but with the type
+     * first, and filled up to an even length.
+     */
     private static function webp(string $data): ?string
     {
         $clean = '';

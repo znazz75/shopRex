@@ -46,6 +46,10 @@ final class FormState
     {
     }
 
+    /**
+     * A short fingerprint of the record. It goes into the form; if it is different
+     * when the form comes back, somebody else has changed the record.
+     */
     public function of(string $what, int|string ...$key): string
     {
         return $this->read($what, $key)[0];
@@ -105,6 +109,7 @@ final class FormState
         return [$posted, $conflicts];
     }
 
+    /** The fingerprint itself: the same text always gives the same 20 characters, any change gives others. */
     private static function hash(mixed $value): string
     {
         // Browsers send line breaks as \r\n, and the shop trims what it saves

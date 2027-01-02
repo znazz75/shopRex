@@ -25,6 +25,7 @@ final class ShippingPapers
         return $this->pdf->output();
     }
 
+    /** One order: the address and what belongs into the parcel, without prices. */
     private function deliveryNote(Order $order): void
     {
         $this->top((string)getSetting('shop_name', SITE_NAME), __('papers.delivery_note') . ' ' . $order->orderNumber);
@@ -70,6 +71,7 @@ final class ShippingPapers
         return array_values(array_filter($order->items(), fn ($item) => !$item['is_digital']));
     }
 
+    /** Shop name and title at the top of a page. */
     private function top(string $shop, string $title): void
     {
         $this->y = $this->pdf->pageHeight() - self::MARGIN;
@@ -78,6 +80,7 @@ final class ShippingPapers
         $this->lines([$title], 13, true);
     }
 
+    /** Writes lines of text below each other and moves $y down. */
     private function lines(array $texts, float $size, bool $bold = false): void
     {
         foreach ($texts as $text) {
@@ -126,6 +129,7 @@ final class ShippingPapers
         }
     }
 
+    /** Starts a new page if this one is full. */
     private function room(): void
     {
         if ($this->y < self::BOTTOM) {

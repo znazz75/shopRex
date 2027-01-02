@@ -957,6 +957,10 @@ Fehlermeldungen, Feature-Wünsche und Pull Requests sind willkommen - siehe
 Coding-Richtlinien und wie ein Sicherheitsproblem vertraulich gemeldet
 wird.
 
+Neu in PHP, MySQL, JavaScript, HTML oder CSS?
+[docs/CODE_GUIDE.md](docs/CODE_GUIDE.md) (Englisch) folgt einer Seite durch den
+Code und erklärt dabei die verwendeten Techniken.
+
 Sie möchten shopRex mit Ihrem eigenen Claude weiterentwickeln?
 [claude_takeover.md](claude_takeover.md) (Englisch) hilft beim Einstieg.
 

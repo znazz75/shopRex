@@ -197,6 +197,10 @@ final class Mailer
     private static function mailer(string $language): PHPMailer
     {
         $mail = new class (true) extends PHPMailer {
+            /**
+             * Puts PHPMailer's error messages into the reader's language. $text is
+             * a function that returns the text for a key.
+             */
             public static function translate(callable $text): void
             {
                 self::setLanguage('en');
@@ -377,6 +381,10 @@ final class Mailer
         return I18n::withLanguage($lang, fn () => self::orderConfirmation($order, $items, $lang));
     }
 
+    /**
+     * Sends the confirmation of an order, with payment details where the customer
+     * has to transfer the money.
+     */
     private static function orderConfirmation(array $order, array $items, string $lang): bool
     {
         // Reuses the existing {{bank_transfer_details}} template token for
@@ -611,6 +619,7 @@ final class Mailer
         return self::send((string)getSetting('shop_email', ADMIN_EMAIL), $rendered['subject'], $rendered['html'], $template, $orderId, replyTo: $replyTo);
     }
 
+    /** The shop's own language, for emails to people whose language isn't known. */
     public static function shopLanguage(): string
     {
         return (string)getSetting('default_language', 'en');

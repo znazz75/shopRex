@@ -22,6 +22,10 @@ final class Result
         return array_values(array_column($flashes, 'message'));
     }
 
+    /**
+     * Stops with the page's error messages if there are any. Returns itself
+     * otherwise, so that calls can be chained: $k->submit(...)->orFail().
+     */
     public function orFail(): self
     {
         $errors = array_merge(

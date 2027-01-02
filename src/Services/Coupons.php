@@ -16,11 +16,17 @@ final class Coupons
     {
     }
 
+    /** Codes count the same in upper and lower case, and with spaces around them. */
     public static function clean(string $code): string
     {
         return mb_strtoupper(trim($code));
     }
 
+    /**
+     * The coupon with this code. With $lock nobody else can use it until the
+     * transaction ends (FOR UPDATE), or a coupon for one use could be used twice
+     * at the same moment.
+     */
     public function find(string $code, bool $lock = false): ?array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM coupons WHERE code = ?' . ($lock ? ' FOR UPDATE' : ''));

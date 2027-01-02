@@ -101,6 +101,7 @@ final class ContentCommands
         ];
     }
 
+    /** The page with this id, or with this slug in the language of --lang. */
     private static function page(Input $in, Kernel $k): array
     {
         $value = (string)$in->arg('page');
@@ -112,6 +113,7 @@ final class ContentCommands
             ?? throw new CliError("There is no page \"$value\" in language \"$lang\".");
     }
 
+    /** Fills in and submits the form of a menu item; $item is null for a new one. */
     private static function saveMenu(Input $in, Kernel $k, ?array $item): array
     {
         $default = $k->defaultLanguage();

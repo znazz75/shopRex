@@ -36,6 +36,10 @@ final class Response
     /** Sent instead of $body, piece by piece: a download may be bigger than the memory. */
     private ?string $file = null;
 
+    /**
+     * An answer that sends a file from the disk. It is not read into memory here,
+     * so it may be of any size.
+     */
     public static function download(string $path, string $name): self
     {
         $response = new self('');
@@ -56,6 +60,7 @@ final class Response
         return $response;
     }
 
+    /** True if this stands for an error that Core\ErrorPage still has to turn into a page. */
     public function isError(): bool
     {
         return $this->isError;
@@ -110,11 +115,16 @@ final class Response
         return $this->file !== null ? (string)file_get_contents($this->file) : $this->body;
     }
 
+    /** One of the headers, or null if it isn't set. */
     public function header(string $name): ?string
     {
         return $this->headers[$name] ?? null;
     }
 
+    /**
+     * The HTTP status code: 200 = fine, 302 = go to another address, 404 = not
+     * found, 500 = error on the server.
+     */
     public function status(): int
     {
         return $this->status;

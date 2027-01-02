@@ -49,6 +49,7 @@ final class Cart
         return $this->session->get(self::SESSION_KEY, []);
     }
 
+    /** Saves the cart's lines in the session. */
     private function setLines(array $lines): void
     {
         $this->session->set(self::SESSION_KEY, $lines);
@@ -170,6 +171,10 @@ final class Cart
         $this->session->set(self::COUPON_KEY, Coupons::clean($code));
     }
 
+    /**
+     * The coupon code the customer entered, or "". Whether it is valid is checked
+     * again each time it counts.
+     */
     public function couponCode(): string
     {
         return (string)$this->session->get(self::COUPON_KEY, '');

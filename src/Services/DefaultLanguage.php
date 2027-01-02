@@ -23,6 +23,10 @@ final class DefaultLanguage
         'tax_rates' => ['tax_rate_translations', 'tax_rate_id', ['name']],
     ];
 
+    /**
+     * Makes another language the shop's own. The texts in the main tables change
+     * places with their translations.
+     */
     public static function change(\PDO $pdo, string $from, string $to): void
     {
         if ($from === $to) {

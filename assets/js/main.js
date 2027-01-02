@@ -1,5 +1,8 @@
 // Small progressive-enhancement helpers for the storefront, in plain
 // JavaScript: nothing here may depend on a script from another server.
+// "Progressive enhancement" means that the page works without this file too; it
+// only makes things more convenient. So every rule is also checked on the
+// server: whatever runs in the browser can be changed or switched off there.
 document.addEventListener('DOMContentLoaded', function () {
   // Confirm before removing a cart line item / other destructive actions.
   document.querySelectorAll('[data-confirm]').forEach(function (el) {
@@ -64,6 +67,7 @@ document.addEventListener('submit', function (e) {
   form.dataset.sent = '1';
   setTimeout(function () { delete form.dataset.sent; }, 3000);
 });
+// "Back" may show the page exactly as it was left: allow sending again
 window.addEventListener('pageshow', function () {
   document.querySelectorAll('form[data-sent]').forEach(function (form) { delete form.dataset.sent; });
 });

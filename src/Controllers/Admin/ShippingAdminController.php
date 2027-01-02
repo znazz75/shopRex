@@ -58,6 +58,7 @@ final class ShippingAdminController extends AdminCrudController
         return $this->form($errors, $editMethod, $editTiers, $editMethod ? $this->translations->namesOf('shipping_methods', $editId) : []);
     }
 
+    /** Shows the shipping methods together with the form to add or change one. */
     private function form(array $errors, ?array $editMethod, array $editTiers, array $nameTranslations): Response
     {
         return $this->render('shipping/index', compact('errors', 'editMethod', 'editTiers', 'nameTranslations') + [

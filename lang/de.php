@@ -819,7 +819,7 @@ return [
     'admin.image_crop.drag_hint' => 'Wählen Sie den Ausschnitt mit der Maus im Bild oben oder geben Sie ihn hier in Pixeln ein. Die Ausgabegröße ist die Größe des fertigen Bildes.',
     'admin.image_crop.save_crop'            => 'Zuschnitt speichern',
 
-    // ---- Kontaktformular ----
+    // ---- Contact form ----
     'contact.title'            => 'Kontakt',
     'contact.sent'              => 'Danke für Ihre Nachricht - wir melden uns so schnell wie möglich bei Ihnen.',
     'contact.name'               => 'Name',
@@ -829,7 +829,7 @@ return [
     'contact.send'                    => 'Nachricht senden',
     'contact.message_required'         => 'Bitte geben Sie eine Nachricht ein.',
 
-    // ---- Widerrufsrecht ----
+    // ---- Right of withdrawal ----
     'withdrawal.title'                  => 'Widerrufsrecht',
     'withdrawal.status_label'            => 'Status',
     'withdrawal.request_number'          => 'Antrag Nr. {number}',
@@ -844,7 +844,7 @@ return [
     'withdrawal.select_at_least_one_item'         => 'Bitte wählen Sie mindestens einen berechtigten Artikel aus.',
     'withdrawal.submitted'                         => 'Ihr Widerruf wurde übermittelt.',
 
-    // ---- RMA / Mängelmeldungen ----
+    // ---- RMA / defect tickets ----
     'rma.title'                => 'Problem melden',
     'rma.existing_ticket'        => 'Für diesen Artikel liegt bereits eine Meldung vor - Status: {status}',
     'rma.ticket_number' => 'Reklamation Nr. {number}',
@@ -858,13 +858,13 @@ return [
     'rma.invalid_submission'                => 'Bitte wählen Sie einen Artikel aus und beschreiben Sie das Problem.',
     'rma.submitted'                           => 'Ihre Meldung wurde übermittelt.',
 
-    // ---- Produktseite ----
+    // ---- Product page additions ----
     'product.contains_battery'      => 'Dieser Artikel enthält eine Batterie.',
     'product.battery_return_link'    => 'So geben Sie sie zurück',
     'product.statutory_warranty'      => '{months} Monate gesetzliche Gewährleistung',
     'product.manufacturer_warranty'    => '{months} Monate Herstellergarantie',
 
-    // ---- Admin: Kontaktnachrichten / Widerrufe / RMA-Tickets / Rechtsdokumente ----
+    // ---- Admin: Contact Messages / Withdrawals / RMA Tickets / Legal Documents ----
     'admin.contact_messages'                     => 'Kontaktnachrichten',
     'admin.contact_messages.not_found'            => 'Nachricht nicht gefunden.',
     'admin.contact_messages.all_statuses'          => 'Alle Status',

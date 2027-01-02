@@ -151,11 +151,13 @@ final class OrderCommands
         ];
     }
 
+    /** The order with this id or order number; stops with an error if there is none. */
     public static function order(Kernel $k, string $value): array
     {
         return $k->find('orders', $value, ['order_number']);
     }
 
+    /** The complaint with this id or number. */
     private static function ticket(Kernel $k, string $value): array
     {
         return $k->find('rma_tickets', $value, ['rma_number']);
@@ -172,11 +174,13 @@ final class OrderCommands
         return $order;
     }
 
+    /** Reduces order items to the columns that matter in a terminal. */
     private static function items(array $items): array
     {
         return CatalogCommands::pick($items, ['id', 'product_id', 'product_name', 'option_summary', 'quantity', 'unit_price', 'total_price', 'discount_amount', 'tax_rate_percent']);
     }
 
+    /** Everything about one order, read through its page in the back office. */
     private static function showOrder(Kernel $k, int|string $id): array
     {
         $data = $k->get("/admin/orders/$id");
@@ -217,6 +221,10 @@ final class OrderCommands
         return ['product_id' => (int)$product['id'], 'quantity' => (int)$quantity, 'options' => $chosen];
     }
 
+    /**
+     * The fields that placing an order by hand (order:create) and like a customer
+     * (order:checkout) have in common.
+     */
     private static function orderFields(Input $in, Kernel $k): array
     {
         if ($in->has('customer') === $in->has('email')) {
@@ -231,6 +239,7 @@ final class OrderCommands
         return $fields;
     }
 
+    /** Places an order by hand, like the form "New order" in the back office. */
     private static function createOrder(Input $in, Kernel $k): array
     {
         $fields = self::orderFields($in, $k);
@@ -250,12 +259,14 @@ final class OrderCommands
         return $result->report(self::created($k));
     }
 
+    /** What is reported about the order that was just created. */
     private static function created(Kernel $k): array
     {
         $order = $k->find('orders', (string)$k->lastId('orders'));
         return ['id' => (int)$order['id'], 'order_number' => $order['order_number'], 'total' => $order['total']];
     }
 
+    /** Goes through the shop the way a customer does: fills the cart, then submits the checkout. */
     private static function checkout(Input $in, Kernel $k): array
     {
         $fields = self::orderFields($in, $k);
@@ -286,6 +297,10 @@ final class OrderCommands
         return $result->report(self::created($k) + (str_starts_with($location, rtrim(SITE_URL, '/') . '/order/') ? [] : ['payment_url' => $location]));
     }
 
+    /**
+     * Changes the items of an order, like the page for it in the back office. The
+     * form holds all items, so those that stay are sent as well.
+     */
     private static function editItems(Input $in, Kernel $k): array
     {
         if (!$in->anyOf('add', 'quantity', 'remove', 'shipping-method')) {

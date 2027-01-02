@@ -9,6 +9,10 @@ namespace ShopRex\Core;
  */
 final class ErrorPage
 {
+    /**
+     * Turns a bare error (404, 500, ...) into a page in the visitor's language. It
+     * must work even if the database is the thing that failed.
+     */
     public static function render(Response $error, ?Container $container = null): Response
     {
         $status = $error->status();

@@ -21,6 +21,7 @@ function freePort(): int
     return $port;
 }
 
+/** Starts a program in the background and waits until its port answers, 10 seconds at most. */
 function serve(array $command, int $port, array $env = []): void
 {
     global $servers, $tmp;
@@ -137,6 +138,7 @@ final class Browser
         curl_setopt($this->curl, CURLOPT_COOKIEFILE, '');
     }
 
+    /** Opens a page. Returns itself, so that calls can be chained: $b->get('/cart')->has('Total'). */
     public function get(string $path, array $options = []): self
     {
         return $this->request($path, $options + [CURLOPT_NOBODY => false, CURLOPT_HTTPGET => true, CURLOPT_CUSTOMREQUEST => 'GET']);
@@ -165,21 +167,25 @@ final class Browser
         return $this;
     }
 
+    /** Where the last answer redirects to, or "". */
     public function location(): string
     {
         return preg_match('/^Location: *(\S+)/mi', $this->headers, $m) ? $m[1] : '';
     }
 
+    /** The CSRF token of the last page, which every form has to send back. */
     public function token(): string
     {
         return preg_match('/name="csrf_token" value="([^"]+)"/', $this->body, $m) ? $m[1] : '';
     }
 
+    /** Does the last page contain this text? */
     public function has(string $text): bool
     {
         return str_contains($this->body, $text);
     }
 
+    /** The session cookie, to send more requests as the same person. */
     public function session(): string
     {
         foreach (curl_getinfo($this->curl, CURLINFO_COOKIELIST) as $cookie) {
@@ -198,11 +204,13 @@ final class Browser
         return $this->curl;
     }
 
+    /** Sets what all requests have in common. */
     private function options(string $path, array $options): void
     {
         curl_setopt_array($this->curl, $options + [CURLOPT_URL => $this->base . $path, CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_TIMEOUT => 30, CURLOPT_HTTPHEADER => [], CURLOPT_REFERER => '']);
     }
 
+    /** Sends a request and keeps status, headers and content for the checks. */
     private function request(string $path, array $options): self
     {
         $this->options($path, $options);
@@ -215,11 +223,13 @@ final class Browser
     }
 }
 
+/** A new visitor with cookies of their own. */
 function browser(): Browser
 {
     return new Browser($GLOBALS['base']);
 }
 
+/** Asks Mailpit, the program that catches all emails during the test. */
 function mailApi(string $path, string $method = 'GET'): ?array
 {
     $answer = file_get_contents("http://127.0.0.1:{$GLOBALS['mailPort']}/api/v1/$path", false, stream_context_create(['http' => ['method' => $method, 'ignore_errors' => true]]));
@@ -274,6 +284,7 @@ function mailTo(string $address, string $subject, ?array $mails = null): array
     return $mail;
 }
 
+/** Reads or changes a payment at the stand-in for PayPal and Stripe. */
 function payment(string $id, array $change = []): array
 {
     global $tmp;
@@ -285,11 +296,13 @@ function payment(string $id, array $change = []): array
     return $all[$id] ?? [];
 }
 
+/** The newest order. */
 function lastOrder(): array
 {
     return row('SELECT * FROM orders ORDER BY id DESC LIMIT 1');
 }
 
+/** The present stock of a product. */
 function stock(int $product): int
 {
     return (int)row("SELECT stock_quantity s FROM products WHERE id = $product")['s'];

@@ -23,6 +23,7 @@ final class MaintenanceAdminController extends AdminCrudController
         $this->maintenance = $container->make(Maintenance::class);
     }
 
+    /** Shows whether the shop is open, and the texts visitors get while it isn't. */
     public function index(Request $request): Response
     {
         $texts = [];
@@ -36,6 +37,7 @@ final class MaintenanceAdminController extends AdminCrudController
         return $this->form($this->maintenance->mode(), $texts, []);
     }
 
+    /** Opens or closes the shop and saves the texts. */
     public function save(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -76,6 +78,7 @@ final class MaintenanceAdminController extends AdminCrudController
         return $this->redirect('/admin/maintenance');
     }
 
+    /** Shows the form, either with what is saved or with what was entered when something was wrong. */
     private function form(string $mode, array $texts, array $errors): Response
     {
         return $this->render('maintenance/index', [

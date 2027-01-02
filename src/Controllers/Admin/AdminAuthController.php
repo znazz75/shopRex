@@ -114,6 +114,7 @@ final class AdminAuthController extends Controller
         return $this->renderStandalone('auth/login', ['error' => $error, 'pageTitle' => __('admin.sign_in')]);
     }
 
+    /** Password (and code, if needed) were right: signs the person in and notes the time. */
     private function finishLogin(array $admin): void
     {
         AdminAuth::login($admin);
@@ -139,6 +140,7 @@ final class AdminAuthController extends Controller
         return $this->waitingForCode() ? $this->codeForm(null) : $this->redirect('/admin/login');
     }
 
+    /** The second step of signing in: checks the code from the authenticator app. */
     public function code(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -164,6 +166,7 @@ final class AdminAuthController extends Controller
         return $this->redirect('/admin');
     }
 
+    /** The form that asks for the email address to send a reset link to. */
     public function showForgot(Request $request): Response
     {
         return $this->step(__('auth.forgot_password'), __('admin.forgot_hint'), '/admin/forgot-password', ['email' => __('common.email')], __('common.continue'));
@@ -192,6 +195,7 @@ final class AdminAuthController extends Controller
         return $this->step(__('auth.forgot_password'), __('auth.reset_email_sent'));
     }
 
+    /** Opened through the link in the email: the form for a new password, if the link is still valid. */
     public function showReset(Request $request): Response
     {
         $token = (string)$request->get('token', '');
@@ -219,6 +223,10 @@ final class AdminAuthController extends Controller
         return $this->step(__('auth.reset_password'), __('profile.password_changed'));
     }
 
+    /**
+     * The account this reset link belongs to. The database only holds a hash of
+     * the token, so someone who can read the database still can't use the links.
+     */
     private function byResetToken(string $token): ?array
     {
         $stmt = $this->pdo->prepare("SELECT * FROM admin_users WHERE password_reset_token = ? AND password_reset_expires_at > NOW() AND status = 'active'");
@@ -226,11 +234,13 @@ final class AdminAuthController extends Controller
         return $stmt->fetch() ?: null;
     }
 
+    /** The form for the six-digit code. */
     private function codeForm(?string $error): Response
     {
         return $this->step(__('admin.two_factor'), __('admin.two_factor.login_hint'), '/admin/login/code', ['code' => __('admin.two_factor.code')], __('admin.sign_in'), $error);
     }
 
+    /** The form for the new password. The token travels along in a hidden field. */
     private function resetForm(string $token, ?string $error): Response
     {
         return $this->step(__('auth.reset_password'), '', '/admin/reset-password', ['password' => __('profile.new_password'), 'password_confirm' => __('profile.repeat_password')], __('common.save'), $error, $token);

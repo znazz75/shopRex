@@ -61,6 +61,10 @@ final class PaymentReminderService
         }
     }
 
+    /**
+     * Sends the reminders that are due, if this is switched on. Returns what was
+     * done, for the back office.
+     */
     private function sendDueReminders(): array
     {
         $checkedAt = date('c');

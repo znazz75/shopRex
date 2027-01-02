@@ -7,7 +7,9 @@
   window.shopRex = {
     texts: texts,
 
-    // Has a screen reader say something that changed on the page
+    // Has a screen reader say something that changed on the page. It reads out
+    // every new text in an element with aria-live; emptying it first and waiting a
+    // moment makes it read the same text twice if needed.
     announce: function (text) {
       var box = document.getElementById('announcer');
       if (!box) return;

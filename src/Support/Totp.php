@@ -7,11 +7,17 @@ final class Totp
 {
     private const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
+    /** A new random secret of 32 characters. random_int() can't be predicted, unlike rand(). */
     public static function newSecret(): string
     {
         return implode(array_map(fn () => self::ALPHABET[random_int(0, 31)], range(1, 32)));
     }
 
+    /**
+     * The six digits that are valid in this time step (a step lasts 30 seconds).
+     * App and shop calculate them from the same secret (RFC 6238), so nothing has
+     * to be sent.
+     */
     public static function code(string $secret, int $step): string
     {
         $bits = '';

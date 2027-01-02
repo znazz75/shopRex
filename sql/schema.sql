@@ -348,6 +348,8 @@ CREATE TABLE customers (
     INDEX idx_customers_reset_token (password_reset_token)
 ) ENGINE=InnoDB;
 
+-- Addresses a customer saved to choose from at the checkout (Services\AddressBook).
+-- Orders keep a copy of their own, so changing one here doesn't change old orders.
 CREATE TABLE customer_addresses (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     customer_id INT UNSIGNED NOT NULL,
@@ -583,6 +585,8 @@ CREATE TABLE order_items (
     FOREIGN KEY (product_variant_id) REFERENCES product_variants(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
+-- How often each file of a digital product was downloaded, per item of an order
+-- (Services\Downloads stops at the limit from the settings).
 CREATE TABLE order_downloads (
     order_item_id INT UNSIGNED NOT NULL,
     product_file_id INT UNSIGNED NOT NULL,
@@ -1376,6 +1380,8 @@ CREATE TABLE contact_messages (
     INDEX idx_contact_messages_email (email)
 ) ENGINE=InnoDB;
 
+-- Recent uses of the contact form, to slow down whoever sends too many
+-- (Services\RateLimiter). identifier says who, without naming the person.
 CREATE TABLE contact_message_attempts (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     identifier VARCHAR(255) NOT NULL,
@@ -1419,6 +1425,7 @@ CREATE TABLE withdrawal_requests (
     INDEX idx_withdrawal_status (status)
 ) ENGINE=InnoDB;
 
+-- Which items of the order a withdrawal is about, one row per item
 CREATE TABLE withdrawal_request_items (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     withdrawal_request_id INT UNSIGNED NOT NULL,
@@ -1551,6 +1558,7 @@ CREATE TABLE coupons (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
+-- Wishlists: a pair of customer and product, which can only exist once
 CREATE TABLE wishlist_items (
     customer_id INT UNSIGNED NOT NULL,
     product_id INT UNSIGNED NOT NULL,

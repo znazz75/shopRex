@@ -132,6 +132,10 @@ final class AdminAuth
         self::forget();
     }
 
+    /**
+     * Signs the member of staff out. Only these keys are removed: a customer
+     * signed in with the same browser stays signed in.
+     */
     public static function logout(): void
     {
         unset($_SESSION['admin_id'], $_SESSION['admin_key']);

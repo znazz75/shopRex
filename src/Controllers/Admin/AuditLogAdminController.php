@@ -11,6 +11,7 @@ final class AuditLogAdminController extends AdminCrudController
 {
     private const PER_PAGE = 50;
 
+    /** Shows who changed what in the back office, with filters for person, section, result and date. */
     public function index(Request $request): Response
     {
         $pdo = $this->container->make(\PDO::class);

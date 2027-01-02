@@ -33,6 +33,10 @@ final class Output
         $this->fields($data);
     }
 
+    /**
+     * Writes an error to STDERR, the channel for messages, so it doesn't end up in
+     * a file that only the results were redirected to.
+     */
     public function error(string $message): void
     {
         if ($this->json) {
@@ -42,6 +46,10 @@ final class Output
         fwrite(STDERR, 'Error: ' . $message . "\n");
     }
 
+    /**
+     * Turns objects into plain arrays and leaves out what nobody should see, such
+     * as password hashes (HIDDEN). Calls itself for nested arrays (recursion).
+     */
     private static function clean(mixed $data): mixed
     {
         if ($data instanceof \ShopRex\Core\Model) {
@@ -53,11 +61,13 @@ final class Output
         return array_map([self::class, 'clean'], array_diff_key($data, array_flip(self::HIDDEN)));
     }
 
+    /** Is this a list of rows with the same meaning, rather than the fields of one record? */
     private static function isTable(array $data): bool
     {
         return array_is_list($data) && ($data === [] || count(array_filter($data, 'is_array')) === count($data));
     }
 
+    /** Prints one record, a line per field. */
     private function fields(array $data, string $indent = ''): void
     {
         if (isset($data['messages'])) {
@@ -82,6 +92,7 @@ final class Output
         }
     }
 
+    /** Prints rows in columns. Each column becomes as wide as its longest text. */
     private function table(array $rows): void
     {
         if (!$rows) {
@@ -111,11 +122,16 @@ final class Output
         }
     }
 
+    /**
+     * Fills a text with spaces. str_pad() counts bytes, so letters like "ü",
+     * which take two, would shift the columns.
+     */
     private static function pad(string $text, int $width): string
     {
         return $text . str_repeat(' ', max(0, $width - mb_strwidth($text)));
     }
 
+    /** A single value the way it is printed. */
     private static function text(mixed $value): string
     {
         $text = is_bool($value) ? ($value ? 'yes' : 'no') : (string)$value;

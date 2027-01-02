@@ -93,6 +93,7 @@ final class Input
         }
     }
 
+    /** Resolves the short forms described above: "-" reads standard input, "@file" a file. */
     private static function expand(string $value): string
     {
         if ($value === '-') {
@@ -111,6 +112,7 @@ final class Input
         return $value;
     }
 
+    /** An argument by its name, e.g. "product" in "product:show <product>". */
     public function arg(string $name, ?string $default = null): ?string
     {
         return $this->args[$name] ?? $default;
@@ -122,21 +124,28 @@ final class Input
         return $this->options[' rest'] ?? [];
     }
 
+    /**
+     * Was this option given at all? An empty value (--name="") counts, since it
+     * may be meant to clear a field.
+     */
     public function has(string $option): bool
     {
         return array_key_exists($option, $this->options);
     }
 
+    /** The value of an option, or $default if it wasn't given. */
     public function get(string $option, mixed $default = null): mixed
     {
         return $this->options[$option] ?? $default;
     }
 
+    /** The value of an option the command can't do without. */
     public function need(string $option): string
     {
         return (string)($this->options[$option] ?? throw CliError::usage("--$option is required."));
     }
 
+    /** Was at least one of these options given? */
     public function anyOf(string ...$options): bool
     {
         return (bool)array_intersect($options, array_keys($this->options));

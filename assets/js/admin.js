@@ -1,3 +1,15 @@
+// The back office's own JavaScript, without a framework. Every block waits for
+// "DOMContentLoaded", the moment when the browser has read the whole page; before
+// that, the elements it looks for might not exist yet.
+//
+// HTML and JavaScript are connected through data-... attributes: a view writes
+// data-sort-url="...", and the script finds the element with
+// querySelectorAll('[data-sort-url]') and reads the value as dataset.sortUrl.
+// Each block only does something if its attribute is on the page, so this one
+// file serves them all.
+
+// <form data-confirm="Really delete?">: asks before the form is sent.
+// preventDefault() stops what the browser would do next, here sending it.
 document.addEventListener('DOMContentLoaded', function () {
   document.querySelectorAll('[data-confirm]').forEach(function (el) {
     el.addEventListener('submit', function (e) {
@@ -13,6 +25,7 @@ document.addEventListener('DOMContentLoaded', function () {
 // fails, the page is loaded again so that it doesn't show an order nobody saved.
 document.addEventListener('DOMContentLoaded', function () {
   document.querySelectorAll('[data-sort-url]').forEach(function (list) {
+    // Sends the new order in the background (fetch), without loading the page again
     function save() {
       limits();
       var body = new URLSearchParams(JSON.parse(list.dataset.sortFields));
@@ -50,6 +63,8 @@ function focusLastRow(button) { // after adding one with this button
   rows[rows.length - 1].querySelector('select, input:not([type="hidden"])').focus();
 }
 
+// Removes the row that the clicked button is in. closest() goes up from an
+// element until something fits.
 function removeRow(button) {
   var row = button.closest('.form-grid');
   var next = row.nextElementSibling || row.previousElementSibling;
@@ -62,6 +77,9 @@ function removeRow(button) {
 // because it would throw away the whole form.
 document.addEventListener('DOMContentLoaded', function () {
   var limited = 'input[type="file"][data-max-file]';
+  // setCustomValidity() marks a field as wrong, and the browser then refuses to
+  // send the form; an empty text means that all is well. A bit less than the
+  // limit is allowed (98 %), because the other fields need some room too.
   function check(field) {
     var fields = Array.from(field.form.querySelectorAll(limited)).filter(function (one) { return !one.disabled; });
     var files = fields.flatMap(function (one) { return Array.from(one.files); });
@@ -81,6 +99,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var digital = document.getElementById('is_digital');
   if (!digital) return;
   var box = document.getElementById('digitalFiles');
+  // Disabled fields are not sent
   function toggle() {
     box.hidden = !digital.checked;
     box.querySelectorAll('input').forEach(function (field) { field.disabled = !digital.checked; });
@@ -136,7 +155,9 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 });
 
-// Phones: open and close the menu
+// Phones: open and close the menu. aria-expanded tells screen readers which of
+// both it is. "(function () { ... })()" runs at once and keeps its variables to
+// itself, so that other scripts can use the same names.
 (function () {
   var button = document.querySelector('.admin-menu-button');
   if (!button) return;
@@ -158,6 +179,7 @@ document.addEventListener('submit', function (e) {
   form.dataset.sent = '1';
   setTimeout(function () { delete form.dataset.sent; }, 3000);
 });
+// "Back" may show the page exactly as it was left: allow sending again
 window.addEventListener('pageshow', function () {
   document.querySelectorAll('form[data-sent]').forEach(function (form) { delete form.dataset.sent; });
 });

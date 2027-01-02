@@ -74,6 +74,10 @@ final class SettingCommands
             + array_fill_keys(['paypal_client_id', 'stripe_publishable_key', 'smtp_host', 'smtp_user', ...self::SECRET], '');
     }
 
+    /**
+     * Changes one setting. The settings form saves all fields at once, so the
+     * others are sent along with their present values.
+     */
     private static function set(Input $in, Kernel $k): array
     {
         $key = (string)$in->arg('key');
@@ -131,6 +135,7 @@ final class SettingCommands
         return $k->submit('/admin/settings', $fields)->report();
     }
 
+    /** Opens or closes the shop, and changes the texts visitors see meanwhile. */
     private static function saveMaintenance(Input $in, Kernel $k): array
     {
         $mode = (string)$in->arg('mode');
@@ -161,6 +166,7 @@ final class SettingCommands
         return $in->has('name') ? ['name_translations' => [$lang => (string)$in->get('name')]] + $fields : $fields;
     }
 
+    /** Fills in and submits the form of a tax rate; $rate is null for a new one. */
     private static function saveTax(Input $in, Kernel $k, ?array $rate): array
     {
         if ($in->has('rate')) {
@@ -174,11 +180,13 @@ final class SettingCommands
         return $result->report(['id' => (int)($rate['id'] ?? $k->lastId('tax_rates'))]);
     }
 
+    /** The weight tiers of a shipping method ("up to 5 kg: 4.90"), lightest first. */
     private static function tiers(Kernel $k, int|string $id): array
     {
         return $k->rows('SELECT up_to_weight_kg, price FROM shipping_weight_tiers WHERE shipping_method_id = ? ORDER BY up_to_weight_kg', [$id]);
     }
 
+    /** Fills in and submits the form of a shipping method; $method is null for a new one. */
     private static function saveShipping(Input $in, Kernel $k, ?array $method): array
     {
         foreach (['sort', 'free-from', 'free-quantity', 'extra-kg', 'extra-price'] as $option) {
@@ -212,6 +220,7 @@ final class SettingCommands
         return $result->report(['id' => (int)($method['id'] ?? $k->lastId('shipping_methods'))]);
     }
 
+    /** Changes how invoice, order and other numbers are built. */
     private static function saveNumbering(Input $in, Kernel $k): array
     {
         $sequences = $k->get('/admin/numbering')['sequences'];

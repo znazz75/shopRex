@@ -32,6 +32,9 @@ database update in the back office (or run `bin/shoprex db:update`).
   a template to check and complete. Existing shops don't get it, since an
   update must not publish a statement nobody has checked.
 - `tests/accessibility.php` checks about 100 pages.
+- **For developers who are just starting:** every function has a comment that
+  explains it, all comments are in English, and [docs/CODE_GUIDE.md](docs/CODE_GUIDE.md)
+  follows a page through the code and explains the techniques behind it.
 - **An image for an option**, such as "Color": the product page shows it when a
   customer chooses something for that option. Options and combinations can also
   be linked to images that are uploaded with the same form.

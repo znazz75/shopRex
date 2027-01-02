@@ -501,6 +501,7 @@ final class OrderEditingService
         return !empty($orderItemRow['option_value_ids']) ? array_map('intval', explode(',', $orderItemRow['option_value_ids'])) : [];
     }
 
+    /** Is this a combination the product really has? The ids come from a form and could be anything. */
     private function optionsExist(int $productId, array $optionValueIds): bool
     {
         return !$optionValueIds || $this->cart->isCompleteSelection($productId, $optionValueIds, $this->cart->findVariant($productId, $optionValueIds));

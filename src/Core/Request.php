@@ -25,6 +25,7 @@ final class Request
     {
     }
 
+    /** The visitor's session: data the server remembers from one page to the next. */
     public function session(): Session
     {
         return $this->session;
@@ -36,6 +37,7 @@ final class Request
         return strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
     }
 
+    /** True if a form was sent (POST), false if a page was only opened (GET). */
     public function isPost(): bool
     {
         return $this->method() === 'POST';
@@ -47,6 +49,7 @@ final class Request
         return self::currentPath();
     }
 
+    /** The same as path(), for code that runs before there is a Request object. */
     public static function currentPath(): string
     {
         $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
@@ -123,6 +126,10 @@ final class Request
         return $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
     }
 
+    /**
+     * The page the visitor came from. Browsers may leave it out or change it, so
+     * never rely on it for security.
+     */
     public function referer(): ?string
     {
         return $_SERVER['HTTP_REFERER'] ?? null;

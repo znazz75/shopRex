@@ -5,6 +5,11 @@
 // field options_json on submit; its format is described in
 // src/Services/ProductOptions.php. Every value has a key of its own, so that
 // what belongs to a combination stays with it, whatever is typed meanwhile.
+//
+// How it works: the variables below are the truth, the page only shows them.
+// A change first goes into `groups` or `entries`, then draw() builds the fields
+// again from them. That is simpler than changing single elements, and it is the
+// idea behind libraries like React.
 (function () {
   var box = document.getElementById('productOptions');
   if (!box) return;
@@ -24,6 +29,8 @@
   var entries = {};
   var savedStock = {};
 
+  // Creates an element: make('p', { className: 'x' }, [children]). Texts go in
+  // as textContent, never as HTML, so nothing that somebody typed can run as code.
   function make(tag, properties, children) {
     var element = document.createElement(tag);
     Object.keys(properties || {}).forEach(function (name) {
@@ -47,6 +54,8 @@
     return number >= 0 ? 'new:' + number : null;
   }
 
+  // A select box with all images, or null if there are none. `owner` is the
+  // option or combination whose image it sets.
   function imageChoice(owner, label, none) {
     var files = Array.from(upload.files);
     if (!images.length && !files.length) return null;
@@ -61,11 +70,14 @@
     return select;
   }
 
+  // One value of an option ("Red"), empty or from what is saved
   function newValue(saved) {
     saved = saved || {};
     return { key: 'v' + (++keys), id: saved.id || null, value: saved.value || '', surcharge: saved.surcharge || '', translations: Object.assign({}, saved.translations) };
   }
 
+  // One option ("Color") with its values. Object.assign({}, x) makes a copy, so
+  // that changes don't reach the original.
   function newGroup(saved) {
     saved = saved || {};
     return { id: saved.id || null, name: saved.name || '', image: saved.image || null, translations: Object.assign({}, saved.translations), values: (saved.values || [{}]).map(newValue) };
@@ -77,6 +89,8 @@
     }).filter(function (entry) { return entry.values.length; });
   }
 
+  // Every value of the first option with every value of the second: S/Red, S/Blue,
+  // M/Red, M/Blue. reduce() goes through the options and builds on the list so far.
   function combinations(list) {
     return list.reduce(function (before, entry) {
       var next = [];
@@ -107,6 +121,8 @@
     return entries[name] = result;
   }
 
+  // The text fields of a name or value, one per language; only the one of the
+  // chosen language tab is visible
   function text(target, label, placeholder, changed) {
     return Object.keys(languages).map(function (code) {
       var isStandard = code === standard;
@@ -141,11 +157,14 @@
     return box;
   }
 
+  // "Image for this option", if there are any images yet
   function optionImage(group, label) {
     var select = imageChoice(group, texts.optionImage + ': ' + label, texts.noOptionImage);
     return select && make('div', { className: 'form-group' }, [make('div', { className: 'label', textContent: texts.optionImage }), select, make('small', { className: 'option-image-hint', textContent: texts.optionImageHint })]);
   }
 
+  // Builds the options with their values again. `focus` is the key of the value
+  // whose field gets the cursor; the old fields are gone after this.
   function drawGroups(focus) {
     groupBox.textContent = '';
     groups.forEach(function (group, number) {
@@ -209,6 +228,7 @@
     if (target) target.focus();
   }
 
+  // Builds the table with one row per combination again
   function drawVariants() {
     var list = used();
     variantBox.textContent = '';
@@ -267,6 +287,8 @@
   // After assets/js/file-choice.js has put the files together
   upload.addEventListener('change', function () { setTimeout(draw, 0); });
 
+  // Before the form is sent: everything goes as JSON into the hidden field,
+  // where ProductOptions::read() takes it apart
   field.form.addEventListener('submit', function (event) {
     // Empty rows at the end are just unused ones
     var filled = groups.filter(function (group) {

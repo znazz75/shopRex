@@ -8,10 +8,13 @@ document.addEventListener('DOMContentLoaded', function () {
     list.className = 'chosen-files';
     field.after(list);
 
+    // Is it the same file? The browser doesn't say where it came from.
     function same(one, other) {
       return one.name === other.name && one.size === other.size && one.lastModified === other.lastModified;
     }
 
+    // A file field can't be changed directly, but it accepts the list of a
+    // DataTransfer, which was made for drag and drop
     function show() {
       var transfer = new DataTransfer();
       chosen.forEach(function (file) { transfer.items.add(file); });

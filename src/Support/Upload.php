@@ -10,6 +10,11 @@ namespace ShopRex\Support;
  */
 final class Upload
 {
+    /**
+     * Stores an uploaded file. move_uploaded_file() refuses files that didn't
+     * arrive with this request; on the command line there is no upload, so the
+     * file is copied.
+     */
     public static function move(string $source, string $target): bool
     {
         return PHP_SAPI === 'cli' ? copy($source, $target) : move_uploaded_file($source, $target);

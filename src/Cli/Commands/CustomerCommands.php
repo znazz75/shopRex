@@ -121,17 +121,23 @@ final class CustomerCommands
         ];
     }
 
+    /** The customer with this id, email address or customer number; stops with an error if there is none. */
     public static function customer(Kernel $k, string $value): array
     {
         return $k->find('customers', $value, ['email', 'customer_number']);
     }
 
+    /**
+     * One of the customer's saved addresses. Asking for the customer's id as well
+     * makes sure it isn't somebody else's.
+     */
     private static function address(Kernel $k, array $customer, string $id): array
     {
         return $k->rows('SELECT * FROM customer_addresses WHERE customer_id = ? AND id = ?', [$customer['id'], $id])[0]
             ?? throw new CliError("This customer has no address $id.");
     }
 
+    /** The back-office account with this id, username or email address. */
     private static function admin(Kernel $k, string $value): array
     {
         return $k->find('admin_users', $value, ['username', 'email']);

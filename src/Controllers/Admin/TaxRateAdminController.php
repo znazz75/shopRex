@@ -47,6 +47,7 @@ final class TaxRateAdminController extends AdminCrudController
         return $this->form($errors, $editRate, $editRate ? $this->translations->namesOf('tax_rates', $editId) : []);
     }
 
+    /** Shows the tax rates together with the form to add or change one. */
     private function form(array $errors, ?array $editRate, array $nameTranslations): Response
     {
         return $this->render('tax_rates/index', compact('errors', 'editRate', 'nameTranslations') + [

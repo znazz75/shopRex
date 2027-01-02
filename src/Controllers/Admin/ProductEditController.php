@@ -301,6 +301,7 @@ final class ProductEditController extends AdminCrudController
         return $errors;
     }
 
+    /** The percentage of a tax rate, 0 without one. */
     private function taxPercent(?int $taxRateId): float
     {
         $stmt = $this->pdo->prepare('SELECT rate FROM tax_rates WHERE id = ?');

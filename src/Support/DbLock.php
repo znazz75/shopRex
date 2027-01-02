@@ -18,6 +18,7 @@ final class DbLock
         return (int)$stmt->fetchColumn() === 1;
     }
 
+    /** Gives the lock back, so that the next one waiting for it can go on. */
     public static function release(\PDO $pdo, string $name): void
     {
         $pdo->prepare('DO RELEASE_LOCK(CONCAT("shoprex_", SHA1(CONCAT(DATABASE(), ?))))')->execute([$name]);

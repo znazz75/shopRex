@@ -15,17 +15,20 @@ final class DataRenderer extends Renderer
     /** @var array<string, mixed> */
     public array $data = [];
 
+    /** Remembers the data instead of turning it into HTML. */
     public function render(string $view, array $data = []): string
     {
         $this->data = $data;
         return '';
     }
 
+    /** Same for pages without header and footer. */
     public function renderStandalone(string $view, array $data = []): string
     {
         return $this->render($view, $data);
     }
 
+    /** Same for parts that a theme may replace. */
     public function renderSlot(string $slot, array $data = []): string
     {
         return $this->render($slot, $data);

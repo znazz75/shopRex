@@ -51,6 +51,7 @@ final class PaymentSettings
         return $this->settings->get('paypal_client_secret', PAYPAL_CLIENT_SECRET) ?: PAYPAL_CLIENT_SECRET;
     }
 
+    /** The address of Stripe's interface. */
     public function stripeApiBase(): string
     {
         return getenv('SHOPREX_STRIPE_API_BASE') ?: 'https://api.stripe.com'; // the variable is only for automated tests

@@ -58,6 +58,7 @@ final class ProductFileController extends AdminCrudController
         return $this->redirect($path);
     }
 
+    /** The product was deleted meanwhile, or the address is wrong: back to the list. */
     private function unknownProduct(): Response
     {
         $this->flash('error', __('admin.product_edit.not_found'));

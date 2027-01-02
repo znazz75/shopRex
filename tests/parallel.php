@@ -94,11 +94,13 @@ function form(Browser $browser, string $path, string $field): array
     return $data;
 }
 
+/** All rows of a query. */
 function all(string $sql): array
 {
     return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC);
 }
 
+/** The first value of a query. */
 function one(string $sql): mixed
 {
     return $GLOBALS['pdo']->query($sql)->fetchColumn();

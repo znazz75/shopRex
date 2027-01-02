@@ -79,6 +79,7 @@ final class Downloads
         }
     }
 
+    /** Deletes a file of a product, from the database and from the disk. */
     public function delete(int $productId, int $fileId): void
     {
         $file = $this->file($fileId, $productId);
@@ -108,6 +109,7 @@ final class Downloads
         return $limits ? min($limits) : PHP_INT_MAX;
     }
 
+    /** One file, if it belongs to this product. */
     private function file(int $fileId, int $productId): array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM product_files WHERE id = ? AND product_id = ?');
@@ -115,6 +117,10 @@ final class Downloads
         return $stmt->fetch() ?: throw new \RuntimeException(__('admin.product_files.not_found'));
     }
 
+    /**
+     * A name that every operating system accepts: characters with a special
+     * meaning become "-", and it isn't too long.
+     */
     private static function cleanName(string $name): string
     {
         $name = trim((string)preg_replace('~[\x00-\x1f\x7f/\\\\:*?"<>|]+~u', '-', mb_scrub($name)), " .\t");
@@ -208,6 +214,7 @@ final class Downloads
         return array_map(fn ($row) => $row + ['left' => $limit ? max(0, $limit * (int)$row['quantity'] - (int)$row['download_count']) : null], $stmt->fetchAll());
     }
 
+    /** The order a download link belongs to. The pattern check saves asking the database about nonsense. */
     public static function findOrder(string $token): ?Order
     {
         if (!preg_match('/^[0-9a-f]{32}$/', $token)) {
@@ -261,16 +268,19 @@ final class Downloads
         ]));
     }
 
+    /** May the customer download by now? Only if the order is paid, or staff sent it anyway. */
     private static function entitled(Order $order): bool
     {
         return !self::endedByRefund($order) && ($order->paymentStatus === 'paid' || in_array($order->status, ['shipped', 'completed'], true));
     }
 
+    /** Was the order cancelled or the money sent back? Then the downloads are over. */
     private static function endedByRefund(Order $order): bool
     {
         return in_array($order->status, ['cancelled', 'refunded'], true) || $order->paymentStatus === 'refunded';
     }
 
+    /** Is this point in time still to come? */
     private function inFuture(string $time): bool
     {
         $stmt = $this->pdo->prepare('SELECT ? > NOW()'); // the database wrote it, so its clock decides
@@ -290,6 +300,7 @@ final class Downloads
         return min(36500, max(0, (int)$this->settings->get('download_days', '365')));
     }
 
+    /** 32 random characters for a link that nobody can guess. random_bytes() is made for secrets. */
     private static function newToken(): string
     {
         return bin2hex(random_bytes(16));

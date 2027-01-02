@@ -86,6 +86,7 @@ function run(array $args, string $stdin = '', bool $json = true, array $env = []
     return [proc_close($process), $json ? json_decode($out, true) : $out, $err];
 }
 
+/** Counts a check as passed or failed. $detail is shown if it fails. */
 function check(string $what, bool $ok, mixed $detail = null): void
 {
     global $passed, $failed, $failures;
@@ -114,11 +115,13 @@ function fails(string $expected, string ...$args): void
     check(implode(' ', $args) . " -> \"$expected\"", $code !== 0 && str_contains((string)(json_decode($err, true)['error'] ?? ''), $expected), [$code, $err]);
 }
 
+/** Checks that two values are equal, and shows both if they aren't. */
 function same(string $what, mixed $expected, mixed $actual): void
 {
     check($what, $expected == $actual, ['expected' => $expected, 'actual' => $actual]);
 }
 
+/** The first row of a query, or an empty array. */
 function row(string $sql): array
 {
     global $pdo;
