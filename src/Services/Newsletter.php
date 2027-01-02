@@ -2,6 +2,8 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Shop;
+
 /**
  * The newsletter: who gets it, and sending it.
  *
@@ -48,9 +50,9 @@ final class Newsletter
     public function subscribe(string $email, string $language): void
     {
         $this->deleteUnconfirmed();
-        $this->pdo->prepare('INSERT IGNORE INTO newsletter_subscribers (email, language, token) VALUES (?, ?, ?)')->execute([$email, $language, bin2hex(random_bytes(16))]);
-        $stmt = $this->pdo->prepare('SELECT * FROM newsletter_subscribers WHERE email = ? AND confirmed_at IS NULL');
-        $stmt->execute([$email]);
+        $this->pdo->prepare('INSERT IGNORE INTO newsletter_subscribers (shop_id, email, language, token) VALUES (?, ?, ?, ?)')->execute([Shop::id(), $email, $language, bin2hex(random_bytes(16))]);
+        $stmt = $this->pdo->prepare('SELECT * FROM newsletter_subscribers WHERE shop_id = ? AND email = ? AND confirmed_at IS NULL');
+        $stmt->execute([Shop::id(), $email]);
         if ($subscriber = $stmt->fetch()) {
             Mailer::sendNewsletterConfirm($email, $language, self::url($subscriber['token']));
         }
@@ -64,8 +66,8 @@ final class Newsletter
      */
     public function find(string $token): ?array
     {
-        $stmt = $this->pdo->prepare('SELECT * FROM newsletter_subscribers WHERE token = ?');
-        $stmt->execute([$token]);
+        $stmt = $this->pdo->prepare('SELECT * FROM newsletter_subscribers WHERE shop_id = ? AND token = ?');
+        $stmt->execute([Shop::id(), $token]);
         return $stmt->fetch() ?: null;
     }
 
@@ -77,8 +79,8 @@ final class Newsletter
      */
     public function status(string $email): string
     {
-        $stmt = $this->pdo->prepare('SELECT confirmed_at IS NOT NULL FROM newsletter_subscribers WHERE email = ?');
-        $stmt->execute([$email]);
+        $stmt = $this->pdo->prepare('SELECT confirmed_at IS NOT NULL FROM newsletter_subscribers WHERE shop_id = ? AND email = ?');
+        $stmt->execute([Shop::id(), $email]);
         $confirmed = $stmt->fetchColumn();
         return $confirmed === false ? 'off' : ($confirmed ? 'on' : 'waiting');
     }
@@ -93,7 +95,7 @@ final class Newsletter
      */
     public function move(string $old, string $new): void
     {
-        $this->pdo->prepare('UPDATE IGNORE newsletter_subscribers SET email = ? WHERE email = ?')->execute([$new, $old]);
+        $this->pdo->prepare('UPDATE IGNORE newsletter_subscribers SET email = ? WHERE shop_id = ? AND email = ?')->execute([$new, Shop::id(), $old]);
         if (strcasecmp($old, $new) !== 0) {
             $this->remove($old);
         }
@@ -118,8 +120,8 @@ final class Newsletter
      */
     public function remove(string $email): bool
     {
-        $stmt = $this->pdo->prepare('DELETE FROM newsletter_subscribers WHERE email = ?');
-        $stmt->execute([$email]);
+        $stmt = $this->pdo->prepare('DELETE FROM newsletter_subscribers WHERE shop_id = ? AND email = ?');
+        $stmt->execute([Shop::id(), $email]);
         return $stmt->rowCount() > 0;
     }
 
@@ -140,7 +142,7 @@ final class Newsletter
      */
     public function counts(): array
     {
-        return array_map(intval(...), $this->pdo->query('SELECT language, COUNT(*) FROM newsletter_subscribers WHERE confirmed_at IS NOT NULL GROUP BY language ORDER BY language')->fetchAll(\PDO::FETCH_KEY_PAIR));
+        return array_map(intval(...), $this->pdo->query('SELECT language, COUNT(*) FROM newsletter_subscribers WHERE shop_id = ' . Shop::id() . ' AND confirmed_at IS NOT NULL GROUP BY language ORDER BY language')->fetchAll(\PDO::FETCH_KEY_PAIR));
     }
 
     /**
@@ -151,7 +153,7 @@ final class Newsletter
      */
     public static function url(string $token): string
     {
-        return rtrim(SITE_URL, '/') . '/newsletter/' . $token;
+        return siteUrl() . '/newsletter/' . $token;
     }
 
     // ---------------------------------------------------------- newsletters
@@ -163,7 +165,7 @@ final class Newsletter
      */
     public function all(): array
     {
-        return $this->pdo->query("SELECT n.*, (SELECT COUNT(*) FROM mail_queue q WHERE q.kind = 'newsletter' AND q.ref_id = n.id) AS waiting FROM newsletters n ORDER BY n.id DESC")->fetchAll();
+        return $this->pdo->query("SELECT n.*, (SELECT COUNT(*) FROM mail_queue q WHERE q.kind = 'newsletter' AND q.ref_id = n.id) AS waiting FROM newsletters n WHERE n.shop_id = " . Shop::id() . " ORDER BY n.id DESC")->fetchAll();
     }
 
     /**
@@ -174,8 +176,8 @@ final class Newsletter
      */
     public function get(int $id): ?array
     {
-        $stmt = $this->pdo->prepare('SELECT * FROM newsletters WHERE id = ?');
-        $stmt->execute([$id]);
+        $stmt = $this->pdo->prepare('SELECT * FROM newsletters WHERE id = ? AND shop_id = ?');
+        $stmt->execute([$id, Shop::id()]);
         return $stmt->fetch() ?: null;
     }
 
@@ -189,10 +191,10 @@ final class Newsletter
     public function save(?int $id, array $values): int
     {
         if ($id) { // what was sent can't be changed any more
-            $this->pdo->prepare('UPDATE newsletters SET subject = ?, language = ?, content = ? WHERE id = ? AND sent_at IS NULL')->execute([$values['subject'], $values['language'], $values['content'], $id]);
+            $this->pdo->prepare('UPDATE newsletters SET subject = ?, language = ?, content = ? WHERE id = ? AND shop_id = ? AND sent_at IS NULL')->execute([$values['subject'], $values['language'], $values['content'], $id, Shop::id()]);
             return $id;
         }
-        $this->pdo->prepare('INSERT INTO newsletters (subject, language, content) VALUES (?, ?, ?)')->execute([$values['subject'], $values['language'], $values['content']]);
+        $this->pdo->prepare('INSERT INTO newsletters (shop_id, subject, language, content) VALUES (?, ?, ?, ?)')->execute([Shop::id(), $values['subject'], $values['language'], $values['content']]);
         return (int)$this->pdo->lastInsertId();
     }
 
@@ -204,6 +206,9 @@ final class Newsletter
      */
     public function delete(int $id): void
     {
+        if (!$this->get($id)) {
+            return; // not one of this shop
+        }
         $this->pdo->prepare("DELETE FROM mail_queue WHERE kind = 'newsletter' AND ref_id = ?")->execute([$id]);
         $this->pdo->prepare('DELETE FROM newsletters WHERE id = ?')->execute([$id]);
     }
@@ -218,8 +223,8 @@ final class Newsletter
     public function send(int $id): ?int
     {
         // Two clicks at the same time: only the first one changes sent_at.
-        $stmt = $this->pdo->prepare('UPDATE newsletters SET sent_at = NOW() WHERE id = ? AND sent_at IS NULL');
-        $stmt->execute([$id]);
+        $stmt = $this->pdo->prepare('UPDATE newsletters SET sent_at = NOW() WHERE id = ? AND shop_id = ? AND sent_at IS NULL');
+        $stmt->execute([$id, Shop::id()]);
         if ($stmt->rowCount() === 0) {
             return null;
         }

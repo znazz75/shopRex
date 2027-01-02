@@ -2,11 +2,14 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Auth\AdminShops;
+use ShopRex\Core\Shop;
 use ShopRex\Core\Auth\AdminAuth;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Models\Order;
+use ShopRex\Models\Product;
 use ShopRex\Services\CheckoutService;
 use ShopRex\Services\Downloads;
 use ShopRex\Services\FormState;
@@ -114,7 +117,7 @@ final class OrderAdminController extends AdminCrudController
         // so every value that ends up in the SQL is still bound through a
         // prepared statement below - filters are optional, so the WHERE
         // clause has to be assembled conditionally.
-        $where = [];
+        $where = [AdminShops::sql('o.shop_id')];
         $params = [];
         if ($statusFilter !== '') {
             $where[] = 'o.status = ?';
@@ -174,8 +177,8 @@ final class OrderAdminController extends AdminCrudController
         // need, plus this order's own edit history and whether the current
         // admin is even allowed to cancel it (Super Admin only - see
         // AdminAuth::CAPABILITIES['orders_delete']).
-        $products = $this->pdo->query('SELECT p.*, t.rate AS tax_rate_percent FROM products p LEFT JOIN tax_rates t ON t.id = p.tax_rate_id WHERE p.status = "active" ORDER BY p.name')->fetchAll();
-        $shippingMethods = $this->container->make(TranslationOverlay::class)->applyToNames('shipping_methods', $this->pdo->query('SELECT id, name FROM shipping_methods WHERE is_active = 1 ORDER BY sort_order, id')->fetchAll());
+        $products = $this->pdo->query('SELECT p.*, t.rate AS tax_rate_percent FROM products p LEFT JOIN tax_rates t ON t.id = p.tax_rate_id WHERE p.status = "active" AND ' . Product::inShopSql() . ' ORDER BY p.name')->fetchAll();
+        $shippingMethods = $this->container->make(TranslationOverlay::class)->applyToNames('shipping_methods', $this->pdo->query('SELECT id, name FROM shipping_methods WHERE shop_id = ' . Shop::id() . ' AND is_active = 1 ORDER BY sort_order, id')->fetchAll());
         $editLog = $this->fetchAll('SELECT oel.*, au.username FROM order_edit_log oel LEFT JOIN admin_users au ON au.id = oel.admin_id WHERE oel.order_id = ? ORDER BY oel.created_at DESC', [$id]);
         $canDelete = AdminAuth::can('orders_delete');
         if (!$canDelete && $order['status'] !== 'cancelled') {
@@ -379,7 +382,7 @@ final class OrderAdminController extends AdminCrudController
         $action = (string)$request->post('action', '');
         // Afterwards back to the list with the same filters
         $back = '/admin/orders' . (($filter = http_build_query(array_filter(['status' => (string)$request->post('status', ''), 'type' => (string)$request->post('type', '')]))) ? '?' . $filter : '');
-        $orders = array_filter(array_map(fn ($id) => Order::find($id), $ids));
+        $orders = array_filter(array_map(fn ($id) => Order::find($id), $ids), fn ($order) => $order && AdminShops::may($order->shopId));
         if (!$orders) {
             $this->flash('error', __('admin.bulk.none'));
             return $this->redirect($back);
@@ -410,7 +413,7 @@ final class OrderAdminController extends AdminCrudController
                 $skipped[] = $row['order_number'];
             } elseif ($row['status'] !== $action) {
                 try {
-                    $this->change($row, ['status' => $action], FormState::fields(['status' => $row['status']]), (bool)$request->post('notify_customer'));
+                    Shop::during($order->shopId, fn () => $this->change($row, ['status' => $action], FormState::fields(['status' => $row['status']]), (bool)$request->post('notify_customer')));
                     $done++;
                 } catch (\RuntimeException $e) { // changed in this very moment
                     $skipped[] = $row['order_number'];
@@ -496,7 +499,7 @@ final class OrderAdminController extends AdminCrudController
         $customer = null;
         $customerId = (int)$request->post('customer_id', 0);
         if ($customerId) {
-            $stmt = $this->pdo->prepare('SELECT * FROM customers WHERE id = ?');
+            $stmt = $this->pdo->prepare('SELECT * FROM customers WHERE id = ? AND shop_id = ' . Shop::id());
             $stmt->execute([$customerId]);
             $customer = $stmt->fetch() ?: null;
         }
@@ -548,6 +551,19 @@ final class OrderAdminController extends AdminCrudController
         }
 
         return $this->redirect('/admin/orders/' . $id);
+    }
+
+    /**
+     * GET /admin/orders/{id}/invoice and .../invoice.xml - the invoice of an order.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
+    public function invoice(Request $request): Response
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM invoices WHERE order_id = ? LIMIT 1');
+        $stmt->execute([(int)$request->routeParam('id', 0)]);
+        return InvoiceGenerator::response($stmt->fetch() ?: null, str_ends_with($request->path(), '.xml'));
     }
 
     /**
@@ -804,9 +820,9 @@ final class OrderAdminController extends AdminCrudController
      */
     private function createFormData(array $errors): array
     {
-        $products = $this->pdo->query('SELECT p.*, t.rate AS tax_rate_percent FROM products p LEFT JOIN tax_rates t ON t.id = p.tax_rate_id WHERE p.status = "active" ORDER BY p.name')->fetchAll();
-        $shippingMethods = $this->container->make(TranslationOverlay::class)->applyToNames('shipping_methods', $this->pdo->query('SELECT id, name FROM shipping_methods WHERE is_active = 1 ORDER BY sort_order, id')->fetchAll());
-        $customers = $this->pdo->query('SELECT id, first_name, last_name, email FROM customers WHERE status = "active" ORDER BY first_name, last_name')->fetchAll();
+        $products = $this->pdo->query('SELECT p.*, t.rate AS tax_rate_percent FROM products p LEFT JOIN tax_rates t ON t.id = p.tax_rate_id WHERE p.status = "active" AND ' . Product::inShopSql() . ' ORDER BY p.name')->fetchAll();
+        $shippingMethods = $this->container->make(TranslationOverlay::class)->applyToNames('shipping_methods', $this->pdo->query('SELECT id, name FROM shipping_methods WHERE shop_id = ' . Shop::id() . ' AND is_active = 1 ORDER BY sort_order, id')->fetchAll());
+        $customers = $this->pdo->query('SELECT id, first_name, last_name, email FROM customers WHERE shop_id = ' . Shop::id() . ' AND status = "active" ORDER BY first_name, last_name')->fetchAll();
         return compact('errors', 'products', 'shippingMethods', 'customers') + ['pageTitle' => __('admin.orders.create.title')];
     }
 

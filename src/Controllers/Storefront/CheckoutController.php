@@ -2,7 +2,6 @@
 
 namespace ShopRex\Controllers\Storefront;
 
-use ShopRex\Core\Auth\AdminAuth;
 use ShopRex\Core\Auth\CustomerAuth;
 use ShopRex\Core\Container;
 use ShopRex\Core\Controller;
@@ -171,7 +170,7 @@ final class CheckoutController extends Controller
         $legalLinks = [];
         foreach (['{terms}' => 'terms-conditions', '{withdrawal}' => 'right-of-withdrawal', '{privacy}' => 'privacy-policy'] as $token => $slug) {
             $page = Page::findForSlugAndLanguage($slug, I18n::current(), $this->settings);
-            $legalLinks[$token] = $page ? '<a href="' . e(rtrim(SITE_URL, '/') . '/page/' . $slug) . '" target="_blank">' . e($page->title) . newWindowHint() . '</a>' : '';
+            $legalLinks[$token] = $page ? '<a href="' . e(siteUrl() . '/page/' . $slug) . '" target="_blank">' . e($page->title) . newWindowHint() . '</a>' : '';
         }
         $cancelled = (bool)$request->get('cancelled');
 
@@ -299,9 +298,9 @@ final class CheckoutController extends Controller
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
-        $order = Order::findByNumber((string)$request->routeParam('orderNumber', ''));
+        $order = Order::inShop((string)$request->routeParam('orderNumber', ''));
         $isJustPlaced = $order && (int)$request->session()->get('last_order_id', 0) === $order->id;
-        if (!$order || !$order->isAccessibleBy(CustomerAuth::current(), AdminAuth::current() !== null, $isJustPlaced)) {
+        if (!$order || !$order->isAccessibleBy(CustomerAuth::current(), $isJustPlaced)) {
             return Response::error(__('order.not_found_text'), 404);
         }
         if ($url = $this->checkout->payAgain($order)) {

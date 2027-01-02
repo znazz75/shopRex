@@ -179,7 +179,7 @@ final class SystemCommands
                 $add($requirement['label'], (bool)$requirement['ok'], $requirement['detail']);
             }
         }
-        $add('Installed', $k !== null, $k ? SITE_URL : 'run bin/shoprex install');
+        $add('Installed', $k !== null, $k ? implode(', ', array_column(\ShopRex\Core\Shop::all(), 'url')) : 'run bin/shoprex install');
         // The remaining checks need a database.
         if ($k) {
             foreach (['invoices', 'legal_documents', 'rma', 'downloads', 'incoming', 'logs'] as $folder) {

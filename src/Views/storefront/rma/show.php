@@ -56,7 +56,7 @@
                   // the product record was deleted) - no form, just a note. ?>
             <p class="text-secondary small mb-0"><?= e(__('rma.not_eligible')) ?></p>
           <?php else: ?>
-            <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/account/orders/<?= urlencode($order->orderNumber) ?>/rma" enctype="multipart/form-data">
+            <form method="post" action="<?= siteUrl() ?>/account/orders/<?= urlencode($order->orderNumber) ?>/rma" enctype="multipart/form-data">
               <?= csrfField() . onceField() ?>
               <input type="hidden" name="order_item_id" value="<?= (int)$item['id'] ?>">
               <fieldset class="mb-2">
@@ -91,4 +91,4 @@
     <?php endforeach; ?>
   </div>
 </div>
-<script src="<?= rtrim(SITE_URL, '/') ?>/assets/js/file-choice.js"></script>
+<script src="<?= assetUrl() ?>/assets/js/file-choice.js"></script>

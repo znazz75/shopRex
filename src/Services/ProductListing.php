@@ -2,6 +2,7 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Request;
 use ShopRex\Models\Product;
 
@@ -188,7 +189,7 @@ final class ProductListing
      */
     private function base(?array $categoryIds): array
     {
-        $sql = "p.status = 'active' AND " . Product::availabilityWindowSql();
+        $sql = Product::inShopSql() . " AND p.status = 'active' AND " . Product::availabilityWindowSql();
         return $categoryIds === null ? [$sql, []] : [$sql . ' AND p.category_id IN (' . implode(',', array_fill(0, count($categoryIds), '?')) . ')', $categoryIds];
     }
 
@@ -429,9 +430,11 @@ final class ProductListing
     private function corrected(array $words): array
     {
         // Collect every word that appears in names of products, categories and option values.
+        $here = Product::inShopSql();
         $texts = $this->pdo->query(
-            "SELECT name FROM products WHERE status = 'active' UNION SELECT t.name FROM product_translations t JOIN products p ON p.id = t.product_id WHERE p.status = 'active' AND t.name IS NOT NULL
-             UNION SELECT name FROM categories UNION SELECT value FROM product_option_values LIMIT 20000"
+            "SELECT p.name FROM products p WHERE $here AND p.status = 'active' UNION SELECT t.name FROM product_translations t JOIN products p ON p.id = t.product_id WHERE $here AND p.status = 'active' AND t.name IS NOT NULL
+             UNION SELECT c.name FROM categories c JOIN category_shops s ON s.category_id = c.id AND s.shop_id = " . Shop::id() . "
+             UNION SELECT v.value FROM product_option_values v JOIN product_options o ON o.id = v.product_option_id JOIN products p ON p.id = o.product_id WHERE $here LIMIT 20000"
         )->fetchAll(\PDO::FETCH_COLUMN);
         $known = [];
         foreach ($texts as $text) {

@@ -69,9 +69,9 @@ INSERT INTO product_variant_values (product_variant_id, product_option_value_id)
     (9, 8);
 
 -- Add the demo categories to the main nav so browsing works out of the box.
-INSERT INTO menu_items (location, label, link_type, link_value, sort_order) VALUES
-    ('main', 'Apparel', 'category', '1', 3),
-    ('main', 'Accessories', 'category', '5', 4);
+INSERT INTO menu_items (shop_id, location, label, link_type, link_value, sort_order) VALUES
+    (1, 'main', 'Apparel', 'category', '1', 3),
+    (1, 'main', 'Accessories', 'category', '5', 4);
 INSERT INTO menu_item_translations (menu_item_id, language, label)
     SELECT m.id, t.language, t.label FROM menu_items m JOIN (
         SELECT 'Apparel' AS name, 'de' AS language, 'Kleidung' AS label UNION ALL SELECT 'Apparel', 'fr', 'Vêtements'
@@ -139,3 +139,7 @@ INSERT INTO product_option_value_translations (product_option_value_id, language
     (4, 'es', 'Blanco'), (4, 'nl', 'Wit'), (4, 'pl', 'Biały'),
     (5, 'de', 'Schwarz'), (5, 'fr', 'Noir'),
     (5, 'es', 'Negro'), (5, 'nl', 'Zwart'), (5, 'pl', 'Czarny');
+
+-- All of it is offered in the first shop.
+INSERT INTO product_shops (product_id, shop_id) SELECT id, 1 FROM products;
+INSERT INTO category_shops (category_id, shop_id) SELECT id, 1 FROM categories;

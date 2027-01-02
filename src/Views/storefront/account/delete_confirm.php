@@ -26,7 +26,7 @@
             <input class="form-control" type="password" id="password" name="password" autocomplete="current-password" required>
           </div>
           <button class="btn btn-danger" type="submit"><?= e(__('account.delete_account')) ?></button>
-          <a class="btn btn-outline-secondary" href="<?= rtrim(SITE_URL, '/') ?>/account"><?= e(__('common.cancel')) ?></a>
+          <a class="btn btn-outline-secondary" href="<?= siteUrl() ?>/account"><?= e(__('common.cancel')) ?></a>
         </form>
       </div>
     </div>

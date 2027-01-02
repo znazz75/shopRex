@@ -2,6 +2,7 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Shop;
 use ShopRex\Support\DbLock;
 
 /**
@@ -75,7 +76,7 @@ final class Terms
             if (($latest = $this->latest()) && $latest['text_hash'] === $hash) {
                 return (int)$latest['id'];
             }
-            $this->pdo->prepare('INSERT INTO terms_versions (text_hash) VALUES (?)')->execute([$hash]);
+            $this->pdo->prepare('INSERT INTO terms_versions (shop_id, text_hash) VALUES (?, ?)')->execute([Shop::id(), $hash]);
             $id = (int)$this->pdo->lastInsertId();
             $stmt = $this->pdo->prepare('INSERT INTO terms_version_texts (terms_version_id, language, title, content) VALUES (?, ?, ?, ?)');
             foreach ($texts as $text) {
@@ -106,7 +107,7 @@ final class Terms
         // "notified_at IS NULL" lets only one of two clicks through: nobody gets the email twice.
         $stmt = $this->pdo->prepare('UPDATE terms_versions SET notified_at = NOW() WHERE id = ? AND notified_at IS NULL');
         $stmt->execute([$id]);
-        return $stmt->rowCount() ? $this->queue->add('terms', $id, "SELECT id FROM customers WHERE status = 'active' AND is_test_account = 0") : 0;
+        return $stmt->rowCount() ? $this->queue->add('terms', $id, "SELECT id FROM customers WHERE shop_id = " . Shop::id() . " AND status = 'active' AND is_test_account = 0") : 0;
     }
 
     /**
@@ -121,8 +122,8 @@ final class Terms
         if (!$customer || PHP_SAPI === 'cli' || !$this->isRequired()) {
             return false;
         }
-        $stmt = $this->pdo->prepare('SELECT 1 FROM terms_versions WHERE must_accept = 1 AND id > ? LIMIT 1');
-        $stmt->execute([(int)$customer['terms_version_id']]);
+        $stmt = $this->pdo->prepare('SELECT 1 FROM terms_versions WHERE shop_id = ? AND must_accept = 1 AND id > ? LIMIT 1');
+        $stmt->execute([Shop::id(), (int)$customer['terms_version_id']]);
         return (bool)$stmt->fetchColumn();
     }
 
@@ -145,8 +146,8 @@ final class Terms
      */
     public function version(int $id): ?array
     {
-        $stmt = $this->pdo->prepare('SELECT * FROM terms_versions WHERE id = ?');
-        $stmt->execute([$id]);
+        $stmt = $this->pdo->prepare('SELECT * FROM terms_versions WHERE id = ? AND shop_id = ?');
+        $stmt->execute([$id, Shop::id()]);
         $version = $stmt->fetch();
         $stmt = $this->pdo->prepare('SELECT language, title, content FROM terms_version_texts WHERE terms_version_id = ? ORDER BY language');
         $stmt->execute([$id]);
@@ -161,7 +162,7 @@ final class Terms
     public function versions(): array
     {
         return $this->pdo->query('SELECT v.id, v.created_at, v.must_accept, v.notified_at, (SELECT COUNT(*) FROM customers WHERE terms_version_id = v.id) AS customers,
-            (SELECT COUNT(*) FROM orders WHERE terms_version_id = v.id) AS orders FROM terms_versions v ORDER BY v.id DESC')->fetchAll();
+            (SELECT COUNT(*) FROM orders WHERE terms_version_id = v.id) AS orders FROM terms_versions v WHERE v.shop_id = ' . Shop::id() . ' ORDER BY v.id DESC')->fetchAll();
     }
 
     /**
@@ -171,7 +172,7 @@ final class Terms
      */
     private function latest(): ?array
     {
-        return $this->pdo->query('SELECT * FROM terms_versions ORDER BY id DESC LIMIT 1')->fetch() ?: null;
+        return $this->pdo->query('SELECT * FROM terms_versions WHERE shop_id = ' . Shop::id() . ' ORDER BY id DESC LIMIT 1')->fetch() ?: null;
     }
 
     /**
@@ -181,8 +182,8 @@ final class Terms
      */
     private function texts(): array
     {
-        $stmt = $this->pdo->prepare('SELECT language, title, COALESCE(content, \'\') AS content FROM pages WHERE slug = ? ORDER BY language');
-        $stmt->execute([self::SLUG]);
+        $stmt = $this->pdo->prepare('SELECT language, title, COALESCE(content, \'\') AS content FROM pages WHERE shop_id = ? AND slug = ? ORDER BY language');
+        $stmt->execute([Shop::id(), self::SLUG]);
         return $stmt->fetchAll();
     }
 }

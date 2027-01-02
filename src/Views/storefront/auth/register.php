@@ -44,7 +44,7 @@
           </div>
           <?php endif; ?>
           <?php if ($termsRequired): ?>
-          <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="terms" name="terms" value="1" required><label class="form-check-label" for="terms"><?= strtr(e(__('terms.accept')), ['{terms}' => '<a href="' . e(rtrim(SITE_URL, '/')) . '/page/terms-conditions" target="_blank">' . e(__('terms.name')) . newWindowHint() . '</a>']) ?></label></div>
+          <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="terms" name="terms" value="1" required><label class="form-check-label" for="terms"><?= strtr(e(__('terms.accept')), ['{terms}' => '<a href="' . e(siteUrl()) . '/page/terms-conditions" target="_blank">' . e(__('terms.name')) . newWindowHint() . '</a>']) ?></label></div>
           <?php endif; ?>
           <?php if ($newsletterEnabled) { // optional, and never ticked beforehand
               $consentId = 'newsletter_register';
@@ -53,7 +53,7 @@
           } ?>
           <button class="btn btn-primary w-100" type="submit"><?= e(__('nav.create_account')) ?></button>
         </form>
-        <p class="mt-3 mb-0"><?= e(__('auth.have_account')) ?> <a href="<?= rtrim(SITE_URL, '/') ?>/login"><?= e(__('auth.sign_in_link')) ?></a></p>
+        <p class="mt-3 mb-0"><?= e(__('auth.have_account')) ?> <a href="<?= siteUrl() ?>/login"><?= e(__('auth.sign_in_link')) ?></a></p>
       </div>
     </div>
   </div>

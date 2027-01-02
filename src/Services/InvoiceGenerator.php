@@ -118,6 +118,29 @@ final class InvoiceGenerator
     }
 
     /**
+     * Sends an invoice to the browser, for the page of the order in the shop and in the back office.
+     * Who may have it is checked before.
+     *
+     * @param array<string, mixed>|null $invoice Row from the invoices table, null if there is none yet
+     * @param bool                      $isXml   Whether the data of an e-invoice is wanted, which only some have
+     * @return \ShopRex\Core\Response
+     */
+    public static function response(?array $invoice, bool $isXml): \ShopRex\Core\Response
+    {
+        $path = $invoice ? ($isXml ? self::xmlFile($invoice) : self::file($invoice)) : null;
+        if ($path === null) {
+            return \ShopRex\Core\Response::error(__('order.invoice_not_ready'), 404);
+        }
+        $content = (string)file_get_contents($path);
+        return \ShopRex\Core\Response::html($content)
+            ->withHeader('Content-Type', $isXml ? 'application/xml' : 'application/pdf')
+            ->withHeader('Content-Disposition', ($isXml ? 'attachment' : 'inline') . '; filename="' . preg_replace('/[^A-Za-z0-9._-]+/', '-', $invoice['invoice_number']) . ($isXml ? '.xml"' : '.pdf"'))
+            ->withHeader('Content-Length', (string)strlen($content))
+            // Browsers must not guess another type from the content
+            ->withHeader('X-Content-Type-Options', 'nosniff');
+    }
+
+    /**
      * Path of the PDF of a row from the invoices table, or null if it's missing.
      *
      * @param array<string, mixed> $invoice Row from the invoices table

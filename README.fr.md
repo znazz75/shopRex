@@ -2,7 +2,7 @@
 
 [English](README.md) | [Deutsch](README.de.md) | **Français** | [Español](README.es.md) | [Nederlands](README.nl.md) | [Polski](README.pl.md)
 
-[![Version](https://img.shields.io/badge/version-4.04-blue.svg)](https://github.com/znazz75/shopRex/releases)
+[![Version](https://img.shields.io/badge/version-5.00-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
@@ -57,6 +57,7 @@ beaucoup de choses peuvent y être ajoutées.
 - **Comptes du personnel** avec rôles
 - **Vos propres pages et menus**, adresses adaptées aux moteurs de recherche et sitemap
 - **Import CSV** des produits, **export CSV** des produits et des commandes
+- **Plusieurs boutiques** dans une même installation, avec leurs propres domaines ou sous-répertoires
 
 ### 2. Ce que shopRex a et que les autres n'ont pas
 
@@ -93,7 +94,7 @@ connaissance aucun ne l'offre d'emblée sous cette forme :
 - **Prestataires de paiement** autres que PayPal et Stripe
 - **Taux de change et contrôle des numéros de TVA automatiques :** les deux se font
   à la main
-- **Plusieurs boutiques ou entrepôts** dans une même installation
+- **Plusieurs entrepôts**
 - **Marketing :** pas de relance des paniers abandonnés, pas de recommandations de produits, pas de chèques-cadeaux
 - **Abonnements**
 - **Constructeur de pages :** il y a un éditeur de texte, mais pas de mise en
@@ -136,6 +137,7 @@ connaissance aucun ne l'offre d'emblée sous cette forme :
 **Administration** (`/admin`)
 - **Mise en place par un installateur** — aucun import SQL à la main, voir plus bas
 - **Mode maintenance en deux variantes** avec textes modifiables : complètement fermée, ou fermée à la vente alors que les clients peuvent encore s'occuper de leurs commandes ; voir [Maintenance](#maintenance)
+- **Plusieurs boutiques dans une même installation** — chacune avec son domaine ou sous-répertoire, ses clients, commandes, pages, e-mails et paramètres ; articles, stock et administration en commun, et des comptes limités à certaines boutiques ; voir [Plusieurs boutiques](#plusieurs-boutiques-domaines-et-sous-répertoires)
 - **Plusieurs comptes administrateurs avec rôles** — Super administrateur (accès complet), Gestionnaire (produits, commandes, contenus) et Service client (demandes et avis), avec **connexion à deux facteurs** en option ; voir [Rôles de l'administration](#rôles-de-ladministration)
 - **Comptes de test** pour les essais — les commandes passées avec un compte de test utilisent un paiement simulé, ne touchent jamais au stock réel et sont exclues de tous les rapports financiers ; voir [Utilisateurs de test](#utilisateurs-de-test)
 - Gestion des produits (créer, modifier, dupliquer, supprimer, filtrer, options avec **supplément** ainsi que **stock, référence et image par combinaison**, une image par option, **remise et disponibilité programmées par produit**, **saisie du prix HT ou TTC avec conversion en direct**, durée de la garantie légale/du fabricant par produit, marques batterie/hygiène), plus un **gestionnaire d'images** : envoyer plusieurs images à la fois (le lieu et les données de l'appareil photo sont retirés), légender chacune, réordonner par glisser-déposer, choisir l'image principale et **recadrer avec Cropper.js** (cadre et largeur/hauteur de sortie ; l'image recadrée est produite sur le serveur avec GD)
@@ -172,7 +174,7 @@ connaissance aucun ne l'offre d'emblée sous cette forme :
    Pour un véritable hébergement, faites pointer la racine de votre serveur web
    sur ce dossier **ou placez-le dans un sous-répertoire** (p. ex.
    `https://example.com/shopRex/`) - les deux fonctionnent sans modifier le
-   code, voir [Exécution dans un sous-répertoire](#exécution-dans-un-sous-répertoire).
+   code, voir [Plusieurs boutiques, domaines et sous-répertoires](#plusieurs-boutiques-domaines-et-sous-répertoires).
    Veillez à ce que `config/`, `lang/`, `sql/`, `src/`, `storage/`, `bin/` et `tests/` ne soient **pas** accessibles par le web
    (ou ajoutez une règle `.htaccess`/nginx qui les bloque) — tout ce dont le
    navigateur a besoin se trouve à la racine du projet, dans `assets/`,
@@ -182,14 +184,14 @@ connaissance aucun ne l'offre d'emblée sous cette forme :
    (boutique ou administration) redirige vers l'installateur,
    [install.php](install.php) :
    1. **Vérification des prérequis** — version de PHP, extensions `pdo_mysql`/`curl`, et droits d'écriture sur `config/` et `uploads/products/`.
-   2. **Site et base de données** — le champ **URL du site** est prérempli d'après le protocole, l'hôte et le sous-répertoire de cette requête (corrigez-le s'il est faux, p. ex. derrière un proxy inverse - voir [Exécution dans un sous-répertoire](#exécution-dans-un-sous-répertoire)) ; saisissez l'hôte, le port, le nom, l'utilisateur et le mot de passe de la base de données. La base est créée si elle n'existe pas encore et le schéma est importé automatiquement (avec une case facultative pour des contenus de démonstration). Cela écrit `config/installed.php` — **non versionné dans git**, car il contient le mot de passe de la base.
+   2. **Site et base de données** — le champ **URL du site** est prérempli d'après le protocole, l'hôte et le sous-répertoire de cette requête (corrigez-le s'il est faux, p. ex. derrière un proxy inverse - voir [Plusieurs boutiques, domaines et sous-répertoires](#plusieurs-boutiques-domaines-et-sous-répertoires)) ; saisissez l'hôte, le port, le nom, l'utilisateur et le mot de passe de la base de données. La base est créée si elle n'existe pas encore et le schéma est importé automatiquement (avec une case facultative pour des contenus de démonstration). Cela écrit `config/installed.php` — **non versionné dans git**, car il contient le mot de passe de la base.
    3. **Compte administrateur** — saisissez le nom d'utilisateur, l'e-mail et le mot de passe du premier administrateur. Ce compte reçoit le rôle **Super administrateur**.
 
    Dès qu'un compte administrateur existe, `install.php` refuse définitivement
    de s'exécuter à nouveau (même appelé directement) ; il ne peut donc pas
    servir à effacer une boutique en service. Si vous devez un jour modifier la
    connexion à la base à la main, modifiez `config/installed.php` directement
-   (ou changez l'URL du site sous **Admin → Paramètres** sans toucher à la
+   (ou changez l'adresse sous **Admin → Boutiques** sans toucher à la
    connexion).
 
    Boutique : http://localhost:8000/index.php
@@ -208,27 +210,53 @@ connaissance aucun ne l'offre d'emblée sous cette forme :
 
    *(Entièrement à la main : vous pouvez aussi vous passer de l'installateur en
    exécutant vous-même `mysql -u root -p your_db < sql/schema.sql` et en
-   définissant les variables d'environnement `SHOPREX_DB_*`/`SHOPREX_SITE_URL`
+   définissant les variables d'environnement `SHOPREX_DB_*`
    — voir `config/config.php`. Dans ce cas, vous devez encore insérer
    vous-même votre ligne dans `admin_users`.)*
 
-## Exécution dans un sous-répertoire
+## Plusieurs boutiques, domaines et sous-répertoires
 
-Chaque lien interne, redirection, adresse de fichier et e-mail produit par
-l'application utilise la constante `SITE_URL`
-(`rtrim(SITE_URL, '/') . '/index.php'`, etc.) - nulle part il n'est supposé que
-le site se trouve à la racine de votre domaine. `SITE_URL` provient, dans cet
-ordre : de `config/installed.php` (écrit une fois par l'installateur,
-modifiable ensuite sous **Admin → Paramètres → URL du site**), de la variable
-d'environnement `SHOPREX_SITE_URL`, ou - tant qu'aucun des deux n'existe -
-d'une détection automatique (`detectSiteUrl()` dans `config/config.php`) qui
-compare le chemin réel du projet avec la racine du serveur web. Un
-sous-répertoire comme `https://localhost/shopRex` est ainsi reconnu sans aucun
-réglage. Si cette détection se trompe (serveurs inhabituels, certains proxys
-inverses), corrigez simplement l'adresse dans l'installateur ou sous
-**Admin → Paramètres** - rien d'autre n'est à changer.
-Si l'URL du site commence par `https://`, chaque requête HTTP simple est en
-outre redirigée automatiquement vers HTTPS (voir [Sécurité](#sécurité)).
+Le programme fonctionne à la racine d'un domaine comme dans un sous-répertoire,
+p. ex. `https://example.com/shopRex`. L'installateur demande l'adresse ; elle se
+change ensuite sous **Admin → Boutiques**, où vous ajoutez aussi d'autres
+boutiques. Toutes utilisent le même dossier et la même base de données. Pour les
+visiteurs, ce sont des boutiques séparées.
+
+**1. Faire mener l'adresse à ce dossier** sur le serveur web :
+
+| Nouvelle adresse | À faire |
+|---|---|
+| Un autre domaine ou sous-domaine | Lui donner la même racine. En HTTPS, il lui faut un certificat. |
+| Un dossier sous une adresse qui mène déjà ici, p. ex. `example.com/outlet` si `example.com` est une boutique | Rien |
+| Tout autre dossier | Dans Apache `Alias /outlet /chemin/vers/shopRex`, ou un lien symbolique vers ce dossier |
+
+**2. L'ajouter sous Admin → Boutiques.** Une nouvelle boutique part d'une copie
+d'une autre : paramètres, pages, menus, e-mails et modes de livraison, et les
+mêmes articles si vous le souhaitez. Choisissez-la ensuite en haut de
+l'administration et vérifiez ses paramètres, textes juridiques et comptes de paiement.
+
+| Propre à chaque boutique | Commun à toutes |
+|---|---|
+| Nom, apparence, langues, coordonnées de l'entreprise, modes de paiement et de livraison | Articles, catégories, prix et **stock** |
+| Clients, paniers, commandes, factures, retours, messages, devis, avis | Taux de TVA, devise, groupes de clients, pays |
+| Pages, menus, e-mails, codes promo, newsletter, documents juridiques, maintenance | Numérotation, pour qu'aucun numéro de facture n'existe deux fois |
+
+- **Articles et catégories** : cochez dans leur formulaire les boutiques qui les
+  proposent. Textes et prix sont partout les mêmes ; pour un autre prix,
+  dupliquez l'article.
+- **Administration** : il n'y en a qu'une, à l'adresse de la boutique principale.
+  En haut, vous choisissez une boutique ou toutes.
+- **Personnel** : sous **Admin → Comptes administrateurs**, un compte de
+  gestionnaire ou du service client peut être limité à une ou plusieurs
+  boutiques. Il ne voit alors rien des autres.
+- **Les visiteurs** ont un compte, un panier et une connexion par boutique, même
+  sur un même domaine.
+- **Ligne de commande** : `shop:list`, `shop:create`, `shop:update` et
+  `shop:delete`. Avec `--shop=<nom>`, chaque commande vaut pour une boutique ;
+  sinon, paramètres et pages sont ceux de la boutique principale.
+
+Une adresse qui commence par `https://` redirige chaque requête HTTP simple
+vers HTTPS.
 
 ## Ligne de commande
 
@@ -308,7 +336,7 @@ SHOPREX_INSTALL_DB_PASS=... SHOPREX_INSTALL_ADMIN_PASS=... bin/shoprex install \
   bloque l'exécution de PHP (protection supplémentaire contre l'envoi d'un
   fichier malveillant) ; les factures de `storage/` ne sont livrées que par la
   route `/order/{orderNumber}/invoice`, qui vérifie les droits.
-- **HTTPS imposé** : dès que l'URL du site (**Admin → Paramètres**) utilise
+- **HTTPS imposé** : dès que l'adresse de la boutique (**Admin → Boutiques**) utilise
   `https://`, chaque requête HTTP simple est redirigée (301) vers son
   équivalent HTTPS (`config/config.php`, qui tient compte de
   `X-Forwarded-Proto` derrière un proxy inverse). Comme cela dépend de l'URL
@@ -339,6 +367,9 @@ uniquement) : créer d'autres comptes, attribuer un rôle, désactiver ou
 réactiver, réinitialiser un mot de passe ou supprimer. Le système garde toujours
 au moins un Super administrateur actif — le dernier ne peut être ni supprimé,
 ni rétrogradé, ni désactivé.
+
+Un compte de gestionnaire ou du service client peut être limité à certaines
+boutiques, voir [Plusieurs boutiques](#plusieurs-boutiques-domaines-et-sous-répertoires).
 
 Chacun configure la **connexion à deux facteurs** et change son mot de passe
 sous son nom, en bas du menu. La connexion demande alors aussi un code d'une
@@ -437,8 +468,6 @@ modifier chaque page :
   qu'une langue fait disparaître tout sélecteur** - il ne s'affiche que s'il y
   en a plus d'une. Au moins une langue reste toujours activée ; enregistrer
   sans aucune case cochée les réactive toutes au lieu de bloquer le site.
-  Une boutique mise à jour depuis une version antérieure à 4.04 garde ses
-  langues ; cochez-y l'espagnol, le néerlandais ou le polonais si vous le voulez.
 - Visiteurs et administrateurs peuvent **changer de langue à tout moment** avec
   le sélecteur de la barre de navigation (boutique) ou du menu latéral
   (administration) - `?lang=xx` est mémorisé dans `$_SESSION['language']` pour

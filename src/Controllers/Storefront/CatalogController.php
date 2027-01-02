@@ -92,7 +92,7 @@ final class CatalogController extends Controller
         // "All products" title for the home page.
         $pageTitle = $categoryPath ? end($categoryPath)['name'] : __('shop.all_products');
 
-        $shopUrl = rtrim(SITE_URL, '/') . '/';
+        $shopUrl = siteUrl() . '/';
         $metaDescription = $categoryPath ? (string)$this->categories->introText((int)$categoryId, $currentLang) : '';
         $structuredData = $categoryPath
             ? [PageMeta::breadcrumbs([[__('nav.home'), $shopUrl], ...array_map(fn ($c) => [$c['name'], $this->categories->urlFor($c)], $categoryPath)])]
@@ -101,7 +101,7 @@ final class CatalogController extends Controller
         // renderSlot() (not render()) because the product grid is a
         // theme-package-swappable slot ('home.php') - see this class's
         // docblock and Core\ThemeManager.
-        $metaImage = !empty($node['image_path']) ? UPLOAD_URL . $node['image_path'] : '';
+        $metaImage = !empty($node['image_path']) ? uploadUrl() . $node['image_path'] : '';
         $html = $this->view->renderSlot('home', $list + compact('categoryPath', 'categoryId', 'subcategories', 'pageTitle', 'metaDescription', 'metaImage', 'structuredData'));
         return Response::html($html);
     }

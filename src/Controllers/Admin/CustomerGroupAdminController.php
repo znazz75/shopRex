@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Auth\AdminShops;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -52,6 +53,11 @@ final class CustomerGroupAdminController extends AdminCrudController
     {
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
+        }
+        // The prices of a group apply in every shop.
+        if (!AdminShops::seesAll()) {
+            $this->flash('error', __('admin.shops.needs_all'));
+            return $this->redirect('/admin/customer-groups');
         }
         if ($deleteId = (int)$request->post('delete_id', 0)) {
             // Its customers stay, without a group; its tier prices go with it (foreign keys).

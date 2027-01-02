@@ -8,7 +8,7 @@
  * @var int      $uploadLimit In bytes
  * @var string $pageTitle Title of the page, also read by the header
  */
-$base = rtrim(SITE_URL, '/') . '/admin/products/' . (int)$product['id'];
+$base = adminUrl() . '/admin/products/' . (int)$product['id'];
 // Upload field, or a file that is already on the server
 $source = function (string $id) use ($incoming): void { ?>
   <div class="form-group"><label for="file<?= $id ?>"><?= e(__('admin.product_files.file')) ?></label><input type="file" id="file<?= $id ?>" name="file"></div>

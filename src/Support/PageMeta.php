@@ -30,7 +30,7 @@ final class PageMeta
         // The full address of this page in a language; the default language needs no ?lang=.
         $number = $data['page'] ?? 1; // on a content page this is the page itself
         $page = is_int($number) && $number > 1 ? ['page' => $number] : [];
-        $address = fn (?string $lang) => rtrim(SITE_URL, '/') . $path . (($query = http_build_query($page + ($lang ? ['lang' => $lang] : []))) ? '?' . $query : '');
+        $address = fn (?string $lang) => siteUrl() . $path . (($query = http_build_query($page + ($lang ? ['lang' => $lang] : []))) ? '?' . $query : '');
         $default = (string)getSetting('default_language', 'en');
         $current = I18n::current();
         $canonical = $address($current === $default ? null : $current);

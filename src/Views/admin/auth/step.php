@@ -22,17 +22,17 @@ $attributes = ['code' => 'type="text" autocomplete="one-time-code" maxlength="20
   <meta name="robots" content="noindex">
   <title><?= e($pageTitle) ?> - <?= e($shopName) ?></title>
   <?php if ($favicon = faviconUrl()): ?><link rel="icon" href="<?= e($favicon) ?>"><?php endif; ?>
-  <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/css/admin.css">
+  <link rel="stylesheet" href="<?= assetUrl() ?>/assets/css/admin.css">
 </head>
 <body data-texts="<?= e(json_encode(['error' => __('a11y.error')])) ?>" style="--required-note: '<?= e(__('a11y.required')) ?>';">
-<script src="<?= rtrim(SITE_URL, '/') ?>/assets/js/accessibility.js"></script>
+<script src="<?= assetUrl() ?>/assets/js/accessibility.js"></script>
 <main class="login-wrap">
   <div class="login-box">
     <h1 style="margin-top:0;font-size:1.5em;"><?= e($pageTitle) ?></h1>
     <?= errorList($error) ?>
     <?php if ($text !== ''): ?><p><?= e($text) ?></p><?php endif; ?>
     <?php if ($action !== ''): ?>
-    <form method="post" action="<?= rtrim(SITE_URL, '/') . e($action) ?>">
+    <form method="post" action="<?= adminUrl() . e($action) ?>">
       <?= csrfField() ?>
       <?php if ($token !== ''): ?><input type="hidden" name="token" value="<?= e($token) ?>"><?php endif; ?>
       <?php foreach ($fields as $name => $label): ?>
@@ -41,7 +41,7 @@ $attributes = ['code' => 'type="text" autocomplete="one-time-code" maxlength="20
       <button class="btn" type="submit" style="width:100%;"><?= e($button) ?></button>
     </form>
     <?php endif; ?>
-    <p style="text-align:center;margin:14px 0 0;font-size:0.8125rem;"><a href="<?= rtrim(SITE_URL, '/') ?>/admin/login"><?= e(__('admin.back_to_login')) ?></a></p>
+    <p style="text-align:center;margin:14px 0 0;font-size:0.8125rem;"><a href="<?= adminUrl() ?>/admin/login"><?= e(__('admin.back_to_login')) ?></a></p>
   </div>
 </main>
 </body>

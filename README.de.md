@@ -2,7 +2,7 @@
 
 [English](README.md) | **Deutsch** | [Français](README.fr.md) | [Español](README.es.md) | [Nederlands](README.nl.md) | [Polski](README.pl.md)
 
-[![Version](https://img.shields.io/badge/version-4.04-blue.svg)](https://github.com/znazz75/shopRex/releases)
+[![Version](https://img.shields.io/badge/version-5.00-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
@@ -58,6 +58,7 @@ sich dort nachrüsten.
 - **Mitarbeiterkonten** mit Rollen
 - **Eigene Seiten und Menüs**, suchmaschinenfreundliche Adressen und Sitemap
 - **CSV-Import** für Artikel, **CSV-Export** für Artikel und Bestellungen
+- **Mehrere Shops** in einer Installation, mit eigenen Domains oder Unterverzeichnissen
 
 ### 2. Was shopRex hat und die anderen nicht
 
@@ -90,7 +91,7 @@ Wissens in keinem so von Haus aus:
   Warenwirtschaft, Marktplätze oder Versanddienste
 - **Zahlungsanbieter** außer PayPal und Stripe
 - **Automatische Wechselkurse und USt-IdNr.-Prüfung:** beides geschieht von Hand
-- **Mehrere Shops oder Lager** in einer Installation
+- **Mehrere Lager**
 - **Marketing:** keine Erinnerung an vergessene Warenkörbe,
   keine Artikelempfehlungen, keine Geschenkgutscheine
 - **Abos**
@@ -133,6 +134,7 @@ Wissens in keinem so von Haus aus:
 
 **Backend** (`/admin`)
 - **Installationsgeführte Einrichtung** — kein manueller SQL-Import nötig, siehe unten
+- **Mehrere Shops in einer Installation** — jeder mit eigener Domain oder eigenem Unterverzeichnis, eigenen Kunden, Bestellungen, Seiten, E-Mails und Einstellungen; gemeinsam sind Artikel, Bestand und Verwaltung, und Mitarbeiter lassen sich auf einzelne Shops beschränken; siehe [Mehrere Shops](#mehrere-shops-domains-und-unterverzeichnisse)
 - **Mehrere Admin-Konten mit Rollen** — Super Admin (voller Zugriff), Manager (Artikel, Bestellungen, Inhalte) und Kundendienst (Anfragen und Bewertungen), auf Wunsch mit **Zwei-Faktor-Anmeldung**; siehe [Admin-Rollen](#admin-rollen)
 - **Testbenutzerkonten** für Testläufe — Bestellungen unter einem Testkonto nutzen eine simulierte Zahlung, rühren nie den echten Lagerbestand an und sind aus jedem Finanzbericht ausgeschlossen; siehe [Testbenutzer](#testbenutzer)
 - Produktverwaltung (Anlegen/Bearbeiten/Duplizieren/Löschen, Filter, Optionen mit **Aufpreis** sowie **Bestand, Artikelnummer und Bild je Kombination**, einem Bild je Option, **Rabatt + Verfügbarkeitsplanung je Artikel**, **Netto-/Brutto-Preiseingabe mit Live-Umrechnung**, gesetzliche/Herstellergarantiedauer je Produkt + Batterie-/Hygiene-Kennzeichnung) plus ein eigener **Bildmanager**: mehrere Bilder auf einmal hochladen (Aufnahmeort und Kameradaten werden entfernt), jedes beschriften, per Drag & Drop neu anordnen, das Hauptbild festlegen, und **mit Cropper.js zuschneiden** (Zuschneidebereich und Ausgabebreite/-höhe festlegen; ein zugeschnittenes Derivat wird serverseitig mit GD erzeugt)
@@ -167,7 +169,7 @@ Wissens in keinem so von Haus aus:
    ```
    Für echtes Hosting das Document Root des Webservers auf diesen Ordner
    **oder ein Unterverzeichnis davon** zeigen lassen (z. B. `https://example.com/shopRex/`)
-   - beides funktioniert ohne Codeänderungen, siehe [Betrieb in einem Unterverzeichnis](#betrieb-in-einem-unterverzeichnis).
+   - beides funktioniert ohne Codeänderungen, siehe [Mehrere Shops, Domains und Unterverzeichnisse](#mehrere-shops-domains-und-unterverzeichnisse).
    Stellen Sie sicher, dass `config/`, `lang/`, `sql/`, `src/`, `storage/`, `bin/` und `tests/` **nicht** über
    den Browser erreichbar sind (oder fügen Sie eine `.htaccess`-/nginx-Regel
    hinzu, die dies blockiert) — alles, was der Browser braucht, liegt im
@@ -176,14 +178,14 @@ Wissens in keinem so von Haus aus:
 2. **Die Seite im Browser öffnen.** Jede Seite (Shop oder Backend) leitet
    beim ersten Aufruf zum Installer weiter, [install.php](install.php):
    1. **Voraussetzungsprüfung** — PHP-Version, Erweiterungen `pdo_mysql`/`curl`, sowie ob `config/` und `uploads/products/` beschreibbar sind.
-   2. **Seite & Datenbank einrichten** — das Feld **Site-URL** wird durch automatische Erkennung von Schema+Host+Unterverzeichnis aus genau dieser Anfrage vorausgefüllt (korrigieren Sie es, falls falsch, z. B. hinter einem Reverse-Proxy - siehe [Betrieb in einem Unterverzeichnis](#betrieb-in-einem-unterverzeichnis)); geben Sie Datenbank-Host, -Port, -Name, -Benutzer und -Passwort ein. Die Datenbank wird angelegt, falls sie noch nicht existiert, und das Schema wird automatisch importiert (mit optionaler Checkbox für Demo-Inhalte). Dies schreibt `config/installed.php` — **nicht ins Git-Repository übernommen**, da es Ihr DB-Passwort enthält.
+   2. **Seite & Datenbank einrichten** — das Feld **Site-URL** wird durch automatische Erkennung von Schema+Host+Unterverzeichnis aus genau dieser Anfrage vorausgefüllt (korrigieren Sie es, falls falsch, z. B. hinter einem Reverse-Proxy - siehe [Mehrere Shops, Domains und Unterverzeichnisse](#mehrere-shops-domains-und-unterverzeichnisse)); geben Sie Datenbank-Host, -Port, -Name, -Benutzer und -Passwort ein. Die Datenbank wird angelegt, falls sie noch nicht existiert, und das Schema wird automatisch importiert (mit optionaler Checkbox für Demo-Inhalte). Dies schreibt `config/installed.php` — **nicht ins Git-Repository übernommen**, da es Ihr DB-Passwort enthält.
    3. **Administratorkonto** — Benutzername, E-Mail und Passwort für den ersten Admin eingeben. Dieses Konto erhält die Rolle **Super Admin**.
 
    Sobald ein Admin-Konto existiert, verweigert `install.php` dauerhaft die
    erneute Ausführung (auch bei direktem Aufruf), damit es keinen laufenden
    Shop überschreiben kann. Falls Sie die Datenbankverbindung jemals von
    Hand neu konfigurieren müssen, bearbeiten Sie `config/installed.php`
-   direkt (oder ändern Sie die Site-URL unter **Admin → Einstellungen**,
+   direkt (oder ändern Sie die Adresse unter **Admin → Shops**,
    ohne die Datenbankverbindung anzufassen).
 
    Shop: http://localhost:8000/index.php
@@ -203,29 +205,53 @@ Wissens in keinem so von Haus aus:
    *(Ganz von Hand: Sie können den Installer auch
    komplett überspringen, indem Sie selbst
    `mysql -u root -p your_db < sql/schema.sql` ausführen und die
-   Umgebungsvariablen `SHOPREX_DB_*`/`SHOPREX_SITE_URL` setzen — siehe
+   Umgebungsvariablen `SHOPREX_DB_*` setzen — siehe
    `config/config.php`. In diesem Fall müssen Sie selbst eine Zeile in
    `admin_users` anlegen.)*
 
-## Betrieb in einem Unterverzeichnis
+## Mehrere Shops, Domains und Unterverzeichnisse
 
-Jeder interne Link, jede Weiterleitung, Asset-URL und E-Mail, die die
-Anwendung erzeugt, basiert auf der Konstante `SITE_URL`
-(`rtrim(SITE_URL, '/') . '/index.php'` usw.) - nirgendwo wird angenommen,
-dass die Seite im Wurzelverzeichnis der Domain liegt. `SITE_URL` selbst
-stammt, in dieser Reihenfolge, aus: `config/installed.php` (einmalig vom
-Installer gesetzt, später editierbar unter **Admin → Einstellungen →
-Site-URL**), der Umgebungsvariable `SHOPREX_SITE_URL`, oder - bevor eines
-von beidem existiert - einer automatischen Schätzung (`detectSiteUrl()`
-in `config/config.php`), die den tatsächlichen Dateisystempfad des
-Projekts mit dem Document Root des Webservers vergleicht, sodass ein
-Unterverzeichnis wie `https://localhost/shopRex` korrekt ohne jede
-Konfiguration erkannt wird. Falls diese Schätzung einmal falsch liegt
-(ungewöhnliche Serverkonfigurationen, manche Reverse-Proxys), korrigieren
-Sie sie einfach im Installer oder unter **Admin → Einstellungen** - sonst
-muss nichts weiter geändert werden. Wird `https://` als Schema der
-Site-URL verwendet, leitet zudem jede reine HTTP-Anfrage automatisch auf
-HTTPS um (siehe [Sicherheit](#sicherheit)).
+Das Programm läuft im Hauptverzeichnis einer Domain genauso wie in einem
+Unterverzeichnis, z. B. `https://example.com/shopRex`. Der Installer fragt nach
+der Adresse. Später ändern Sie sie unter **Admin → Shops**, dort fügen Sie auch
+weitere Shops hinzu. Alle nutzen dasselbe Programmverzeichnis und dieselbe
+Datenbank. Für Besucher sind es getrennte Shops.
+
+**1. Die Adresse auf dem Webserver zu diesem Ordner führen:**
+
+| Neue Adresse | Was zu tun ist |
+|---|---|
+| Eine andere Domain oder Subdomain | Dasselbe Document Root eintragen. Für HTTPS braucht sie ein Zertifikat. |
+| Ein Ordner unter einer Adresse, die schon hierher führt, z. B. `example.com/outlet`, wenn `example.com` ein Shop ist | Nichts |
+| Jeder andere Ordner | In Apache `Alias /outlet /pfad/zu/shopRex` oder ein symbolischer Link auf diesen Ordner |
+
+**2. Den Shop unter Admin → Shops hinzufügen.** Er beginnt als Kopie eines
+anderen: Einstellungen, Seiten, Menüs, E-Mails und Versandarten, auf Wunsch
+auch dieselben Artikel. Wählen Sie ihn danach oben in der Verwaltung aus und
+prüfen Sie Einstellungen, Rechtstexte und Zahlungskonten.
+
+| Jeder Shop für sich | Alle Shops gemeinsam |
+|---|---|
+| Name, Design, Sprachen, Firmendaten, Zahlungs- und Versandarten | Artikel, Kategorien, Preise und **Bestand** |
+| Kunden, Warenkörbe, Bestellungen, Rechnungen, Rückgaben, Nachrichten, Angebote, Bewertungen | Steuersätze, Währung, Kundengruppen, Länder |
+| Seiten, Menüs, E-Mails, Gutscheine, Newsletter, Rechtsdokumente, Wartung | Nummernkreise, damit keine Rechnungsnummer doppelt vorkommt |
+
+- **Artikel und Kategorien**: Im Formular kreuzen Sie an, in welchen Shops sie
+  angeboten werden. Texte und Preise sind überall gleich. Für einen anderen
+  Preis duplizieren Sie den Artikel.
+- **Verwaltung**: Es gibt nur eine, unter der Adresse des Hauptshops. Oben
+  wählen Sie einen Shop oder alle.
+- **Mitarbeiter**: Unter **Admin → Admin-Konten** lässt sich ein Manager oder
+  Kundendienst auf einen oder mehrere Shops beschränken. Von den anderen sieht
+  das Konto dann nichts.
+- **Besucher** haben in jedem Shop ein eigenes Konto, einen eigenen Warenkorb
+  und eine eigene Anmeldung, auch auf derselben Domain.
+- **Kommandozeile**: `shop:list`, `shop:create`, `shop:update` und `shop:delete`.
+  Mit `--shop=<Name>` gilt jeder Befehl für einen Shop. Ohne die Angabe sind
+  Einstellungen und Seiten die des Hauptshops.
+
+Beginnt eine Adresse mit `https://`, wird jede unverschlüsselte HTTP-Anfrage
+zu HTTPS weitergeleitet.
 
 ## Kommandozeile
 
@@ -306,11 +332,11 @@ SHOPREX_INSTALL_DB_PASS=... SHOPREX_INSTALL_ADMIN_PASS=... bin/shoprex install \
   Datei-Upload); Rechnungen in `storage/` werden
   ausschließlich über die zugriffsgeprüfte Route `/order/{orderNumber}/invoice`
   ausgeliefert.
-- **HTTPS erzwingen**: sobald Ihre konfigurierte Site-URL (**Admin →
-  Einstellungen**) `https://` verwendet, wird jede reine HTTP-Anfrage mit
+- **HTTPS erzwingen**: sobald die Adresse des Shops (**Admin →
+  Shops**) `https://` verwendet, wird jede reine HTTP-Anfrage mit
   301 auf ihr HTTPS-Äquivalent umgeleitet (`config/config.php`, erkennt
   `X-Forwarded-Proto` hinter einem Reverse-Proxy). An das Schema der
-  Site-URL selbst gebunden statt immer aktiv, sodass eine `http://`-Site-URL
+  Adresse selbst gebunden statt immer aktiv, sodass eine `http://`-Adresse
   - lokale Entwicklung, eine noch nicht auf HTTPS umgestellte Staging-Seite
   - nie erzwungen wird und nie in eine Umleitungsschleife gerät. Eine
   äquivalente, optionale serverseitige Variante (standardmäßig
@@ -338,6 +364,9 @@ Admin → Admin-Konten): zusätzliche Konten anlegen, Rolle
 zuweisen, deaktivieren/reaktivieren, Passwörter zurücksetzen oder löschen.
 Das System behält immer mindestens einen aktiven Super Admin - der letzte
 kann nicht gelöscht, herabgestuft oder deaktiviert werden.
+
+Manager und Kundendienst lassen sich auf bestimmte Shops beschränken, siehe
+[Mehrere Shops](#mehrere-shops-domains-und-unterverzeichnisse).
 
 Die **Zwei-Faktor-Anmeldung** und das eigene Passwort stellt jeder selbst über
 den eigenen Namen unten im Menü ein. Zum Anmelden gehört dann auch ein Code aus
@@ -445,9 +474,7 @@ ohne Codeänderungen auf jeder Seite aufzunehmen:
   Auswahl wird nur angezeigt, wenn mehr als eine Sprache aktiviert ist.
   Mindestens eine Sprache bleibt immer aktiviert; wird ohne Auswahl
   gespeichert, werden stattdessen wieder alle aktiviert, statt den Shop
-  ganz ohne Sprache dastehen zu lassen. Ein Shop, der von einer Version vor
-  4.04 aktualisiert wird, behält seine bisherigen Sprachen; Spanisch,
-  Niederländisch und Polnisch lassen sich dort anhaken.
+  ganz ohne Sprache dastehen zu lassen.
 - Besucher und Admins können **jederzeit die Sprache wechseln** über die
   Auswahl in der Navigationsleiste (Shop) bzw. der Seitenleiste (Admin) -
   `?lang=xx` wird in `$_SESSION['language']` für den Rest des Besuchs

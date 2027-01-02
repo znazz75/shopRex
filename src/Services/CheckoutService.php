@@ -2,6 +2,7 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Shop;
 use ShopRex\Models\Cart;
 use ShopRex\Models\Order;
 use ShopRex\Payment\CapturableGateway;
@@ -261,7 +262,7 @@ final class CheckoutService
             throw new CheckoutException(__('checkout.shipping_method_required'));
         }
         // None for this country is something else than none at all.
-        if ($id === null && $this->market->isInternational() && $this->pdo->query('SELECT 1 FROM shipping_methods WHERE is_active = 1 LIMIT 1')->fetchColumn()) {
+        if ($id === null && $this->market->isInternational() && $this->pdo->query('SELECT 1 FROM shipping_methods WHERE shop_id = ' . Shop::id() . ' AND is_active = 1 LIMIT 1')->fetchColumn()) {
             throw new CheckoutException(__('checkout.no_delivery', ['country' => Countries::name($this->market->country())]));
         }
         $method = array_column($this->cart->getActiveShippingMethods(), null, 'id')[$id ?? 0] ?? null;
@@ -352,14 +353,14 @@ final class CheckoutService
             $orderNumber = self::generateOrderNumber();
 
             $stmt = $this->pdo->prepare(
-                'INSERT INTO orders (order_number, customer_id, guest_email, status, payment_method, payment_status, is_test_order, language,
+                'INSERT INTO orders (shop_id, order_number, customer_id, guest_email, status, payment_method, payment_status, is_test_order, language,
                                       subtotal, coupon_code, coupon_type, coupon_value, discount_total, shipping_cost, shipping_tax, shipping_method_id, shipping_method_name, tax_total, total, currency, exchange_rate, shows_net, tax_treatment, company, vat_id, buyer_reference,
                                       shipping_name, shipping_address1, shipping_address2, shipping_city, shipping_postal_code, shipping_country, shipping_country_code,
                                       billing_same_as_shipping, customer_notes, terms_version_id, download_consent_at)
-                 VALUES (?, ?, ?, "pending", ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, IF(? = 1, NOW(), NULL))'
+                 VALUES (?, ?, ?, ?, "pending", ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, IF(? = 1, NOW(), NULL))'
             );
             $stmt->execute([
-                $orderNumber, $customer['id'] ?? null, $input['email'], $input['payment_method'], $isTestOrder ? 1 : 0, I18n::current(),
+                Shop::id(), $orderNumber, $customer['id'] ?? null, $input['email'], $input['payment_method'], $isTestOrder ? 1 : 0, I18n::current(),
                 $cart['subtotal'], $coupon['code'] ?? null, $coupon['type'] ?? null, $coupon['value'] ?? 0, $cart['discount'], $shipping['cost'], $shippingTax, $shipping['id'], $shipping['name'], $taxTotal, $total,
                 $this->market->currency(), $this->market->exchangeRate(), $this->market->showsNet() ? 1 : 0, $this->market->taxTreatment(), ...Companies::forOrder($customer),
                 $input['shipping_name'], $input['shipping_address1'], $input['shipping_address2'], $input['shipping_city'], $input['shipping_postal_code'], $input['shipping_country'], $input['shipping_country_code'],
@@ -738,7 +739,7 @@ final class CheckoutService
             I18n::withLanguage(Mailer::shopLanguage(), fn () => Mailer::notifyShop('payment_problem_notify_shop', [
                 'order_number' => e($order->orderNumber),
                 'problem' => e(__('admin.payment_problem.' . $problem)),
-                'order_url' => e(rtrim(SITE_URL, '/') . '/admin/orders/' . $order->id),
+                'order_url' => e(adminUrl() . '/admin/orders/' . $order->id),
             ], null, $order->id));
         } catch (\Throwable $e) {
             \ShopRex\Support\ErrorLog::write('notice about a payment not sent', $e);
@@ -770,7 +771,8 @@ final class CheckoutService
         foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $orderNumber) {
             $order = Order::findByNumber($orderNumber);
             $result['checked']++;
-            if ($this->checkPayment($order)?->success) {
+            // With the account at PayPal or Stripe of the shop where it was placed
+            if (Shop::during($order->shopId, fn () => $this->checkPayment($order))?->success) {
                 $result[$order->status === 'cancelled' ? 'paid_but_cancelled' : 'paid'][] = $orderNumber;
             }
         }
@@ -794,7 +796,7 @@ final class CheckoutService
         if (!$gateway || (!$isOpen && $this->storedPayment($order)[0] === $identifier)) {
             return true; // not ours, or known already
         }
-        $result = $this->ask($gateway, $order, $identifier);
+        $result = Shop::during($order->shopId, fn () => $this->ask($gateway, $order, $identifier));
         return $result->success || $result->needsReview || (array)json_decode($result->rawResponse, true) !== [];
     }
 
@@ -829,7 +831,7 @@ final class CheckoutService
      */
     public function handleCapture(string $gatewayName, string $orderNumber, ?string $submittedToken, ?string $submittedSessionId): Order
     {
-        $order = Order::findByNumber($orderNumber);
+        $order = Order::inShop($orderNumber);
         if (!$order) {
             throw new \RuntimeException(__('order.not_found_text'));
         }

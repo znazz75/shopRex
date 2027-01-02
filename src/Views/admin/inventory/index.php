@@ -10,7 +10,7 @@
  * @var int $pages Number of pages
  * @var int $total Number of entries found
  */
-$url = rtrim(SITE_URL, '/') . '/admin/inventory';
+$url = adminUrl() . '/admin/inventory';
 ?>
 <div class="page-header"><h1><?= e(__('admin.inventory')) ?></h1></div>
 
@@ -29,7 +29,7 @@ $url = rtrim(SITE_URL, '/') . '/admin/inventory';
     <tbody>
     <?php foreach ($items as $item): ?>
       <tr>
-        <td><a href="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$item['product_id'] ?>/edit"><?= e($item['name']) ?></a><?= $item['combination'] !== null ? '<br><small style="color:var(--color-muted);">' . e($item['combination']) . '</small>' : '' ?></td>
+        <td><a href="<?= adminUrl() ?>/admin/products/<?= (int)$item['product_id'] ?>/edit"><?= e($item['name']) ?></a><?= $item['combination'] !== null ? '<br><small style="color:var(--color-muted);">' . e($item['combination']) . '</small>' : '' ?></td>
         <td><?= e($item['sku']) ?></td>
         <td><?= $item['stock_quantity'] <= $item['stock_threshold'] ? '<span class="badge badge-low">' . (int)$item['stock_quantity'] . '</span>' : (int)$item['stock_quantity'] ?></td>
         <td><?= (int)$item['stock_threshold'] ?></td>

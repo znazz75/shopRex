@@ -15,7 +15,7 @@
 ?>
 <div class="page-header">
   <h1><?= e(__('admin.tax_rates')) ?></h1>
-  <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/settings">&larr; <?= e(__('admin.tax_rates.back_to_settings')) ?></a>
+  <a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/settings">&larr; <?= e(__('admin.tax_rates.back_to_settings')) ?></a>
 </div>
 <?php /* vatIsEnabled() reads the 'vat_enabled' setting via Services\TaxCalculator - when the shop owner has turned VAT off entirely, tax rates configured here are unused, so show a hint explaining why nothing happens with prices. */ ?>
 <?php if (!vatIsEnabled()): ?>
@@ -26,7 +26,7 @@
 <div class="card">
   <?php /* Heading text switches between "Add" and "Edit" based on which mode the shared form is in. */ ?>
   <h2 style="margin-top:0;"><?= !empty($editRate['id']) ? e(__('admin.tax_rates.edit_title')) : e(__('admin.tax_rates.add_title')) ?></h2>
-  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/tax-rates" class="form-grid">
+  <form method="post" action="<?= adminUrl() ?>/admin/tax-rates" class="form-grid">
     <?= csrfField() . seenField('tax_rate', $editRate['id'] ?? null) ?>
     <?php /* Empty "id" = create a new rate; a real id = update the existing one with that id. */ ?>
     <input type="hidden" name="id" value="<?= e($editRate['id'] ?? '') ?>">
@@ -53,8 +53,8 @@
       <td><?= $r['is_default'] ? '<span class="badge badge-completed">' . e(__('admin.tax_rates.default_col')) . '</span>' : '' ?></td>
       <td><?= (int)$r['product_count'] ?></td>
       <td>
-        <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/tax-rates?edit=<?= (int)$r['id'] ?>"><?= e(__('common.edit')) ?><?= srOnly($r['name']) ?></a>
-        <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/tax-rates" style="display:inline;" data-confirm="<?= e(__('admin.tax_rates.confirm_delete', ['name' => $r['name']])) ?>">
+        <a class="btn btn-sm btn-secondary" href="<?= adminUrl() ?>/admin/tax-rates?edit=<?= (int)$r['id'] ?>"><?= e(__('common.edit')) ?><?= srOnly($r['name']) ?></a>
+        <form method="post" action="<?= adminUrl() ?>/admin/tax-rates" style="display:inline;" data-confirm="<?= e(__('admin.tax_rates.confirm_delete', ['name' => $r['name']])) ?>">
           <?= csrfField() ?>
           <input type="hidden" name="delete_id" value="<?= (int)$r['id'] ?>">
           <button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?><?= srOnly($r['name']) ?></button>

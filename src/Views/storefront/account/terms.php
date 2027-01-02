@@ -17,7 +17,7 @@
     <?= $page->content ?? '' // trusted HTML, like every page ?>
   </div>
 </div>
-<form method="post" action="<?= rtrim(SITE_URL, '/') ?>/account/terms">
+<form method="post" action="<?= siteUrl() ?>/account/terms">
   <?= csrfField() ?>
   <div class="form-check mb-3">
     <input class="form-check-input" type="checkbox" id="terms" name="terms" value="1" required>
@@ -26,6 +26,6 @@
   <button class="btn btn-primary" type="submit"><?= e(__('terms.confirm')) ?></button>
 </form>
 <p class="small text-secondary mt-4"><?= e(__('terms.declined')) ?>
-  <a href="<?= rtrim(SITE_URL, '/') ?>/logout"><?= e(__('nav.logout')) ?></a> &middot;
-  <a href="<?= rtrim(SITE_URL, '/') ?>/account/export"><?= e(__('account.export_data')) ?></a> &middot;
-  <a href="<?= rtrim(SITE_URL, '/') ?>/account/delete"><?= e(__('account.delete_account')) ?></a></p>
+  <a href="<?= siteUrl() ?>/logout"><?= e(__('nav.logout')) ?></a> &middot;
+  <a href="<?= siteUrl() ?>/account/export"><?= e(__('account.export_data')) ?></a> &middot;
+  <a href="<?= siteUrl() ?>/account/delete"><?= e(__('account.delete_account')) ?></a></p>

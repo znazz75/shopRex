@@ -13,7 +13,7 @@
  */
 use ShopRex\Services\AuditLogService;
 
-$base = rtrim(SITE_URL, '/');
+$base = adminUrl();
 $select = function (string $name, string $label, string $all, array $options) use ($filters): void { ?>
     <div class="form-group" style="margin-bottom:0;">
       <label for="filter_<?= $name ?>"><?= e($label) ?></label>

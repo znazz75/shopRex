@@ -11,7 +11,7 @@
  * @var string $statusFilter Which status is currently filtered to ('' = all).
  * @var string $pageTitle Title of the page, also read by the header
  */
-$base = rtrim(SITE_URL, '/') . '/admin/rma-tickets';
+$base = adminUrl() . '/admin/rma-tickets';
 // Same "group by meaning, not exact status string" badge-coloring
 // approach as the Withdrawals list (see that file for the reasoning) -
 // RMA tickets just have more possible positive-outcome statuses since a
@@ -40,7 +40,7 @@ $badgeClass = static fn (string $status): string => match ($status) {
     <?php foreach ($tickets as $t): ?>
       <tr>
         <td><?= e($t['rma_number']) ?></td>
-        <td><?= e($t['order_number']) ?></td>
+        <td><?= e($t['order_number']) ?> <?= shopTags($t['shop_id']) ?></td>
         <td><?= e($t['product_name']) ?></td>
         <td><?= e(codeLabel($t['warranty_claim_type'])) ?></td>
         <td><span class="badge badge-<?= $badgeClass($t['status']) ?>"><?= e(codeLabel($t['status'])) ?></span></td>

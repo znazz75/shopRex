@@ -43,10 +43,10 @@ final class Result
     public function orFail(): self
     {
         // Forms hand their errors to the view as "errors", a few pages as "error" or
-        // "siteUrlError". Collect them all.
+        // "error". Collect them all.
         $errors = array_merge(
             array_values((array)($this->data['errors'] ?? [])),
-            array_filter([$this->data['siteUrlError'] ?? null, $this->data['error'] ?? null])
+            array_filter([$this->data['error'] ?? null])
         );
         // An error next to a success is only a note, e.g. "quantity limited to 5".
         if (!$this->messages('success')) {

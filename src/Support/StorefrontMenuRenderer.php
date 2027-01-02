@@ -153,7 +153,7 @@ final class StorefrontMenuRenderer
      */
     private static function current(string $url): string
     {
-        $here = rtrim(SITE_URL, '/') . rtrim(currentPath(), '/');
+        $here = siteUrl() . rtrim(currentPath(), '/');
         return rtrim($url, '/') === $here ? ' aria-current="page"' : '';
     }
 }

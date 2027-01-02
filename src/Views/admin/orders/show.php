@@ -26,24 +26,24 @@
 <div class="page-header">
   <h1><?= e(__('admin.order_view.heading', ['number' => $order['order_number']])) ?> <?php if ($order['is_test_order']): ?><span class="badge badge-pending"><?= e(__('admin.dashboard.test_badge')) ?></span><?php endif; ?></h1>
   <?php if ($canEdit && needsShipping($items)): ?>
-    <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/bulk" target="_blank" style="display:inline;">
+    <form method="post" action="<?= adminUrl() ?>/admin/orders/bulk" target="_blank" style="display:inline;">
       <?= csrfField() ?><input type="hidden" name="ids[]" value="<?= (int)$order['id'] ?>">
       <button class="btn btn-secondary" type="submit" name="action" value="delivery"><?= e(__('papers.delivery_note')) ?></button>
     </form>
   <?php endif; ?>
   <?php /* Reuses the storefront's own invoice-download route (/order/{number}/invoice, the same one a customer uses) rather than a separate admin-only PDF endpoint - see Services\InvoiceGenerator. Only shown once an invoice actually exists for this order. */ ?>
   <?php if ($invoice): ?>
-    <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order['order_number']) ?>/invoice" target="_blank"><?= e(__('admin.order_view.download_invoice', ['number' => $invoice['invoice_number']])) ?><?= newWindowHint() ?></a>
-    <?php if (\ShopRex\Services\InvoiceGenerator::xmlFile($invoice)): ?><a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order['order_number']) ?>/invoice.xml"><?= e(__('order.invoice_xml')) ?></a><?php endif; ?>
+    <a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/orders/<?= (int)$order['id'] ?>/invoice" target="_blank"><?= e(__('admin.order_view.download_invoice', ['number' => $invoice['invoice_number']])) ?><?= newWindowHint() ?></a>
+    <?php if (\ShopRex\Services\InvoiceGenerator::xmlFile($invoice)): ?><a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/orders/<?= (int)$order['id'] ?>/invoice.xml"><?= e(__('order.invoice_xml')) ?></a><?php endif; ?>
     <?php /* Re-sends the same PDF already shown by the download link above, as an email attachment - Services\Mailer::sendInvoiceEmail(). A plain POST form styled as a button, not a link, since it's a state-changing action (sends an email, writes to email_log). */ ?>
-    <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/resend-invoice" style="display:inline;">
+    <form method="post" action="<?= adminUrl() ?>/admin/orders/<?= (int)$order['id'] ?>/resend-invoice" style="display:inline;">
       <?= csrfField() ?>
       <button class="btn btn-secondary" type="submit"><?= e(__('admin.orders.resend.submit')) ?></button>
     </form>
   <?php endif; ?>
   <?php /* Services\PaymentReminderService. Only shown while the order is actually still unpaid; always available regardless of the Admin -> Settings -> Payment Reminders automatic-send toggle, which only controls the daily cron sweep. */ ?>
   <?php if ($canEdit && $order['payment_status'] === 'pending' && !in_array($order['status'], ['cancelled', 'refunded'], true)): ?>
-    <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/send-payment-reminder" style="display:inline;">
+    <form method="post" action="<?= adminUrl() ?>/admin/orders/<?= (int)$order['id'] ?>/send-payment-reminder" style="display:inline;">
       <?= csrfField() ?>
       <button class="btn btn-secondary" type="submit"><?= e(__('admin.orders.payment_reminder.submit')) ?></button>
     </form>
@@ -71,7 +71,7 @@
     <?= e($order['shipping_postal_code']) ?> <?= e($order['shipping_city']) ?><br>
     <?= e($order['shipping_country']) ?>
   </p>
-  <?php if ($order['terms_version_id']): ?><p><small><?= e(__('admin.terms.order', ['date' => formatLocalDate($order['created_at'], true)])) ?><?php if (adminCan(currentAdmin(), 'pages')): ?> <a href="<?= rtrim(SITE_URL, '/') ?>/admin/terms?version=<?= (int)$order['terms_version_id'] ?>"><?= e(__('admin.terms.read')) ?></a><?php endif; ?></small></p><?php endif; ?>
+  <?php if ($order['terms_version_id']): ?><p><small><?= e(__('admin.terms.order', ['date' => formatLocalDate($order['created_at'], true)])) ?><?php if (adminCan(currentAdmin(), 'pages')): ?> <a href="<?= adminUrl() ?>/admin/terms?version=<?= (int)$order['terms_version_id'] ?>"><?= e(__('admin.terms.read')) ?></a><?php endif; ?></small></p><?php endif; ?>
   <?php /* Customer-submitted notes are optional, so only shown when present; nl2br(e(...)) escapes the text first (safe from injected HTML) and then converts the customer's own line breaks into <br> tags so multi-line notes still read correctly. */ ?>
   <?php if ($order['customer_notes']): ?><p><strong><?= e(withColon(__('admin.order_view.customer_notes'))) ?></strong> <?= nl2br(e($order['customer_notes'])) ?></p><?php endif; ?>
 </div>
@@ -127,7 +127,7 @@
     <p><strong><?= e(withColon(__('license.keys_for', ['product' => $line['name']]))) ?></strong> <?= implode(', ', array_map(fn ($key) => '<code>' . e($key) . '</code>', $line['keys'])) ?>
       <?php if ($line['missing']): ?><span class="badge badge-cancelled"><?= e(__('admin.license_keys.missing', ['n' => $line['missing']])) ?></span><?php endif; ?></p>
     <?php if ($line['missing'] && \ShopRex\Core\Auth\AdminAuth::can('license_keys')): ?>
-    <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/license-keys">
+    <form method="post" action="<?= adminUrl() ?>/admin/orders/<?= (int)$order['id'] ?>/license-keys">
       <?= csrfField() ?><input type="hidden" name="item_id" value="<?= $line['id'] ?>">
       <div class="form-group"><label for="license_keys_<?= $line['id'] ?>"><?= e(__('admin.license_keys.for_order', ['product' => $line['name']])) ?></label>
         <textarea id="license_keys_<?= $line['id'] ?>" name="license_keys" rows="<?= min(6, $line['missing'] + 1) ?>" required style="font-family:monospace;"></textarea></div>
@@ -136,7 +136,7 @@
     <?php endif; ?>
   <?php endforeach; ?>
   <?php if ($canEdit && in_array($downloadState, ['open', 'expired'], true)): ?>
-  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/downloads" style="margin-top:14px;">
+  <form method="post" action="<?= adminUrl() ?>/admin/orders/<?= (int)$order['id'] ?>/downloads" style="margin-top:14px;">
     <?= csrfField() ?>
     <?php if ($downloadState === 'open'): ?><button class="btn btn-secondary" name="action" value="send"><?= e(__('admin.order_downloads.send')) ?></button><?php endif; ?>
     <button class="btn btn-secondary" name="action" value="renew"><?= e(__('admin.order_downloads.renew')) ?></button>
@@ -154,7 +154,7 @@
   <?php if ($invoice): ?>
     <div class="flash flash-info"><?= e(__('admin.orders.edit.invoice_warning')) ?></div>
   <?php endif; ?>
-  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/items">
+  <form method="post" action="<?= adminUrl() ?>/admin/orders/<?= (int)$order['id'] ?>/items">
     <?= csrfField() . seenField('order_items', (int)$order['id']) ?>
     <div class="form-group">
       <label for="edit_shipping_method_id"><?= e(__('checkout.shipping_method')) ?></label>
@@ -210,7 +210,7 @@
       <?php if ($refund['status'] === 'pending' && $canRefund): ?>
       <tr><td colspan="5">
         <p><?= e(__('admin.refund.pending_hint')) ?></p>
-        <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/refund/<?= (int)$refund['id'] ?>">
+        <form method="post" action="<?= adminUrl() ?>/admin/orders/<?= (int)$order['id'] ?>/refund/<?= (int)$refund['id'] ?>">
           <?= csrfField() ?>
           <?php if ($refund['can_retry']): ?><button class="btn btn-sm" name="action" value="retry"><?= e(__('admin.refund.retry')) ?></button><?php endif; ?>
           <button class="btn btn-sm btn-secondary" name="action" value="completed"><?= e(__('admin.refund.was_paid')) ?></button>
@@ -224,7 +224,7 @@
   <?php endif; ?>
   <?php if ($refundable > 0): ?>
   <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.refund.hint', ['method' => codeLabel($order['payment_method']), 'max' => formatPrice($refundable, $order['currency'])])) ?></p>
-  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/refund" data-confirm="<?= e(__('admin.refund.confirm')) ?>">
+  <form method="post" action="<?= adminUrl() ?>/admin/orders/<?= (int)$order['id'] ?>/refund" data-confirm="<?= e(__('admin.refund.confirm')) ?>">
     <?= csrfField() ?>
     <input type="hidden" name="refund_count" value="<?= count($refunds) ?>">
     <div class="form-grid">
@@ -240,7 +240,7 @@
 <?php if ($canEdit): ?>
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.order_view.update_order')) ?></h2>
-  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>">
+  <form method="post" action="<?= adminUrl() ?>/admin/orders/<?= (int)$order['id'] ?>">
     <?= csrfField() . seenFields(array_intersect_key($order, array_flip(['status', 'payment_status', 'admin_notes', 'tracking_carrier', 'tracking_number']))) ?>
     <div class="form-grid">
       <div class="form-group">
@@ -319,7 +319,7 @@
   <div class="card">
     <h2 style="margin-top:0;"><?= e(__('admin.orders.cancel.heading')) ?></h2>
     <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.orders.cancel.hint')) ?></p>
-    <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/cancel" data-confirm="<?= e(__('admin.orders.cancel.confirm')) ?>">
+    <form method="post" action="<?= adminUrl() ?>/admin/orders/<?= (int)$order['id'] ?>/cancel" data-confirm="<?= e(__('admin.orders.cancel.confirm')) ?>">
       <?= csrfField() ?>
       <?php if ($refundable > 0): ?>
         <input type="hidden" name="refund_count" value="<?= count($refunds) ?>">

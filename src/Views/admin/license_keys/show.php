@@ -7,12 +7,12 @@
  * @var array<int, string> $waiting Orders that still lack a key, id => number
  * @var string $pageTitle Title of the page, also read by the header
  */
-$base = rtrim(SITE_URL, '/') . '/admin/';
+$base = adminUrl() . '/admin/';
 ?>
 <div class="page-header"><h1><?= e($pageTitle) ?></h1>
   <a class="btn btn-secondary" href="<?= $base ?>products/<?= (int)$product['id'] ?>/edit">&larr; <?= e(__('admin.product_images.back_to_product')) ?></a></div>
 <?php if ($waiting): ?><div class="flash flash-error"><?= e(__('admin.license_keys.orders_waiting')) ?>
-  <?php foreach (array_slice($waiting, 0, 50, true) as $orderId => $number): ?><a href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$orderId ?>"><?= e($number) ?></a> <?php endforeach; ?></div><?php endif; ?>
+  <?php foreach (array_slice($waiting, 0, 50, true) as $orderId => $number): ?><a href="<?= adminUrl() ?>/admin/orders/<?= (int)$orderId ?>"><?= e($number) ?></a> <?php endforeach; ?></div><?php endif; ?>
 <p><?= e(withColon(__('admin.license_keys.mode'))) ?> <strong><?= e(__('admin.license_keys.mode_' . $product['license_mode'])) ?></strong></p>
 
 <?php if (!in_array($product['license_mode'], ['manual', 'generated'], true)): ?>

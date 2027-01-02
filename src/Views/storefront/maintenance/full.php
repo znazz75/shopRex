@@ -30,7 +30,7 @@ $languages = getEnabledLanguages();
   <?php if (count($languages) > 1): ?>
     <p style="text-align:center;font-size:14px;">
       <?php foreach ($languages as $code => $label): ?>
-        <a href="<?= e(rtrim(SITE_URL, '/') . '/?lang=' . urlencode($code)) ?>" lang="<?= e($code) ?>" style="display:inline-block;padding:8px;color:#444;<?= $code === $currentLang ? 'font-weight:bold;' : '' ?>"><?= e($label) ?></a>
+        <a href="<?= e(siteUrl() . '/?lang=' . urlencode($code)) ?>" lang="<?= e($code) ?>" style="display:inline-block;padding:8px;color:#444;<?= $code === $currentLang ? 'font-weight:bold;' : '' ?>"><?= e($label) ?></a>
       <?php endforeach; ?>
     </p>
   <?php endif; ?>

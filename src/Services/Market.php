@@ -2,6 +2,7 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Auth\CustomerAuth;
 use ShopRex\Core\Session;
 
@@ -33,9 +34,9 @@ final class Market
     /** The visitor's, kept as long as nothing changes. @var array<string, mixed>|null */
     private ?array $visitor = null;
     /** @var array<string, array<string, mixed>>|null */
-    private ?array $countries = null;
+    private array $countries = [];
     /** @var array<string, array<string, mixed>>|null */
-    private ?array $currencies = null;
+    private array $currencies = [];
     /** @var array<int, array<int, array{min_quantity: int, price: float}>> Tier prices by product */
     private array $tiers = [];
 
@@ -90,20 +91,20 @@ final class Market
      */
     public function countries(): array
     {
-        if ($this->countries === null) {
-            $this->countries = [$this->home() => ['code' => $this->home(), 'tax_free' => 0, 'rates' => []]];
+        if (!isset($this->countries[Shop::id()])) {
+            $this->countries[Shop::id()] = [$this->home() => ['code' => $this->home(), 'tax_free' => 0, 'rates' => []]];
             if ($this->isInternational()) {
                 foreach ($this->pdo->query('SELECT * FROM countries ORDER BY code')->fetchAll() as $row) {
-                    $this->countries[$row['code']] ??= $row + ['rates' => []];
+                    $this->countries[Shop::id()][$row['code']] ??= $row + ['rates' => []];
                 }
                 foreach ($this->pdo->query('SELECT * FROM country_tax_rates')->fetchAll() as $row) {
-                    if (isset($this->countries[$row['country_code']])) {
-                        $this->countries[$row['country_code']]['rates'][(int)$row['tax_rate_id']] = (float)$row['rate'];
+                    if (isset($this->countries[Shop::id()][$row['country_code']])) {
+                        $this->countries[Shop::id()][$row['country_code']]['rates'][(int)$row['tax_rate_id']] = (float)$row['rate'];
                     }
                 }
             }
         }
-        return $this->countries;
+        return $this->countries[Shop::id()];
     }
 
     /**
@@ -113,15 +114,15 @@ final class Market
      */
     public function currencies(): array
     {
-        if ($this->currencies === null) {
-            $this->currencies = [$this->baseCurrency() => ['code' => $this->baseCurrency(), 'rate' => 1.0]];
+        if (!isset($this->currencies[Shop::id()])) {
+            $this->currencies[Shop::id()] = [$this->baseCurrency() => ['code' => $this->baseCurrency(), 'rate' => 1.0]];
             if ($this->isInternational()) {
                 foreach ($this->pdo->query('SELECT * FROM currencies WHERE rate > 0 ORDER BY code')->fetchAll() as $row) {
-                    $this->currencies[$row['code']] ??= $row;
+                    $this->currencies[Shop::id()][$row['code']] ??= $row;
                 }
             }
         }
-        return $this->currencies;
+        return $this->currencies[Shop::id()];
     }
 
     /**

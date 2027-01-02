@@ -30,22 +30,22 @@
 
 <?php /* Switches which of the two menu locations (main nav / footer nav) the whole rest of this page is managing - everything below (form + item list) only ever shows $activeLocation's items. Carries the active language tab along too, so switching location doesn't reset it. */ ?>
 <div class="toolbar">
-  <a class="btn <?= $activeLocation === 'main' ? '" aria-current="true' : 'btn-secondary' ?>" href="<?= rtrim(SITE_URL, '/') ?>/admin/menus?location=main&lang=<?= e($lang) ?>"><?= e(__('admin.menus.main_menu')) ?></a>
-  <a class="btn <?= $activeLocation === 'footer' ? '" aria-current="true' : 'btn-secondary' ?>" href="<?= rtrim(SITE_URL, '/') ?>/admin/menus?location=footer&lang=<?= e($lang) ?>"><?= e(__('admin.menus.footer_menu')) ?></a>
+  <a class="btn <?= $activeLocation === 'main' ? '" aria-current="true' : 'btn-secondary' ?>" href="<?= adminUrl() ?>/admin/menus?location=main&lang=<?= e($lang) ?>"><?= e(__('admin.menus.main_menu')) ?></a>
+  <a class="btn <?= $activeLocation === 'footer' ? '" aria-current="true' : 'btn-secondary' ?>" href="<?= adminUrl() ?>/admin/menus?location=footer&lang=<?= e($lang) ?>"><?= e(__('admin.menus.footer_menu')) ?></a>
 </div>
 
 <?php /* Language tab bar for the item Label field - only shown when there's more than one language to switch between. Switching preserves which item is being edited (?edit=) and which location tab is active, so you don't lose your place. Same mechanism as Admin -> Categories' name/intro-text tabs (v3.09/v3.10). */ ?>
 <?php if (count($availableLangs) > 1): ?>
   <div class="toolbar">
     <?php foreach ($availableLangs as $code => $label): ?>
-      <a class="btn <?= $code === $lang ? '" aria-current="true' : 'btn-secondary' ?>" href="<?= rtrim(SITE_URL, '/') ?>/admin/menus?location=<?= e($activeLocation) ?>&lang=<?= e($code) ?><?= !empty($editItem['id']) ? '&edit=' . (int)$editItem['id'] : '' ?>"><?= e($label) ?></a>
+      <a class="btn <?= $code === $lang ? '" aria-current="true' : 'btn-secondary' ?>" href="<?= adminUrl() ?>/admin/menus?location=<?= e($activeLocation) ?>&lang=<?= e($code) ?><?= !empty($editItem['id']) ? '&edit=' . (int)$editItem['id'] : '' ?>"><?= e($label) ?></a>
     <?php endforeach; ?>
   </div>
 <?php endif; ?>
 
 <div class="card">
   <h2 style="margin-top:0;"><?= !empty($editItem['id']) ? e(__('admin.menus.edit_title')) : e(__('admin.menus.add_title')) ?></h2>
-  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/menus">
+  <form method="post" action="<?= adminUrl() ?>/admin/menus">
     <?= csrfField() . seenField('menu_item', $editItem['id'] ?? null) ?>
     <input type="hidden" name="id" value="<?= e($editItem['id'] ?? '') ?>">
     <input type="hidden" name="language" value="<?= e($lang) ?>">
@@ -120,7 +120,7 @@
     </div>
 
     <button class="btn" type="submit"><?= e(__('admin.menus.save')) ?></button>
-    <?php if (!empty($editItem['id'])): ?><a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/menus?location=<?= e($activeLocation) ?>&lang=<?= e($lang) ?>"><?= e(__('common.cancel')) ?></a><?php endif; ?>
+    <?php if (!empty($editItem['id'])): ?><a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/menus?location=<?= e($activeLocation) ?>&lang=<?= e($lang) ?>"><?= e(__('common.cancel')) ?></a><?php endif; ?>
   </form>
 </div>
 
@@ -134,7 +134,7 @@
 </div>
 
 <?php /* Makes the lists with data-sort-url sortable, see assets/js/admin.js. */ ?>
-<script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/sortablejs/Sortable.min.js"></script>
+<script src="<?= assetUrl() ?>/assets/vendor/sortablejs/Sortable.min.js"></script>
 <script>
   // Shows only the one "link value" input matching the currently selected
   // link_type, hiding the other two (see the three linkValue* blocks above).

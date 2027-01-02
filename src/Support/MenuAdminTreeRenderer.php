@@ -36,7 +36,7 @@ final class MenuAdminTreeRenderer
             return;
         }
         // data-sort-*: where assets/js/admin.js sends the new order after dragging
-        echo '<ul class="menu-sortable" data-sort-url="' . rtrim(SITE_URL, '/') . '/admin/menus/reorder" data-sort-fields="'
+        echo '<ul class="menu-sortable" data-sort-url="' . adminUrl() . '/admin/menus/reorder" data-sort-fields="'
             . e(json_encode(['csrf_token' => csrfToken(), 'location' => $location])) . '">';
         foreach ($nodes as $node) {
             $children = $node['children'] ?? [];
@@ -49,13 +49,13 @@ final class MenuAdminTreeRenderer
                 echo ' <span class="badge badge-cancelled">' . e(__('admin.menus.inactive')) . '</span>';
             }
             echo '</span>';
-            echo '<a class="btn btn-sm btn-secondary" href="' . rtrim(SITE_URL, '/') . '/admin/menus?edit=' . (int)$node['id'] . '">' . e(__('common.edit')) . srOnly($node['label']) . '</a>';
+            echo '<a class="btn btn-sm btn-secondary" href="' . adminUrl() . '/admin/menus?edit=' . (int)$node['id'] . '">' . e(__('common.edit')) . srOnly($node['label']) . '</a>';
             // A tiny standalone delete form per row (rather than one shared
             // form for the whole page) so each row's delete button can post
             // just that row's id independently, with its own CSRF token and
             // JS confirm-dialog prompt (data-confirm, wired up by the page's
             // JS to intercept submission and ask before deleting).
-            echo '<form method="post" action="' . rtrim(SITE_URL, '/') . '/admin/menus" style="display:inline;" data-confirm="' . e(__('admin.menus.confirm_delete', ['label' => $node['label']])) . '">';
+            echo '<form method="post" action="' . adminUrl() . '/admin/menus" style="display:inline;" data-confirm="' . e(__('admin.menus.confirm_delete', ['label' => $node['label']])) . '">';
             echo csrfField();
             echo '<input type="hidden" name="delete_id" value="' . (int)$node['id'] . '">';
             echo '<button class="btn btn-sm btn-danger" type="submit">' . e(__('common.delete')) . srOnly($node['label']) . '</button>';

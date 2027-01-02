@@ -2,6 +2,7 @@
 
 namespace ShopRex\Models;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Model;
 use ShopRex\Services\DiscountCalculator;
 use ShopRex\Services\TaxCalculator;
@@ -188,8 +189,8 @@ class Product extends Model
         // Only 'active' products are ever resolvable by slug - a
         // draft/archived product's page effectively doesn't exist to a visitor.
         $stmt = static::pdo()->prepare(
-            "SELECT p.*, (SELECT rate FROM tax_rates WHERE id = p.tax_rate_id) AS tax_rate_percent
-             FROM products p WHERE p.slug = ? AND p.status = 'active'"
+            "SELECT p.*, " . self::ratingSql() . ", (SELECT rate FROM tax_rates WHERE id = p.tax_rate_id) AS tax_rate_percent
+             FROM products p WHERE p.slug = ? AND p.status = 'active' AND " . self::inShopSql()
         );
         $stmt->execute([$slug]);
         $row = $stmt->fetch();
@@ -231,6 +232,28 @@ class Product extends Model
     }
 
     /**
+     * Condition for a WHERE: the product (alias p) is offered in the current shop. Every query for
+     * customers needs it, because all shops share the table.
+     *
+     * @return string
+     */
+    public static function inShopSql(): string
+    {
+        return 'EXISTS (SELECT 1 FROM product_shops in_shop WHERE in_shop.product_id = p.id AND in_shop.shop_id = ' . Shop::id() . ')';
+    }
+
+    /**
+     * Columns with the rating of the product (alias p) by the customers of the current shop.
+     *
+     * @return string
+     */
+    private static function ratingSql(): string
+    {
+        $column = fn (string $name): string => "(SELECT rated.$name FROM product_shops rated WHERE rated.product_id = p.id AND rated.shop_id = " . Shop::id() . ')';
+        return $column('rating_average') . ' AS rating_average, COALESCE(' . $column('rating_count') . ', 0) AS rating_count';
+    }
+
+    /**
      * SQL fragment (no leading AND) restricting a `p`-aliased query to rows inside their availability window.
      *
      * @return string
@@ -252,7 +275,7 @@ class Product extends Model
      */
     public static function imageUrl(array $image): string
     {
-        return UPLOAD_URL . ($image['cropped_path'] ?: $image['image_path']);
+        return uploadUrl() . ($image['cropped_path'] ?: $image['image_path']);
     }
 
     /**
@@ -333,7 +356,7 @@ class Product extends Model
     public static function listColumnsSql(): string
     {
         $image = fn (string $column): string => "(SELECT $column FROM product_images WHERE product_id = p.id ORDER BY is_primary DESC, sort_order, id LIMIT 1)";
-        return 'p.*, ' . $image('image_path') . ' AS primary_image, ' . $image('cropped_path') . ' AS primary_cropped_image,
+        return 'p.*, ' . self::ratingSql() . ', ' . $image('image_path') . ' AS primary_image, ' . $image('cropped_path') . ' AS primary_cropped_image,
             (SELECT rate FROM tax_rates WHERE id = p.tax_rate_id) AS tax_rate_percent, ' . self::availableStockSql() . ' AS available_stock';
     }
 

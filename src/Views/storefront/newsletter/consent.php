@@ -8,4 +8,4 @@
  * @var bool $consentRequired Whether the form can't be sent without it
  */
 ?>
-<div class="form-check small mb-3"><input class="form-check-input" type="checkbox" id="<?= e($consentId) ?>" name="newsletter_consent" value="1" <?= $consentRequired ? 'required' : '' ?>><label class="form-check-label" for="<?= e($consentId) ?>"><?= strtr(e(__('newsletter.consent')), ['{privacy}' => '<a href="' . e(rtrim(SITE_URL, '/')) . '/page/privacy-policy" target="_blank">' . e(__('newsletter.privacy')) . newWindowHint() . '</a>']) ?></label></div>
+<div class="form-check small mb-3"><input class="form-check-input" type="checkbox" id="<?= e($consentId) ?>" name="newsletter_consent" value="1" <?= $consentRequired ? 'required' : '' ?>><label class="form-check-label" for="<?= e($consentId) ?>"><?= strtr(e(__('newsletter.consent')), ['{privacy}' => '<a href="' . e(siteUrl()) . '/page/privacy-policy" target="_blank">' . e(__('newsletter.privacy')) . newWindowHint() . '</a>']) ?></label></div>

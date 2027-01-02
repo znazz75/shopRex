@@ -19,7 +19,7 @@
 
 <div class="card">
   <h2 style="margin-top:0;"><?= $editAdmin && !empty($editAdmin['id']) ? e(__('admin.admins.edit_title')) : e(__('admin.admins.add_title')) ?></h2>
-  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/admins">
+  <form method="post" action="<?= adminUrl() ?>/admin/admins">
     <?= csrfField() . seenField('admin', $editAdmin['id'] ?? null) ?>
     <input type="hidden" name="id" value="<?= e($editAdmin['id'] ?? '') ?>">
     <div class="form-grid">
@@ -51,11 +51,23 @@
       <?php /* Required only when creating (no $editAdmin id yet); optional when editing, so submitting the edit form without touching this field doesn't wipe out the existing password. */ ?>
       <input type="password" id="password" name="password" minlength="8" <?= empty($editAdmin['id']) ? 'required' : '' ?>>
     </div>
+    <?php /* Only managers and customer service can be limited; a super admin sees everything. */ ?>
+    <?php if (\ShopRex\Core\Shop::several()): $ownShops = array_map('intval', $editAdmin['shops'] ?? []); ?>
+      <fieldset class="form-group">
+        <legend><?= e(__('admin.admins.shops')) ?></legend>
+        <input type="hidden" name="shops_sent" value="1">
+        <label style="display:block;font-weight:normal;"><input type="checkbox" id="all_shops" name="all_shops" value="1" style="width:auto;"<?= ($editAdmin['all_shops'] ?? 1) ? ' checked' : '' ?>> <?= e(__('admin.admins.all_shops')) ?></label>
+        <?php foreach (\ShopRex\Core\Shop::all() as $shopId => $shop): ?>
+          <label style="display:inline-block;margin-right:16px;font-weight:normal;"><input type="checkbox" name="shops[]" value="<?= (int)$shopId ?>" style="width:auto;"<?= in_array((int)$shopId, $ownShops, true) ? ' checked' : '' ?>> <?= e($shop['name']) ?></label>
+        <?php endforeach; ?>
+        <small style="display:block;color:var(--color-muted);"><?= e(__('admin.admins.shops_hint')) ?></small>
+      </fieldset>
+    <?php endif; ?>
     <?php if (($editAdmin['totp_secret'] ?? null) !== null): ?>
       <div class="form-group"><label><input type="checkbox" name="reset_two_factor" value="1" style="width:auto;"> <?= e(__('admin.two_factor.reset')) ?></label></div>
     <?php endif; ?>
     <button class="btn" type="submit"><?= e(__('admin.admins.save')) ?></button>
-    <?php if (!empty($editAdmin['id'])): ?><a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/admins"><?= e(__('common.cancel')) ?></a><?php endif; ?>
+    <?php if (!empty($editAdmin['id'])): ?><a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/admins"><?= e(__('common.cancel')) ?></a><?php endif; ?>
   </form>
 </div>
 
@@ -67,14 +79,14 @@
       <?php /* Label the logged-in admin's own row so it's obvious at a glance which one is "me" in a list of several admins. */ ?>
       <td><?= e($a['username']) ?><?= (int)$a['id'] === (int)$me['id'] ? ' <small style="color:var(--color-muted);">(' . e(__('admin.admins.you')) . ')</small>' : '' ?></td>
       <td><?= e($a['email']) ?></td>
-      <td><?= e(adminRoleLabel($a['role'])) ?></td>
+      <td><?= e(adminRoleLabel($a['role'])) ?><?= $a['role'] !== 'super_admin' && !$a['all_shops'] ? ' ' . shopTags(implode(',', $a['shops'])) : '' ?></td>
       <td><span class="badge badge-<?= $a['status'] === 'active' ? 'completed' : 'cancelled' ?>"><?= e(codeLabel($a['status'])) ?></span><?= $a['totp_secret'] !== null ? ' <span class="badge badge-completed">2FA</span>' : '' ?></td>
       <td><?= $a['last_login'] ? e(formatLocalDate($a['last_login'], true)) : e(__('admin.admins.never')) ?></td>
       <td>
-        <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/admins?edit=<?= (int)$a['id'] ?>"><?= e(__('common.edit')) ?><?= srOnly($a['username']) ?></a>
+        <a class="btn btn-sm btn-secondary" href="<?= adminUrl() ?>/admin/admins?edit=<?= (int)$a['id'] ?>"><?= e(__('common.edit')) ?><?= srOnly($a['username']) ?></a>
         <?php /* No delete button on your own row - stops an admin from accidentally locking themselves out by deleting the account they're currently signed in as. */ ?>
         <?php if ((int)$a['id'] !== (int)$me['id']): ?>
-          <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/admins" style="display:inline;" data-confirm="<?= e(__('admin.admins.confirm_delete', ['username' => $a['username']])) ?>">
+          <form method="post" action="<?= adminUrl() ?>/admin/admins" style="display:inline;" data-confirm="<?= e(__('admin.admins.confirm_delete', ['username' => $a['username']])) ?>">
             <?= csrfField() ?>
             <input type="hidden" name="delete_id" value="<?= (int)$a['id'] ?>">
             <button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?><?= srOnly($a['username']) ?></button>

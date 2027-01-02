@@ -77,7 +77,7 @@
 
 <?php if ($noDelivery): ?><div class="alert alert-danger" role="alert"><?= e(__('checkout.no_delivery', ['country' => $countries[$country] ?? ''])) ?></div><?php endif; ?>
 
-<form method="post" action="<?= rtrim(SITE_URL, '/') ?>/checkout">
+<form method="post" action="<?= siteUrl() ?>/checkout">
   <?= csrfField() . onceField() ?>
   <?php // What the customer agrees to: if a price changes before they order, they see the new one first ?>
   <input type="hidden" name="seen_total[0]" value="<?= $shown['total'] ?>">

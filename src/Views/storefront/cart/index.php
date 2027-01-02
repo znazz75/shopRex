@@ -59,10 +59,10 @@
 <?php // Nothing in the cart - point the shopper back to shopping instead of
       // showing an empty table/summary card. ?>
 <?php if (empty($items)): ?>
-  <p class="text-secondary"><?= e(__('cart.empty')) ?> <a href="<?= rtrim(SITE_URL, '/') ?>/"><?= e(__('common.continue_shopping')) ?></a>.</p>
+  <p class="text-secondary"><?= e(__('cart.empty')) ?> <a href="<?= siteUrl() ?>/"><?= e(__('common.continue_shopping')) ?></a>.</p>
 <?php else: ?>
   <?php if ($quoteId !== null): ?>
-    <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/cart/remove" class="alert alert-info d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <form method="post" action="<?= siteUrl() ?>/cart/remove" class="alert alert-info d-flex justify-content-between align-items-center flex-wrap gap-2">
       <?= csrfField() ?><input type="hidden" name="action" value="remove">
       <span><?= e(__('quote.in_cart', ['number' => \ShopRex\Services\Quotes::number($quoteId)])) ?></span><button class="btn btn-sm btn-outline-secondary" type="submit"><?= e(__('quote.leave')) ?></button>
     </form>
@@ -74,7 +74,7 @@
             // new quantity[key]=N at once to /cart/update - not one form per
             // row. The per-row remove button below is a separate mechanism
             // (see the `form="remove-..."` attribute a few lines down). ?>
-      <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/cart/update">
+      <form method="post" action="<?= siteUrl() ?>/cart/update">
         <?= csrfField() ?>
         <input type="hidden" name="action" value="update">
         <div class="table-responsive">
@@ -91,7 +91,7 @@
                 <tr role="row">
                   <td role="cell"><img class="cart-thumb" src="<?= e($item['image']) ?>" alt=""></td>
                   <td role="cell">
-                    <a class="text-body fw-semibold text-decoration-none" href="<?= rtrim(SITE_URL, '/') ?>/product/<?= e($item['slug']) ?>"><?= e($item['name']) ?></a>
+                    <a class="text-body fw-semibold text-decoration-none" href="<?= siteUrl() ?>/product/<?= e($item['slug']) ?>"><?= e($item['name']) ?></a>
                     <?php if ($item['option_label']): ?><br><small class="text-secondary"><?= e($item['option_label']) ?></small><?php endif; ?>
                     <?php $facts = array_filter([basePriceText($item, $item['unit_price'], true), deliveryTimeText($item), $item['contains_battery'] ? __('product.contains_battery') : '']); ?>
                     <?php if ($facts): ?><br><small class="text-secondary"><?= e(implode(' · ', $facts)) ?></small><?php endif; ?>
@@ -145,7 +145,7 @@
             // the target of that row's remove button (form="remove-{key}"
             // above) - each posts action=remove + which item's key to drop. ?>
       <?php foreach ($items as $item): ?>
-        <form id="remove-<?= e($item['key']) ?>" method="post" action="<?= rtrim(SITE_URL, '/') ?>/cart/remove" data-confirm="<?= e(__('cart.confirm_remove')) ?>">
+        <form id="remove-<?= e($item['key']) ?>" method="post" action="<?= siteUrl() ?>/cart/remove" data-confirm="<?= e(__('cart.confirm_remove')) ?>">
           <?= csrfField() ?>
           <input type="hidden" name="action" value="remove">
           <input type="hidden" name="key" value="<?= e($item['key']) ?>">
@@ -179,9 +179,9 @@
           <?php if (!$sums['net']) { $taxes(); } ?>
           <div class="mb-3"></div>
           <?php foreach ($shortfalls as $message): ?><p class="small text-danger mb-2"><?= e($message) ?></p><?php endforeach; ?>
-          <?php if (!$shortfalls): ?><a class="btn btn-primary w-100" href="<?= rtrim(SITE_URL, '/') ?>/checkout"><?= e(__('cart.proceed_to_checkout')) ?></a><?php endif; ?>
+          <?php if (!$shortfalls): ?><a class="btn btn-primary w-100" href="<?= siteUrl() ?>/checkout"><?= e(__('cart.proceed_to_checkout')) ?></a><?php endif; ?>
           <?php if ($quoteId === null): // a quote has its own price ?>
-          <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/cart/coupon" class="mt-3">
+          <form method="post" action="<?= siteUrl() ?>/cart/coupon" class="mt-3">
             <?= csrfField() ?>
             <label class="form-label small" for="couponCode"><?= e(__('coupon.code')) ?></label>
             <div class="input-group">
@@ -193,7 +193,7 @@
           </form>
           <?php endif; ?>
           <?php if ($mayRequestQuote && $quoteId === null): ?>
-          <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/cart/quote" class="mt-4">
+          <form method="post" action="<?= siteUrl() ?>/cart/quote" class="mt-4">
             <?= csrfField() ?>
             <label class="form-label small" for="quote_message"><?= e(__('quote.request_label')) ?></label>
             <textarea class="form-control mb-2" id="quote_message" name="message" rows="2" maxlength="2000"></textarea>

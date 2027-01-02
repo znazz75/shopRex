@@ -59,8 +59,8 @@ final class StripeGateway implements PaymentGateway, CapturableGateway, Refundab
             // the shopper back - it is not PHP interpolation. Note this URL
             // also carries the order number as a plain query parameter -
             // see capture()'s docblock for why that alone is never trusted.
-            'success_url' => rtrim(SITE_URL, '/') . '/checkout/capture?gateway=' . $order['payment_method'] . '&order=' . $order['order_number'] . '&action=capture&session_id={CHECKOUT_SESSION_ID}',
-            'cancel_url' => rtrim(SITE_URL, '/') . '/order/' . $order['order_number'] . '?payment=cancelled',
+            'success_url' => siteUrl() . '/checkout/capture?gateway=' . $order['payment_method'] . '&order=' . $order['order_number'] . '&action=capture&session_id={CHECKOUT_SESSION_ID}',
+            'cancel_url' => siteUrl() . '/order/' . $order['order_number'] . '?payment=cancelled',
             // Shows up in Stripe's dashboard, so a payment can be matched to its order.
             'client_reference_id' => $order['order_number'],
             // Only what the customer has chosen in the shop, not everything the account could do.

@@ -2,7 +2,7 @@
 
 **English** | [Deutsch](README.de.md) | [Français](README.fr.md) | [Español](README.es.md) | [Nederlands](README.nl.md) | [Polski](README.pl.md)
 
-[![Version](https://img.shields.io/badge/version-4.04-blue.svg)](https://github.com/znazz75/shopRex/releases)
+[![Version](https://img.shields.io/badge/version-5.00-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
@@ -51,6 +51,7 @@ our knowledge. The other systems keep changing, and much can be added to them.
 - **Staff accounts** with roles
 - **Your own pages and menus**, search engine friendly addresses and a sitemap
 - **CSV import** of products, **CSV export** of products and orders
+- **Several shops** in one installation, with their own domains or subdirectories
 
 ### 2. What shopRex has and the others don't
 
@@ -84,7 +85,7 @@ has it in this form out of the box:
   systems, marketplaces or shipping carriers
 - **Payment providers** other than PayPal and Stripe
 - **Exchange rates and VAT ID checks by themselves:** both are done by hand
-- **Several shops or warehouses** in one installation
+- **Several warehouses**
 - **Marketing:** no reminder of abandoned carts, no product
   recommendations, no gift cards
 - **Subscriptions**
@@ -127,6 +128,7 @@ has it in this form out of the box:
 **Back office** (`/admin`)
 - **Installer-driven setup** — no manual SQL import required, see below
 - **Maintenance mode in two variants** with editable texts: completely closed, or closed for shopping while customers can still look after their orders; see [Maintenance](#maintenance)
+- **Several shops in one installation** — own domain or subdirectory, customers, orders, pages, emails and settings each; shared products, stock and back office, and staff that only work for some of them; see [Several shops](#several-shops-domains-and-subdirectories)
 - **Multiple admin accounts with roles** — Super Admin (full access), Manager (products, orders, content) and Customer service (requests and reviews), with optional **two-factor sign-in**; see [Admin roles](#admin-roles)
 - **Test user accounts** for trial runs — orders placed under a test account use a simulated payment, never touch real stock counts, and are excluded from every financial report; see [Test users](#test-users)
 - Product management (CRUD, duplicate, filters, options with **surcharges** and **stock, SKU and image per combination**, an image per option, **per-item discount + availability scheduling**, **net/gross price entry with live conversion**, per-product statutory/manufacturer warranty length + battery/hygiene flags) plus a dedicated **image manager**: upload several images at once (location and camera data are removed), caption each one, drag to reorder, pick the primary image, and **crop with Cropper.js** (set the crop box and output width/height; a cropped derivative is generated server-side with GD)
@@ -162,7 +164,7 @@ has it in this form out of the box:
    ```
    For real hosting, point your web server's document root at this folder
    **or at a subdirectory of it** (e.g. `https://example.com/shopRex/`) - both
-   work with no code changes, see [Running in a subdirectory](#running-in-a-subdirectory).
+   work with no code changes, see [Several shops, domains and subdirectories](#several-shops-domains-and-subdirectories).
    Make sure `config/`, `lang/`, `sql/`, `src/`, `storage/`, `bin/`, and `tests/` are **not** web-accessible
    (or add a `.htaccess`/nginx rule blocking them) — everything the browser
    needs lives in the project root, `assets/`, `themes/`, and `uploads/`.
@@ -170,14 +172,14 @@ has it in this form out of the box:
 2. **Open the site in a browser.** Any page (storefront or admin) redirects
    to the installer, [install.php](install.php), on first run:
    1. **Requirements check** — PHP version, `pdo_mysql`/`curl` extensions, and that `config/` and `uploads/products/` are writable.
-   2. **Site & database setup** — the **Site URL** field is prefilled by auto-detecting scheme+host+subdirectory from this very request (correct it if it's wrong, e.g. behind a reverse proxy - see [Running in a subdirectory](#running-in-a-subdirectory)); enter your database host, port, name, user, and password. The database is created if it doesn't already exist and the schema is imported automatically (with an optional demo-content checkbox). This writes `config/installed.php` — **not committed to git**, since it holds your DB password.
+   2. **Site & database setup** — the **Site URL** field is prefilled by auto-detecting scheme+host+subdirectory from this very request (correct it if it's wrong, e.g. behind a reverse proxy - see [Several shops, domains and subdirectories](#several-shops-domains-and-subdirectories)); enter your database host, port, name, user, and password. The database is created if it doesn't already exist and the schema is imported automatically (with an optional demo-content checkbox). This writes `config/installed.php` — **not committed to git**, since it holds your DB password.
    3. **Administrator account** — enter the username, email, and password for the first admin. This account is created with the **Super Admin** role.
 
    Once an admin account exists, `install.php` permanently refuses to run
    again (even if visited directly) so it can't be used to wipe a live shop.
    If you ever need to reconfigure the database connection by hand, edit
-   `config/installed.php` directly (or change the Site URL from **Admin →
-   Settings** without touching the database connection).
+   `config/installed.php` directly (or change the address under **Admin →
+   Shops** without touching the database connection).
 
    Storefront: http://localhost:8000/index.php
    Admin: http://localhost:8000/admin/login
@@ -195,26 +197,51 @@ has it in this form out of the box:
 
    *(Fully by hand: you can also skip the installer entirely by
    running `mysql -u root -p your_db < sql/schema.sql` yourself and setting
-   the `SHOPREX_DB_*`/`SHOPREX_SITE_URL` environment variables — see
+   the `SHOPREX_DB_*` environment variables — see
    `config/config.php`. You'll still need to insert your own `admin_users`
    row in that case.)*
 
-## Running in a subdirectory
+## Several shops, domains and subdirectories
 
-Every internal link, redirect, asset URL, and email the app builds uses the
-`SITE_URL` constant (`rtrim(SITE_URL, '/') . '/index.php'`, etc.) - there is
-no assumption anywhere that the site lives at your domain's root. `SITE_URL`
-itself comes from, in order: `config/installed.php` (set once by the
-installer, editable later from **Admin → Settings → Site URL**), the
-`SHOPREX_SITE_URL` environment variable, or - before either of those exists
-- an automatic guess (`detectSiteUrl()` in `config/config.php`) that
-compares this project's real filesystem path against the web server's
-document root, so it correctly includes a subdirectory like
-`https://localhost/shopRex` without any configuration. If that guess is ever
-wrong (unusual server setups, some reverse proxies), just correct it in the
-installer or in **Admin → Settings** - nothing else needs to change.
-Using `https://` as the Site URL's scheme also makes every plain-HTTP
-request auto-redirect to HTTPS (see [Security](#security)).
+The program works at the root of a domain as well as in a subdirectory, e.g.
+`https://example.com/shopRex`. The installer asks for the address; later it is
+changed under **Admin → Shops**, where you also add further shops. They share
+the folder of the program and the database. To visitors they are separate shops.
+
+**1. Make the address lead to this folder** on the web server:
+
+| New address | What to do |
+|---|---|
+| Another domain or subdomain | Give it the same document root. For HTTPS it needs a certificate. |
+| A folder below an address that leads here already, e.g. `example.com/outlet` if `example.com` is a shop | Nothing |
+| Any other folder | In Apache `Alias /outlet /path/to/shopRex`, or a symbolic link to this folder |
+
+**2. Add it under Admin → Shops.** A new shop starts as a copy of another one:
+settings, pages, menus, emails and shipping methods, and the same products if
+you like. Then choose it at the top of the back office and check its settings,
+legal pages and payment accounts.
+
+| Each shop for itself | Shared by all shops |
+|---|---|
+| Name, design, languages, company details, payment and shipping methods | Products, categories, prices and **stock** |
+| Customers, carts, orders, invoices, returns, messages, quotes, reviews | Tax rates, currency, customer groups, countries |
+| Pages, menus, emails, coupons, newsletter, legal documents, maintenance | Number ranges, so no invoice number exists twice |
+
+- **Products and categories**: tick in their form in which shops they are
+  offered. Texts and prices are the same everywhere; for another price,
+  duplicate the product.
+- **Back office**: there is one, at the address of the main shop. At the top you
+  choose one shop or all of them.
+- **Staff**: under **Admin → Admin Accounts** a manager or customer service
+  account can be limited to one or more shops. It then sees nothing of the others.
+- **Visitors** have a separate account, cart and sign-in in every shop, even on
+  the same domain.
+- **Command line**: `shop:list`, `shop:create`, `shop:update` and `shop:delete`.
+  With `--shop=<name>` any command works for one shop; without it, settings and
+  pages are those of the main shop.
+
+An address that begins with `https://` sends every plain HTTP request on to
+HTTPS, see [Security](#security).
 
 ## Command line
 
@@ -290,11 +317,11 @@ SHOPREX_INSTALL_DB_PASS=... SHOPREX_INSTALL_ADMIN_PASS=... bin/shoprex install \
   in depth against a malicious file upload); invoices in
   `storage/` only ever served through the access-checked
   `/order/{orderNumber}/invoice` route.
-- **Force HTTPS**: whenever your configured Site URL (**Admin → Settings**)
+- **Force HTTPS**: whenever your shop's address (**Admin → Shops**)
   uses `https://`, every plain-HTTP request is 301-redirected to its HTTPS
   equivalent (`config/config.php`, aware of `X-Forwarded-Proto` behind a
-  reverse proxy). Tied to the Site URL's own scheme rather than always-on,
-  so a `http://` Site URL - local development, a not-yet-HTTPS staging site
+  reverse proxy). Tied to the address's own scheme rather than always-on,
+  so a `http://` address - local development, a not-yet-HTTPS staging site
   - is never forced and never redirect-loops. An equivalent, opt-in
   server-level version (commented out by default) is in the root
   `.htaccess` for anyone who'd rather Apache handle it before PHP runs.
@@ -319,6 +346,9 @@ Admin → Admin Accounts): create additional accounts, assign a
 role, disable/re-enable, reset passwords, or delete. The system always
 keeps at least one active Super Admin — you can't delete, demote, or
 disable the last one.
+
+A manager or customer service account can be limited to certain shops, see
+[Several shops](#several-shops-domains-and-subdirectories).
 
 Everybody sets up **two-factor sign-in** and changes their own password under
 their name at the bottom of the menu. Signing in then also takes a code from
@@ -416,8 +446,7 @@ changes to every page:
   one language removes language-switching UI entirely** - the picker only
   ever renders when more than one is enabled. At least one language always
   stays enabled; saving with none checked re-enables all of them rather
-  than locking the site out. A shop updated from before 4.04 keeps the
-  languages it had; tick Spanish, Dutch or Polish there if you want them.
+  than locking the site out.
 - Visitors and admins can **switch language at any time** via the picker in
   the navbar (storefront) or sidebar (admin) - `?lang=xx` persists to
   `$_SESSION['language']` for the rest of the visit (`getCurrentLanguage()`/

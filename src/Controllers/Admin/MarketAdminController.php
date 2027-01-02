@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -208,7 +209,7 @@ final class MarketAdminController extends AdminCrudController
         unset($countries[$this->market()->home()]);
         $countries = array_replace(array_intersect_key(Countries::all(), $countries), $countries); // in alphabetical order
         // Countries nothing is sent to yet: no shipping method names them.
-        $served = $this->pdo->query('SELECT DISTINCT c.country_code FROM shipping_method_countries c JOIN shipping_methods m ON m.id = c.shipping_method_id WHERE m.is_active = 1')->fetchAll(\PDO::FETCH_COLUMN);
+        $served = $this->pdo->query('SELECT DISTINCT c.country_code FROM shipping_method_countries c JOIN shipping_methods m ON m.id = c.shipping_method_id WHERE m.is_active = 1 AND m.shop_id = ' . Shop::id())->fetchAll(\PDO::FETCH_COLUMN);
         return $this->render('markets/index', [
             'errors' => $errors, 'isInternational' => $this->settings->get('international_enabled', '0') === '1', 'home' => $this->market()->home(),
             'priceMode' => (string)$this->settings->get('country_price_mode', 'gross'), 'allCountries' => Countries::all(),

@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Auth\AdminShops;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -159,10 +160,11 @@ final class ProductEditController extends AdminCrudController
         $hasMinimums = $this->settings->get('b2b_minimums_enabled', '0') === '1';
         $tiers = $posted['tiers'] ?? ($id && $hasTiers ? $tierPrices->all($id, $this->taxFactor($product)) : []);
         $customerGroups = $this->settings->get('b2b_groups_enabled', '0') === '1' ? $tierPrices->groups() : [];
+        $shops = $posted['shops'] ?? ($id ? AdminShops::offeredIn('product', $id) : AdminShops::ids());
         $pageTitle = $id ? __('admin.product_edit.edit_title') : __('admin.product_edit.add_title');
 
         return $this->render('products/edit', compact(
-            'id', 'product', 'options', 'images', 'categories', 'availableLangs', 'defaultLang',
+            'id', 'product', 'options', 'shops', 'images', 'categories', 'availableLangs', 'defaultLang',
             'otherLanguages', 'productTranslations', 'taxRates', 'vatEnabled',
             'errors', 'pageTitle', 'files', 'incoming', 'tiers', 'hasTiers', 'hasMinimums', 'customerGroups'
         ));
@@ -202,6 +204,10 @@ final class ProductEditController extends AdminCrudController
                 $productId = $id
                     ? $this->updateProduct($id, $values, (string)$request->post('stock_quantity_was', ''), $productOptions)
                     : $this->insertProduct($values, $productOptions);
+                // The form always says in which shops; only the command line may leave it out.
+                if ($request->post('shops_sent') || !$id) {
+                    AdminShops::offer('product', $productId, $request->post('shops_sent') ? (array)$request->post('shops', []) : AdminShops::ids());
+                }
                 $this->saveTranslations($productId, $request, $otherLanguages);
                 $productOptions->save($productId, $options, $this->admin['id']);
                 if ($tiers !== null) {
@@ -248,6 +254,7 @@ final class ProductEditController extends AdminCrudController
         return $this->form($id, $errors, [
             'product' => ['id' => $id, 'entered_price' => $enteredPrice, 'stock_quantity_was' => $request->post('stock_quantity_was', '')] + $values,
             'options' => $options, 'translations' => $translations, 'tiers' => $tiers,
+            'shops' => $request->post('shops_sent') ? array_map('intval', (array)$request->post('shops', [])) : null,
         ]);
     }
 

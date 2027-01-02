@@ -7,7 +7,7 @@
  * @var array<int, array<string, mixed>> $groups Rows of customer_groups plus the number of customers
  * @var string $pageTitle Title of the page, also read by the header
  */
-$base = rtrim(SITE_URL, '/') . '/admin/customer-groups';
+$base = adminUrl() . '/admin/customer-groups';
 $number = fn ($value) => $value === null || $value === '' ? '' : (is_numeric($value) ? (string)(float)$value : $value);
 $muted = 'style="color:var(--color-muted);display:block;"';
 ?>

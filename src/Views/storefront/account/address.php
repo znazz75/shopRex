@@ -8,7 +8,7 @@
  */
 $labels = ['full_name' => 'checkout.full_name', 'address_line1' => 'checkout.address1', 'address_line2' => 'checkout.address2', 'postal_code' => 'checkout.postal_code', 'city' => 'checkout.city', 'country' => 'checkout.country'];
 $purpose = ['full_name' => 'name', 'address_line1' => 'address-line1', 'address_line2' => 'address-line2', 'postal_code' => 'postal-code', 'city' => 'address-level2', 'country' => 'country-name'];
-$base = rtrim(SITE_URL, '/') . '/account';
+$base = siteUrl() . '/account';
 ?>
 <div class="row justify-content-center">
   <div class="col-md-6">

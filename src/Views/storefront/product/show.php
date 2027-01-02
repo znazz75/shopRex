@@ -70,7 +70,7 @@
 <?php if ($categoryPath): ?>
   <nav aria-label="<?= e(__('common.breadcrumb')) ?>">
     <ol class="breadcrumb">
-      <li class="breadcrumb-item"><a href="<?= rtrim(SITE_URL, '/') ?>/"><?= e(__('shop.all_products')) ?></a></li>
+      <li class="breadcrumb-item"><a href="<?= siteUrl() ?>/"><?= e(__('shop.all_products')) ?></a></li>
       <?php foreach ($categoryPath as $crumb): ?>
         <li class="breadcrumb-item"><a href="<?= e(getCategoryUrl($crumb)) ?>"><?= e($crumb['name']) ?></a></li>
       <?php endforeach; ?>
@@ -84,7 +84,7 @@
     <?php // No uploaded photos - fall back to a generic placeholder image
           // instead of an empty gallery. ?>
     <?php if (empty($images)): ?>
-      <img class="w-100 rounded" src="<?= rtrim(SITE_URL, '/') ?>/assets/img/placeholder.svg" alt="<?= e($product->name) ?>">
+      <img class="w-100 rounded" src="<?= assetUrl() ?>/assets/img/placeholder.svg" alt="<?= e($product->name) ?>">
     <?php else: ?>
       <div id="productGallery" class="carousel slide product-gallery" data-bs-ride="false" role="group" aria-label="<?= e(__('a11y.images')) ?>">
         <div class="carousel-inner">
@@ -93,7 +93,7 @@
                 // Bootstrap carousel slide. ?>
           <?php foreach ($images as $i => $img): ?>
             <div class="carousel-item <?= $i === 0 ? 'active' : '' ?>">
-              <img <?= $i > 0 ? 'loading="lazy" ' : '' ?>src="<?= e(\ShopRex\Models\Product::imageUrl($img)) ?>" srcset="<?= e(UPLOAD_URL . 'thumbs/800/' . rawurlencode($img['cropped_path'] ?: $img['image_path'])) ?> 800w, <?= e(\ShopRex\Models\Product::imageUrl($img)) ?> 1600w" sizes="(min-width: 992px) 560px, 100vw" alt="<?= e($img['description'] ?: $product->name) ?>">
+              <img <?= $i > 0 ? 'loading="lazy" ' : '' ?>src="<?= e(\ShopRex\Models\Product::imageUrl($img)) ?>" srcset="<?= e(uploadUrl() . 'thumbs/800/' . rawurlencode($img['cropped_path'] ?: $img['image_path'])) ?> 800w, <?= e(\ShopRex\Models\Product::imageUrl($img)) ?> 1600w" sizes="(min-width: 992px) 560px, 100vw" alt="<?= e($img['description'] ?: $product->name) ?>">
             </div>
           <?php endforeach; ?>
         </div>
@@ -127,7 +127,7 @@
           <?php foreach ($images as $i => $img): ?>
             <button type="button" class="gallery-thumb <?= $i === 0 ? 'active" aria-current="true' : '' ?>" data-slide-index="<?= $i ?>"
                  data-caption="<?= e($img['description'] ?? '') ?>" aria-label="<?= e(__('a11y.image_of', ['n' => $i + 1, 'all' => count($images)]) . ($img['description'] ? ': ' . $img['description'] : '')) ?>">
-              <img loading="lazy" src="<?= e(UPLOAD_URL . 'thumbs/200/' . rawurlencode($img['cropped_path'] ?: $img['image_path'])) ?>" alt=""></button>
+              <img loading="lazy" src="<?= e(uploadUrl() . 'thumbs/200/' . rawurlencode($img['cropped_path'] ?: $img['image_path'])) ?>" alt=""></button>
           <?php endforeach; ?>
         </div>
       <?php endif; ?>
@@ -191,7 +191,7 @@
       </ul>
     <?php endif; ?>
 
-    <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/cart/add">
+    <form method="post" action="<?= siteUrl() ?>/cart/add">
       <?= csrfField() ?>
       <input type="hidden" name="action" value="add">
       <input type="hidden" name="product_id" value="<?= (int)$product->id ?>">
@@ -264,7 +264,7 @@
         <i class="bi bi-cart-plus me-1" aria-hidden="true"></i> <?= e(__('product.add_to_cart')) ?>
       </button>
     </form>
-    <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/account/wishlist" class="mt-2">
+    <form method="post" action="<?= siteUrl() ?>/account/wishlist" class="mt-2">
       <?= csrfField() ?><input type="hidden" name="product_id" value="<?= (int)$product->id ?>">
       <?php if ($onWishlist): ?><input type="hidden" name="remove" value="1"><?php endif; ?>
       <button class="btn btn-link px-0" type="submit"><i class="bi bi-heart<?= $onWishlist ? '-fill' : '' ?> me-1" aria-hidden="true"></i><?= e(__($onWishlist ? 'wishlist.remove' : 'wishlist.add')) ?></button>
@@ -297,7 +297,7 @@
     </div>
   <?php endforeach; ?>
   <?php if ($mayReview): ?>
-  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/product/<?= urlencode($product->slug) ?>/review" class="card card-body mt-3" style="max-width:560px;">
+  <form method="post" action="<?= siteUrl() ?>/product/<?= urlencode($product->slug) ?>/review" class="card card-body mt-3" style="max-width:560px;">
     <?= csrfField() ?>
     <h3 class="h6"><?= e(__($ownReview ? 'review.change' : 'review.write')) ?></h3>
     <?php if ($ownReview && $ownReview['status'] !== 'approved'): ?><p class="small text-secondary"><?= e(__($ownReview['status'] === 'pending' ? 'review.waiting' : 'review.rejected')) ?></p><?php endif; ?>

@@ -221,7 +221,7 @@ final class RmaController extends Controller
     private function loadOwnedOrder(Request $request): array
     {
         $orderNumber = (string)$request->routeParam('orderNumber', '');
-        $order = Order::findByNumber($orderNumber);
+        $order = Order::inShop($orderNumber);
         if (!$order) {
             return [null, Response::error(__('order.not_found_text'), 404)];
         }

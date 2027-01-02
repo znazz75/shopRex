@@ -2,6 +2,7 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Shop;
 use ShopRex\Models\Order;
 use ShopRex\Support\Upload;
 
@@ -272,7 +273,7 @@ final class Downloads
     {
         $order = Order::findByNumber($orderNumber);
         try {
-            return I18n::withLanguage($order->language, fn () => Mailer::sendLicenseKeys($order, $this->keysOf($order)));
+            return I18n::withLanguage($order->language, fn () => Shop::during($order->shopId, fn () => Mailer::sendLicenseKeys($order, $this->keysOf($order))));
         } catch (\Throwable $e) {
             \ShopRex\Support\ErrorLog::write('License keys not sent', $e);
             return false;
@@ -376,7 +377,7 @@ final class Downloads
         if (!preg_match('/^[0-9a-f]{32}$/', $token)) {
             return null;
         }
-        $stmt = db()->prepare('SELECT order_number FROM orders WHERE download_token = ?');
+        $stmt = db()->prepare('SELECT order_number FROM orders WHERE download_token = ? AND shop_id = ' . Shop::id());
         $stmt->execute([$token]);
         $number = $stmt->fetchColumn();
         return $number ? Order::findByNumber($number) : null;

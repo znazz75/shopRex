@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -196,8 +197,7 @@ final class SettingsAdminController extends AdminCrudController
      */
     public function index(Request $request): Response
     {
-        $siteUrlError = null;
-        return $this->form($siteUrlError);
+        return $this->form();
     }
 
     /**
@@ -236,52 +236,15 @@ final class SettingsAdminController extends AdminCrudController
         if (Mailer::send($address, __('admin.settings.email_test_subject', ['shop' => (string)getSetting('shop_name', SITE_NAME)]), Mailer::page('<p>' . e(__('admin.settings.email_test_text')) . '</p>'), 'test')) {
             $this->flash('success', __('admin.settings.email_test_sent', ['email' => $address]));
         } else {
-            $reason = $this->pdo->query("SELECT error_message FROM email_log WHERE template = 'test' ORDER BY id DESC LIMIT 1")->fetchColumn();
+            $reason = $this->pdo->query("SELECT error_message FROM email_log WHERE shop_id = " . Shop::id() . " AND template = 'test' ORDER BY id DESC LIMIT 1")->fetchColumn();
             $this->flash('error', __('admin.settings.email_test_failed', ['reason' => (string)$reason]));
         }
         return $this->redirect('/admin/settings');
     }
 
     /**
-     * Changes the site's base URL - unlike every other setting on this
-     * page, SITE_URL isn't a `settings` table row, it's a PHP constant
-     * defined in config/installed.php (see writeInstalledConfigFile()
-     * below), because it's needed before the DB connection/settings table
-     * are even available. Handled as its own form/submit separate from
-     * save() below because a wrong value here can break every link on the
-     * site, so it gets its own stricter validation and its redirect uses
-     * the *new* URL (proving the rewrite actually took effect) rather than
-     * the normal $this->redirect() helper.
-     *
-     * @param Request $request The request being answered
-     * @return Response
-     */
-    public function saveSiteUrl(Request $request): Response
-    {
-        if ($csrfFailure = $this->requireCsrf()) {
-            return $csrfFailure;
-        }
-        $newSiteUrl = rtrim(trim((string)$request->post('site_url', '')), '/');
-        // Must look like an http(s) URL - an empty or malformed value here
-        // would otherwise get baked into config/installed.php and break
-        // every generated link/redirect on the site.
-        if ($newSiteUrl === '' || !preg_match('~^https?://~i', $newSiteUrl) || !filter_var($newSiteUrl, FILTER_VALIDATE_URL) || preg_match('~[?#\'"<>\\\\]~', $newSiteUrl)) {
-            return $this->form(__('admin.settings.site_url_required'));
-        }
-        if (!Installer::writeInstalledConfigFile(DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASS, $newSiteUrl)) {
-            return $this->form(__('admin.settings.site_url_write_error'));
-        }
-        $this->flash('success', __('admin.settings.site_url_updated'));
-        // Redirects to the settings page using the NEW url (not the old
-        // SITE_URL constant still loaded in this request) - if the URL is
-        // wrong, this redirect visibly fails/404s instead of silently
-        // leaving the admin on a page that still thinks the old URL works.
-        return Response::redirect(rtrim($newSiteUrl, '/') . '/admin/settings');
-    }
-
-    /**
      * Uploads (or replaces) the site favicon - its own small standalone
-     * form/route, like saveSiteUrl() above, since a file input can't join
+     * form/route, since a file input can't join
      * the main #settingsForm (not a multipart form). Only .ico/.png are
      * accepted - deliberately no SVG, since a user-uploaded SVG can embed
      * a <script> and this file is served directly from the site's own
@@ -350,8 +313,8 @@ final class SettingsAdminController extends AdminCrudController
     }
 
     /**
-     * Saves every setting on the main form in one POST (everything except
-     * the site URL, which has its own saveSiteUrl() above). Each group of
+     * Saves every setting on the main form in one POST (the address
+     * of a shop is changed under Admin -> Shops). Each group of
      * fields below is validated/whitelisted against a known-safe set of
      * values before being written - a raw, unchecked $_POST value is never
      * passed straight to SettingsRepository, since these settings feed
@@ -449,8 +412,11 @@ final class SettingsAdminController extends AdminCrudController
         // The default language must itself be one of the enabled languages
         // - otherwise fall back to the first enabled one so the site never
         // ends up defaulting to a language nobody can see.
-        $lang = in_array($request->post('default_language', ''), $submittedLangs, true) ? $request->post('default_language') : $submittedLangs[0];
+        // Another shop may have languages this one doesn't offer; the products are written in one of all.
+        $everywhere = [...$submittedLangs, ...$this->languagesOfOthers()];
+        $lang = in_array($request->post('default_language', ''), $everywhere, true) ? $request->post('default_language') : $submittedLangs[0];
         $save('default_language', $lang);
+        $save('start_language', in_array($request->post('start_language', ''), $submittedLangs, true) ? (string)$request->post('start_language') : '');
         $save('enabled_languages', implode(',', $submittedLangs));
 
         // The exchange rates belong to the old currency.
@@ -497,7 +463,7 @@ final class SettingsAdminController extends AdminCrudController
             $values['smtp_password'] = $values['smtp_host'] === '' ? '' : $smtpPassword;
         }
         $languages = explode(',', (string)$values['enabled_languages']);
-        if (!in_array($values['default_language'], $languages, true)) {
+        if (!in_array($values['default_language'], [...$languages, ...$this->languagesOfOthers()], true)) {
             $values['default_language'] = $languages[0];
         }
         DefaultLanguage::change($this->pdo, $current['default_language'] ?? 'en', $values['default_language']);
@@ -512,13 +478,27 @@ final class SettingsAdminController extends AdminCrudController
     }
 
     /**
+     * The languages visitors can choose in the other shops.
+     *
+     * @return string[] Language codes
+     */
+    private function languagesOfOthers(): array
+    {
+        $languages = [];
+        foreach (array_diff(array_keys(Shop::all()), [Shop::id()]) as $id) {
+            $languages = [...$languages, ...array_keys(Shop::during($id, I18n::shopLanguages(...)))];
+        }
+        return $languages;
+    }
+
+    /**
      * All settings as they are stored now: name => value.
      *
      * @return array<string, ?string> Every setting as saved
      */
     private function current(): array
     {
-        return array_column($this->pdo->query('SELECT setting_key, setting_value FROM settings')->fetchAll(), 'setting_value', 'setting_key');
+        return array_column($this->pdo->query('SELECT setting_key, setting_value FROM settings WHERE shop_id IN (0, ' . Shop::id() . ')')->fetchAll(), 'setting_value', 'setting_key');
     }
 
     /**
@@ -526,10 +506,9 @@ final class SettingsAdminController extends AdminCrudController
      * index() (no error) and the various save*() methods (re-rendered with validation errors on a
      * failed submit).
      *
-     * @param string|null $siteUrlError What is wrong with the shop's address, null if nothing is
      * @return Response
      */
-    private function form(?string $siteUrlError): Response
+    private function form(): Response
     {
         // Collect what the view needs: the present values, the names of the fields and the choices.
         $current = $this->current();
@@ -542,7 +521,7 @@ final class SettingsAdminController extends AdminCrudController
         $activeThemePackageKey = $this->themes->activePackageKey();
         $colorThemes = ColorThemes::named();
         $allAvailableLangsForForm = I18n::availableLanguages();
-        $enabledLangsForForm = I18n::enabledLanguages();
+        $enabledLangsForForm = I18n::shopLanguages();
         $perPageOptions = \ShopRex\Services\PerPageResolver::OPTIONS;
 
         // compact() builds an array from variables of these names. "seen" goes into the form as
@@ -550,7 +529,7 @@ final class SettingsAdminController extends AdminCrudController
         // meanwhile.
         return $this->render('settings/index', compact(
             'current', 'fields', 'legalFields', 'paymentTextFields', 'paymentSecretFields', 'availableThemePackages',
-            'activeThemePackageKey', 'colorThemes', 'allAvailableLangsForForm', 'enabledLangsForForm', 'perPageOptions', 'siteUrlError'
+            'activeThemePackageKey', 'colorThemes', 'allAvailableLangsForForm', 'enabledLangsForForm', 'perPageOptions'
         ) + ['seen' => array_intersect_key($current, $fields + $legalFields + self::otherFields()), 'pageTitle' => __('admin.settings')]);
     }
 }

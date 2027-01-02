@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Auth\AdminShops;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -52,13 +53,14 @@ final class WithdrawalAdminController extends AdminCrudController
         // COALESCE for the email since the underlying order may be a guest
         // checkout with no linked customer row (same pattern as
         // OrderAdminController's own order lookup).
-        $sql = "SELECT wr.*, o.order_number, COALESCE(c.email, o.guest_email) AS customer_email
+        $sql = "SELECT wr.*, o.shop_id, o.order_number, COALESCE(c.email, o.guest_email) AS customer_email
                 FROM withdrawal_requests wr
                 JOIN orders o ON o.id = wr.order_id
-                LEFT JOIN customers c ON c.id = wr.customer_id";
+                LEFT JOIN customers c ON c.id = wr.customer_id
+                WHERE " . AdminShops::sql('o.shop_id');
         $params = [];
         if ($statusFilter !== '') {
-            $sql .= ' WHERE wr.status = ?';
+            $sql .= ' AND wr.status = ?';
             $params[] = $statusFilter;
         }
         $sql .= ' ORDER BY wr.requested_at DESC';

@@ -94,6 +94,7 @@ return function (bool $isAdmin = false): Container {
     ));
     $container->singleton(\ShopRex\Services\Quotes::class, fn (Container $c) => new \ShopRex\Services\Quotes($c->make(\PDO::class), $c->make(SettingsRepository::class), $c->make(TaxCalculator::class)));
     $container->singleton(\ShopRex\Services\Companies::class, fn (Container $c) => new \ShopRex\Services\Companies($c->make(\PDO::class), $c->make(SettingsRepository::class)));
+    $container->singleton(\ShopRex\Services\Shops::class, fn (Container $c) => new \ShopRex\Services\Shops($c->make(\PDO::class)));
     $container->singleton(\ShopRex\Services\Coupons::class, fn (Container $c) => new \ShopRex\Services\Coupons($c->make(\PDO::class)));
     $container->singleton(\ShopRex\Services\Downloads::class, fn (Container $c) => new \ShopRex\Services\Downloads($c->make(\PDO::class), $c->make(SettingsRepository::class), $c->make(\ShopRex\Services\LicenseKeys::class)));
     $container->singleton(\ShopRex\Services\Reviews::class, fn (Container $c) => new \ShopRex\Services\Reviews($c->make(\PDO::class), $c->make(SettingsRepository::class)));
@@ -207,7 +208,7 @@ return function (bool $isAdmin = false): Container {
     // Boots the i18n system (loads the current language's translation
     // strings) once per request, right after SettingsRepository is
     // available, since I18n needs it to know which language is active.
-    I18n::boot($container->make(SettingsRepository::class), $projectRoot . '/lang');
+    I18n::boot($container->make(SettingsRepository::class), $projectRoot . '/lang', $isAdmin);
 
     return $container;
 };

@@ -6,13 +6,13 @@
  * @var array<int, array<string, mixed>> $items Its lines, "shown" is the price the customer sees
  * @var string $pageTitle Title of the page
  */
-$base = rtrim(SITE_URL, '/') . '/account/quotes';
+$base = siteUrl() . '/account/quotes';
 $hasPrices = !in_array(null, array_column($items, 'shown'), true);
 ?>
 <p class="mb-2"><a href="<?= $base ?>"><span aria-hidden="true">&larr;</span> <?= e(__('quote.list')) ?></a></p>
 <h1 class="h3 mb-3"><?= e($pageTitle) ?></h1>
 <p><?= e(withColon(__('common.status'))) ?> <span class="badge text-bg-secondary"><?= e(quoteStatus($quote)) ?></span>
-  <?php if ($quote['order_number']): ?> <a href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($quote['order_number']) ?>"><?= e($quote['order_number']) ?></a><?php endif; ?></p>
+  <?php if ($quote['order_number']): ?> <a href="<?= siteUrl() ?>/order/<?= urlencode($quote['order_number']) ?>"><?= e($quote['order_number']) ?></a><?php endif; ?></p>
 <?php if ($quote['valid_until'] && $quote['status'] === 'offered'): ?><p><?= e(__('quote.valid_until', ['date' => formatLocalDate($quote['valid_until'])])) ?></p><?php endif; ?>
 <?php if ($quote['message']): ?><p class="text-break"><strong><?= e(withColon(__('quote.message'))) ?></strong><br><?= nl2br(e($quote['message'])) ?></p><?php endif; ?>
 <?php if ($quote['answer']): ?><p class="text-break"><strong><?= e(withColon(__('quote.answer'))) ?></strong><br><?= nl2br(e($quote['answer'])) ?></p><?php endif; ?>

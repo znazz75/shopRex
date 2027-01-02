@@ -50,6 +50,7 @@ check('nonsense in the filter does no harm', $guest->get('/category/gartenwelt?p
 foreach (range(1, 60) as $i) {
     $pdo->exec("INSERT INTO products (sku, name, slug, price, status, category_id, created_at) VALUES ('MASSE-$i', 'Masse $i', 'masse-$i', 5, 'active', $other, '2027-01-01')");
 }
+$pdo->exec("INSERT INTO product_shops (product_id, shop_id) SELECT id, 1 FROM products WHERE sku LIKE 'MASSE-%'");
 foreach (['newest', 'price_asc', 'price_desc'] as $sort) {
     $seen = [];
     for ($page = 1; $page <= 3; $page++) {

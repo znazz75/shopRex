@@ -2,6 +2,7 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Shop;
 use ShopRex\Support\DbLock;
 
 /**
@@ -101,7 +102,7 @@ final class GdprService
                 'SELECT o.order_number, i.product_name, k.license_key, k.assigned_at FROM product_license_keys k JOIN order_items i ON i.id = k.order_item_id
                  JOIN orders o ON o.id = i.order_id WHERE o.customer_id = ? ORDER BY k.id', [$customerId]
             ),
-            'newsletter'  => $this->rows('SELECT language, created_at, confirmed_at FROM newsletter_subscribers WHERE email = ?', [$customer['email']]),
+            'newsletter'  => $this->rows('SELECT language, created_at, confirmed_at FROM newsletter_subscribers WHERE shop_id = (SELECT shop_id FROM customers WHERE id = ?) AND email = ?', [$customerId, $customer['email']]),
             'quotes'      => $this->rows(
                 'SELECT q.id, q.status, q.message, q.answer, q.valid_until, q.created_at, i.product_name, i.option_summary, i.quantity, i.price FROM quotes q
                  JOIN quote_items i ON i.quote_id = q.id WHERE q.customer_id = ? ORDER BY i.id', [$customerId]
@@ -132,6 +133,7 @@ final class GdprService
      */
     public function deleteCustomer(int $customerId): void
     {
+        $shopId = (int)($this->rows('SELECT shop_id FROM customers WHERE id = ?', [$customerId])[0]['shop_id'] ?? Shop::id());
         // Wrapped in a transaction so a failure partway through (e.g. the
         // orders UPDATE succeeds but the customers DELETE fails) can't leave
         // the data in a half-scrubbed state - either both steps happen or
@@ -162,9 +164,9 @@ final class GdprService
             $this->pdo->prepare('UPDATE withdrawal_requests SET reason = NULL, admin_notes = NULL WHERE customer_id = ?')->execute([$customerId]);
             $this->pdo->prepare('DELETE a FROM rma_ticket_attachments a JOIN rma_tickets r ON r.id = a.rma_ticket_id WHERE r.customer_id = ?')->execute([$customerId]);
             $this->pdo->prepare("UPDATE rma_tickets SET defect_description = '', admin_notes = NULL, resolution_notes = NULL WHERE customer_id = ?")->execute([$customerId]);
-            $this->pdo->prepare('DELETE FROM contact_messages WHERE customer_id = ? OR email = ?')->execute([$customerId, $email]);
-            $this->pdo->prepare('DELETE FROM email_log WHERE recipient = ?')->execute([$email]);
-            $this->pdo->prepare('DELETE FROM newsletter_subscribers WHERE email = ?')->execute([$email]);
+            $this->pdo->prepare('DELETE FROM contact_messages WHERE customer_id = ? OR (shop_id = ? AND email = ?)')->execute([$customerId, $shopId, $email]);
+            $this->pdo->prepare('DELETE FROM email_log WHERE shop_id = ? AND recipient = ?')->execute([$shopId, $email]);
+            $this->pdo->prepare('DELETE FROM newsletter_subscribers WHERE shop_id = ? AND email = ?')->execute([$shopId, $email]);
 
             // Addresses, wishlist and reviews go with the customer (foreign keys).
             $reviewed = array_column($this->rows('SELECT product_id FROM product_reviews WHERE customer_id = ?', [$customerId]), 'product_id');
@@ -267,7 +269,7 @@ final class GdprService
             // Only marks the customer as warned if the email actually sent -
             // if delivery fails, they'll be picked up again on the next run
             // instead of silently being marked warned with no email received.
-            if (Mailer::sendAccountDeletionWarning($customer, $deletionDate)) {
+            if (Shop::during((int)$customer['shop_id'], fn () => Mailer::sendAccountDeletionWarning($customer, $deletionDate))) {
                 $this->pdo->prepare('UPDATE customers SET deletion_warning_sent_at = NOW() WHERE id = ?')->execute([$customer['id']]);
                 $warned++;
             }

@@ -2,6 +2,7 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Shop;
 use ShopRex\Payment\PaymentMethods;
 use ShopRex\Support\DbLock;
 
@@ -47,7 +48,7 @@ final class PaymentReminderService
         // Whole days elapsed since the order was placed - shown in the
         // email itself (the {{days_since_order}} token).
         $daysSinceOrder = (int)floor((time() - strtotime((string)$order['created_at'])) / 86400);
-        $sent = Mailer::sendPaymentReminder($order, $daysSinceOrder);
+        $sent = Shop::during((int)$order['shop_id'], fn () => Mailer::sendPaymentReminder($order, $daysSinceOrder));
         if ($sent) {
             $this->pdo->prepare('UPDATE orders SET payment_reminder_sent_at = NOW() WHERE id = ?')->execute([$order['id']]);
         }
@@ -68,7 +69,13 @@ final class PaymentReminderService
             return ['checked_at' => date('c'), 'already_running' => true, 'checked' => 0, 'sent' => 0];
         }
         try {
-            return $this->sendDueReminders();
+            // Every shop decides on its own whether and when it reminds.
+            $result = ['checked_at' => date('c'), 'enabled' => false, 'checked' => 0, 'sent' => 0];
+            foreach (array_keys(Shop::all()) as $id) {
+                $one = Shop::during((int)$id, $this->sendDueReminders(...));
+                $result = ['enabled' => $result['enabled'] || $one['enabled'], 'checked' => $result['checked'] + $one['checked'], 'sent' => $result['sent'] + $one['sent']] + $result;
+            }
+            return $result;
         } finally {
             DbLock::release($this->pdo, 'cron-reminders');
         }
@@ -98,7 +105,7 @@ final class PaymentReminderService
         $stmt = $this->pdo->prepare(
             "SELECT o.*, COALESCE(c.email, o.guest_email) AS customer_email
              FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
-             WHERE o.payment_status = 'pending'
+             WHERE o.shop_id = " . Shop::id() . " AND o.payment_status = 'pending'
                AND o.status NOT IN ('cancelled', 'refunded')
                AND o.payment_method IN ('" . implode("', '", PaymentMethods::REMINDABLE) . "')
                AND o.is_test_order = 0

@@ -562,7 +562,7 @@ $headers = mailApi("/message/{$mail['ID']}/headers");
 same('and a button for mail programs', ["<$base$link>", 'List-Unsubscribe=One-Click'], [$headers['List-Unsubscribe'][0] ?? '', $headers['List-Unsubscribe-Post'][0] ?? '']);
 check('which works without a visit', browser()->send($link, 'List-Unsubscribe=One-Click')->has('Sie sind abgemeldet') && (int)row('SELECT COUNT(*) n FROM newsletter_subscribers')['n'] === 0);
 check('twice does no harm', browser()->get($link)->has('gilt nicht mehr'));
-$pdo->exec("INSERT INTO newsletter_subscribers (email, token, created_at) VALUES ('alt@example.com', REPEAT('a', 32), NOW() - INTERVAL 8 DAY)");
+$pdo->exec("INSERT INTO newsletter_subscribers (shop_id, email, token, created_at) VALUES (1, 'alt@example.com', REPEAT('a', 32), NOW() - INTERVAL 8 DAY)");
 same('who never confirms is forgotten', 1, ok('cron:gdpr')['newsletter_addresses_deleted']);
 // In the customer's account
 $account = fn (string $email) => row("SELECT confirmed_at IS NOT NULL AS is_on FROM newsletter_subscribers WHERE email = '$email'")['is_on'] ?? null;
@@ -616,7 +616,7 @@ check('the link from the email leads to the button', browser()->get($m[0] . '?la
 ok('setting:set', 'newsletter_enabled', '0');
 check('and works while it is switched off', browser()->post($m[0] . '?lang=de', ['action' => 'leave'])->has('Sie sind abgemeldet') && $account('paul.neu@example.com') === null);
 ok('setting:set', 'newsletter_enabled', '1');
-$pdo->exec("INSERT INTO newsletter_subscribers (email, token, confirmed_at) VALUES ('olga@example.com', REPEAT('d', 32), NOW())");
+$pdo->exec("INSERT INTO newsletter_subscribers (shop_id, email, token, confirmed_at) VALUES (1, 'olga@example.com', REPEAT('d', 32), NOW())");
 $olga->get('/account/profile')->post('/account/newsletter', ['action' => 'leave'])->follow();
 check('left in the account', $olga->has('Sie sind abgemeldet') && $olga->has('Sie erhalten den Newsletter nicht') && $account('olga@example.com') === null);
 same('not without signing in', 302, browser()->get('/login')->post('/account/newsletter', ['action' => 'leave'])->status);

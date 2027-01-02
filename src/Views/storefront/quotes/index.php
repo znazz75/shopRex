@@ -4,7 +4,7 @@
  *
  * @var array<int, array<string, mixed>> $quotes From Services\Quotes::all()
  */
-$base = rtrim(SITE_URL, '/') . '/account';
+$base = siteUrl() . '/account';
 ?>
 <p class="mb-2"><a href="<?= $base ?>"><span aria-hidden="true">&larr;</span> <?= e(__('account.title')) ?></a></p>
 <h1 class="h3 mb-3"><?= e(__('quote.list')) ?></h1>

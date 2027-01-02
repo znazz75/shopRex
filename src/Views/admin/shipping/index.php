@@ -24,7 +24,7 @@
 
 <div class="card">
   <h2 style="margin-top:0;"><?= !empty($editMethod['id']) ? e(__('admin.shipping.edit_title')) : e(__('admin.shipping.add_title')) ?></h2>
-  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/shipping" id="shippingForm">
+  <form method="post" action="<?= adminUrl() ?>/admin/shipping" id="shippingForm">
     <?= csrfField() . seenField('shipping', $editMethod['id'] ?? null) ?>
     <input type="hidden" name="id" value="<?= e($editMethod['id'] ?? '') ?>">
     <div class="form-grid">
@@ -94,7 +94,7 @@
     <?php endif; ?>
 
     <button class="btn" type="submit"><?= e(__('admin.shipping.save')) ?></button>
-    <?php if (!empty($editMethod['id'])): ?><a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/shipping"><?= e(__('common.cancel')) ?></a><?php endif; ?>
+    <?php if (!empty($editMethod['id'])): ?><a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/shipping"><?= e(__('common.cancel')) ?></a><?php endif; ?>
   </form>
 </div>
 
@@ -117,8 +117,8 @@
         <?php if ($m['free_shipping_min_order_value'] === null && $m['free_shipping_min_quantity'] === null): ?>&mdash;<?php endif; ?>
       </td>
       <td>
-        <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/shipping?edit=<?= (int)$m['id'] ?>"><?= e(__('common.edit')) ?><?= srOnly($m['name']) ?></a>
-        <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/shipping" style="display:inline;" data-confirm="<?= e(__('admin.shipping.confirm_delete', ['name' => $m['name']])) ?>">
+        <a class="btn btn-sm btn-secondary" href="<?= adminUrl() ?>/admin/shipping?edit=<?= (int)$m['id'] ?>"><?= e(__('common.edit')) ?><?= srOnly($m['name']) ?></a>
+        <form method="post" action="<?= adminUrl() ?>/admin/shipping" style="display:inline;" data-confirm="<?= e(__('admin.shipping.confirm_delete', ['name' => $m['name']])) ?>">
           <?= csrfField() ?>
           <input type="hidden" name="delete_id" value="<?= (int)$m['id'] ?>">
           <button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?><?= srOnly($m['name']) ?></button>

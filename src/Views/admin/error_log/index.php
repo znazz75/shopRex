@@ -8,7 +8,7 @@
  * @var string $fileName Name of the downloaded file
  * @var string $pageTitle Title of the page, also read by the header
  */
-$base = rtrim(SITE_URL, '/') . '/admin/error-log';
+$base = adminUrl() . '/admin/error-log';
 $mail = 'mailto:?subject=' . rawurlencode(__('admin.error_log.mail_subject')) . '&body=' . rawurlencode(__('admin.error_log.mail_body', ['file' => $fileName]));
 ?>
 <div class="page-header"><h1><?= e($pageTitle) ?></h1></div>

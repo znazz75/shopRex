@@ -2,6 +2,7 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Registry;
 use ShopRex\Models\Page;
 use ShopRex\Support\ShopDetails;
@@ -70,10 +71,10 @@ final class Mailer
         // message itself.
         try {
             $stmt = db()->prepare(
-                'INSERT INTO email_log (recipient, subject, template, order_id, status, error_message)
-                 VALUES (?, ?, ?, ?, ?, ?)'
+                'INSERT INTO email_log (shop_id, recipient, subject, template, order_id, status, error_message)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)'
             );
-            $stmt->execute([mb_substr((string)$to, 0, 190), mb_substr($subject, 0, 255), $template, $orderId, $success ? 'sent' : 'failed', $error === null ? null : mb_substr($error, 0, 500)]);
+            $stmt->execute([Shop::id(), mb_substr((string)$to, 0, 190), mb_substr($subject, 0, 255), $template, $orderId, $success ? 'sent' : 'failed', $error === null ? null : mb_substr($error, 0, 500)]);
         } catch (\Throwable $e) {
             \ShopRex\Support\ErrorLog::write('could not write to email_log', $e);
         }
@@ -226,7 +227,7 @@ final class Mailer
         $mail->SMTPAuth = $server['user'] !== '';
         $mail->Username = $server['user'];
         $mail->Password = $server['password'];
-        $mail->Hostname = (string)parse_url(SITE_URL, PHP_URL_HOST);
+        $mail->Hostname = (string)parse_url(siteUrl(), PHP_URL_HOST);
         // Customers wait for this: a dead server must not hold up an order for minutes.
         $mail->Timeout = 10;
         $mail->getSMTPInstance()->Timelimit = 20;
@@ -325,7 +326,7 @@ final class Mailer
      */
     private static function getTemplate(string $key, string $language): array
     {
-        $stmt = db()->prepare('SELECT * FROM email_templates WHERE template_key = ? AND language = ?');
+        $stmt = db()->prepare('SELECT * FROM email_templates WHERE shop_id = ' . Shop::id() . ' AND template_key = ? AND language = ?');
         $stmt->execute([$key, $language]);
         $row = $stmt->fetch();
         if ($row) {
@@ -636,7 +637,7 @@ final class Mailer
 
         $rendered = self::render('registration_welcome', $customer['language'] ?? 'en', [
             'customer_name' => e($customer['first_name']),
-            'account_url'   => rtrim(SITE_URL, '/') . '/account',
+            'account_url'   => siteUrl() . '/account',
         ]);
         return self::send($customer['email'], $rendered['subject'], $rendered['html'], 'registration_welcome');
     }
@@ -654,7 +655,7 @@ final class Mailer
     {
         // urlencode() so a token containing URL-unsafe characters can't
         // break the query string it's embedded in.
-        $resetLink = rtrim(SITE_URL, '/') . $page . '?token=' . urlencode($token);
+        $resetLink = siteUrl() . $page . '?token=' . urlencode($token);
         $rendered = self::render('password_reset', $customer['language'] ?? 'en', [
             'customer_name' => e($customer['first_name']),
             'reset_link'    => $resetLink,
@@ -674,7 +675,7 @@ final class Mailer
     {
         $rendered = self::render('email_change_confirm', $customer['language'] ?? 'en', [
             'customer_name' => e($customer['first_name']),
-            'confirm_link'  => rtrim(SITE_URL, '/') . '/account/email/confirm?token=' . urlencode($token),
+            'confirm_link'  => siteUrl() . '/account/email/confirm?token=' . urlencode($token),
         ]);
         return self::send($newEmail, $rendered['subject'], $rendered['html'], 'email_change_confirm');
     }
@@ -708,7 +709,7 @@ final class Mailer
         $rendered = self::render('account_deletion_warning', $customer['language'] ?? 'en', [
             'customer_name' => e($customer['first_name']),
             'deletion_date' => $deletionDate,
-            'login_url'     => rtrim(SITE_URL, '/') . '/login',
+            'login_url'     => siteUrl() . '/login',
         ]);
         return self::send($customer['email'], $rendered['subject'], $rendered['html'], 'account_deletion_warning');
     }
@@ -725,7 +726,7 @@ final class Mailer
         $language = $customer['language'] ?? 'en';
         $rendered = self::render('terms_changed', $language, [
             'customer_name' => e($customer['first_name']),
-            'terms_url'     => e(rtrim(SITE_URL, '/') . '/page/' . Terms::SLUG . '?lang=' . $language),
+            'terms_url'     => e(siteUrl() . '/page/' . Terms::SLUG . '?lang=' . $language),
             'what_to_do'    => e(I18n::t($mustAccept ? 'terms.mail_accept' : 'terms.mail_info', [], $language)),
         ]);
         return self::send($customer['email'], $rendered['subject'], $rendered['html'], 'terms_changed');
@@ -757,9 +758,9 @@ final class Mailer
     public static function sendNewsletter(string $email, array $newsletter, string $language, ?string $url): bool
     {
         // Images and links of the shop need its full address: an email has none of its own.
-        $origin = (string)preg_replace('~^(https?://[^/]+).*$~', '$1', SITE_URL);
+        $origin = \ShopRex\Core\Shop::origin(siteUrl());
         $content = (string)preg_replace('~\b(src|href)="/(?!/)~i', '$1="' . $origin . '/', (string)$newsletter['content']);
-        $rendered = self::render('newsletter', $newsletter['language'] ?? $language, ['newsletter_subject' => e($newsletter['subject']), 'newsletter_content' => $content, 'unsubscribe_url' => e($url ?? rtrim(SITE_URL, '/') . '/')]);
+        $rendered = self::render('newsletter', $newsletter['language'] ?? $language, ['newsletter_subject' => e($newsletter['subject']), 'newsletter_content' => $content, 'unsubscribe_url' => e($url ?? siteUrl() . '/')]);
         // Nobody may get a newsletter without a way out, even if somebody has deleted the link
         // from the template.
         if ($url !== null && !str_contains($rendered['html'], e($url))) {
@@ -812,7 +813,7 @@ final class Mailer
             'customer_name'  => e(trim((string)$order->shippingName)),
             'order_number'   => e($order->orderNumber),
             'download_files' => $list,
-            'download_url'   => e(rtrim(SITE_URL, '/') . '/download/' . $order->downloadToken),
+            'download_url'   => e(siteUrl() . '/download/' . $order->downloadToken),
             'download_terms' => e($order->downloadsUntil ? __('download.until', ['date' => I18n::formatLocalDate($order->downloadsUntil)]) : __('download.for_ever')),
         ]);
         return self::send((string)$order->customerEmail, $rendered['subject'], $rendered['html'], 'download_ready', (int)$order->id);
@@ -831,7 +832,7 @@ final class Mailer
             'customer_name' => e(trim((string)$order->shippingName)),
             'order_number'  => e($order->orderNumber),
             'license_keys'  => self::keyList($keys),
-            'download_url'  => e(rtrim(SITE_URL, '/') . '/download/' . $order->downloadToken),
+            'download_url'  => e(siteUrl() . '/download/' . $order->downloadToken),
         ]);
         return self::send((string)$order->customerEmail, $rendered['subject'], $rendered['html'], 'license_keys', (int)$order->id);
     }
@@ -892,7 +893,7 @@ final class Mailer
             'payment_method'    => e(I18n::label((string)$order['payment_method'])) . (empty($order['is_test_order']) ? '' : ' - <strong>' . e(__('nav.test_mode_title')) . '</strong>'),
             'customer_notes'    => empty($order['customer_notes']) ? '' : '<p><strong>' . e(withColon(__('admin.order_view.customer_notes'))) . '</strong><br>' . nl2br(e($order['customer_notes'])) . '</p>',
             'order_items_table' => self::renderOrderItemsTable($order, $items),
-            'order_url'         => e(rtrim(SITE_URL, '/') . '/admin/orders/' . (int)$order['id']),
+            'order_url'         => e(adminUrl() . '/admin/orders/' . (int)$order['id']),
         ], $order['customer_email'], (int)$order['id']));
     }
 

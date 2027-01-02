@@ -42,10 +42,10 @@
               // submission failed validation) - show the new-password form. ?>
         <?php if ($success): ?>
           <div class="alert alert-success"><?= e(__('auth.password_reset_success')) ?></div>
-          <a class="btn btn-primary w-100" href="<?= rtrim(SITE_URL, '/') ?>/login"><?= e(__('auth.sign_in')) ?></a>
+          <a class="btn btn-primary w-100" href="<?= siteUrl() ?>/login"><?= e(__('auth.sign_in')) ?></a>
         <?php elseif (!$customer): ?>
           <div class="alert alert-danger"><?= e(__('auth.reset_link_invalid')) ?></div>
-          <a href="<?= rtrim(SITE_URL, '/') ?>/forgot-password"><?= e(__('auth.reset_password')) ?></a>
+          <a href="<?= siteUrl() ?>/forgot-password"><?= e(__('auth.reset_password')) ?></a>
         <?php else: ?>
           <?= errorList($errors, 'alert alert-danger') ?>
           <form method="post">

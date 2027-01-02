@@ -9,7 +9,7 @@
  * @var string $statusFilter Which status is currently filtered to ('' = all).
  * @var string $pageTitle Title of the page, also read by the header
  */
-$base = rtrim(SITE_URL, '/') . '/admin/contact-messages';
+$base = adminUrl() . '/admin/contact-messages';
 ?>
 <div class="page-header"><h1><?= e(__('admin.contact_messages')) ?></h1></div>
 
@@ -30,7 +30,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/contact-messages';
     <?php /* 'new' gets the attention-grabbing pending badge, 'closed' the muted cancelled-style badge, and everything else (e.g. 'read'/'in progress') falls into the neutral "completed" badge style. */ ?>
     <?php foreach ($messages as $m): ?>
       <tr>
-        <td><a href="<?= e($base) ?>/<?= (int)$m['id'] ?>"><?= e($m['name']) ?></a><br><span style="color:var(--color-muted);font-size:0.75rem;"><?= e($m['email']) ?></span></td>
+        <td><a href="<?= e($base) ?>/<?= (int)$m['id'] ?>"><?= e($m['name']) ?></a> <?= shopTags($m['shop_id']) ?><br><span style="color:var(--color-muted);font-size:0.75rem;"><?= e($m['email']) ?></span></td>
         <td><?= e($m['subject'] ?: __('admin.contact_messages.no_subject')) ?></td>
         <td><span class="badge badge-<?= $m['status'] === 'new' ? 'pending' : ($m['status'] === 'closed' ? 'cancelled' : 'completed') ?>"><?= e(codeLabel($m['status'])) ?></span></td>
         <td><?= e(formatLocalDate($m['created_at'], true)) ?></td>

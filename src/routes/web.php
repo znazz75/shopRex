@@ -91,8 +91,8 @@ return function (Router $router, Container $container): void {
     $router->post('/order/{orderNumber}/pay', [CheckoutController::class, 'pay'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->get('/download/{token}', [DownloadController::class, 'show'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->get('/download/{token}/{item}/{file}', [DownloadController::class, 'file'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
-    $router->get('/order/{orderNumber}/invoice', [OrderController::class, 'downloadInvoice'])->duringMaintenance(Maintenance::OPEN_FOR_STAFF);
-    $router->get('/order/{orderNumber}/invoice.xml', [OrderController::class, 'downloadInvoice'])->duringMaintenance(Maintenance::OPEN_FOR_STAFF);
+    $router->get('/order/{orderNumber}/invoice', [OrderController::class, 'downloadInvoice'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->get('/order/{orderNumber}/invoice.xml', [OrderController::class, 'downloadInvoice'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
 
     // Customer authentication (registration/login/password reset) - none of
     // these are capability-gated since they're public by nature; storefront

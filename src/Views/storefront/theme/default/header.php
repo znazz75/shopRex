@@ -45,22 +45,22 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
   <title><?= isset($pageTitle) ? e($pageTitle) . ' - ' : '' ?><?= e($shopName) ?></title>
   <?= \ShopRex\Support\PageMeta::tags(get_defined_vars(), $shopName) ?>
   <?php if ($favicon = faviconUrl()): ?><link rel="icon" href="<?= e($favicon) ?>"><?php endif; ?>
-  <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/bootstrap/bootstrap.min.css">
-  <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/css/style.css">
+  <link rel="stylesheet" href="<?= assetUrl() ?>/assets/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="<?= assetUrl() ?>/assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="<?= assetUrl() ?>/assets/css/style.css">
   <style>:root{--shop-accent: <?= e($theme['accent']) ?>;}</style>
   <?= themeStylesheetTag() ?>
 </head>
 <body data-texts="<?= e(json_encode(['error' => __('a11y.error'), 'remove' => __('a11y.remove_file')])) ?>" style="--required-note: '<?= e(__('a11y.required')) ?>';">
 <a class="skip-link" href="#main"><?= e(__('a11y.skip')) ?></a>
-<script src="<?= rtrim(SITE_URL, '/') ?>/assets/js/accessibility.js"></script>
+<script src="<?= assetUrl() ?>/assets/js/accessibility.js"></script>
 <header>
   <nav aria-label="<?= e(__('a11y.main_menu')) ?>" class="navbar shop-navbar navbar-expand-lg navbar-dark sticky-top shadow-sm" style="background-color:<?= e($theme['navbar_bg']) ?>;">
     <div class="container">
-      <a class="navbar-brand fw-bold" href="<?= rtrim(SITE_URL, '/') ?>/"><?= e($shopName) ?></a>
+      <a class="navbar-brand fw-bold" href="<?= siteUrl() ?>/"><?= e($shopName) ?></a>
       <?php // Outside the collapsing menu, so that a phone shows it without opening the menu. ?>
       <?php if ($shopOpen): $cartItemCount = getCartItemCount(); ?>
-      <a class="shop-cart text-white order-lg-last ms-auto ms-lg-3 me-3 me-lg-0" href="<?= rtrim(SITE_URL, '/') ?>/cart" aria-label="<?= e(__('nav.cart')) ?><?= $cartItemCount > 0 ? ' (' . $cartItemCount . ')' : '' ?>">
+      <a class="shop-cart text-white order-lg-last ms-auto ms-lg-3 me-3 me-lg-0" href="<?= siteUrl() ?>/cart" aria-label="<?= e(__('nav.cart')) ?><?= $cartItemCount > 0 ? ' (' . $cartItemCount . ')' : '' ?>">
         <i class="bi bi-cart3 fs-5" aria-hidden="true"></i>
         <?php if ($cartItemCount > 0): ?><span class="badge rounded-pill bg-danger"><?= $cartItemCount ?></span><?php endif; ?>
       </a>
@@ -78,7 +78,7 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
           <?php if ($shopOpen) { StorefrontMenuRenderer::renderMain($mainMenu); } ?>
         </ul>
         <?php if ($shopOpen): ?>
-        <form class="shop-search d-flex me-lg-2 mb-2 mb-lg-0" role="search" method="get" action="<?= rtrim(SITE_URL, '/') ?>/search">
+        <form class="shop-search d-flex me-lg-2 mb-2 mb-lg-0" role="search" method="get" action="<?= siteUrl() ?>/search">
           <input class="form-control form-control-sm" type="search" name="q" aria-label="<?= e(__('nav.search_placeholder')) ?>" placeholder="<?= e(__('nav.search_placeholder')) ?>" value="<?= e($searchQuery) ?>">
           <button class="btn btn-sm btn-outline-light ms-2" type="submit" aria-label="<?= e(__('common.search')) ?>"><i class="bi bi-search" aria-hidden="true"></i></button>
         </form>
@@ -110,7 +110,7 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
               <i class="bi bi-truck" aria-hidden="true"></i> <span class="visually-hidden"><?= e(withColon(__('nav.region'))) ?></span> <?= e($market->country() . ' / ' . $market->currency()) ?>
             </button>
             <div class="dropdown-menu dropdown-menu-end p-3" style="min-width:16rem;">
-              <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/region">
+              <form method="post" action="<?= siteUrl() ?>/region">
                 <?= csrfField() ?>
                 <input type="hidden" name="back" value="<?= e((string)($_SERVER['REQUEST_URI'] ?? '')) ?>">
                 <?php if (count($market->countries()) > 1): ?>
@@ -141,12 +141,12 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
                     // - logged-in gets account/logout links, guests get
                     // login/register links. ?>
               <?php if ($customer): ?>
-                <li><a class="dropdown-item" href="<?= rtrim(SITE_URL, '/') ?>/account"><?= e(__('nav.my_account')) ?></a></li>
-                <?php if ($shopOpen): ?><li><a class="dropdown-item" href="<?= rtrim(SITE_URL, '/') ?>/account/wishlist"><?= e(__('wishlist.title')) ?></a></li><?php endif; ?>
-                <li><a class="dropdown-item" href="<?= rtrim(SITE_URL, '/') ?>/logout"><?= e(__('nav.logout')) ?></a></li>
+                <li><a class="dropdown-item" href="<?= siteUrl() ?>/account"><?= e(__('nav.my_account')) ?></a></li>
+                <?php if ($shopOpen): ?><li><a class="dropdown-item" href="<?= siteUrl() ?>/account/wishlist"><?= e(__('wishlist.title')) ?></a></li><?php endif; ?>
+                <li><a class="dropdown-item" href="<?= siteUrl() ?>/logout"><?= e(__('nav.logout')) ?></a></li>
               <?php else: ?>
-                <li><a class="dropdown-item" href="<?= rtrim(SITE_URL, '/') ?>/login"><?= e(__('nav.login')) ?></a></li>
-                <?php if ($shopOpen): ?><li><a class="dropdown-item" href="<?= rtrim(SITE_URL, '/') ?>/register"><?= e(__('nav.create_account')) ?></a></li><?php endif; ?>
+                <li><a class="dropdown-item" href="<?= siteUrl() ?>/login"><?= e(__('nav.login')) ?></a></li>
+                <?php if ($shopOpen): ?><li><a class="dropdown-item" href="<?= siteUrl() ?>/register"><?= e(__('nav.create_account')) ?></a></li><?php endif; ?>
               <?php endif; ?>
             </ul>
           </li>

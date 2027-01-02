@@ -2,7 +2,6 @@
 
 namespace ShopRex\Services;
 
-use ShopRex\Core\Auth\AdminAuth;
 use ShopRex\Core\Auth\CustomerAuth;
 use ShopRex\Core\Renderer;
 use ShopRex\Core\Response;
@@ -32,8 +31,6 @@ final class Maintenance
     // For Route::duringMaintenance(): who may open the page, and when.
     /** Visitors while customer accounts are open. */
     public const OPEN_WITH_ACCOUNTS = 'accounts';
-    /** The same, and signed-in order staff always (the back office links to it). */
-    public const OPEN_FOR_STAFF = 'staff';
     /** Everyone, always. */
     public const OPEN_ALWAYS = 'always';
 
@@ -152,7 +149,7 @@ final class Maintenance
         // New files, old database: nothing may run until Admin -> Database update is done
         $mode = $this->migrator->ready() ? $this->mode() : self::FULL;
         $open = $route?->maintenance;
-        if ($mode === self::OFF || $open === self::OPEN_ALWAYS || ($open === self::OPEN_FOR_STAFF && AdminAuth::can('orders_view'))) {
+        if ($mode === self::OFF || $open === self::OPEN_ALWAYS) {
             return null;
         }
         // An unknown address stays "not found" as long as part of the shop is open

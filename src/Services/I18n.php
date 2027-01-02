@@ -2,6 +2,8 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Shop;
+
 /**
  * Static, booted once per request from
  * src/container.php right after SettingsRepository exists - same "ambient
@@ -20,6 +22,8 @@ final class I18n
      * @var SettingsRepository|null
      */
     private static ?SettingsRepository $settings = null;
+    /** Whether this request belongs to the back office. @var bool */
+    private static bool $isAdmin = false;
     /**
      * Filesystem folder holding one PHP file per language (lang/),
      * always stored with a trailing slash so callers can just concatenate.
@@ -49,10 +53,12 @@ final class I18n
      *
      * @param SettingsRepository $settings The shop's settings
      * @param string             $langDir  Folder with the language files
+     * @param bool               $isAdmin  Whether this request belongs to the back office
      * @return void
      */
-    public static function boot(SettingsRepository $settings, string $langDir): void
+    public static function boot(SettingsRepository $settings, string $langDir, bool $isAdmin = false): void
     {
+        self::$isAdmin = $isAdmin;
         self::$settings = $settings;
         self::$langDir = rtrim($langDir, '/\\') . '/';
         self::$availableCache = null;
@@ -92,12 +98,32 @@ final class I18n
     }
 
     /**
-     * Subset an admin has actually enabled - see availableLanguages() above for the full fallback
-     * rationale this builds on.
+     * The languages that can be chosen. In a shop these are the ones switched on in its settings. The
+     * back office works with those of all shops together, because products and categories are
+     * written once for all of them.
      *
-     * @return array<string, string>
+     * @return array<string, string> Code => name, e.g. ['en' => 'English']
      */
     public static function enabledLanguages(): array
+    {
+        if (!self::$isAdmin) {
+            return self::shopLanguages();
+        }
+        $languages = [];
+        foreach (array_keys(Shop::all()) as $id) {
+            $languages += Shop::during((int)$id, self::shopLanguages(...));
+        }
+        ksort($languages);
+        return $languages;
+    }
+
+    /**
+     * The languages visitors of the current shop can choose. Nothing chosen in the settings means
+     * all; at least one always stays.
+     *
+     * @return array<string, string> Code => name
+     */
+    public static function shopLanguages(): array
     {
         $available = self::availableLanguages();
         $raw = self::$settings?->get('enabled_languages');
@@ -176,10 +202,22 @@ final class I18n
             $_SESSION['language'] = $_GET['lang'];
         }
 
-        $lang = $_SESSION['language'] ?? self::$settings?->get('default_language', 'en') ?? 'en';
+        $lang = $_SESSION['language'] ?? self::startLanguage();
         // Re-validates the final choice too, in case a language that used to
         // be enabled (and got remembered in the session) was disabled since.
         return in_array($lang, $available, true) ? $lang : ($available[0] ?? 'en');
+    }
+
+    /**
+     * The language for somebody who hasn't chosen one: in a shop its own start language if it has
+     * one, otherwise the default language all products are written in.
+     *
+     * @return string Language code
+     */
+    private static function startLanguage(): string
+    {
+        $own = self::$isAdmin ? '' : (string)self::$settings?->get('start_language', '');
+        return $own !== '' ? $own : (self::$settings?->get('default_language', 'en') ?? 'en');
     }
 
     /**

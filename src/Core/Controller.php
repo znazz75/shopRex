@@ -71,7 +71,7 @@ abstract class Controller
     protected function render(string $template, array $data = []): Response
     {
         $response = Response::html($this->view->render($template, $data));
-        $response->hasErrors = !empty($data['errors']) || !empty($data['error']) || !empty($data['siteUrlError']);
+        $response->hasErrors = !empty($data['errors']) || !empty($data['error']);
         return $response;
     }
 
@@ -99,12 +99,12 @@ abstract class Controller
     {
         // Absolute URLs (starting with http:// or https://) are used as-is
         // (e.g. redirecting off-site to a payment provider); anything else
-        // is treated as a path relative to this site's own SITE_URL, with
+        // is treated as a path relative to the shop's address (the back office has its own), with
         // slashes normalized so callers don't need to worry about leading/
         // trailing slash mismatches.
         $target = str_starts_with($path, 'http://') || str_starts_with($path, 'https://')
             ? $path
-            : rtrim(SITE_URL, '/') . '/' . ltrim($path, '/');
+            : (str_starts_with('/' . ltrim($path, '/'), '/admin') ? adminUrl() : siteUrl()) . '/' . ltrim($path, '/');
         return Response::redirect($target);
     }
 

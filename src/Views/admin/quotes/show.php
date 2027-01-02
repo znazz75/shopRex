@@ -14,13 +14,13 @@ $canEdit = $quote['status'] !== 'accepted';
 <?= errorList($errors) ?>
 <div class="card">
   <p><strong><?= e(withColon(__('common.status'))) ?></strong> <?= e(quoteStatus($quote)) ?>
-    <?php if ($quote['order_number']): ?> <a href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$quote['order_id'] ?>"><?= e($quote['order_number']) ?></a><?php endif; ?></p>
+    <?php if ($quote['order_number']): ?> <a href="<?= adminUrl() ?>/admin/orders/<?= (int)$quote['order_id'] ?>"><?= e($quote['order_number']) ?></a><?php endif; ?></p>
   <p><strong><?= e(withColon(__('admin.quotes.customer'))) ?></strong> <?= e(implode(', ', array_filter([$quote['company'], $quote['first_name'] . ' ' . $quote['last_name'], $quote['email']]))) ?></p>
   <p><strong><?= e(withColon(__('common.date'))) ?></strong> <?= e(formatLocalDate($quote['created_at'], true)) ?></p>
   <?php if ($quote['message']): ?><p class="mb-0"><strong><?= e(withColon(__('quote.message'))) ?></strong><br><?= nl2br(e($quote['message'])) ?></p><?php endif; ?>
 </div>
 
-<form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/quotes/<?= (int)$quote['id'] ?>">
+<form method="post" action="<?= adminUrl() ?>/admin/quotes/<?= (int)$quote['id'] ?>">
   <?= csrfField() . seenField('quote', $quote['id']) ?>
   <div class="card">
     <h2 style="margin-top:0;"><?= e(__('admin.quotes.prices')) ?></h2>

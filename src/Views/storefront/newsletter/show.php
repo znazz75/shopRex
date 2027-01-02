@@ -13,7 +13,7 @@
 <?php if ($message !== ''): ?><div class="alert alert-success" role="status"><?= e($message) ?></div><?php endif; ?>
 <?php if ($subscriber): $isOn = $subscriber['confirmed_at'] !== null; ?>
   <p><?= e(__($isOn ? 'newsletter.leave_question' : 'newsletter.confirm_question', ['email' => $subscriber['email']])) ?></p>
-  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/newsletter/<?= e($subscriber['token']) ?>">
+  <form method="post" action="<?= siteUrl() ?>/newsletter/<?= e($subscriber['token']) ?>">
     <button class="btn btn-primary" type="submit" name="action" value="<?= $isOn ? 'leave' : 'confirm' ?>"><?= e(__($isOn ? 'newsletter.leave' : 'newsletter.confirm')) ?></button>
   </form>
 <?php endif; ?>

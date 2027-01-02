@@ -6,7 +6,7 @@
  * @var string|null $error
  * @var string[]    $columns Column names the import knows.
  */
-$base = rtrim(SITE_URL, '/') . '/admin/products';
+$base = adminUrl() . '/admin/products';
 $show = fn ($value) => $value === null || $value === '' ? '–' : mb_strimwidth((string)$value, 0, 60, '…');
 $badges = ['new' => 'completed', 'changed' => 'processing', 'same' => 'pending', 'error' => 'failed'];
 ?>

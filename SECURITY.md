@@ -24,7 +24,7 @@ like.
 ## Supported versions
 
 Only the [latest release](../../releases/latest) gets fixes. Versions before
-4.00 can't be updated and are no longer supported.
+5.00 can't be updated and are no longer supported.
 
 ## Known by design
 

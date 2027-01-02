@@ -7,7 +7,7 @@ namespace ShopRex\Services;
  *
  * Every release that changes the database ships sql/upgrade-X.XX.sql; the
  * setting "db_version" remembers the newest one that was applied. New shops
- * get the current value from sql/schema.sql. Databases from before 4.00 have
+ * get the current value from sql/schema.sql. Databases from before 5.00 have
  * no such setting and are not supported. While a file is waiting, the
  * storefront stays closed (Maintenance::guard()) and the back office only
  * shows Admin -> Database update, because the code already expects the new
@@ -40,7 +40,7 @@ final class Migrator
     }
 
     /**
-     * Version of the database; '' for shops from before 4.00, which can't be updated.
+     * Version of the database; '' for shops from before 5.00, which can't be updated.
      *
      * @return string
      */

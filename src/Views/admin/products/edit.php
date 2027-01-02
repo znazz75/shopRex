@@ -38,7 +38,7 @@
 // One form action handles both create and edit - POSTing to .../create vs
 // .../{id}/edit is how the controller tells the two cases apart (there's
 // no hidden "id" input like the simpler admin pages use for this).
-$actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edit' : '/create');
+$actionUrl = adminUrl() . '/admin/products' . ($id ? '/' . $id . '/edit' : '/create');
 ?>
 <div class="page-header"><h1><?= e($pageTitle) ?></h1></div>
 <?= errorList($errors) ?>
@@ -83,6 +83,7 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
       </div>
     <?php endforeach; ?>
 
+    <?= shopChoice($shops) ?>
     <div class="form-grid">
       <div class="form-group">
         <label for="category_id"><?= e(__('admin.products.category')) ?></label>
@@ -367,9 +368,9 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
           <select id="license_mode" name="license_mode"><?php foreach (\ShopRex\Services\LicenseKeys::MODES as $mode): ?><option value="<?= $mode ?>" <?= ($product['license_mode'] ?? 'none') === $mode ? 'selected' : '' ?>><?= e(__('admin.license_keys.mode_' . $mode)) ?></option><?php endforeach; ?></select>
           <small style="color:var(--color-muted);display:block;"><?= e(__('admin.license_keys.hint')) ?></small></div>
         <div class="form-group"><label for="license_keys"><?= e(__('admin.license_keys.one_per_line')) ?></label><textarea id="license_keys" name="license_keys" rows="4" style="font-family:monospace;"><?= e((string)($_POST['license_keys'] ?? '')) ?></textarea></div>
-        <?php if ($id): ?><p><a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/license-keys/<?= (int)$id ?>"><?= e(__('admin.license_keys.manage')) ?></a></p><?php endif; ?>
+        <?php if ($id): ?><p><a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/license-keys/<?= (int)$id ?>"><?= e(__('admin.license_keys.manage')) ?></a></p><?php endif; ?>
         <?php endif; ?>
-        <?php if ($id): ?><p style="margin:12px 0 0;"><a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$id ?>/files"><?= e(__('admin.product_edit.manage_files')) ?></a></p><?php endif; ?>
+        <?php if ($id): ?><p style="margin:12px 0 0;"><a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/products/<?= (int)$id ?>/files"><?= e(__('admin.product_edit.manage_files')) ?></a></p><?php endif; ?>
       </div>
     </div>
   </div>
@@ -379,12 +380,12 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
       <label for="images"><?= e(__('admin.product_edit.images')) ?></label>
       <?php if ($images): ?>
         <div class="image-strip">
-          <?php foreach ($images as $image): ?><img src="<?= e(UPLOAD_URL . 'thumbs/200/' . rawurlencode($image['cropped_path'] ?: $image['image_path'])) ?>" alt="<?= e($image['description'] ?? '') ?>"><?php endforeach; ?>
+          <?php foreach ($images as $image): ?><img src="<?= e(uploadUrl() . 'thumbs/200/' . rawurlencode($image['cropped_path'] ?: $image['image_path'])) ?>" alt="<?= e($image['description'] ?? '') ?>"><?php endforeach; ?>
         </div>
       <?php endif; ?>
       <input type="file" id="images" name="images[]" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-max-file="<?= \ShopRex\Services\ProductImages::limit() ?>" data-max-all="<?= iniBytes('post_max_size') ?>" data-max-count="<?= (int)ini_get('max_file_uploads') ?>" data-too-large="<?= e(__('admin.product_images.selection_too_large', ['size' => formatFileSize(\ShopRex\Services\ProductImages::limit()), 'all' => formatFileSize(iniBytes('post_max_size')), 'n' => (int)ini_get('max_file_uploads')])) ?>">
       <small style="color:var(--color-muted);"><?= e(__('admin.product_images.upload_hint', ['size' => formatFileSize(\ShopRex\Services\ProductImages::limit())])) ?></small>
-      <?php if ($id): ?><p style="margin:12px 0 0;"><a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$id ?>/images"><?= e(__('admin.product_edit.manage_images')) ?></a></p><?php endif; ?>
+      <?php if ($id): ?><p style="margin:12px 0 0;"><a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/products/<?= (int)$id ?>/images"><?= e(__('admin.product_edit.manage_images')) ?></a></p><?php endif; ?>
     </div>
   </div>
 
@@ -400,8 +401,8 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
   </fieldset>
 
   <button class="btn" type="submit"><?= e(__('admin.product_edit.save')) ?></button>
-  <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/products"><?= e(__('common.cancel')) ?></a>
+  <a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/products"><?= e(__('common.cancel')) ?></a>
 </form>
 
-<script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/sortablejs/Sortable.min.js"></script>
-<script src="<?= rtrim(SITE_URL, '/') ?>/assets/js/product-options.js"></script>
+<script src="<?= assetUrl() ?>/assets/vendor/sortablejs/Sortable.min.js"></script>
+<script src="<?= assetUrl() ?>/assets/js/product-options.js"></script>

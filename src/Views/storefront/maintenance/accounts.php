@@ -7,7 +7,7 @@
  * @var string $text     Plain text, line breaks are kept.
  * @var bool   $signedIn Whether a customer is signed in.
  */
-$base = rtrim(SITE_URL, '/');
+$base = siteUrl();
 ?>
 <div class="row justify-content-center">
   <div class="col-lg-8 text-center py-5">

@@ -24,7 +24,7 @@ final class Thumbnails
      */
     public static function attributes(string $file, string $sizes): string
     {
-        $url = fn (int $width) => UPLOAD_URL . 'thumbs/' . $width . '/' . rawurlencode($file);
+        $url = fn (int $width) => uploadUrl() . 'thumbs/' . $width . '/' . rawurlencode($file);
         return 'src="' . e($url(400)) . '" srcset="' . e(implode(', ', array_map(fn ($width) => $url($width) . ' ' . $width . 'w', self::WIDTHS))) . '" sizes="' . e($sizes) . '"';
     }
 

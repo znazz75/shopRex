@@ -13,7 +13,7 @@
 ?>
 <div class="page-header">
   <h1><?= e(__('admin.orders')) ?></h1>
-  <?php if ($canEdit = adminCan(currentAdmin(), 'orders')): ?><span style="display:flex;gap:8px;flex-wrap:wrap;"><a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/export?<?= e(http_build_query(['status' => $statusFilter, 'type' => $typeFilter])) ?>"><?= e(__('admin.export')) ?></a> <a class="btn" href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/create"><?= e(__('admin.orders.create.title')) ?></a></span><?php endif; ?>
+  <?php if ($canEdit = adminCan(currentAdmin(), 'orders')): ?><span style="display:flex;gap:8px;flex-wrap:wrap;"><a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/orders/export?<?= e(http_build_query(['status' => $statusFilter, 'type' => $typeFilter])) ?>"><?= e(__('admin.export')) ?></a> <a class="btn" href="<?= adminUrl() ?>/admin/orders/create"><?= e(__('admin.orders.create.title')) ?></a></span><?php endif; ?>
 </div>
 
 <?php /* Nothing is sent before "Apply": with the keyboard, every step through a list is a change already. */ ?>
@@ -33,7 +33,7 @@
 </form>
 
 <?php if ($canEdit): // one action for all ticked orders ?>
-<form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/bulk">
+<form method="post" action="<?= adminUrl() ?>/admin/orders/bulk">
   <?= csrfField() ?>
   <input type="hidden" name="status" value="<?= e($statusFilter) ?>"><input type="hidden" name="type" value="<?= e($typeFilter) ?>">
   <div class="toolbar">
@@ -54,7 +54,7 @@
     <tr>
       <?php if ($canEdit): ?><td><input type="checkbox" name="ids[]" value="<?= (int)$order['id'] ?>" style="width:auto;" aria-label="<?= e($order['order_number']) ?>"></td><?php endif; ?>
       <td>
-        <a href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>"><?= e($order['order_number']) ?></a>
+        <a href="<?= adminUrl() ?>/admin/orders/<?= (int)$order['id'] ?>"><?= e($order['order_number']) ?></a> <?= shopTags($order['shop_id']) ?>
         <?php /* Visual flag for test orders, same badge as the dashboard's recent-orders table - only relevant when $typeFilter is 'all' or 'test' (real-only filtering means this will never actually trigger). */ ?>
         <?php if ($order['is_test_order']): ?> <span class="badge badge-pending"><?= e(__('admin.dashboard.test_badge')) ?></span><?php endif; ?>
       </td>

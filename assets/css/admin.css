@@ -120,6 +120,9 @@ legend { font-weight: 700; padding: 0 6px; }
 .stock-form { display: flex; gap: 6px; }
 .stock-form input, .stock-form select { padding: 6px; border: 1px solid var(--color-control); border-radius: 6px; }
 .stock-form input { width: 90px; }
+.shop-choice { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 10px 14px; margin-bottom: 16px; background: #fff; border: 1px solid var(--color-border, #e5e7eb); border-radius: var(--radius); font-size: 0.875rem; }
+.shop-choice select { max-width: 100%; padding: 6px 8px; border: 1px solid var(--color-control); border-radius: var(--radius); }
+.badge-shop { background: #e0e7ff; color: #3730a3; }
 .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
 .toolbar select, .toolbar input { padding: 8px 10px; border: 1px solid var(--color-control); border-radius: var(--radius); }
 

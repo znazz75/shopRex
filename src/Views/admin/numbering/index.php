@@ -11,7 +11,7 @@
  * @var string[] $types NumberingAdminController::TYPES, in display order.
  * @var array<string, array<string, mixed>> $saved The saved formats by type, unlike $sequences also after an error
  */
-$base = rtrim(SITE_URL, '/') . '/admin/numbering';
+$base = adminUrl() . '/admin/numbering';
 ?>
 <div class="page-header"><h1><?= e(__('admin.numbering')) ?></h1></div>
 <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.numbering.intro')) ?></p>

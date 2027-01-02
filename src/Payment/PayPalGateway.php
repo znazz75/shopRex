@@ -88,8 +88,8 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway, Refundab
                 // approve (or cancel) payment on PayPal's site. Note this URL
                 // carries the order number as a plain query parameter - see
                 // capture()'s docblock for why that alone is never trusted.
-                'return_url' => rtrim(SITE_URL, '/') . '/checkout/capture?gateway=paypal&order=' . $order['order_number'] . '&action=capture',
-                'cancel_url' => rtrim(SITE_URL, '/') . '/order/' . $order['order_number'] . '?payment=cancelled',
+                'return_url' => siteUrl() . '/checkout/capture?gateway=paypal&order=' . $order['order_number'] . '&action=capture',
+                'cancel_url' => siteUrl() . '/order/' . $order['order_number'] . '?payment=cancelled',
             ],
         ];
 

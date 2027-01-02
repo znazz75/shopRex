@@ -171,6 +171,6 @@ final class ThemeManager
         // htmlspecialchars() on the key even though it currently only ever
         // comes from a folder name/admin setting - cheap defense-in-depth
         // against it ever containing HTML-special characters.
-        return '<link rel="stylesheet" href="' . rtrim(SITE_URL, '/') . '/themes/' . htmlspecialchars($key, ENT_QUOTES, 'UTF-8') . '/style.css">';
+        return '<link rel="stylesheet" href="' . assetUrl() . '/themes/' . htmlspecialchars($key, ENT_QUOTES, 'UTF-8') . '/style.css">';
     }
 }

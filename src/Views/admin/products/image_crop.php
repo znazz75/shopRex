@@ -11,20 +11,20 @@
  * @var array<string, mixed> $image The image being cropped - image_path (the original upload), product_id/product_name, any previously-saved crop_x/crop_y/crop_width/crop_height (the SELECTION rectangle from the last crop, so re-opening this tool restores the last selection instead of starting blank), and crop_target_width/crop_target_height (the OUTPUT size that selection was resized to last time - a separate pair of columns, since a selection's own size and what it was scaled to are two different things).
  * @var string[] $errors Validation error messages to show above the page.
  */
-$saveUrl = rtrim(SITE_URL, '/') . '/admin/images/' . (int)$image['id'] . '/crop';
+$saveUrl = adminUrl() . '/admin/images/' . (int)$image['id'] . '/crop';
 ?>
-<link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/cropperjs/cropper.min.css">
+<link rel="stylesheet" href="<?= assetUrl() ?>/assets/vendor/cropperjs/cropper.min.css">
 
 <div class="page-header">
   <h1><?= e(__('admin.image_crop.title')) ?></h1>
-  <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$image['product_id'] ?>/images">&larr; <?= e(__('admin.image_crop.back_to_images')) ?></a>
+  <a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/products/<?= (int)$image['product_id'] ?>/images">&larr; <?= e(__('admin.image_crop.back_to_images')) ?></a>
 </div>
 <?= errorList($errors) ?>
 
 <div class="card">
   <p><strong><?= e($image['product_name']) ?></strong></p>
   <div style="max-width:720px;overflow:hidden;">
-    <img id="cropTarget" src="<?= e(UPLOAD_URL . $image['image_path']) ?>" alt="<?= e($image['product_name']) ?>" style="max-width:100%;display:block;">
+    <img id="cropTarget" src="<?= e(uploadUrl() . $image['image_path']) ?>" alt="<?= e($image['product_name']) ?>" style="max-width:100%;display:block;">
   </div>
 
   <form method="post" action="<?= e($saveUrl) ?>" id="cropForm" style="margin-top:20px;">
@@ -55,7 +55,7 @@ $saveUrl = rtrim(SITE_URL, '/') . '/admin/images/' . (int)$image['id'] . '/crop'
   </form>
 </div>
 
-<script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/cropperjs/cropper.min.js"></script>
+<script src="<?= assetUrl() ?>/assets/vendor/cropperjs/cropper.min.js"></script>
 <script>
   var image = document.getElementById('cropTarget');
   var parts = { x: 'x', y: 'y', w: 'width', h: 'height' };

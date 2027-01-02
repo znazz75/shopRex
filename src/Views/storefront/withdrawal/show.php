@@ -93,6 +93,6 @@
       </form>
     <?php endif; ?>
 
-    <p class="mt-4"><a href="<?= rtrim(SITE_URL, '/') ?>/page/right-of-withdrawal"><?= e(__('withdrawal.read_policy')) ?></a></p>
+    <p class="mt-4"><a href="<?= siteUrl() ?>/page/right-of-withdrawal"><?= e(__('withdrawal.read_policy')) ?></a></p>
   </div>
 </div>

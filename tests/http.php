@@ -368,10 +368,14 @@ function mails(): array
         check($what . 'valid characters', mb_check_encoding($all, 'UTF-8') && !preg_match('/Ã.|�/u', $all));
         check($what . 'no tags or entities in the text version', !preg_match('~</?(p|a|h2|td|div|strong|br)\b|&(amp|lt|quot|#0?39|euro|nbsp);~', $mail['Text']), $mail['Text']);
         check($what . 'no entities in the subject', !preg_match('/&(amp|lt|gt|quot|#0?39);/', $mail['Subject']));
-        same($what . 'sender', ['Müller & Söhne, "Laden"', 'laden@example.com'], [$mail['From']['Name'], $mail['From']['Address']]);
+        // shops.php has several: address of the shop => its name and email address
+        $senders = $GLOBALS['senders'] ?? ['' => ['Müller & Söhne, "Laden"', 'laden@example.com']];
+        $from = [$mail['From']['Name'], $mail['From']['Address']];
+        $home = (string)array_search($from, $senders, true);
+        check($what . 'sender', in_array($from, $senders, true), $from);
         check($what . 'date and message id', isset($mail['HeaderList']['Date'], $mail['HeaderList']['Message-Id']));
         preg_match_all('/href="([^"]*)"/', $mail['HTML'], $links);
-        same($what . 'links lead to the shop', [], array_values(array_filter($links[1], fn ($l) => !preg_match('~^http://127\.0\.0\.1:\d+/~', $l) && !str_starts_with($l, 'https://www.dhl.de/'))));
+        same($what . 'links lead to the shop', [], array_values(array_filter($links[1], fn ($l) => !preg_match($home !== '' ? '~^' . preg_quote($home) . '/(?!outlet)|^' . preg_quote(array_key_first($senders)) . '/admin/~' : '~^http://127\.0\.0\.1:\d+/~', $l) && !str_starts_with($l, 'https://www.dhl.de/'))));
     }
     return $mails;
 }

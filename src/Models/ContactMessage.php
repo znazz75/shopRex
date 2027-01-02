@@ -2,6 +2,7 @@
 
 namespace ShopRex\Models;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Model;
 
 /**
@@ -72,14 +73,14 @@ class ContactMessage extends Model
     public static function submit(array $data, \PDO $pdo): self
     {
         $stmt = $pdo->prepare(
-            'INSERT INTO contact_messages (name, email, subject, message, order_number, customer_id, ip_address)
-             VALUES (?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO contact_messages (shop_id, name, email, subject, message, order_number, customer_id, ip_address)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
         );
         // Empty-string optional fields (subject/order_number) are normalized
         // to NULL rather than stored as empty strings, so "not provided" is
         // unambiguous in the database.
         $stmt->execute([
-            $data['name'], $data['email'], $data['subject'] ?: null, $data['message'],
+            Shop::id(), $data['name'], $data['email'], $data['subject'] ?: null, $data['message'],
             $data['order_number'] ?: null, $data['customer_id'] ?? null, $data['ip_address'] ?? null,
         ]);
         return self::find((int)$pdo->lastInsertId());

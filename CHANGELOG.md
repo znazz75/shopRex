@@ -6,6 +6,37 @@ Versioning follows this project's own convention (see
 [CONTRIBUTING.md](CONTRIBUTING.md#versioning), not semver): each release
 raises the version by `0.01`, a whole number marks a new architecture.
 
+## [5.00] - unreleased
+
+**Earlier versions can't be updated to 5.00.** Install it in a new folder with a
+new, empty database. Neither databases nor the folder structure of earlier versions
+are supported. From 5.00 on, databases are updated with one click again.
+
+### Added
+
+- **Several shops in one installation**, each at its own domain or in its own
+  subdirectory, with the same program folder and the same database. Each has its own
+  customers, carts, orders, pages, menus, emails, coupons, newsletter, design, languages,
+  company details, payment and shipping methods. See the README.
+- **Admin → Shops** (Super Admin): add a shop as a copy of another one, change its
+  address, switch it off, delete it, or make it the main shop.
+- **One back office for all shops**: choose one shop or all of them at the top. Lists say
+  which shop an order, customer or message belongs to.
+- **Products and categories** are offered in the shops you tick. The stock is shared.
+- **Staff for certain shops**: a Manager or Customer service account can be limited to
+  one or more shops and then sees nothing of the others.
+- Command line: `shop:list`, `shop:create`, `shop:update`, `shop:delete`, the option
+  `--shop=` for every command, and `--shops=` for products, categories and accounts. CSV
+  files of products have a column `shops`.
+- A setting for the language at the first visit, for each shop.
+
+### Changed
+
+- The address of a shop is kept in the database and changed under **Admin → Shops**, no
+  longer in `config/installed.php`. The environment variable `SHOPREX_SITE_URL` is gone.
+- Every shop and the back office have a sign-in of their own. Staff open invoices in the
+  back office, no longer on the pages for customers.
+
 ## [4.04] - 2027-01-02
 
 **Updating from 4.03:** copy the new files over the old ones, then start the

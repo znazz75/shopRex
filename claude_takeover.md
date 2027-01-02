@@ -13,7 +13,7 @@ this folder.
 Claude Code loads [CLAUDE.md](CLAUDE.md) in every session, and that file brings
 both along. With another assistant, tell it to read them.
 
-Describes version 4.04 (January 2027). If the code disagrees with this
+Describes version 5.00 (January 2027). If the code disagrees with this
 file, the code is right: fix the file.
 
 ## Start here
@@ -52,7 +52,7 @@ build step: edit a file, reload the page.
 | Which security holes existed? | [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md), [docs/AUDIT-3.13.de.md](docs/AUDIT-3.13.de.md) (German) |
 | Style, versions, releases | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
-Condition at 4.04: all six automatic tests pass (PHP 8.5, MySQL 8.4, Linux).
+Condition at 5.00: all seven automatic tests pass (PHP 8.5, MySQL 8.4, Linux).
 Storefront and back office were checked in Edge, Chrome, Brave, Opera,
 Vivaldi, Firefox and WebKit at desktop and phone size.
 
@@ -109,6 +109,7 @@ php tests/catalog.php
 php tests/accessibility.php
 php tests/parallel.php
 php tests/business.php
+php tests/shops.php
 ```
 
 They work on a throwaway copy with its own database and never touch your
@@ -119,7 +120,7 @@ shop. They are independent and can run at the same time.
 1. **Look first.** Find the route in `src/routes/web.php` or
    `src/routes/admin.php` and follow it: controller, service or model, view.
 2. **Write the failing check** in `tests/cli.php`, `tests/web.php`,
-   `tests/catalog.php`, `tests/accessibility.php`, `tests/parallel.php` or `tests/business.php`, then the change. Confirm that the check really fails without it.
+   `tests/catalog.php`, `tests/accessibility.php`, `tests/parallel.php`, `tests/business.php` or `tests/shops.php`, then the change. Confirm that the check really fails without it.
 3. `php -l` on every PHP file you touched, then all tests.
 4. **Look at it in a browser**, on desktop and at about 375 px width. The
    tests do not see layout or JavaScript.
@@ -154,9 +155,10 @@ Change `sql/schema.sql` for new shops **and** add `sql/upgrade-X.XX.sql` with
 the same change for existing ones; raise `db_version` in `schema.sql` to that
 number. `Services\Migrator` runs the files (Admin → Database update,
 `db:update`). They must be repeatable: one change per `ALTER TABLE`,
-`INSERT IGNORE` for rows. `tests/cli.php` takes the schema of the published
-4.00 from git, applies all upgrades and fails if the result differs from a new
-installation. Without git or the tag `v4.00` it skips that check and says so.
+`INSERT IGNORE` for rows. Settings have a `shop_id`: 0 for those of all shops,
+otherwise one row per shop. There is no upgrade yet, because databases from before
+5.00 can't be used. With the first one, let `tests/cli.php` apply it to the schema of
+the published 5.00 and compare the result with a new installation.
 
 ## Traps
 
@@ -185,8 +187,13 @@ Each of these has already caused a real bug or cost time.
   Don't make them sequential.
 - Language files hold plain text. `e()` escapes it, so writing `&amp;` there
   shows up as `&amp;` on the page.
-- Every link starts with `SITE_URL`. A hard-coded `/` breaks shops that live
-  in a subfolder.
+- Every link starts with `siteUrl()` (the current shop) or `adminUrl()` (the back
+  office), every file with `assetUrl()`. A hard-coded `/` breaks shops that live in a
+  subfolder, `siteUrl()` in the back office leads to the wrong shop.
+- There are several shops. A query on a table with `shop_id` needs it in its WHERE
+  (see claude_architecture.md), or one shop shows what belongs to another.
+- The back office and every shop have sessions of their own: in the storefront nobody
+  is signed in as staff.
 - Logins, registrations and password resets are limited per address. Repeated
   test runs run into that; in a development shop empty `login_attempts`.
 

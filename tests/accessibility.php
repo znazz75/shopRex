@@ -281,6 +281,7 @@ foreach (['/account', '/account/profile', '/account/address', '/account/wishlist
 $look('/admin/login', browser()->get('/admin/login'));
 $look('/admin/login with an error', browser()->get('/admin/login')->post('/admin/login', ['username' => 'boss', 'password' => 'wrong']));
 $look('/admin/forgot-password', browser()->get('/admin/forgot-password'));
+ok('shop:create', 'Outlet', "$base/outlet"); // with a second shop, pages have the choice of a shop
 $boss = browser()->get('/admin/login')->post('/admin/login', ['username' => 'boss', 'password' => 'first-password']);
 ok('contact:create', '--name=Ute', '--email=ute@example.com', '--subject=Frage', '--message=Hallo');
 foreach (['b2b_companies', 'b2b_groups', 'b2b_tier_prices', 'b2b_net_prices', 'b2b_minimums', 'b2b_quotes', 'license_keys', 'newsletter'] as $name) {
@@ -290,7 +291,7 @@ ok('group:create', '--name=Dealers');
 ok('newsletter:create', '--subject=News', '--content=<p>Hello</p>');
 ok('market:set', '--international');
 ok('country:set', 'AT');
-$pdo->exec("INSERT INTO quotes (customer_id) SELECT MIN(id) FROM customers");
+$pdo->exec("INSERT INTO quotes (shop_id, customer_id) SELECT 1, MIN(id) FROM customers");
 $pdo->exec("INSERT INTO quote_items (quote_id, product_id, product_name, sku, quantity, listed_price) SELECT 1, id, name, sku, 2, price FROM products WHERE id = $shirt");
 foreach (ok('route:list') as $route) {
     if ($route['method'] === 'GET' && preg_match('~^/admin(/|$)~', $route['path']) && !preg_match('~[{]|login|password|logout|export|download|csv|pdf|backup|step|two-factor~', $route['path'])) {
@@ -301,7 +302,7 @@ foreach (ok('route:list') as $route) {
     }
 }
 $more = ["/admin/orders/$order[id]", "/admin/products/$shirt/edit", "/admin/products/$shirt/images", "/admin/products/$shirt/files", "/admin/images/$image/crop", '/admin/email-templates?key=_header',
-    '/admin/quotes/1', "/admin/license-keys/$shirt", '/admin/newsletter?edit=1', '/admin/error-log', '/admin/customer-groups?edit=1', '/admin/customers/1', '/admin/contact-messages/1', '/admin/menus?edit=1', '/admin/pages?edit=1', '/admin/shipping?edit=1', '/admin/tax-rates?edit=1', '/admin/coupons?edit=1', '/admin/admins?edit=1', '/admin/categories?edit=1'];
+    '/admin/shops', '/admin/shops?edit=2', '/admin/quotes/1', "/admin/license-keys/$shirt", '/admin/newsletter?edit=1', '/admin/error-log', '/admin/customer-groups?edit=1', '/admin/customers/1', '/admin/contact-messages/1', '/admin/menus?edit=1', '/admin/pages?edit=1', '/admin/shipping?edit=1', '/admin/tax-rates?edit=1', '/admin/coupons?edit=1', '/admin/admins?edit=1', '/admin/categories?edit=1'];
 foreach ($more as $path) {
     if ($boss->get($path)->status !== 404) {
         $look($path, $boss->follow());

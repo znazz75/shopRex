@@ -36,7 +36,7 @@
 <?php if ($categoryPath): ?>
   <nav aria-label="<?= e(__('common.breadcrumb')) ?>">
     <ol class="breadcrumb">
-      <li class="breadcrumb-item"><a href="<?= rtrim(SITE_URL, '/') ?>/"><?= e(__('shop.all_products')) ?></a></li>
+      <li class="breadcrumb-item"><a href="<?= siteUrl() ?>/"><?= e(__('shop.all_products')) ?></a></li>
       <?php // Every ancestor is a link except the last one (the category
             // we're actually on), which is shown as plain, non-clickable
             // "active" breadcrumb text instead. ?>
@@ -64,7 +64,7 @@
 <?php if (!empty($subcategories)): ?>
   <div class="subcategory-chips d-flex flex-wrap align-items-center gap-2 mb-4">
     <?php foreach ($subcategories as $sub): ?>
-      <a class="btn btn-sm btn-outline-secondary<?= $sub['image_path'] ? ' with-image' : '' ?>" href="<?= e(getCategoryUrl($sub)) ?>"><?php if ($sub['image_path']): ?><img src="<?= e(UPLOAD_URL . 'thumbs/200/' . rawurlencode($sub['image_path'])) ?>" alt="" loading="lazy"><?php endif; ?><?= e($sub['name']) ?></a>
+      <a class="btn btn-sm btn-outline-secondary<?= $sub['image_path'] ? ' with-image' : '' ?>" href="<?= e(getCategoryUrl($sub)) ?>"><?php if ($sub['image_path']): ?><img src="<?= e(uploadUrl() . 'thumbs/200/' . rawurlencode($sub['image_path'])) ?>" alt="" loading="lazy"><?php endif; ?><?= e($sub['name']) ?></a>
     <?php endforeach; ?>
   </div>
 <?php endif; ?>

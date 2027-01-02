@@ -2,7 +2,7 @@
 
 [English](README.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | **Español** | [Nederlands](README.nl.md) | [Polski](README.pl.md)
 
-[![Versión](https://img.shields.io/badge/version-4.04-blue.svg)](https://github.com/znazz75/shopRex/releases)
+[![Versión](https://img.shields.io/badge/version-5.00-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![Licencia: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
@@ -52,6 +52,7 @@ añadir mucho.
 - **Cuentas del personal** con roles
 - **Páginas y menús propios**, direcciones aptas para buscadores y un mapa del sitio
 - **Importación CSV** de productos, **exportación CSV** de productos y pedidos
+- **Varias tiendas** en una sola instalación, con dominios o subdirectorios propios
 
 ### 2. Lo que shopRex tiene y los demás no
 
@@ -85,7 +86,7 @@ ofrece de esta forma de serie:
   marketplaces o transportistas
 - **Proveedores de pago** distintos de PayPal y Stripe
 - **Tipos de cambio y comprobación del NIF-IVA automáticos:** ambos se hacen a mano
-- **Varias tiendas o almacenes** en una sola instalación
+- **Varios almacenes**
 - **Marketing:** sin recordatorios de carritos abandonados, recomendaciones de
   productos ni tarjetas regalo
 - **Suscripciones**
@@ -129,6 +130,7 @@ ofrece de esta forma de serie:
 **Administración** (`/admin`)
 - **Instalación guiada**: no hace falta importar SQL a mano, véase más abajo
 - **Modo de mantenimiento en dos variantes** con textos editables: completamente cerrada, o cerrada para comprar mientras los clientes pueden ocuparse de sus pedidos; véase [Mantenimiento](#mantenimiento)
+- **Varias tiendas en una instalación**: cada una con su dominio o subdirectorio, clientes, pedidos, páginas, correos y ajustes; artículos, existencias y administración en común, y cuentas limitadas a algunas tiendas; véase [Varias tiendas](#varias-tiendas-dominios-y-subdirectorios)
 - **Varias cuentas de administración con roles**: superadministrador (acceso completo), gestor (productos, pedidos, contenidos) y atención al cliente (solicitudes y opiniones), con **inicio de sesión en dos pasos** opcional; véase [Roles de administración](#roles-de-administración)
 - **Cuentas de prueba** para ensayos: los pedidos hechos con ellas usan un pago simulado, nunca tocan las existencias reales y quedan fuera de todos los informes financieros; véase [Usuarios de prueba](#usuarios-de-prueba)
 - Gestión de productos (crear, editar, eliminar, duplicar, filtros, opciones con **recargos** y **existencias, referencia e imagen por combinación**, una imagen por opción, **descuento por artículo + programación de la disponibilidad**, **precio neto o bruto con conversión en directo**, duración de la garantía legal/del fabricante por producto + marcas de pila/higiene) y un **gestor de imágenes** propio: subir varias a la vez (se eliminan los datos de ubicación y de la cámara), describir cada una, ordenarlas arrastrando, elegir la principal y **recortar con Cropper.js** (marco de recorte y ancho/alto de salida; el servidor genera la versión recortada con GD)
@@ -165,7 +167,7 @@ ofrece de esta forma de serie:
    Para un alojamiento real, apunte la raíz de documentos del servidor web a esta
    carpeta **o a un subdirectorio** (p. ej. `https://example.com/shopRex/`); ambas
    cosas funcionan sin cambiar código, véase
-   [Funcionamiento en un subdirectorio](#funcionamiento-en-un-subdirectorio).
+   [Varias tiendas, dominios y subdirectorios](#varias-tiendas-dominios-y-subdirectorios).
    Asegúrese de que `config/`, `lang/`, `sql/`, `src/`, `storage/`, `bin/` y `tests/`
    **no** sean accesibles desde la web (o añada una regla en `.htaccess`/nginx que las
    bloquee); todo lo que necesita el navegador está en la raíz del proyecto, `assets/`,
@@ -174,14 +176,14 @@ ofrece de esta forma de serie:
 2. **Abrir el sitio en el navegador.** La primera vez, cualquier página (tienda o
    administración) redirige al instalador, [install.php](install.php):
    1. **Comprobación de requisitos**: versión de PHP, extensiones `pdo_mysql`/`curl` y permisos de escritura en `config/` y `uploads/products/`.
-   2. **Sitio y base de datos**: el campo **URL del sitio** ya viene relleno, pues se detectan protocolo, servidor y subdirectorio a partir de la petición (corríjalo si no es correcto, p. ej. detrás de un proxy inverso; véase [Funcionamiento en un subdirectorio](#funcionamiento-en-un-subdirectorio)); introduzca servidor, puerto, nombre, usuario y contraseña de la base de datos. Si no existe, se crea, y el esquema se importa automáticamente (con contenido de demostración opcional). Esto escribe `config/installed.php`, que **no se incluye en git** porque contiene la contraseña de la base de datos.
+   2. **Sitio y base de datos**: el campo **URL del sitio** ya viene relleno, pues se detectan protocolo, servidor y subdirectorio a partir de la petición (corríjalo si no es correcto, p. ej. detrás de un proxy inverso; véase [Varias tiendas, dominios y subdirectorios](#varias-tiendas-dominios-y-subdirectorios)); introduzca servidor, puerto, nombre, usuario y contraseña de la base de datos. Si no existe, se crea, y el esquema se importa automáticamente (con contenido de demostración opcional). Esto escribe `config/installed.php`, que **no se incluye en git** porque contiene la contraseña de la base de datos.
    3. **Cuenta de administración**: nombre de usuario, correo y contraseña de la primera cuenta, que recibe el rol de **superadministrador**.
 
    En cuanto existe una cuenta de administración, `install.php` se niega
    definitivamente a ejecutarse de nuevo (también si se abre directamente), de modo que
    no se puede usar para borrar una tienda en marcha. Si alguna vez necesita cambiar a
-   mano la conexión con la base de datos, edite `config/installed.php` (o cambie la URL
-   del sitio en **Admin → Ajustes** sin tocar la conexión).
+   mano la conexión con la base de datos, edite `config/installed.php` (o cambie la
+   dirección en **Admin → Tiendas** sin tocar la conexión).
 
    Tienda: http://localhost:8000/index.php
    Administración: http://localhost:8000/admin/login
@@ -199,24 +201,51 @@ ofrece de esta forma de serie:
 
    *(Totalmente a mano: también puede prescindir del instalador ejecutando usted mismo
    `mysql -u root -p su_bd < sql/schema.sql` y definiendo las variables de entorno
-   `SHOPREX_DB_*`/`SHOPREX_SITE_URL`; véase `config/config.php`. En ese caso todavía
+   `SHOPREX_DB_*`; véase `config/config.php`. En ese caso todavía
    tendrá que insertar su propia fila en `admin_users`.)*
 
-## Funcionamiento en un subdirectorio
+## Varias tiendas, dominios y subdirectorios
 
-Todos los enlaces internos, redirecciones, direcciones de archivos y correos se forman
-con la constante `SITE_URL` (`rtrim(SITE_URL, '/') . '/index.php'`, etc.); en ningún
-lugar se da por hecho que el sitio esté en la raíz del dominio. `SITE_URL` procede, por
-este orden, de `config/installed.php` (lo escribe el instalador y se puede cambiar en
-**Admin → Ajustes → URL del sitio**), de la variable de entorno `SHOPREX_SITE_URL` o,
-antes de que exista ninguna de las dos, de una detección automática (`detectSiteUrl()` en
-`config/config.php`) que compara la ruta real del proyecto con la raíz de documentos del
-servidor web y así incluye correctamente un subdirectorio como
-`https://localhost/shopRex` sin configuración alguna. Si alguna vez no acierta
-(servidores poco comunes, algunos proxies inversos), corríjalo en el instalador o en
-**Admin → Ajustes**; no hay que cambiar nada más. Si la URL del sitio empieza por
-`https://`, todas las peticiones HTTP sin cifrar se redirigen además a HTTPS (véase
-[Seguridad](#seguridad)).
+El programa funciona tanto en la raíz de un dominio como en un subdirectorio,
+p. ej. `https://example.com/shopRex`. El instalador pregunta la dirección; después
+se cambia en **Admin → Tiendas**, donde también se añaden más tiendas. Todas usan
+la misma carpeta y la misma base de datos. Para los visitantes son tiendas
+separadas.
+
+**1. Hacer que la dirección lleve a esta carpeta** en el servidor web:
+
+| Dirección nueva | Qué hacer |
+|---|---|
+| Otro dominio o subdominio | Darle la misma raíz de documentos. Para HTTPS necesita un certificado. |
+| Una carpeta bajo una dirección que ya lleva aquí, p. ej. `example.com/outlet` si `example.com` es una tienda | Nada |
+| Cualquier otra carpeta | En Apache `Alias /outlet /ruta/a/shopRex`, o un enlace simbólico a esta carpeta |
+
+**2. Añadirla en Admin → Tiendas.** Una tienda nueva empieza como copia de otra:
+ajustes, páginas, menús, correos y métodos de envío, y los mismos artículos si lo
+desea. Después, selecciónela arriba en la administración y revise sus ajustes,
+textos legales y cuentas de pago.
+
+| Propio de cada tienda | Común a todas |
+|---|---|
+| Nombre, diseño, idiomas, datos de la empresa, métodos de pago y envío | Artículos, categorías, precios y **existencias** |
+| Clientes, cestas, pedidos, facturas, devoluciones, mensajes, presupuestos, opiniones | Tipos de IVA, moneda, grupos de clientes, países |
+| Páginas, menús, correos, cupones, boletín, documentos legales, mantenimiento | Numeración, para que ningún número de factura se repita |
+
+- **Artículos y categorías**: marque en su formulario en qué tiendas se ofrecen.
+  Los textos y precios son iguales en todas; para otro precio, duplique el artículo.
+- **Administración**: hay una sola, en la dirección de la tienda principal. Arriba
+  se elige una tienda o todas.
+- **Personal**: en **Admin → Cuentas de administración**, una cuenta de gestor o de
+  atención al cliente se puede limitar a una o varias tiendas. Entonces no ve nada
+  de las demás.
+- **Los visitantes** tienen en cada tienda su propia cuenta, cesta e inicio de
+  sesión, también en un mismo dominio.
+- **Línea de comandos**: `shop:list`, `shop:create`, `shop:update` y `shop:delete`.
+  Con `--shop=<nombre>`, cualquier comando vale para una tienda; sin ello, los
+  ajustes y las páginas son los de la principal.
+
+Una dirección que empieza por `https://` redirige a HTTPS toda petición HTTP sin
+cifrar.
 
 ## Línea de comandos
 
@@ -289,7 +318,7 @@ SHOPREX_INSTALL_DB_PASS=... SHOPREX_INSTALL_ADMIN_PASS=... bin/shoprex install \
   impide ejecutar PHP (protección adicional frente a archivos maliciosos); las facturas de
   `storage/` solo se entregan por la ruta con control de acceso
   `/order/{orderNumber}/invoice`.
-- **HTTPS obligatorio**: si la URL del sitio configurada (**Admin → Ajustes**) usa
+- **HTTPS obligatorio**: si la dirección de la tienda (**Admin → Tiendas**) usa
   `https://`, cada petición HTTP se redirige con 301 a su equivalente HTTPS
   (`config/config.php`, que tiene en cuenta `X-Forwarded-Proto` detrás de un proxy
   inverso). Depende del protocolo de la propia URL en lugar de estar siempre activo, por
@@ -318,6 +347,9 @@ Las cuentas se gestionan en **Admin → Cuentas de administración** (solo
 superadministrador): crear otras cuentas, asignar un rol, desactivar y volver a activar,
 restablecer contraseñas o eliminar. El sistema conserva siempre al menos un
 superadministrador activo: no se puede eliminar, degradar ni desactivar al último.
+
+Una cuenta de gestor o de atención al cliente se puede limitar a determinadas
+tiendas, véase [Varias tiendas](#varias-tiendas-dominios-y-subdirectorios).
 
 Cada persona configura el **inicio de sesión en dos pasos** y cambia su contraseña bajo su
 nombre, al final del menú. Entonces, para iniciar sesión hace falta además un código de una
@@ -403,8 +435,7 @@ página:
   «todos los archivos existentes»). **Si solo se activa un idioma, desaparece cualquier
   selector**, porque solo se muestra con más de uno. Siempre queda al menos un idioma
   activo; si se guarda sin marcar ninguno, se vuelven a activar todos en lugar de dejar el
-  sitio sin idioma. Una tienda actualizada desde una versión anterior a la 4.04 conserva
-  los idiomas que tenía; marque allí español, neerlandés o polaco si los quiere.
+  sitio sin idioma.
 - Visitantes y administradores pueden **cambiar de idioma en cualquier momento** con el
   selector de la barra de navegación (tienda) o del menú lateral (administración);
   `?lang=xx` se guarda en `$_SESSION['language']` durante el resto de la visita

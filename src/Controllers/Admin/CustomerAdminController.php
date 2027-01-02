@@ -2,6 +2,8 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Auth\AdminShops;
+use ShopRex\Core\Shop;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -84,13 +86,13 @@ final class CustomerAdminController extends AdminCrudController
                        (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id AND o.is_test_order = 0) AS order_count,
                        (SELECT COALESCE(SUM(total / exchange_rate),0) FROM orders o WHERE o.customer_id = c.id AND o.payment_status = 'paid' AND o.is_test_order = 0) AS lifetime_value,
                        (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id AND o.is_test_order = 1) AS test_order_count
-                FROM customers c";
+                FROM customers c WHERE " . AdminShops::sql('c.shop_id');
         $params = [];
         if ($search !== '') {
-            $sql .= ' WHERE (c.first_name LIKE ? OR c.last_name LIKE ? OR c.email LIKE ? OR c.company LIKE ?)';
+            $sql .= ' AND (c.first_name LIKE ? OR c.last_name LIKE ? OR c.email LIKE ? OR c.company LIKE ?)';
             $params = ["%$search%", "%$search%", "%$search%", "%$search%"];
         } elseif ($onlyPending) {
-            $sql .= " WHERE c.company_status = 'pending'";
+            $sql .= " AND c.company_status = 'pending'";
         }
         // Test accounts sort after real ones (is_test_account ASC puts 0/false
         // first), newest-created first within each group.
@@ -135,7 +137,7 @@ final class CustomerAdminController extends AdminCrudController
         if (!$errors) {
             // Only bother checking for a duplicate email if everything else was
             // valid - avoids an extra query when the form is already rejected.
-            $stmt = $this->pdo->prepare('SELECT id FROM customers WHERE email = ?');
+            $stmt = $this->pdo->prepare('SELECT id FROM customers WHERE email = ? AND shop_id = ' . Shop::id());
             $stmt->execute([$email]);
             if ($stmt->fetch()) {
                 $errors['email'] = __('validation.email_already_exists');
@@ -147,7 +149,7 @@ final class CustomerAdminController extends AdminCrudController
             // accounts, never a real customer.
             $customerNumber = $this->sequences->next('customer');
             $stmt = $this->pdo->prepare(
-                'INSERT INTO customers (customer_number, first_name, last_name, email, password_hash, is_test_account) VALUES (?, ?, ?, ?, ?, 1)'
+                'INSERT INTO customers (shop_id, customer_number, first_name, last_name, email, password_hash, is_test_account) VALUES (' . Shop::id() . ', ?, ?, ?, ?, ?, 1)'
             );
             $stmt->execute([$customerNumber, $firstName, $lastName, $email, password_hash($password, PASSWORD_DEFAULT)]);
             $this->flash('success', __('admin.customers.test_user_created', ['email' => $email]));
@@ -162,7 +164,7 @@ final class CustomerAdminController extends AdminCrudController
             "SELECT c.*, (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id AND o.is_test_order = 0) AS order_count,
                     (SELECT COALESCE(SUM(total / exchange_rate),0) FROM orders o WHERE o.customer_id = c.id AND o.payment_status = 'paid' AND o.is_test_order = 0) AS lifetime_value,
                     (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id AND o.is_test_order = 1) AS test_order_count
-             FROM customers c ORDER BY c.is_test_account, c.created_at DESC"
+             FROM customers c WHERE " . AdminShops::sql('c.shop_id') . " ORDER BY c.is_test_account, c.created_at DESC"
         )->fetchAll();
 
         return $this->render('customers/index', compact('errors', 'search', 'customers') + ['pending' => $this->container->make(Companies::class)->pending(), 'pageTitle' => __('admin.customers')]);

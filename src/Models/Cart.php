@@ -2,6 +2,7 @@
 
 namespace ShopRex\Models;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Auth\CustomerAuth;
 use ShopRex\Core\Session;
 use ShopRex\Services\Coupons;
@@ -417,7 +418,7 @@ final class Cart
             "SELECT p.id, p.sku, p.name, p.slug, p.price, p.tax_rate_id, p.discount_type, p.discount_value, p.discount_starts_at, p.discount_ends_at, p.stock_quantity, p.weight_kg, p.max_order_quantity, p.min_order_quantity, p.quantity_step, p.delivery_days_min, p.delivery_days_max, p.content_amount, p.content_unit, p.contains_battery, p.is_digital, p.license_mode,
                     CASE WHEN p.license_mode = 'pool' THEN " . \ShopRex\Services\LicenseKeys::availableSql('p.id') . " ELSE 0 END AS free_keys,
                     EXISTS (SELECT 1 FROM product_files WHERE product_id = p.id) AS has_files,
-                    p.status, p.available_from, p.available_until,
+                    " . Product::inShopSql() . " AS in_shop, p.status, p.available_from, p.available_until,
                     (SELECT rate FROM tax_rates WHERE id = p.tax_rate_id) AS tax_rate_percent,
                     (SELECT image_path FROM product_images WHERE product_id = p.id ORDER BY is_primary DESC, sort_order ASC LIMIT 1) AS primary_image,
                     (SELECT cropped_path FROM product_images WHERE product_id = p.id ORDER BY is_primary DESC, sort_order ASC LIMIT 1) AS primary_cropped_image
@@ -498,7 +499,7 @@ final class Cart
             'product_id'         => $product['id'],
             // Whether a visitor may buy exactly this right now. The back
             // office may also put e.g. an archived product into an order.
-            'purchasable'        => $product['status'] === 'active'
+            'purchasable'        => $product['status'] === 'active' && $product['in_shop']
                 && Product::isRowCurrentlyAvailable($product)
                 && (!$product['is_digital'] || $product['has_files'] || $product['license_mode'] !== 'none')
                 && $this->isCompleteSelection($productId, $optionValueIds, $variant),
@@ -507,7 +508,7 @@ final class Cart
             'name'               => $product['name'],
             'sku'                => $variant['sku'] ?? $product['sku'],
             'slug'               => $product['slug'],
-            'image'              => !empty($variant['image']) ? UPLOAD_URL . $variant['image'] : getPrimaryImage($product),
+            'image'              => !empty($variant['image']) ? uploadUrl() . $variant['image'] : getPrimaryImage($product),
             'option_label'       => $optionLabels ? implode(', ', $optionLabels) : null,
             'unit_price'         => $unitPrice,
             'quantity'           => $quantity,
@@ -735,7 +736,7 @@ final class Cart
         if (!needsShipping($this->getItems()['items'])) {
             return [];
         }
-        $methods = $this->pdo->query('SELECT * FROM shipping_methods WHERE is_active = 1 ORDER BY sort_order, id')->fetchAll();
+        $methods = $this->pdo->query('SELECT * FROM shipping_methods WHERE shop_id = ' . Shop::id() . ' AND is_active = 1 ORDER BY sort_order, id')->fetchAll();
         if ($this->market->isInternational()) {
             // Only what delivers to the buyer's country. Without a list it is the shop's own.
             $places = [];
@@ -766,7 +767,7 @@ final class Cart
      */
     public function shippingMethodName(int $id, ?string $lang = null): ?string
     {
-        $stmt = $this->pdo->prepare('SELECT id, name FROM shipping_methods WHERE id = ? AND is_active = 1');
+        $stmt = $this->pdo->prepare('SELECT id, name FROM shipping_methods WHERE id = ? AND shop_id = ' . Shop::id() . ' AND is_active = 1');
         $stmt->execute([$id]);
         return $this->translations->applyToNames('shipping_methods', $stmt->fetchAll(), $lang)[0]['name'] ?? null;
     }
@@ -801,7 +802,7 @@ final class Cart
         // Only an active method can be priced - a deactivated/nonexistent
         // method id just costs nothing (the caller is expected to have
         // already fallen back to "no shipping method" in that case).
-        $stmt = $this->pdo->prepare('SELECT * FROM shipping_methods WHERE id = ? AND is_active = 1');
+        $stmt = $this->pdo->prepare('SELECT * FROM shipping_methods WHERE id = ? AND shop_id = ' . Shop::id() . ' AND is_active = 1');
         $stmt->execute([$methodId]);
         $method = $stmt->fetch();
         if (!$method) {

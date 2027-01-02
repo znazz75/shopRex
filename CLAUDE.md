@@ -14,8 +14,8 @@ Other assistants: open and read both before changing anything.
 ## Always
 
 - `php -l` on every PHP file you touch, then `tests/phpdoc.php`, `tests/cli.php`,
-  `tests/web.php`, `tests/catalog.php`, `tests/accessibility.php` and
-  `tests/parallel.php`. Look at layout and JavaScript in a browser, and use
+  `tests/web.php`, `tests/catalog.php`, `tests/accessibility.php`,
+  `tests/parallel.php`, `tests/business.php` and `tests/shops.php`. Look at layout and JavaScript in a browser, and use
   what you built with the keyboard only.
 - New texts go into all six files in `lang/`.
 - Every change goes into `CHANGELOG.md` under the version that isn't published

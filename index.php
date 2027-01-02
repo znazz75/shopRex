@@ -7,6 +7,7 @@
  */
 use ShopRex\Core\App;
 use ShopRex\Core\Auth\AdminAuth;
+use ShopRex\Core\Auth\AdminShops;
 use ShopRex\Core\Renderer;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -18,6 +19,9 @@ use ShopRex\Services\Migrator;
 $makeContainer = require __DIR__ . '/src/bootstrap.php';
 $isAdmin = str_starts_with(Request::currentPath() . '/', '/admin/');
 $container = $makeContainer($isAdmin);
+if ($isAdmin) {
+    AdminShops::start(); // the shop that was chosen at the top of the back office
+}
 
 $router = new Router($container);
 (require __DIR__ . '/src/routes/' . ($isAdmin ? 'admin' : 'web') . '.php')($router, $container);
@@ -29,10 +33,10 @@ if ($isAdmin) {
             return null;
         }
         if (!AdminAuth::current()) {
-            return Response::redirect(rtrim(SITE_URL, '/') . '/admin/login');
+            return Response::redirect(adminUrl() . '/admin/login');
         }
         return AdminAuth::can('update')
-            ? Response::redirect(rtrim(SITE_URL, '/') . '/admin/update')
+            ? Response::redirect(adminUrl() . '/admin/update')
             : Response::error(__('admin.update.ask_super_admin'), 503);
     });
 } else {

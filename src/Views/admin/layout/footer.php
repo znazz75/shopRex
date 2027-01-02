@@ -9,13 +9,13 @@
  * header.php opened and load the shared admin JS bundle.
  *
  * No @var entries: this file uses no variables of its own, only emits
- * static markup plus the SITE_URL constant.
+ * static markup plus the address of the files.
  */
 ?>
   </main>
 </div>
 <div id="announcer" class="visually-hidden" role="status"></div>
-<script src="<?= rtrim(SITE_URL, '/') ?>/assets/js/file-choice.js"></script>
-<script src="<?= rtrim(SITE_URL, '/') ?>/assets/js/admin.js"></script>
+<script src="<?= assetUrl() ?>/assets/js/file-choice.js"></script>
+<script src="<?= assetUrl() ?>/assets/js/admin.js"></script>
 </body>
 </html>

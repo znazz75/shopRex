@@ -23,7 +23,7 @@
 
 <h1 class="h3 mb-3"><?= e(__('account.title')) ?></h1>
 <p class="text-secondary"><?= e(__('account.signed_in_as', ['name' => $customer['first_name'] . ' ' . $customer['last_name'], 'email' => $customer['email']])) ?></p>
-<p><a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/profile"><i class="bi bi-person-gear me-1" aria-hidden="true"></i><?= e(__('profile.title')) ?></a><?php if (getSetting('b2b_quotes_enabled', '0') === '1'): ?> <a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/quotes"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i><?= e(__('quote.list')) ?></a><?php endif; ?><?php if (maintenanceMode() === 'off'): ?> <a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/wishlist"><i class="bi bi-heart me-1" aria-hidden="true"></i><?= e(__('wishlist.title')) ?></a><?php endif; ?></p>
+<p><a class="btn btn-outline-secondary btn-sm" href="<?= siteUrl() ?>/account/profile"><i class="bi bi-person-gear me-1" aria-hidden="true"></i><?= e(__('profile.title')) ?></a><?php if (getSetting('b2b_quotes_enabled', '0') === '1'): ?> <a class="btn btn-outline-secondary btn-sm" href="<?= siteUrl() ?>/account/quotes"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i><?= e(__('quote.list')) ?></a><?php endif; ?><?php if (maintenanceMode() === 'off'): ?> <a class="btn btn-outline-secondary btn-sm" href="<?= siteUrl() ?>/account/wishlist"><i class="bi bi-heart me-1" aria-hidden="true"></i><?= e(__('wishlist.title')) ?></a><?php endif; ?></p>
 
 <h2 class="h5 mt-4"><?= e(__('account.order_history')) ?></h2>
 <?php if (empty($orders)): ?>
@@ -35,7 +35,7 @@
       <tbody>
       <?php foreach ($orders as $order): ?>
         <tr>
-          <td><a href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order['order_number']) ?>"><?= e($order['order_number']) ?></a></td>
+          <td><a href="<?= siteUrl() ?>/order/<?= urlencode($order['order_number']) ?>"><?= e($order['order_number']) ?></a></td>
           <td><?= e(formatLocalDate($order['created_at'])) ?></td>
           <td><span class="badge text-bg-secondary"><?= e(codeLabel($order['status'])) ?></span></td>
           <td class="text-end"><?= formatPrice((float)$order['total'], $order['currency']) ?></td>
@@ -44,7 +44,7 @@
                   // has actually been generated for this order (e.g. after
                   // payment) - see $invoicesByOrder above. ?>
             <?php if (isset($invoicesByOrder[$order['id']])): ?>
-              <a class="btn btn-sm btn-outline-secondary" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order['order_number']) ?>/invoice" aria-label="<?= e(__('order.invoice_download') . ' ' . $order['order_number']) ?>" title="<?= e(__('order.invoice_download')) ?>"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></a>
+              <a class="btn btn-sm btn-outline-secondary" href="<?= siteUrl() ?>/order/<?= urlencode($order['order_number']) ?>/invoice" aria-label="<?= e(__('order.invoice_download') . ' ' . $order['order_number']) ?>" title="<?= e(__('order.invoice_download')) ?>"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></a>
             <?php endif; ?>
           </td>
         </tr>
@@ -61,8 +61,8 @@
       // password-confirmation step in delete_confirm.php below before
       // anything is actually deleted. ?>
 <div class="d-flex gap-2 flex-wrap">
-  <a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/export"><i class="bi bi-download me-1" aria-hidden="true"></i><?= e(__('account.export_data')) ?></a>
+  <a class="btn btn-outline-secondary btn-sm" href="<?= siteUrl() ?>/account/export"><i class="bi bi-download me-1" aria-hidden="true"></i><?= e(__('account.export_data')) ?></a>
   <?php if (maintenanceMode() === 'off'): // can't be undone, so not during maintenance ?>
-  <a class="btn btn-outline-danger btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/delete"><i class="bi bi-trash me-1" aria-hidden="true"></i><?= e(__('account.delete_account')) ?></a>
+  <a class="btn btn-outline-danger btn-sm" href="<?= siteUrl() ?>/account/delete"><i class="bi bi-trash me-1" aria-hidden="true"></i><?= e(__('account.delete_account')) ?></a>
   <?php endif; ?>
 </div>

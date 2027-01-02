@@ -49,7 +49,7 @@ final class ErrorPage
             }
         }
         // The simple page needs nothing but itself: no database, no design, no files.
-        $home = rtrim(SITE_URL, '/') . (str_starts_with(currentPath() . '/', '/admin/') ? '/admin' : '/');
+        $home = siteUrl() . (str_starts_with(currentPath() . '/', '/admin/') ? '/admin' : '/');
         return Response::html(
             '<!doctype html><html lang="' . e($lang) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<meta name="robots" content="noindex"><title>' . e($title) . '</title></head>'

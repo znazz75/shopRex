@@ -40,12 +40,12 @@ $shopEmail = getSetting('shop_email', ADMIN_EMAIL);
                 // because these aren't real menu_items rows, they're derived
                 // from the legal_documents table instead. ?>
           <?php StorefrontMenuRenderer::renderFooterLegalDocuments($legalDocuments); ?>
-          <li><a class="link-light link-underline-opacity-0 link-underline-opacity-75-hover" href="<?= rtrim(SITE_URL, '/') ?>/withdrawal"><?= e(__('withdrawal.link')) ?></a></li>
+          <li><a class="link-light link-underline-opacity-0 link-underline-opacity-75-hover" href="<?= siteUrl() ?>/withdrawal"><?= e(__('withdrawal.link')) ?></a></li>
         </ul>
         </nav>
         <?php if (getSetting('newsletter_enabled', '0') === '1'): ?>
         <h2 class="h6 text-white mt-4"><?= e(__('newsletter.title')) ?></h2>
-        <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/newsletter">
+        <form method="post" action="<?= siteUrl() ?>/newsletter">
           <?= csrfField() ?>
           <div class="d-none" aria-hidden="true"><label for="newsletter_website">Website</label><input type="text" id="newsletter_website" name="website" tabindex="-1" autocomplete="off"></div>
           <label class="form-label small" for="newsletter_email"><?= e(__('newsletter.email')) ?></label>
@@ -69,7 +69,7 @@ $shopEmail = getSetting('shop_email', ADMIN_EMAIL);
 </footer>
 <div id="announcer" class="visually-hidden" role="status"></div>
 
-<script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
-<script src="<?= rtrim(SITE_URL, '/') ?>/assets/js/main.js"></script>
+<script src="<?= assetUrl() ?>/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+<script src="<?= assetUrl() ?>/assets/js/main.js"></script>
 </body>
 </html>

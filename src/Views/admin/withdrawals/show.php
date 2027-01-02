@@ -16,11 +16,11 @@
  * @var array<int, array<string, mixed>> $items The specific order line items this withdrawal request covers (not necessarily every item on the order - a withdrawal can be partial, and hygiene items may be excluded per-item, see claude_architecture.md).
  * @var string[] $statuses Every possible request status, for the status dropdown.
  */
-$base = rtrim(SITE_URL, '/') . '/admin/withdrawals/' . (int)$withdrawal->id;
+$base = adminUrl() . '/admin/withdrawals/' . (int)$withdrawal->id;
 ?>
 <div class="page-header">
   <h1><?= e(__('admin.withdrawal_view.title', ['number' => $order['order_number'] ?? ''])) ?></h1>
-  <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/withdrawals">&larr; <?= e(__('admin.withdrawals')) ?></a>
+  <a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/withdrawals">&larr; <?= e(__('admin.withdrawals')) ?></a>
 </div>
 
 <div class="card">
@@ -34,7 +34,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/withdrawals/' . (int)$withdrawal->id;
   <?php if ($withdrawal->reason): ?><p><strong><?= e(withColon(__('admin.withdrawal_view.reason'))) ?></strong></p><p style="white-space:pre-wrap;"><?= nl2br(e($withdrawal->reason)) ?></p><?php endif; ?>
   <?php /* $order can be null (e.g. the order it referenced was since deleted) - guards against linking to a non-existent order page. */ ?>
   <?php if ($order): ?>
-    <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>"><?= e(__('admin.withdrawal_view.view_order')) ?></a>
+    <a class="btn btn-sm btn-secondary" href="<?= adminUrl() ?>/admin/orders/<?= (int)$order['id'] ?>"><?= e(__('admin.withdrawal_view.view_order')) ?></a>
   <?php endif; ?>
 </div>
 

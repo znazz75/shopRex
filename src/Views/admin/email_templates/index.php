@@ -17,9 +17,9 @@
  * @var string[] $errors Validation error messages to show above the page.
  * @var string $pageTitle Title of the page, also read by the header
  */
-$base = rtrim(SITE_URL, '/') . '/admin/email-templates';
+$base = adminUrl() . '/admin/email-templates';
 ?>
-<link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/suneditor/suneditor.min.css">
+<link rel="stylesheet" href="<?= assetUrl() ?>/assets/vendor/suneditor/suneditor.min.css">
 
 <div class="page-header"><h1><?= e(__('admin.email_templates')) ?></h1></div>
 <?= errorList($errors) ?>
@@ -63,8 +63,8 @@ $base = rtrim(SITE_URL, '/') . '/admin/email-templates';
     </form>
   </div>
   <?php /* Turns the textarea with data-editor into a rich-text editor, see assets/js/admin.js. */ ?>
-  <script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/suneditor/suneditor.min.js"></script>
-  <?php if (is_file(__DIR__ . '/../../../../assets/vendor/suneditor/lang/' . basename($uiLang = \ShopRex\Services\I18n::current()) . '.js')): ?><script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/suneditor/lang/<?= e($uiLang) ?>.js"></script><?php endif; ?>
+  <script src="<?= assetUrl() ?>/assets/vendor/suneditor/suneditor.min.js"></script>
+  <?php if (is_file(__DIR__ . '/../../../../assets/vendor/suneditor/lang/' . basename($uiLang = \ShopRex\Services\I18n::current()) . '.js')): ?><script src="<?= assetUrl() ?>/assets/vendor/suneditor/lang/<?= e($uiLang) ?>.js"></script><?php endif; ?>
 <?php else: ?>
   <div class="table-scroll"><table class="data-table" aria-label="<?= e($pageTitle) ?>">
     <thead><tr><th scope="col"><?= e(__('admin.email_templates.template')) ?></th><th scope="col"><?= e(__('common.status')) ?></th><th scope="col"><?= srOnly(__('a11y.actions')) ?></th></tr></thead>

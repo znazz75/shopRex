@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Auth\AdminShops;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -63,7 +64,8 @@ final class ProductAdminController extends AdminCrudController
         $tree = $this->container->make(CategoryTreeService::class);
         // 2. Turn them into conditions. The values are passed separately ("?"), so nobody can slip
         //    in SQL.
-        $where = $params = [];
+        $where = [AdminShops::productSql()];
+        $params = [];
         foreach (ProductListing::words($filter['q']) as $word) {
             $where[] = "(CONCAT_WS(' ', p.name, p.sku) LIKE ? OR EXISTS (SELECT 1 FROM product_variants WHERE product_id = p.id AND sku LIKE ?))";
             array_push($params, ProductListing::like($word), ProductListing::like($word));
@@ -84,7 +86,7 @@ final class ProductAdminController extends AdminCrudController
             $where[] = "p.is_digital = 0 AND (CASE WHEN EXISTS (SELECT 1 FROM product_options WHERE product_id = p.id)
                 THEN EXISTS (SELECT 1 FROM product_variants WHERE product_id = p.id AND stock_quantity <= $limit) ELSE p.stock_quantity <= $limit END)";
         }
-        $where = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+        $where = ' WHERE ' . implode(' AND ', $where);
         // 3. Count first, to know how many pages there are, and then read only this page.
         $count = $this->pdo->prepare("SELECT COUNT(*) FROM products p$where");
         $count->execute($params);
@@ -93,7 +95,7 @@ final class ProductAdminController extends AdminCrudController
         $pages = $all ? 1 : max(1, (int)ceil($total / self::PER_PAGE));
         $page = min($pages, max(1, (int)$request->get('page', 1)));
         $stmt = $this->pdo->prepare(
-            'SELECT ' . Product::listColumnsSql() . ", c.name AS category_name
+            'SELECT ' . Product::listColumnsSql() . ", c.name AS category_name, COALESCE((SELECT GROUP_CONCAT(s.shop_id ORDER BY s.shop_id) FROM product_shops s WHERE s.product_id = p.id), '') AS shops
              FROM products p LEFT JOIN categories c ON c.id = p.category_id$where
              ORDER BY " . self::SORTS[$filter['sort'] ?: 'newest'] . ($all ? '' : ' LIMIT ' . self::PER_PAGE . ' OFFSET ' . ($page - 1) * self::PER_PAGE)
         );
@@ -138,7 +140,7 @@ final class ProductAdminController extends AdminCrudController
         // "+" keeps the values on the left and takes everything else from the original. Times, id
         // and ratings are the original's own.
         $copy = ['name' => $name, 'sku' => $sku, 'slug' => Product::freeSlug(Slugger::slug($name), null, $this->pdo), 'status' => 'draft', 'stock_quantity' => 0] + $product;
-        unset($copy['id'], $copy['created_at'], $copy['updated_at'], $copy['rating_average'], $copy['rating_count']);
+        unset($copy['id'], $copy['created_at'], $copy['updated_at']);
 
         // 3. Options and values without their ids are saved as new ones.
         $options = (new ProductOptions($this->pdo))->load($id);
@@ -159,6 +161,7 @@ final class ProductAdminController extends AdminCrudController
             $this->pdo->prepare('INSERT INTO products (' . implode(', ', array_keys($copy)) . ') VALUES (' . implode(', ', array_fill(0, count($copy), '?')) . ')')->execute(array_values($copy));
             $newId = (int)$this->pdo->lastInsertId();
             $this->pdo->prepare('INSERT INTO product_translations (product_id, language, name, short_description, description) SELECT ?, language, name, short_description, description FROM product_translations WHERE product_id = ?')->execute([$newId, $id]);
+            AdminShops::offer('product', $newId, AdminShops::offeredIn('product', $id));
             $images = $this->container->make(ProductImages::class)->copyAll($id, $newId);
             foreach ($options['groups'] as &$group) {
                 $group['image'] = $images[$group['image'] ?? 0] ?? null;
@@ -224,6 +227,10 @@ final class ProductAdminController extends AdminCrudController
             return $csrfFailure;
         }
         $productId = (int)$request->post('delete_id');
+        if (!AdminShops::mayDelete('product', $productId)) { // another shop sells it, too
+            $this->flash('error', __('admin.shops.delete_elsewhere'));
+            return $this->redirect('/admin/products');
+        }
 
         $this->removeImages($productId);
         FormerAddress::forget('product', $productId, $this->pdo);

@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Services\Coupons;
@@ -20,7 +21,7 @@ final class CouponAdminController extends AdminCrudController
     {
         $edit = null;
         if ($id = (int)$request->get('edit', 0)) {
-            $stmt = $this->pdo()->prepare('SELECT * FROM coupons WHERE id = ?');
+            $stmt = $this->pdo()->prepare('SELECT * FROM coupons WHERE id = ? AND shop_id = ' . Shop::id());
             $stmt->execute([$id]);
             if (!$edit = $stmt->fetch()) {
                 $this->flash('error', __('admin.coupons.not_found'));
@@ -45,7 +46,7 @@ final class CouponAdminController extends AdminCrudController
         $pdo = $this->pdo();
         // The delete button sends the id of its row.
         if ($request->post('delete_id') !== null) {
-            $pdo->prepare('DELETE FROM coupons WHERE id = ?')->execute([(int)$request->post('delete_id')]);
+            $pdo->prepare('DELETE FROM coupons WHERE id = ? AND shop_id = ' . Shop::id())->execute([(int)$request->post('delete_id')]);
             $this->flash('success', __('admin.coupons.deleted'));
             return $this->redirect('/admin/coupons');
         }
@@ -84,7 +85,7 @@ final class CouponAdminController extends AdminCrudController
         $errors = [...$errors, ...$this->outdated('coupon', $id)];
         // Two coupons can't have the same code.
         if (!$errors) {
-            $double = $pdo->prepare('SELECT 1 FROM coupons WHERE code = ? AND id <> ?');
+            $double = $pdo->prepare('SELECT 1 FROM coupons WHERE code = ? AND id <> ? AND shop_id = ' . Shop::id());
             $double->execute([$row['code'], $id]);
             if ($double->fetchColumn()) {
                 $errors['code'] = __('admin.coupons.double');
@@ -96,9 +97,9 @@ final class CouponAdminController extends AdminCrudController
         }
         // The column names are the keys of $row above, never anything from the form.
         if ($id) {
-            $pdo->prepare('UPDATE coupons SET ' . implode(', ', array_map(fn ($c) => "$c = ?", array_keys($row))) . ' WHERE id = ?')->execute([...array_values($row), $id]);
+            $pdo->prepare('UPDATE coupons SET ' . implode(', ', array_map(fn ($c) => "$c = ?", array_keys($row))) . ' WHERE id = ? AND shop_id = ' . Shop::id())->execute([...array_values($row), $id]);
         } else {
-            $pdo->prepare('INSERT INTO coupons (' . implode(', ', array_keys($row)) . ') VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute(array_values($row));
+            $pdo->prepare('INSERT INTO coupons (' . implode(', ', array_keys($row)) . ', shop_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute([...array_values($row), Shop::id()]);
         }
         $this->flash('success', __('admin.coupons.saved'));
         return $this->redirect('/admin/coupons');
@@ -113,7 +114,7 @@ final class CouponAdminController extends AdminCrudController
      */
     private function page(array $errors, ?array $edit): Response
     {
-        $coupons = $this->pdo()->query("SELECT c.*, (SELECT COUNT(*) FROM orders o WHERE o.coupon_code = c.code AND o.status <> 'cancelled' AND o.is_test_order = 0) AS uses FROM coupons c ORDER BY c.is_active DESC, c.id DESC")->fetchAll();
+        $coupons = $this->pdo()->query("SELECT c.*, (SELECT COUNT(*) FROM orders o WHERE o.coupon_code = c.code AND o.shop_id = c.shop_id AND o.status <> 'cancelled' AND o.is_test_order = 0) AS uses FROM coupons c WHERE c.shop_id = " . Shop::id() . " ORDER BY c.is_active DESC, c.id DESC")->fetchAll();
         return $this->render('coupons/index', ['errors' => $errors, 'edit' => $edit, 'coupons' => $coupons, 'pageTitle' => __('admin.coupons')]);
     }
 

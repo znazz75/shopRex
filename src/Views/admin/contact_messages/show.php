@@ -6,11 +6,11 @@
  * @var array<string, mixed> $message The contact message row - name, email, subject, message body, order_number (optional - the customer can optionally tie their message to an order), status, admin_notes, created_at.
  * @var string[] $statuses Every possible message status, for the status dropdown.
  */
-$base = rtrim(SITE_URL, '/') . '/admin/contact-messages/' . (int)$message['id'];
+$base = adminUrl() . '/admin/contact-messages/' . (int)$message['id'];
 ?>
 <div class="page-header">
   <h1><?= e(__('admin.contact_message_view.title', ['name' => $message['name']])) ?></h1>
-  <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/contact-messages">&larr; <?= e(__('admin.contact_messages')) ?></a>
+  <a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/contact-messages">&larr; <?= e(__('admin.contact_messages')) ?></a>
 </div>
 
 <div class="card">

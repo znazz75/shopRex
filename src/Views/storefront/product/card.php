@@ -16,7 +16,7 @@ $from = $product['surcharge_to'] > $product['surcharge_from'];
   <div class="card product-card">
     <img class="card-img-top" loading="lazy" <?= primaryImageAttributes($product, '(min-width: 992px) 300px, 50vw') ?> alt="">
     <div class="card-body d-flex flex-column">
-      <h2 class="h6 mb-1"><a class="stretched-link text-body text-decoration-none" href="<?= rtrim(SITE_URL, '/') ?>/product/<?= e($product['slug']) ?>"><?= e($product['name']) ?></a></h2>
+      <h2 class="h6 mb-1"><a class="stretched-link text-body text-decoration-none" href="<?= siteUrl() ?>/product/<?= e($product['slug']) ?>"><?= e($product['name']) ?></a></h2>
       <?php if ((int)$product['rating_count'] > 0 && getSetting('reviews_enabled', '1') === '1'): ?><div class="small mb-1"><?= ratingStars((float)$product['rating_average']) ?> <span class="text-secondary">(<?= (int)$product['rating_count'] ?>)</span></div><?php endif; ?>
       <p class="small text-secondary mb-2 flex-grow-1"><?= e($product['short_description']) ?></p>
       <div class="mb-1">

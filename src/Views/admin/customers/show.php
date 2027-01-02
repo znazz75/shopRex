@@ -12,7 +12,7 @@ $id = (int)$customer['id'];
 // Every form/link on this page below posts back to a sub-path of this
 // same customer's URL (…/status, …/payment, …/export, …/gdpr-delete,
 // etc.) - built once here instead of repeating it for every action.
-$base = rtrim(SITE_URL, '/') . '/admin/customers/' . $id;
+$base = adminUrl() . '/admin/customers/' . $id;
 ?>
 <div class="page-header">
   <h1><?= e($customer['first_name'] . ' ' . $customer['last_name']) ?> <?php if ($customer['is_test_account']): ?><span class="badge badge-processing"><?= e(__('admin.customers.test_user_badge')) ?></span><?php endif; ?></h1>
@@ -113,7 +113,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/customers/' . $id;
     <?php foreach ($orders as $order): ?>
       <tr>
         <td>
-          <a href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>"><?= e($order['order_number']) ?></a>
+          <a href="<?= adminUrl() ?>/admin/orders/<?= (int)$order['id'] ?>"><?= e($order['order_number']) ?></a>
           <?php if ($order['is_test_order']): ?> <span class="badge badge-pending"><?= e(__('admin.dashboard.test_badge')) ?></span><?php endif; ?>
         </td>
         <td><span class="badge badge-<?= e($order['status']) ?>"><?= e(codeLabel($order['status'])) ?></span></td>

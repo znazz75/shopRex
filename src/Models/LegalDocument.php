@@ -2,6 +2,7 @@
 
 namespace ShopRex\Models;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Model;
 
 /**
@@ -65,7 +66,7 @@ class LegalDocument extends Model
      */
     public static function findForTypeAndLanguage(string $type, string $lang, \PDO $pdo, string $defaultLang = 'en'): ?self
     {
-        $stmt = $pdo->prepare('SELECT * FROM legal_documents WHERE type = ? AND language = ?');
+        $stmt = $pdo->prepare('SELECT * FROM legal_documents WHERE shop_id = ' . Shop::id() . ' AND type = ? AND language = ?');
         $stmt->execute([$type, $lang]);
         $row = $stmt->fetch();
 
@@ -74,7 +75,7 @@ class LegalDocument extends Model
             $row = $stmt->fetch();
         }
         if (!$row) {
-            $stmt = $pdo->prepare('SELECT * FROM legal_documents WHERE type = ? LIMIT 1');
+            $stmt = $pdo->prepare('SELECT * FROM legal_documents WHERE shop_id = ' . Shop::id() . ' AND type = ? LIMIT 1');
             $stmt->execute([$type]);
             $row = $stmt->fetch();
         }
@@ -107,7 +108,7 @@ class LegalDocument extends Model
      */
     public static function allForLanguage(\PDO $pdo, string $lang, string $defaultLang = 'en'): array
     {
-        $rows = $pdo->query('SELECT type, language, title FROM legal_documents ORDER BY type, language')->fetchAll();
+        $rows = $pdo->query('SELECT type, language, title FROM legal_documents WHERE shop_id = ' . Shop::id() . ' ORDER BY type, language')->fetchAll();
 
         // Groups the flat row list into [type => [language => row]] so each
         // distinct document type's available languages can be looked at together.
@@ -138,15 +139,15 @@ class LegalDocument extends Model
     public function upsert(\PDO $pdo): void
     {
         // ON DUPLICATE KEY UPDATE relies on a unique constraint over
-        // (type, language) in the schema - see sql/schema.sql.
+        // (shop_id, type, language) in the schema - see sql/schema.sql.
         $stmt = $pdo->prepare(
-            'INSERT INTO legal_documents (type, language, title, source_mode, file_path, generated_text, generated_pdf_path)
-             VALUES (?, ?, ?, ?, ?, ?, ?)
+            'INSERT INTO legal_documents (shop_id, type, language, title, source_mode, file_path, generated_text, generated_pdf_path)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE title = VALUES(title), source_mode = VALUES(source_mode),
                  file_path = VALUES(file_path), generated_text = VALUES(generated_text), generated_pdf_path = VALUES(generated_pdf_path)'
         );
         $stmt->execute([
-            $this->type, $this->language, $this->title, $this->sourceMode,
+            Shop::id(), $this->type, $this->language, $this->title, $this->sourceMode,
             $this->filePath, $this->generatedText, $this->generatedPdfPath,
         ]);
     }

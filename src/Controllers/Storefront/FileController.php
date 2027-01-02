@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Storefront;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Controller;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -23,7 +24,7 @@ final class FileController extends Controller
         if ($path = Thumbnails::make($file, (int)$request->routeParam('width', 0))) {
             return Response::html((string)file_get_contents($path))->withHeader('Content-Type', (string)mime_content_type($path))->withHeader('Cache-Control', 'public, max-age=86400');
         }
-        return $file !== '' && is_file(UPLOAD_DIR . $file) ? Response::redirect(UPLOAD_URL . rawurlencode($file)) : Response::error(__('page.not_found_title'), 404);
+        return $file !== '' && is_file(UPLOAD_DIR . $file) ? Response::redirect(uploadUrl() . rawurlencode($file)) : Response::error(__('page.not_found_title'), 404);
     }
 
     /**
@@ -35,7 +36,7 @@ final class FileController extends Controller
     public function sitemap(Request $request): Response
     {
         $pdo = $this->container->make(\PDO::class);
-        $base = rtrim(SITE_URL, '/');
+        $base = siteUrl();
         // Each entry: address and time of the last change (null if unknown)
         $urls = [[$base . '/', null]];
         $categories = $this->container->make(CategoryTreeService::class);
@@ -44,10 +45,10 @@ final class FileController extends Controller
         }
         // Only what visitors can see at the moment. A sitemap may have at most 50,000 entries, so
         // there is a limit.
-        foreach ($pdo->query("SELECT slug, updated_at FROM products WHERE status = 'active' AND (available_from IS NULL OR available_from <= NOW()) AND (available_until IS NULL OR available_until >= NOW()) ORDER BY id LIMIT 45000") as $product) {
+        foreach ($pdo->query("SELECT slug, updated_at FROM products p WHERE " . \ShopRex\Models\Product::inShopSql() . " AND status = 'active' AND (available_from IS NULL OR available_from <= NOW()) AND (available_until IS NULL OR available_until >= NOW()) ORDER BY id LIMIT 45000") as $product) {
             $urls[] = [$base . '/product/' . urlencode($product['slug']), $product['updated_at']];
         }
-        foreach ($pdo->query('SELECT slug, MAX(updated_at) AS updated_at FROM pages GROUP BY slug ORDER BY slug') as $page) {
+        foreach ($pdo->query('SELECT slug, MAX(updated_at) AS updated_at FROM pages WHERE shop_id = ' . Shop::id() . ' GROUP BY slug ORDER BY slug') as $page) {
             $urls[] = [$base . '/page/' . urlencode($page['slug']), $page['updated_at']];
         }
         // Write the list as XML, in the format search engines expect.
@@ -66,7 +67,7 @@ final class FileController extends Controller
      */
     public function robots(Request $request): Response
     {
-        $path = rtrim((string)parse_url(SITE_URL, PHP_URL_PATH), '/');
-        return Response::html("User-agent: *\nDisallow: $path/admin\nDisallow: $path/cart/\nDisallow: $path/checkout\n\nSitemap: " . rtrim(SITE_URL, '/') . "/sitemap.xml\n")->withHeader('Content-Type', 'text/plain; charset=UTF-8');
+        $path = rtrim((string)parse_url(siteUrl(), PHP_URL_PATH), '/');
+        return Response::html("User-agent: *\nDisallow: $path/admin\nDisallow: $path/cart/\nDisallow: $path/checkout\n\nSitemap: " . siteUrl() . "/sitemap.xml\n")->withHeader('Content-Type', 'text/plain; charset=UTF-8');
     }
 }

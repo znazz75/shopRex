@@ -31,9 +31,9 @@
           </div>
           <button class="btn btn-primary w-100" type="submit"><?= e(__('auth.sign_in')) ?></button>
         </form>
-        <p class="mt-3 mb-0"><a href="<?= rtrim(SITE_URL, '/') ?>/forgot-password"><?= e(__('auth.forgot_password')) ?></a></p>
+        <p class="mt-3 mb-0"><a href="<?= siteUrl() ?>/forgot-password"><?= e(__('auth.forgot_password')) ?></a></p>
         <?php if (maintenanceMode() === 'off'): // no new accounts during maintenance ?>
-        <p class="mb-0"><?= e(__('auth.no_account_yet')) ?> <a href="<?= rtrim(SITE_URL, '/') ?>/register"><?= e(__('auth.create_one')) ?></a></p>
+        <p class="mb-0"><?= e(__('auth.no_account_yet')) ?> <a href="<?= siteUrl() ?>/register"><?= e(__('auth.create_one')) ?></a></p>
         <?php endif; ?>
       </div>
     </div>

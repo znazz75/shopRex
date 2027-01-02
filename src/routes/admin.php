@@ -46,6 +46,7 @@ use ShopRex\Controllers\Admin\ReviewAdminController;
 use ShopRex\Controllers\Admin\RmaAdminController;
 use ShopRex\Controllers\Admin\SettingsAdminController;
 use ShopRex\Controllers\Admin\ShippingAdminController;
+use ShopRex\Controllers\Admin\ShopAdminController;
 use ShopRex\Controllers\Admin\TaxRateAdminController;
 use ShopRex\Controllers\Admin\TermsAdminController;
 use ShopRex\Controllers\Admin\UpdateAdminController;
@@ -87,6 +88,8 @@ return function (Router $router, Container $container): void {
     $router->get('/admin/numbering', [NumberingAdminController::class, 'index'])->capability('settings');
     $router->post('/admin/numbering', [NumberingAdminController::class, 'save'])->capability('settings');
 
+    $router->get('/admin/shops', [ShopAdminController::class, 'index'])->capability('shops');
+    $router->post('/admin/shops', [ShopAdminController::class, 'save'])->capability('shops');
     $router->get('/admin/admins', [AdminUserAdminController::class, 'index'])->capability('admins');
     $router->post('/admin/admins', [AdminUserAdminController::class, 'save'])->capability('admins');
 
@@ -144,6 +147,8 @@ return function (Router $router, Container $container): void {
     $router->get('/admin/orders/{id}', [OrderAdminController::class, 'show'])->capability('orders_view');
     $router->post('/admin/orders/{id}', [OrderAdminController::class, 'save'])->capability('orders');
     $router->post('/admin/orders/{id}/items', [OrderAdminController::class, 'saveItems'])->capability('orders');
+    $router->get('/admin/orders/{id}/invoice', [OrderAdminController::class, 'invoice'])->capability('orders_view');
+    $router->get('/admin/orders/{id}/invoice.xml', [OrderAdminController::class, 'invoice'])->capability('orders_view');
     $router->post('/admin/orders/{id}/resend-invoice', [OrderAdminController::class, 'resendInvoice'])->capability('orders_view');
     $router->post('/admin/orders/{id}/license-keys', [OrderAdminController::class, 'licenseKeys'])->capability('license_keys');
     $router->post('/admin/orders/{id}/downloads', [OrderAdminController::class, 'downloads'])->capability('orders');
@@ -197,7 +202,6 @@ return function (Router $router, Container $container): void {
 
     $router->get('/admin/settings', [SettingsAdminController::class, 'index'])->capability('settings');
     $router->post('/admin/settings', [SettingsAdminController::class, 'save'])->capability('settings');
-    $router->post('/admin/settings/site-url', [SettingsAdminController::class, 'saveSiteUrl'])->capability('settings');
     $router->post('/admin/settings/favicon', [SettingsAdminController::class, 'saveFavicon'])->capability('settings');
     $router->post('/admin/settings/test-email', [SettingsAdminController::class, 'sendTestEmail'])->capability('settings');
     $router->post('/admin/settings/gdpr-cleanup', [SettingsAdminController::class, 'runGdprCleanup'])->capability('settings');

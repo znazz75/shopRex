@@ -7,7 +7,7 @@
  * @var string|null $newsletterStatus From Services\Newsletter::status(), null if the shop has none
  * @var string[] $errors Validation errors of the submitted form.
  */
-$base = rtrim(SITE_URL, '/') . '/account';
+$base = siteUrl() . '/account';
 ?>
 <p class="mb-2"><a href="<?= $base ?>"><span aria-hidden="true">&larr;</span> <?= e(__('account.title')) ?></a></p>
 <h1 class="h3 mb-4"><?= e(__('profile.title')) ?></h1>

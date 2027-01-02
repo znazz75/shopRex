@@ -62,7 +62,7 @@ final class Request
     }
 
     /**
-     * Path as the routes know it: without query string, install folder (from SITE_URL) and trailing slash.
+     * Path as the routes know it: without query string, folder of the shop and trailing slash.
      *
      * @return string
      */
@@ -79,7 +79,7 @@ final class Request
     public static function currentPath(): string
     {
         $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-        $basePath = defined('SITE_URL') ? rtrim((string)parse_url(SITE_URL, PHP_URL_PATH), '/') : '';
+        $basePath = Shop::requestBase();
         // Only whole folders: "/shop" is not the start of "/shop2".
         if ($basePath !== '' && ($path === $basePath || str_starts_with($path, $basePath . '/'))) {
             $path = substr($path, strlen($basePath));

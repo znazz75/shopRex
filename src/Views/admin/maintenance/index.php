@@ -13,7 +13,7 @@ use ShopRex\Services\Maintenance;
 <div class="page-header"><h1><?= e(__('admin.maintenance')) ?></h1></div>
 <?= errorList($errors) ?>
 
-<form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/maintenance">
+<form method="post" action="<?= adminUrl() ?>/admin/maintenance">
   <?= csrfField() ?>
   <div class="card">
     <fieldset class="choice-group">

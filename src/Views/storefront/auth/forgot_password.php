@@ -37,7 +37,7 @@
             <button class="btn btn-primary w-100" type="submit"><?= e(__('auth.send_reset_link')) ?></button>
           </form>
         <?php endif; ?>
-        <p class="mt-3 mb-0"><a href="<?= rtrim(SITE_URL, '/') ?>/login"><?= e(__('auth.back_to_login')) ?></a></p>
+        <p class="mt-3 mb-0"><a href="<?= siteUrl() ?>/login"><?= e(__('auth.back_to_login')) ?></a></p>
       </div>
     </div>
   </div>

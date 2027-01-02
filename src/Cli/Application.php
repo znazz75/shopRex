@@ -9,6 +9,7 @@ final class Application
     private const GLOBAL = [
         'json'    => 'Print the result as JSON (for scripts)',
         'locale=' => 'Language of messages and of newly created orders/customers (default: the shop\'s)',
+        'shop='   => 'Only this shop: its id, name or address (see shop:list)',
         'yes'     => 'Do not ask before deleting or cancelling',
         'help'    => 'Show help for the command',
     ];
@@ -26,7 +27,7 @@ final class Application
     {
         foreach ([
             Commands\SystemCommands::class, Commands\CatalogCommands::class, Commands\OrderCommands::class,
-            Commands\CustomerCommands::class, Commands\ContentCommands::class, Commands\SettingCommands::class,
+            Commands\CustomerCommands::class, Commands\ContentCommands::class, Commands\SettingCommands::class, Commands\ShopCommands::class,
         ] as $group) {
             foreach ($group::all() as $command) {
                 $this->commands[$command->name] = $command;
@@ -77,6 +78,9 @@ final class Application
             // it could damage data.
             if (!$command->standalone && !$this->kernel->container()->make(\ShopRex\Services\Migrator::class)->ready()) {
                 throw new CliError('The database does not fit these program files: back it up, then run "bin/shoprex db:update".');
+            }
+            if ($this->kernel && $input->has('shop')) {
+                $this->kernel->useShop((string)$input->get('shop'));
             }
             if ($this->kernel && $input->has('locale')) {
                 $this->kernel->useLanguage((string)$input->get('locale'));

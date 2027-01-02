@@ -19,7 +19,7 @@ $hint = 'style="color:var(--color-muted);font-size:0.8125rem;margin-top:0;"';
 <div class="page-header"><h1><?= e($pageTitle) ?></h1></div>
 <?= errorList($errors) ?>
 
-<form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/markets">
+<form method="post" action="<?= adminUrl() ?>/admin/markets">
   <?= csrfField() ?>
   <input type="hidden" name="settings_sent" value="1">
   <div class="card">
@@ -45,7 +45,7 @@ $hint = 'style="color:var(--color-muted);font-size:0.8125rem;margin-top:0;"';
     <h2 style="margin-top:0;"><?= e(__('admin.markets.countries')) ?></h2>
     <p <?= $hint ?>><?= e(__('admin.markets.countries_hint', ['home' => $allCountries[$home] ?? $home])) ?></p>
     <?php if ($isInternational && $unserved): ?>
-      <div class="flash flash-info"><?= e(__('admin.markets.unserved', ['countries' => implode(', ', array_map(fn ($code) => $countries[$code]['name'], $unserved))])) ?> <a href="<?= rtrim(SITE_URL, '/') ?>/admin/shipping"><?= e(__('admin.shipping')) ?></a></div>
+      <div class="flash flash-info"><?= e(__('admin.markets.unserved', ['countries' => implode(', ', array_map(fn ($code) => $countries[$code]['name'], $unserved))])) ?> <a href="<?= adminUrl() ?>/admin/shipping"><?= e(__('admin.shipping')) ?></a></div>
     <?php endif; ?>
     <?php if ($countries): ?>
     <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.markets.countries')) ?>">

@@ -37,7 +37,7 @@ final class ErrorReport
             'PHP' => PHP_VERSION . ' (' . PHP_SAPI . '), memory ' . ini_get('memory_limit') . ', time limit ' . ini_get('max_execution_time') . ' s',
             'Extensions' => implode(', ', array_intersect(['pdo_mysql', 'curl', 'gd', 'mbstring', 'iconv', 'intl', 'openssl', 'Zend OPcache'], get_loaded_extensions())),
             'Database' => $this->pdo->getAttribute(\PDO::ATTR_SERVER_VERSION), 'System' => PHP_OS_FAMILY,
-            'Address' => parse_url(SITE_URL, PHP_URL_SCHEME) . '://.../' . ltrim((string)parse_url(SITE_URL, PHP_URL_PATH), '/'),
+            'Address' => parse_url(siteUrl(), PHP_URL_SCHEME) . '://.../' . ltrim((string)parse_url(siteUrl(), PHP_URL_PATH), '/'),
             'Folders without write access' => implode(', ', $folders) ?: 'none',
         ] as $name => $value) {
             $lines[] = "$name: $value";

@@ -380,7 +380,7 @@ ok('order:update', $own['order_number'], '--carrier=dhl', '--tracking=00 34"<b>'
 $mail = mailTo('eva@example.com', $own['order_number']);
 check('parcel number in the email, linked', str_contains($mail['HTML'], 'piececode=00%2034%22%3Cb%3E') && !str_contains($mail['HTML'], '<b>"') && str_contains($mail['Text'], 'DHL'), $mail['HTML']);
 $eva->get('/login')->post('/login', ['email' => 'eva@example.com', 'password' => 'brand-new-password']);
-check('parcel number on the order page', browser()->get("/order/{$own['order_number']}")->status === 403 && $boss->get("/order/{$own['order_number']}")->has('00 34&quot;&lt;b&gt;'));
+check('parcel number on the order page', browser()->get("/order/{$own['order_number']}")->status === 403 && $eva->get("/order/{$own['order_number']}")->has('00 34&quot;&lt;b&gt;'));
 ok('order:update', $own['order_number'], '--notes=x');
 same('other changes keep the parcel number', ['dhl', '00 34"<b>'], array_values(row("SELECT tracking_carrier, tracking_number FROM orders WHERE id = {$own['id']}")));
 
@@ -586,9 +586,9 @@ $boss->get('/admin/reviews')->post("/admin/reviews/$reviewId", ['decision' => 'a
 check('review: shown, escaped, without the full name', $visitor->get('/product/buch')->has('Ruth P.') && $visitor->has('Gut &lt;script&gt;') && !$visitor->has('Ruth Probe'));
 check('review: stars in the list', $visitor->get('/search?q=Buch')->has('bi-star-fill'));
 $review($ruth, ['rating' => 1, 'review_text' => 'Doch nicht']);
-same('review: a changed one waits again', ['pending', 0], [row('SELECT status s FROM product_reviews')['s'], (int)row("SELECT rating_count n FROM products WHERE id = $book")['n']]);
+same('review: a changed one waits again', ['pending', 0], [row('SELECT status s FROM product_reviews')['s'], (int)row("SELECT COUNT(*) n FROM product_reviews WHERE status = 'approved' AND product_id = $book")['n']]);
 ok('review:approve', $reviewId);
-same('review: average', '1.00', row("SELECT rating_average a FROM products WHERE id = $book")['a']);
+same('review: average', 1.0, (float)row("SELECT AVG(rating) a FROM product_reviews WHERE status = 'approved' AND product_id = $book")['a']);
 ok('setting:set', 'reviews_enabled', '0');
 check('review: can be switched off', !$visitor->get('/product/buch')->has('id="reviews"') && $review($ruth, ['rating' => 5])->status === 403);
 ok('setting:set', 'reviews_enabled', '1');
@@ -606,7 +606,7 @@ same('order again: only your own', 404, $anna->get('/contact')->post('/order/' .
 $data = $ruth->get('/account/export')->body;
 check('export: wishlist and review', str_contains($data, 'Doch nicht') && str_contains($data, '"wishlist"') && str_contains($data, 'MINUS5'));
 $ruth->get('/account/delete')->post('/account/delete', ['password' => 'customer-password', 'confirm' => '1']);
-same('deleted with the customer: review, stars, wishlist', [0, 0, 0], array_map(intval(...), array_values(row("SELECT (SELECT COUNT(*) FROM product_reviews), (SELECT rating_count FROM products WHERE id = $book), (SELECT COUNT(*) FROM wishlist_items)"))));
+same('deleted with the customer: review, stars, wishlist', [0, 0, 0], array_map(intval(...), array_values(row("SELECT (SELECT COUNT(*) FROM product_reviews), (SELECT COUNT(*) FROM product_reviews WHERE product_id = $book), (SELECT COUNT(*) FROM wishlist_items)"))));
 mails();
 
 // ------------------------------- search engines and smaller images
@@ -1182,7 +1182,7 @@ check('completely closed: page without theme and foreign files', $closed->status
 payment($lateId, ['status' => 'APPROVED']);
 $payer->get("/checkout/capture?gateway=paypal&order={$late['order_number']}&action=capture&token=$lateId")->follow();
 same('completely closed: money already sent is still booked', ['paid', 503], [$status($late), $payer->status]);
-same('back office works, invoices included', [200, 200, '%PDF-'], [$boss->get('/admin/orders')->status, $boss->get("/admin/orders/{$own['id']}")->status, substr($boss->get("/order/{$own['order_number']}/invoice")->body, 0, 5)]);
+same('back office works, invoices included', [200, 200, '%PDF-'], [$boss->get('/admin/orders')->status, $boss->get("/admin/orders/{$own['id']}")->status, substr($boss->get("/admin/orders/{$own['id']}/invoice")->body, 0, 5)]);
 same('admins see the closed shop like everyone else', 503, $boss->get('/')->status);
 same('signing in to the back office works', 200, browser()->get('/admin/login')->status);
 ok('order:show', $own['order_number']);
@@ -1208,7 +1208,7 @@ $make = require $argv[1] . '/src/bootstrap.php'; $make(false);
 foreach (db()->query('SELECT template_key k, language l FROM email_templates WHERE template_key NOT LIKE "\\_%"') as $t) {
     $vars = [];
     foreach (['customer_name', 'name', 'order_number', 'invoice_number', 'order_date', 'order_total', 'days_since_order', 'status', 'subject', 'message', 'reason', 'product_name', 'warranty_claim_type', 'defect_description', 'deletion_date', 'admin_notes', 'resolution_notes', 'email', 'order_items_table', 'bank_transfer_details', 'request_number', 'submitted_at', 'withdrawal_items', 'customer_email', 'shop_email'] as $v) { $vars[$v] = '#' . $v . '#'; }
-    foreach (['account_url', 'reset_link', 'login_url', 'download_url', 'confirm_link', 'order_url', 'terms_url', 'admin_url', 'quote_url', 'confirm_url', 'unsubscribe_url'] as $v) { $vars[$v] = SITE_URL . '/' . $v; }
+    foreach (['account_url', 'reset_link', 'login_url', 'download_url', 'confirm_link', 'order_url', 'terms_url', 'admin_url', 'quote_url', 'confirm_url', 'unsubscribe_url'] as $v) { $vars[$v] = ShopRex\Core\Shop::url() . '/' . $v; }
     $r = ShopRex\Services\Mailer::render($t['k'], $t['l'], $vars);
     ShopRex\Services\Mailer::send($t['k'] . '.' . $t['l'] . '@example.com', $r['subject'], $r['html'], $t['k']);
 }

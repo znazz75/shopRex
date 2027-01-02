@@ -20,9 +20,9 @@
 <div class="page-header">
   <h1><?= e(__('admin.products')) ?></h1>
   <div style="display:flex;gap:8px;flex-wrap:wrap;">
-    <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/products/export"><?= e(__('admin.export')) ?></a>
-    <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/products/import"><?= e(__('admin.import')) ?></a>
-    <a class="btn" href="<?= rtrim(SITE_URL, '/') ?>/admin/products/create">+ <?= e(__('admin.products.add')) ?></a>
+    <a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/products/export"><?= e(__('admin.export')) ?></a>
+    <a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/products/import"><?= e(__('admin.import')) ?></a>
+    <a class="btn" href="<?= adminUrl() ?>/admin/products/create">+ <?= e(__('admin.products.add')) ?></a>
   </div>
 </div>
 
@@ -56,7 +56,7 @@
     <tr>
       <?php /* getPrimaryImage() prefers an admin-cropped image over the raw upload, and falls back to a placeholder graphic if the product has no image at all - see src/view-helpers.php. */ ?>
       <td><img loading="lazy" <?= primaryImageAttributes($p, '60px') ?> alt=""></td>
-      <td><a href="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$p['id'] ?>/edit"><?= e($p['name']) ?></a></td>
+      <td><a href="<?= adminUrl() ?>/admin/products/<?= (int)$p['id'] ?>/edit"><?= e($p['name']) ?></a> <?= shopTags($p['shops']) ?></td>
       <td><?= e($p['sku']) ?></td>
       <td><?= e($p['category_name'] ?? '-') ?></td>
       <td><?= formatPrice(getGrossPrice($p) - \ShopRex\Services\TaxCalculator::contained(getGrossPrice($p), getTaxRatePercent($p))) ?></td>
@@ -88,12 +88,12 @@
       <td><?= $p['is_digital'] ? e(__('admin.products.download')) : ($p['available_stock'] <= $p['stock_threshold'] ? '<span class="badge badge-low">' . (int)$p['available_stock'] . '</span>' : (int)$p['available_stock']) ?></td>
       <td><span class="badge badge-<?= $p['status'] === 'active' ? 'completed' : 'pending' ?>"><?= e(codeLabel($p['status'])) ?></span></td>
       <td>
-        <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$p['id'] ?>/edit"><?= e(__('common.edit')) ?><?= srOnly($p['name']) ?></a>
-        <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$p['id'] ?>/duplicate" style="display:inline;">
+        <a class="btn btn-sm btn-secondary" href="<?= adminUrl() ?>/admin/products/<?= (int)$p['id'] ?>/edit"><?= e(__('common.edit')) ?><?= srOnly($p['name']) ?></a>
+        <form method="post" action="<?= adminUrl() ?>/admin/products/<?= (int)$p['id'] ?>/duplicate" style="display:inline;">
           <?= csrfField() ?>
           <button class="btn btn-sm btn-secondary" type="submit"><?= e(__('admin.products.duplicate')) ?><?= srOnly($p['name']) ?></button>
         </form>
-        <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/products/delete" style="display:inline;" data-confirm="<?= e(__($p['is_digital'] ? 'admin.products.confirm_delete_digital' : 'admin.products.confirm_delete')) ?>">
+        <form method="post" action="<?= adminUrl() ?>/admin/products/delete" style="display:inline;" data-confirm="<?= e(__($p['is_digital'] ? 'admin.products.confirm_delete_digital' : 'admin.products.confirm_delete')) ?>">
           <?= csrfField() ?>
           <input type="hidden" name="delete_id" value="<?= (int)$p['id'] ?>">
           <button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?><?= srOnly($p['name']) ?></button>

@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Storefront;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Auth\CustomerAuth;
 use ShopRex\Core\Container;
 use ShopRex\Core\Controller;
@@ -312,7 +313,7 @@ final class ProfileController extends Controller
      */
     private function emailTaken(string $email): bool
     {
-        $stmt = $this->pdo->prepare('SELECT 1 FROM customers WHERE email = ?');
+        $stmt = $this->pdo->prepare('SELECT 1 FROM customers WHERE shop_id = ' . Shop::id() . ' AND email = ?');
         $stmt->execute([$email]);
         return (bool)$stmt->fetchColumn();
     }
@@ -326,7 +327,7 @@ final class ProfileController extends Controller
      */
     private function byEmailToken(string $token): ?array
     {
-        $stmt = $this->pdo->prepare("SELECT * FROM customers WHERE pending_email_token = ? AND pending_email_expires_at > NOW() AND status = 'active'");
+        $stmt = $this->pdo->prepare("SELECT * FROM customers WHERE shop_id = " . Shop::id() . " AND pending_email_token = ? AND pending_email_expires_at > NOW() AND status = 'active'");
         $stmt->execute([hash('sha256', $token)]);
         return $stmt->fetch() ?: null;
     }

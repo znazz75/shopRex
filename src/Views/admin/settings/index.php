@@ -29,29 +29,12 @@
  * @var array<string, string> $allAvailableLangsForForm Every language that exists on disk (see I18n::availableLanguages()) - deliberately the "all", not "enabled", set, since this is the one screen that needs to show currently-disabled languages too (to let an admin re-enable one).
  * @var array<string, string> $enabledLangsForForm The subset of $allAvailableLangsForForm currently enabled - used to pre-check the right checkboxes below.
  * @var string[] $perPageOptions Allowed values for "items per page" (e.g. '10','20','50','all'), for the product-listing page-size dropdown.
- * @var string|null $siteUrlError Validation error for the site-URL field specifically (that form has its own error slot, separate from the main settings form), or null.
  * @var array<string, string> $seen Fingerprints of the fields, see seenFields()
  */
-$base = rtrim(SITE_URL, '/') . '/admin/settings';
+$base = adminUrl() . '/admin/settings';
 ?>
 <div class="page-header"><h1><?= e(__('admin.settings')) ?></h1></div>
-
-<div class="card">
-  <h2 style="margin-top:0;"><?= e(__('admin.settings.site_url')) ?></h2>
-  <p style="color:var(--color-muted);font-size:0.8125rem;">
-    <?= e(__('admin.settings.site_url_hint', ['url' => SITE_URL])) ?>
-  </p>
-  <?php /* This form is standalone (its own action="/site-url", own error slot) rather than part of the big #settingsForm below - changing the site's base URL is disruptive enough (affects every generated link) that it's kept as its own explicit, isolated action. */ ?>
-  <?php if ($siteUrlError): ?><div class="flash flash-error"><?= e($siteUrlError) ?></div><?php endif; ?>
-  <form method="post" action="<?= e($base) ?>/site-url" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
-    <?= csrfField() ?>
-    <div class="form-group" style="flex:1;min-width:260px;margin-bottom:0;">
-      <label for="site_url"><?= e(__('admin.settings.site_url')) ?></label>
-      <input type="text" id="site_url" name="site_url" required value="<?= e(SITE_URL) ?>">
-    </div>
-    <button class="btn btn-sm" type="submit"><?= e(__('admin.settings.save_site_url')) ?></button>
-  </form>
-</div>
+<?php if (\ShopRex\Core\Shop::several()): ?><p><?= e(__('admin.shops.common_settings')) ?></p><?php endif; ?>
 
 <?php /* Branding (favicon). Its own standalone multipart form/POST target for the same reason "Site URL" above is standalone: a file input can't join the big #settingsForm below, which isn't multipart. */ ?>
 <div class="card">
@@ -138,6 +121,17 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
       <small style="color:var(--color-muted);"><?= e(__('admin.settings.default_language_hint')) ?></small>
     </div>
 
+    <div class="form-group">
+      <label for="start_language"><?= e(__('admin.settings.start_language')) ?></label>
+      <select id="start_language" name="start_language">
+        <option value=""><?= e(__('admin.settings.start_language_default')) ?></option>
+        <?php foreach ($allAvailableLangsForForm as $code => $label): ?>
+          <option value="<?= e($code) ?>" <?= ($current['start_language'] ?? '') === $code ? 'selected' : '' ?>><?= e($label) ?></option>
+        <?php endforeach; ?>
+      </select>
+      <small style="color:var(--color-muted);"><?= e(__('admin.settings.start_language_hint')) ?></small>
+    </div>
+
     <div class="flash flash-info" style="margin-bottom:0;">
       <strong><?= e(__('admin.settings.add_language_heading')) ?></strong><br>
       <?= e(__('admin.settings.add_language_hint')) ?>
@@ -153,7 +147,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
         <?= e(__('admin.settings.vat_hint')) ?>
       </p>
     </div>
-    <a class="btn btn-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/admin/tax-rates"><?= e(__('admin.settings.manage_tax_rates')) ?></a>
+    <a class="btn btn-secondary btn-sm" href="<?= adminUrl() ?>/admin/tax-rates"><?= e(__('admin.settings.manage_tax_rates')) ?></a>
   </div>
 
   <div class="card">
@@ -210,8 +204,8 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
       <?= e(__('admin.settings.payment_hint')) ?>
     </p>
     <p style="font-size:0.8125rem;"><?= e(__('admin.settings.webhook_hint')) ?><br>
-      PayPal: <code style="word-break:break-all;"><?= e(rtrim(SITE_URL, '/')) ?>/webhooks/paypal</code> (CHECKOUT.ORDER.APPROVED, PAYMENT.CAPTURE.COMPLETED)<br>
-      Stripe: <code style="word-break:break-all;"><?= e(rtrim(SITE_URL, '/')) ?>/webhooks/stripe</code> (checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed)</p>
+      PayPal: <code style="word-break:break-all;"><?= e(siteUrl()) ?>/webhooks/paypal</code> (CHECKOUT.ORDER.APPROVED, PAYMENT.CAPTURE.COMPLETED)<br>
+      Stripe: <code style="word-break:break-all;"><?= e(siteUrl()) ?>/webhooks/stripe</code> (checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed)</p>
     <div class="form-group" style="max-width:280px;">
       <label for="paypal_mode"><?= e(__('admin.settings.paypal_mode')) ?></label>
       <select id="paypal_mode" name="paypal_mode">

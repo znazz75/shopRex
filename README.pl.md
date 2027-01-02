@@ -2,7 +2,7 @@
 
 [English](README.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Español](README.es.md) | [Nederlands](README.nl.md) | **Polski**
 
-[![Wersja](https://img.shields.io/badge/version-4.04-blue.svg)](https://github.com/znazz75/shopRex/releases)
+[![Wersja](https://img.shields.io/badge/version-5.00-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![Licencja: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
@@ -51,6 +51,7 @@ najlepszej wiedzy. Inne systemy stale się zmieniają i można do nich wiele dod
 - **Konta pracowników** z rolami
 - **Własne strony i menu**, adresy przyjazne wyszukiwarkom i mapa witryny
 - **Import CSV** produktów, **eksport CSV** produktów i zamówień
+- **Wiele sklepów** w jednej instalacji, z własnymi domenami lub podkatalogami
 
 ### 2. Co shopRex ma, a inne nie
 
@@ -82,7 +83,7 @@ tego w takiej postaci od razu:
   platformami handlowymi i przewoźnikami
 - **Operatorzy płatności** inni niż PayPal i Stripe
 - **Automatyczne kursy walut i kontrola numeru VAT UE:** jedno i drugie robi się ręcznie
-- **Wiele sklepów lub magazynów** w jednej instalacji
+- **Wiele magazynów**
 - **Marketing:** brak przypomnień o porzuconym koszyku, polecanych produktów i kart
   podarunkowych
 - **Subskrypcje**
@@ -125,6 +126,7 @@ tego w takiej postaci od razu:
 **Panel administracyjny** (`/admin`)
 - **Instalacja z asystentem** – bez ręcznego importu SQL, zobacz niżej
 - **Tryb konserwacji w dwóch wariantach** z edytowalnymi tekstami: całkiem zamknięty albo zamknięty dla zakupów, a klienci nadal mogą zająć się zamówieniami; zobacz [Konserwacja](#konserwacja)
+- **Wiele sklepów w jednej instalacji** – każdy z własną domeną lub podkatalogiem, klientami, zamówieniami, stronami, e-mailami i ustawieniami; wspólne są produkty, stan magazynowy i panel, a konta pracowników można ograniczyć do wybranych sklepów; zobacz [Wiele sklepów](#wiele-sklepów-domen-i-podkatalogów)
 - **Wiele kont administratorów z rolami** – superadministrator (pełny dostęp), menedżer (produkty, zamówienia, treści) i obsługa klienta (wnioski i opinie), z opcjonalnym **logowaniem dwuetapowym**; zobacz [Role administratorów](#role-administratorów)
 - **Konta testowe** na próby – zamówienia z nich używają symulowanej płatności, nigdy nie zmieniają prawdziwego stanu magazynu i nie wchodzą do raportów finansowych; zobacz [Użytkownicy testowi](#użytkownicy-testowi)
 - Zarządzanie produktami (tworzenie, edycja, usuwanie, powielanie, filtry, opcje z **dopłatami** oraz **stanem, numerem artykułu i zdjęciem dla każdej kombinacji**, jedno zdjęcie na opcję, **rabat na artykuł + planowanie dostępności**, **cena netto lub brutto z przeliczaniem na żywo**, długość rękojmi/gwarancji producenta dla każdego produktu + oznaczenia baterii/higieny) i osobny **menedżer zdjęć**: przesyłanie wielu naraz (dane o miejscu i aparacie są usuwane), opis każdego, sortowanie przeciąganiem, wybór głównego i **przycinanie w Cropper.js** (ramka i szerokość/wysokość wyniku; przyciętą wersję tworzy serwer przez GD)
@@ -160,7 +162,7 @@ tego w takiej postaci od razu:
    ```
    Na prawdziwym hostingu skieruj katalog główny serwera WWW na ten folder **albo na jego
    podkatalog** (np. `https://example.com/shopRex/`) – jedno i drugie działa bez zmian w
-   kodzie, zobacz [Praca w podkatalogu](#praca-w-podkatalogu). Upewnij się, że `config/`,
+   kodzie, zobacz [Wiele sklepów, domen i podkatalogów](#wiele-sklepów-domen-i-podkatalogów). Upewnij się, że `config/`,
    `lang/`, `sql/`, `src/`, `storage/`, `bin/` i `tests/` **nie** są dostępne z sieci (albo
    dodaj blokującą je regułę w `.htaccess`/nginx) – wszystko, czego potrzebuje przeglądarka,
    jest w katalogu głównym, `assets/`, `themes/` i `uploads/`.
@@ -168,13 +170,13 @@ tego w takiej postaci od razu:
 2. **Otwórz witrynę w przeglądarce.** Za pierwszym razem każda strona (sklep lub panel)
    przekierowuje do instalatora, [install.php](install.php):
    1. **Sprawdzenie wymagań** – wersja PHP, rozszerzenia `pdo_mysql`/`curl` oraz prawo zapisu w `config/` i `uploads/products/`.
-   2. **Witryna i baza danych** – pole **Adres witryny** jest już wypełnione, bo protokół, host i podkatalog są rozpoznawane z żądania (popraw je, jeśli się nie zgadza, np. za odwrotnym proxy – zobacz [Praca w podkatalogu](#praca-w-podkatalogu)); podaj host, port, nazwę, użytkownika i hasło bazy danych. Jeśli baza nie istnieje, zostanie utworzona, a schemat zaimportowany automatycznie (opcjonalnie z przykładową zawartością). Powstaje wtedy `config/installed.php` – **nie trafia do gita**, bo zawiera hasło do bazy danych.
+   2. **Witryna i baza danych** – pole **Adres witryny** jest już wypełnione, bo protokół, host i podkatalog są rozpoznawane z żądania (popraw je, jeśli się nie zgadza, np. za odwrotnym proxy – zobacz [Wiele sklepów, domen i podkatalogów](#wiele-sklepów-domen-i-podkatalogów)); podaj host, port, nazwę, użytkownika i hasło bazy danych. Jeśli baza nie istnieje, zostanie utworzona, a schemat zaimportowany automatycznie (opcjonalnie z przykładową zawartością). Powstaje wtedy `config/installed.php` – **nie trafia do gita**, bo zawiera hasło do bazy danych.
    3. **Konto administratora** – nazwa użytkownika, e-mail i hasło pierwszego administratora, który otrzymuje rolę **superadministratora**.
 
    Gdy istnieje już konto administratora, `install.php` na stałe odmawia ponownego
    uruchomienia (także przy bezpośrednim otwarciu), więc nie da się nim wymazać działającego
    sklepu. Jeśli kiedyś trzeba będzie ręcznie zmienić połączenie z bazą danych, edytuj
-   `config/installed.php` (albo zmień adres witryny w **Admin → Ustawienia** bez ruszania
+   `config/installed.php` (albo zmień adres w **Admin → Sklepy** bez ruszania
    połączenia).
 
    Sklep: http://localhost:8000/index.php
@@ -191,22 +193,48 @@ tego w takiej postaci od razu:
 
    *(Całkiem ręcznie: możesz też pominąć instalator, wykonując samodzielnie
    `mysql -u root -p twoja_baza < sql/schema.sql` i ustawiając zmienne środowiskowe
-   `SHOPREX_DB_*`/`SHOPREX_SITE_URL` – zobacz `config/config.php`. Trzeba wtedy jeszcze samemu
+   `SHOPREX_DB_*` – zobacz `config/config.php`. Trzeba wtedy jeszcze samemu
    dodać wiersz w `admin_users`.)*
 
-## Praca w podkatalogu
+## Wiele sklepów, domen i podkatalogów
 
-Każdy link wewnętrzny, przekierowanie, adres pliku i e-mail powstaje ze stałej `SITE_URL`
-(`rtrim(SITE_URL, '/') . '/index.php'` itd.) – nigdzie nie zakłada się, że witryna leży w katalogu
-głównym domeny. `SITE_URL` pochodzi, w tej kolejności, z `config/installed.php` (zapisuje go
-instalator, później można go zmienić w **Admin → Ustawienia → Adres witryny**), ze zmiennej
-środowiskowej `SHOPREX_SITE_URL` albo – zanim istnieje którekolwiek z nich – z automatycznego
-rozpoznania (`detectSiteUrl()` w `config/config.php`), które porównuje prawdziwą ścieżkę projektu z
-katalogiem głównym serwera WWW i dzięki temu poprawnie uwzględnia podkatalog, np.
-`https://localhost/shopRex`, bez żadnej konfiguracji. Jeśli kiedyś się pomyli (nietypowe serwery,
-niektóre odwrotne proxy), popraw adres w instalatorze lub w **Admin → Ustawienia** – nic więcej nie
-trzeba zmieniać. Jeśli adres witryny zaczyna się od `https://`, każde nieszyfrowane żądanie HTTP jest
-dodatkowo przekierowywane na HTTPS (zobacz [Bezpieczeństwo](#bezpieczeństwo)).
+Program działa zarówno w katalogu głównym domeny, jak i w podkatalogu, np.
+`https://example.com/shopRex`. Instalator pyta o adres; później zmienia się go w
+**Admin → Sklepy**, gdzie dodaje się też kolejne sklepy. Wszystkie korzystają z tego
+samego folderu programu i tej samej bazy danych. Dla odwiedzających są to osobne sklepy.
+
+**1. Skieruj adres do tego folderu** na serwerze WWW:
+
+| Nowy adres | Co zrobić |
+|---|---|
+| Inna domena lub subdomena | Ustaw ten sam katalog główny. Do HTTPS potrzebny jest certyfikat. |
+| Folder pod adresem, który już tu prowadzi, np. `example.com/outlet`, jeśli `example.com` jest sklepem | Nic |
+| Każdy inny folder | W Apache `Alias /outlet /sciezka/do/shopRex` albo dowiązanie symboliczne do tego folderu |
+
+**2. Dodaj sklep w Admin → Sklepy.** Nowy sklep zaczyna jako kopia innego: ustawienia,
+strony, menu, e-maile i metody wysyłki, a na życzenie także te same produkty. Potem
+wybierz go u góry panelu i sprawdź ustawienia, teksty prawne i konta płatności.
+
+| Osobno w każdym sklepie | Wspólne dla wszystkich |
+|---|---|
+| Nazwa, wygląd, języki, dane firmy, metody płatności i wysyłki | Produkty, kategorie, ceny i **stan magazynowy** |
+| Klienci, koszyki, zamówienia, faktury, zwroty, wiadomości, oferty, opinie | Stawki VAT, waluta, grupy klientów, kraje |
+| Strony, menu, e-maile, kupony, newsletter, dokumenty prawne, konserwacja | Numeracja, aby żaden numer faktury się nie powtórzył |
+
+- **Produkty i kategorie**: w formularzu zaznacza się sklepy, w których są dostępne.
+  Teksty i ceny są wszędzie takie same; aby mieć inną cenę, zduplikuj produkt.
+- **Panel**: jest jeden, pod adresem sklepu głównego. U góry wybiera się jeden sklep lub
+  wszystkie.
+- **Pracownicy**: w **Admin → Konta administratorów** konto menedżera lub obsługi klienta
+  można ograniczyć do jednego lub kilku sklepów. Nie widzi wtedy niczego z pozostałych.
+- **Odwiedzający** mają w każdym sklepie osobne konto, koszyk i logowanie, także w tej
+  samej domenie.
+- **Wiersz poleceń**: `shop:list`, `shop:create`, `shop:update` i `shop:delete`. Z
+  `--shop=<nazwa>` każde polecenie dotyczy jednego sklepu; bez tego ustawienia i strony
+  należą do sklepu głównego.
+
+Adres zaczynający się od `https://` przekierowuje każde nieszyfrowane żądanie HTTP na
+HTTPS.
 
 ## Wiersz poleceń
 
@@ -272,7 +300,7 @@ SHOPREX_INSTALL_DB_PASS=... SHOPREX_INSTALL_ADMIN_PASS=... bin/shoprex install \
   pliki; `config/`, `lang/`, `sql/`, `src/`, `bin/`, `tests/` i `storage/` są całkiem zamknięte dla
   bezpośredniego dostępu z sieci; `uploads/` nie wykonuje PHP (dodatkowa ochrona przed złośliwymi plikami);
   faktury w `storage/` wydaje tylko trasa z kontrolą dostępu `/order/{orderNumber}/invoice`.
-- **Wymuszanie HTTPS**: gdy ustawiony adres witryny (**Admin → Ustawienia**) używa `https://`, każde żądanie
+- **Wymuszanie HTTPS**: gdy adres sklepu (**Admin → Sklepy**) używa `https://`, każde żądanie
   HTTP jest przekierowywane kodem 301 na HTTPS (`config/config.php`, z uwzględnieniem `X-Forwarded-Proto` za
   odwrotnym proxy). Zależy to od protokołu w adresie witryny i nie jest zawsze włączone, więc adres
   `http://` – praca lokalna, środowisko testowe jeszcze bez HTTPS – nigdy nie jest wymuszany ani nie wpada w
@@ -297,6 +325,9 @@ Zdefiniowane w `Core\Auth\AdminAuth`:
 Kontami zarządzasz w **Admin → Konta administratorów** (tylko superadministrator): tworzenie kont,
 przypisywanie roli, wyłączanie i ponowne włączanie, reset hasła lub usuwanie. Zawsze zostaje co najmniej
 jeden aktywny superadministrator – ostatniego nie można usunąć, obniżyć mu roli ani go wyłączyć.
+
+Konto menedżera lub obsługi klienta można ograniczyć do wybranych sklepów, zobacz
+[Wiele sklepów](#wiele-sklepów-domen-i-podkatalogów).
 
 Każdy ustawia **logowanie dwuetapowe** i zmienia swoje hasło pod własnym nazwiskiem na dole menu. Logowanie
 wymaga wtedy także kodu z aplikacji uwierzytelniającej albo jednego z dziesięciu kodów odzyskiwania. Jeśli
@@ -366,8 +397,7 @@ panelu, i przygotowany na kolejne języki bez zmiany kodu każdej strony:
   (`Services\I18n::enabledLanguages()`, w odróżnieniu od `::availableLanguages()` dla „każdego istniejącego
   pliku”). **Gdy włączony jest tylko jeden język, przełącznik znika całkiem** – jest widoczny tylko przy więcej
   niż jednym. Zawsze pozostaje włączony co najmniej jeden język; zapis bez żadnego zaznaczenia włącza z powrotem
-  wszystkie. Sklep zaktualizowany z wersji starszej niż 4.04 zachowuje swoje dotychczasowe języki; zaznacz tam
-  hiszpański, niderlandzki lub polski, jeśli ich potrzebujesz.
+  wszystkie.
 - Odwiedzający i administratorzy mogą **w każdej chwili zmienić język** przełącznikiem w pasku nawigacji (sklep)
   lub w pasku bocznym (panel) – `?lang=xx` pozostaje w `$_SESSION['language']` do końca wizyty
   (`getCurrentLanguage()`/`languageSwitchUrl()`). Dopóki nie wybiorą, obowiązuje **Admin → Ustawienia → Język**

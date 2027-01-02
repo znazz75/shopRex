@@ -2,6 +2,8 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Shop;
+
 /**
  * First-time setup: requirements, database import, config/installed.php.
  *
@@ -114,7 +116,8 @@ final class Installer
         if (!preg_match('/^[A-Za-z0-9_]+$/', $name)) {
             $errors['db_name'] = self::text('err_db_name');
         }
-        if (!preg_match('~^https?://~i', $siteUrl)) {
+        $siteUrl = (string)Shop::cleanUrl($siteUrl);
+        if ($siteUrl === '') {
             $errors['site_url'] = self::text('err_site_url');
         }
         if ($errors) {
@@ -134,10 +137,11 @@ final class Installer
                 if (!$found->fetchColumn() || $pdo->exec("USE `$name`") === false || !self::hasRows($pdo, 'admin_users')) {
                     return [self::text('err_no_shop', ['name' => $name])];
                 }
-                if ($pdo->query("SELECT setting_value FROM settings WHERE setting_key = 'db_version'")->fetchColumn() === false) {
+                if ($pdo->query("SHOW TABLES LIKE 'shops'")->fetchColumn() === false) {
                     return [self::text('err_too_old', ['name' => $name])];
                 }
-                return self::writeConfig($host, $port, $name, $user, $pass, $siteUrl);
+                self::setMainUrl($pdo, $siteUrl);
+                return self::writeConfig($host, $port, $name, $user, $pass);
             }
             $pdo->exec("CREATE DATABASE IF NOT EXISTS `$name` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
             $pdo->exec("USE `$name`");
@@ -162,10 +166,23 @@ final class Installer
             if (is_file(dirname(__DIR__, 2) . '/lang/' . basename($language) . '.php')) {
                 DefaultLanguage::change($pdo, (string)$pdo->query("SELECT setting_value FROM settings WHERE setting_key = 'default_language'")->fetchColumn(), $language);
             }
+            self::setMainUrl($pdo, $siteUrl);
         } catch (\PDOException $e) {
             return [self::text('err_connect', ['reason' => $e->getMessage()])];
         }
-        return self::writeConfig($host, $port, $name, $user, $pass, $siteUrl);
+        return self::writeConfig($host, $port, $name, $user, $pass);
+    }
+
+    /**
+     * Writes down the address of the first shop, the main shop.
+     *
+     * @param \PDO    $pdo     Connection to the database of the shop
+     * @param string  $siteUrl Address from cleanUrl()
+     * @return void
+     */
+    private static function setMainUrl(\PDO $pdo, string $siteUrl): void
+    {
+        $pdo->prepare('UPDATE shops SET url = ? WHERE is_main = 1')->execute([$siteUrl]);
     }
 
     /**
@@ -177,12 +194,11 @@ final class Installer
      * @param string $name    Name of the database
      * @param string $user    Name of the database user
      * @param string $pass    Password of the database user
-     * @param string $siteUrl Address of the shop, without a slash at the end
      * @return string[] Error messages; empty on success.
      */
-    private static function writeConfig(string $host, string $port, string $name, string $user, string $pass, string $siteUrl): array
+    private static function writeConfig(string $host, string $port, string $name, string $user, string $pass): array
     {
-        return self::writeInstalledConfigFile($host, $port, $name, $user, $pass, $siteUrl)
+        return self::writeInstalledConfigFile($host, $port, $name, $user, $pass)
             ? []
             : [self::text('err_config')];
     }
@@ -227,7 +243,7 @@ final class Installer
         if (!$errors) {
             $pdo->prepare('INSERT INTO admin_users (username, email, password_hash, role, status) VALUES (?, ?, ?, "super_admin", "active")')
                 ->execute([$username, $email, password_hash($password, PASSWORD_DEFAULT)]);
-            $pdo->prepare('UPDATE settings SET setting_value = ? WHERE setting_key = "shop_email"')->execute([$email]);
+            $pdo->prepare('UPDATE settings SET setting_value = ? WHERE setting_key = "shop_email" AND shop_id = (SELECT id FROM shops WHERE is_main = 1)')->execute([$email]);
         }
         return $errors;
     }
@@ -242,10 +258,9 @@ final class Installer
      * @param string $name    Name of the database
      * @param string $user    Name of the database user
      * @param string $pass    Password of the database user
-     * @param string $siteUrl Address of the shop, without a slash at the end
      * @return bool
      */
-    public static function writeInstalledConfigFile(string $host, string $port, string $name, string $user, string $pass, string $siteUrl): bool
+    public static function writeInstalledConfigFile(string $host, string $port, string $name, string $user, string $pass): bool
     {
         // var_export() turns each value into valid PHP source representing
         // that exact string (with correct quoting/escaping), so the generated
@@ -258,8 +273,7 @@ final class Installer
             . "define('DB_PORT', " . var_export($port, true) . ");\n"
             . "define('DB_NAME', " . var_export($name, true) . ");\n"
             . "define('DB_USER', " . var_export($user, true) . ");\n"
-            . "define('DB_PASS', " . var_export($pass, true) . ");\n"
-            . "define('SITE_URL', " . var_export(rtrim($siteUrl, '/'), true) . ");\n";
+            . "define('DB_PASS', " . var_export($pass, true) . ");\n";
         if (file_put_contents(SHOPREX_INSTALLED_FILE, $content) === false) {
             return false;
         }

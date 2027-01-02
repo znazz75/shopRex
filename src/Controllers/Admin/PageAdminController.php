@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -73,7 +74,7 @@ final class PageAdminController extends AdminCrudController
         $editId = $request->get('edit') !== null ? (int)$request->get('edit') : null;
         $editPage = null;
         if ($editId) {
-            $stmt = $this->pdo->prepare('SELECT * FROM pages WHERE id = ?');
+            $stmt = $this->pdo->prepare('SELECT * FROM pages WHERE id = ? AND shop_id = ' . Shop::id());
             $stmt->execute([$editId]);
             $editPage = $stmt->fetch();
             if (!$editPage) {
@@ -92,7 +93,7 @@ final class PageAdminController extends AdminCrudController
             // doesn't have to retype it, but leave the content blank for them to
             // translate.
             $prefillSlug = $request->get('slug');
-            $sysCheck = $this->pdo->prepare('SELECT title FROM pages WHERE slug = ? AND is_system = 1 LIMIT 1');
+            $sysCheck = $this->pdo->prepare('SELECT title FROM pages WHERE shop_id = ' . Shop::id() . ' AND slug = ? AND is_system = 1 LIMIT 1');
             $sysCheck->execute([$prefillSlug]);
             $sysTitle = $sysCheck->fetchColumn();
             if ($sysTitle !== false) {
@@ -128,7 +129,7 @@ final class PageAdminController extends AdminCrudController
         // edit form, so this is checked first and returns early.
         if ($request->post('delete_id') !== null) {
             $deleteId = (int)$request->post('delete_id');
-            $stmt = $this->pdo->prepare('SELECT is_system FROM pages WHERE id = ?');
+            $stmt = $this->pdo->prepare('SELECT is_system FROM pages WHERE id = ? AND shop_id = ' . Shop::id());
             $stmt->execute([$deleteId]);
             $isSystem = $stmt->fetchColumn();
 
@@ -141,7 +142,7 @@ final class PageAdminController extends AdminCrudController
                 // not removed.
                 $this->flash('error', __('admin.pages.system_page_protected'));
             } else {
-                $this->pdo->prepare('DELETE FROM pages WHERE id = ?')->execute([$deleteId]);
+                $this->pdo->prepare('DELETE FROM pages WHERE id = ? AND shop_id = ' . Shop::id())->execute([$deleteId]);
                 $this->flash('success', __('admin.pages.flash_deleted'));
             }
             return $this->redirect('/admin/pages?lang=' . urlencode($lang));
@@ -157,7 +158,7 @@ final class PageAdminController extends AdminCrudController
 
         $editPageForSystemCheck = null;
         if ($id) {
-            $stmt = $this->pdo->prepare('SELECT * FROM pages WHERE id = ?');
+            $stmt = $this->pdo->prepare('SELECT * FROM pages WHERE id = ? AND shop_id = ' . Shop::id());
             $stmt->execute([$id]);
             $editPageForSystemCheck = $stmt->fetch();
         }
@@ -177,7 +178,7 @@ final class PageAdminController extends AdminCrudController
             // reserves), treat this new page as a system page too - keeps a
             // "regular" page from accidentally shadowing a reserved one under a
             // different is_system flag.
-            $sysCheck = $this->pdo->prepare('SELECT COUNT(*) FROM pages WHERE slug = ? AND is_system = 1');
+            $sysCheck = $this->pdo->prepare('SELECT COUNT(*) FROM pages WHERE shop_id = ' . Shop::id() . ' AND slug = ? AND is_system = 1');
             $sysCheck->execute([$slug]);
             if ((int)$sysCheck->fetchColumn() > 0) {
                 $isSystem = true;
@@ -195,11 +196,11 @@ final class PageAdminController extends AdminCrudController
                     // Note: language is intentionally not part of this UPDATE - an
                     // existing page's language is fixed once created (each
                     // language is its own row, see class docblock).
-                    $stmt = $this->pdo->prepare('UPDATE pages SET title=?, slug=?, content=? WHERE id=?');
+                    $stmt = $this->pdo->prepare('UPDATE pages SET title=?, slug=?, content=? WHERE id=? AND shop_id = ' . Shop::id());
                     $stmt->execute([$title, $slug, $content, $id]);
                     $this->flash('success', __('admin.pages.flash_updated'));
                 } else {
-                    $stmt = $this->pdo->prepare('INSERT INTO pages (title, slug, language, content, is_system) VALUES (?, ?, ?, ?, ?)');
+                    $stmt = $this->pdo->prepare('INSERT INTO pages (shop_id, title, slug, language, content, is_system) VALUES (' . Shop::id() . ', ?, ?, ?, ?, ?)');
                     $stmt->execute([$title, $slug, $postLang, $content, $isSystem ? 1 : 0]);
                     $this->flash('success', __('admin.pages.flash_created'));
                 }
@@ -253,14 +254,14 @@ final class PageAdminController extends AdminCrudController
      */
     private function listAndMissing(string $lang, array $availableLangs): array
     {
-        $stmt = $this->pdo->prepare('SELECT * FROM pages WHERE language = ? ORDER BY is_system DESC, title');
+        $stmt = $this->pdo->prepare('SELECT * FROM pages WHERE shop_id = ' . Shop::id() . ' AND language = ? ORDER BY is_system DESC, title');
         $stmt->execute([$lang]);
         $pages = $stmt->fetchAll();
 
         // DISTINCT because the same system slug can appear once per language;
         // this collects the full set of system slugs/titles regardless of which
         // language they exist in.
-        $allSystemSlugs = $this->pdo->query('SELECT DISTINCT slug, title FROM pages WHERE is_system = 1 ORDER BY title')->fetchAll();
+        $allSystemSlugs = $this->pdo->query('SELECT DISTINCT slug, title FROM pages WHERE shop_id = ' . Shop::id() . ' AND is_system = 1 ORDER BY title')->fetchAll();
         // array_column() pulls just the 'slug' value out of every row in $pages
         // into a flat list, then array_filter() keeps only the system slugs that
         // ISN'T in that list - i.e. the ones with no row in the current $lang yet.

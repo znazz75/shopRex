@@ -84,7 +84,7 @@ final class ProductController extends Controller
             $current = FormerAddress::current('product', $slug, $this->pdo);
             $renamed = $current !== null ? Product::findBySlug($current) : null;
             if ($renamed?->isCurrentlyAvailable()) {
-                return Response::redirect(rtrim(SITE_URL, '/') . '/product/' . urlencode($current), 301);
+                return Response::redirect(siteUrl() . '/product/' . urlencode($current), 301);
             }
             $html = $this->view->render('product/not_found', ['pageTitle' => __('product.not_found_title'), 'noIndex' => true]);
             return Response::html($html, 404);
@@ -138,7 +138,7 @@ final class ProductController extends Controller
         $pageTitle = $product->name;
 
         // Remembered by the cart page's "Continue Shopping" button.
-        $this->request->session()->set('last_product_url', rtrim(SITE_URL, '/') . '/product/' . urlencode($product->slug));
+        $this->request->session()->set('last_product_url', siteUrl() . '/product/' . urlencode($product->slug));
 
         $html = $this->view->render('product/show', [
             'product'                 => $product,
@@ -215,7 +215,7 @@ final class ProductController extends Controller
      */
     private function meta(Product $product, array $images, array $options, array $categoryPath, int $variantStock): array
     {
-        $shop = rtrim(SITE_URL, '/');
+        $shop = siteUrl();
         $url = $shop . '/product/' . urlencode($product->slug);
         $description = PageMeta::shorten((string)($product->shortDescription ?: $product->description));
         $pictures = array_map(fn ($image) => Product::imageUrl($image), $images);
@@ -256,7 +256,7 @@ final class ProductController extends Controller
         // A guest has no wishlist and no review; the view then leaves these parts out.
         return [
             'batteryPageUrl' => $product->containsBattery && Page::findForSlugAndLanguage('battery-return', I18n::current(), $this->container->make(SettingsRepository::class))
-                ? rtrim(SITE_URL, '/') . '/page/battery-return' : '',
+                ? siteUrl() . '/page/battery-return' : '',
             'onWishlist'     => $onWishlist,
             'reviewsEnabled' => $reviews->enabled(),
             'reviews'        => $reviews->enabled() ? $reviews->approved($product->id) : [],

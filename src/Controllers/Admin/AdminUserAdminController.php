@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Auth\AdminAuth;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
@@ -64,9 +65,10 @@ final class AdminUserAdminController extends AdminCrudController
                 $this->flash('error', __('admin.admins.not_found'));
                 return $this->redirect('/admin/admins');
             }
+            $editAdmin['shops'] = array_column($this->shopsOf($editId), 'shop_id');
         }
 
-        $admins = $this->pdo->query('SELECT * FROM admin_users ORDER BY created_at')->fetchAll();
+        $admins = $this->admins();
         return $this->render('admins/index', [...compact('me', 'errors', 'editAdmin', 'admins'), 'pageTitle' => __('admin.admin_accounts')]);
     }
 
@@ -167,6 +169,12 @@ final class AdminUserAdminController extends AdminCrudController
             }
         }
 
+        // A super admin always works for all shops.
+        $allShops = $role === 'super_admin' || !$request->post('shops_sent') || $request->post('all_shops') ? 1 : 0;
+        $shops = array_values(array_intersect(array_keys(Shop::all()), array_map('intval', (array)$request->post('shops', []))));
+        if (!$allShops && !$shops) {
+            $errors['all_shops'] = __('admin.admins.shops_required');
+        }
         $errors = [...$errors, ...$this->outdated('admin', $id)];
         if (!$errors) {
             try {
@@ -189,12 +197,14 @@ final class AdminUserAdminController extends AdminCrudController
                     if ($request->post('reset_two_factor')) {
                         $this->container->make(\ShopRex\Services\TwoFactor::class)->disable($id);
                     }
+                    $this->assignShops($id, $allShops, $shops);
                     $this->flash('success', __('admin.admins.flash_updated'));
                 } else {
                     // password_hash() with PASSWORD_DEFAULT - bcrypt (or whatever
                     // PHP currently defaults to), never stores the plain password.
                     $stmt = $this->pdo->prepare('INSERT INTO admin_users (username, email, password_hash, role, status) VALUES (?, ?, ?, ?, ?)');
                     $stmt->execute([$username, $email, password_hash($password, PASSWORD_DEFAULT), $role, $status]);
+                    $this->assignShops((int)$this->pdo->lastInsertId(), $allShops, $shops);
                     $this->flash('success', __('admin.admins.flash_created'));
                 }
                 return $this->redirect('/admin/admins');
@@ -210,9 +220,54 @@ final class AdminUserAdminController extends AdminCrudController
 
         // Validation (or a DB error) failed - re-render the form with what was
         // submitted so the admin doesn't have to retype everything.
-        $editAdmin = ['id' => $id, 'username' => $username, 'email' => $email, 'role' => $role, 'status' => $status, 'totp_secret' => null];
-        $admins = $this->pdo->query('SELECT * FROM admin_users ORDER BY created_at')->fetchAll();
+        $editAdmin = ['id' => $id, 'username' => $username, 'email' => $email, 'role' => $role, 'status' => $status, 'totp_secret' => null, 'all_shops' => $allShops, 'shops' => $shops];
+        $admins = $this->admins();
         return $this->render('admins/index', [...compact('me', 'errors', 'editAdmin', 'admins'), 'pageTitle' => __('admin.admin_accounts')]);
+    }
+
+    /**
+     * All accounts, each with the shops it is limited to.
+     *
+     * @return array<int, array<string, mixed>> Rows of admin_users with "shops", the ids
+     */
+    private function admins(): array
+    {
+        $admins = $this->pdo->query('SELECT * FROM admin_users ORDER BY created_at')->fetchAll();
+        foreach ($admins as &$admin) {
+            $admin['shops'] = array_column($this->shopsOf((int)$admin['id']), 'shop_id');
+        }
+        return $admins;
+    }
+
+    /**
+     * The shops an account was limited to.
+     *
+     * @param int $adminId Id of the account
+     * @return array<int, array{shop_id: int}>
+     */
+    private function shopsOf(int $adminId): array
+    {
+        $stmt = $this->pdo->prepare('SELECT shop_id FROM admin_user_shops WHERE admin_id = ? ORDER BY shop_id');
+        $stmt->execute([$adminId]);
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Saves for which shops an account works.
+     *
+     * @param int   $adminId  Id of the account
+     * @param int   $allShops 1 for all shops, also those added later
+     * @param int[] $shops    Otherwise the ids of its shops
+     * @return void
+     */
+    private function assignShops(int $adminId, int $allShops, array $shops): void
+    {
+        $this->pdo->prepare('UPDATE admin_users SET all_shops = ? WHERE id = ?')->execute([$allShops, $adminId]);
+        $this->pdo->prepare('DELETE FROM admin_user_shops WHERE admin_id = ?')->execute([$adminId]);
+        $add = $this->pdo->prepare('INSERT INTO admin_user_shops (admin_id, shop_id) VALUES (?, ?)');
+        foreach ($allShops ? [] : $shops as $shop) {
+            $add->execute([$adminId, $shop]);
+        }
     }
 
     /**

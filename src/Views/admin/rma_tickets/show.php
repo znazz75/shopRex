@@ -14,11 +14,11 @@
  * @var array<int, array<string, mixed>> $attachments Customer-submitted photo evidence for this claim (up to 5, per claude_architecture.md) - file_path relative to /uploads/.
  * @var string[] $statuses Every possible ticket status, for the status dropdown.
  */
-$base = rtrim(SITE_URL, '/') . '/admin/rma-tickets/' . (int)$ticket->id;
+$base = adminUrl() . '/admin/rma-tickets/' . (int)$ticket->id;
 ?>
 <div class="page-header">
   <h1><?= e(__('admin.rma_view.title', ['number' => $order['order_number'] ?? ''])) ?></h1>
-  <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/rma-tickets">&larr; <?= e(__('admin.rma_tickets')) ?></a>
+  <a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/rma-tickets">&larr; <?= e(__('admin.rma_tickets')) ?></a>
 </div>
 
 <div class="card">
@@ -29,7 +29,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/rma-tickets/' . (int)$ticket->id;
   <p><strong><?= e(withColon(__('admin.rma_view.defect_description'))) ?></strong></p>
   <p style="white-space:pre-wrap;"><?= nl2br(e($ticket->defectDescription)) ?></p>
   <?php if ($order): ?>
-    <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>"><?= e(__('admin.withdrawal_view.view_order')) ?></a>
+    <a class="btn btn-sm btn-secondary" href="<?= adminUrl() ?>/admin/orders/<?= (int)$order['id'] ?>"><?= e(__('admin.withdrawal_view.view_order')) ?></a>
   <?php endif; ?>
 </div>
 
@@ -39,7 +39,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/rma-tickets/' . (int)$ticket->id;
   <h2 style="margin-top:0;"><?= e(__('admin.rma_view.attachments')) ?></h2>
   <div style="display:flex;gap:10px;flex-wrap:wrap;">
     <?php /* Customers' photos aren't public files - see RmaAdminController::attachment(). */ ?>
-    <?php foreach ($attachments as $a): $photoUrl = rtrim(SITE_URL, '/') . '/admin/rma-tickets/' . (int)$ticket->id . '/attachments/' . (int)$a['id']; ?>
+    <?php foreach ($attachments as $a): $photoUrl = adminUrl() . '/admin/rma-tickets/' . (int)$ticket->id . '/attachments/' . (int)$a['id']; ?>
       <a href="<?= e($photoUrl) ?>" target="_blank" aria-label="<?= e(__('rma.photos') . ' ' . __('a11y.new_window')) ?>">
         <img src="<?= e($photoUrl) ?>" alt="" style="width:120px;height:120px;object-fit:cover;border-radius:6px;border:1px solid var(--color-border);">
       </a>

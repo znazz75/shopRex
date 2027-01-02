@@ -3,6 +3,7 @@
 namespace ShopRex\Core;
 
 use ShopRex\Core\Auth\AdminAuth;
+use ShopRex\Core\Auth\AdminShops;
 use ShopRex\Services\AuditLogService;
 use ShopRex\Support\DbLock;
 
@@ -178,6 +179,11 @@ final class Router
                 return AdminAuth::denyResponse();
             }
 
+            // A record of a shop this account doesn't work for stays closed, whoever guesses its number.
+            if ($isAdmin && AdminAuth::current() && !AdminShops::open($route->pattern, $params)) {
+                $log?->record($entry, 'denied');
+                return AdminAuth::denyResponse();
+            }
             $once = $this->container->make(FormOnce::class);
             if ($earlier = $once->earlierAnswer($request)) {
                 return $earlier;

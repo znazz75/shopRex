@@ -190,10 +190,14 @@ same('paid twice: booked once, shop is told', [['processing', 'paid', 'twice'], 
 
 [, $order] = $buy($lamp, 1, 'credit_card');
 payment($attempt($order), ['status' => 'expired']);
-foreach ([$anna, $ben] as $browser) {
+ok('customer:create', '--first-name=Zoe', '--last-name=Zwei', '--email=zoe@example.com', '--password=zoe-password');
+$pdo->exec("UPDATE orders SET customer_id = (SELECT id FROM customers WHERE email = 'zoe@example.com') WHERE id = {$order['id']}");
+[$phone, $laptop] = [browser(), browser()]; // the same customer on two devices
+foreach ([$phone, $laptop] as $browser) {
+    $browser->get('/login')->post('/login', ['email' => 'zoe@example.com', 'password' => 'zoe-password']);
     $browser->get("/order/{$order['order_number']}");
 }
-atOnce([$anna->prepare("/order/{$order['order_number']}/pay", []), $ben->prepare("/order/{$order['order_number']}/pay", [])]);
+atOnce([$phone->prepare("/order/{$order['order_number']}/pay", []), $laptop->prepare("/order/{$order['order_number']}/pay", [])]);
 same('"Pay now" in two windows: one new payment', 2, (int)one("SELECT COUNT(*) FROM payment_attempts WHERE order_id = {$order['id']}"));
 
 [, $order] = $buy($lamp, 1, 'credit_card');
@@ -337,7 +341,7 @@ foreach (['coupons', 'tax-rates', 'shipping', 'pages', 'menus', 'admins', 'categ
     same("$page: an empty form works too", 200, $anna->get("/admin/$page")->status); // warnings are in the log checked at the end
 }
 
-$pdo->exec("INSERT INTO contact_messages (name, email, subject, message) VALUES ('Eva', 'eva@example.com', 'x', 'x')");
+$pdo->exec("INSERT INTO contact_messages (shop_id, name, email, subject, message) VALUES (1, 'Eva', 'eva@example.com', 'x', 'x')");
 $id = (int)$pdo->lastInsertId();
 [$pageA, $pageB] = [form($anna, "/admin/contact-messages/$id", 'admin_notes'), form($ben, "/admin/contact-messages/$id", 'admin_notes')];
 $anna->post("/admin/contact-messages/$id", ['status' => 'replied'] + $pageA);

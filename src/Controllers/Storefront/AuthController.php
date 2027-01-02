@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Storefront;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Auth\CustomerAuth;
 use ShopRex\Core\Auth\Password;
 use ShopRex\Core\Container;
@@ -85,7 +86,7 @@ final class AuthController extends Controller
 
         $email = trim((string)$request->post('email', ''));
         $password = (string)$request->post('password', '');
-        $rateLimitId = $this->rateLimiter->identifierFor($email);
+        $rateLimitId = $this->rateLimiter->identifierFor(Shop::id() . ' ' . $email);
 
         $error = null;
         $addressId = $this->rateLimiter->addressIdentifier('login');
@@ -94,7 +95,7 @@ final class AuthController extends Controller
         } else {
             // status = 'active' excludes disabled/deleted accounts from
             // logging in at all, even with the correct password.
-            $stmt = $this->pdo->prepare("SELECT * FROM customers WHERE email = ? AND status = 'active'");
+            $stmt = $this->pdo->prepare("SELECT * FROM customers WHERE shop_id = " . Shop::id() . " AND email = ? AND status = 'active'");
             $stmt->execute([$email]);
             $customer = $stmt->fetch();
 
@@ -213,7 +214,7 @@ final class AuthController extends Controller
         // already valid - no point querying the DB for a submission that
         // would be rejected anyway.
         if (!$errors) {
-            $stmt = $this->pdo->prepare('SELECT id FROM customers WHERE email = ?');
+            $stmt = $this->pdo->prepare('SELECT id FROM customers WHERE shop_id = ' . Shop::id() . ' AND email = ?');
             $stmt->execute([$email]);
             if ($stmt->fetch()) {
                 $errors['email'] = __('validation.email_already_exists');
@@ -227,7 +228,7 @@ final class AuthController extends Controller
             $this->rateLimiter->recordFailedAttempt($addressId);
             $passwordHash = password_hash($password, PASSWORD_DEFAULT);
             $customerNumber = $this->sequences->next('customer');
-            $stmt = $this->pdo->prepare('INSERT INTO customers (customer_number, first_name, last_name, email, password_hash, language) VALUES (?, ?, ?, ?, ?, ?)');
+            $stmt = $this->pdo->prepare('INSERT INTO customers (shop_id, customer_number, first_name, last_name, email, password_hash, language) VALUES (' . Shop::id() . ', ?, ?, ?, ?, ?, ?)');
             try {
                 $stmt->execute([$customerNumber, $firstName, $lastName, $email, $passwordHash, I18n::current()]);
             } catch (\PDOException $e) {
@@ -310,7 +311,7 @@ final class AuthController extends Controller
         }
 
         $email = trim((string)$request->post('email', ''));
-        $rateLimitId = $this->rateLimiter->identifierFor($email);
+        $rateLimitId = $this->rateLimiter->identifierFor(Shop::id() . ' ' . $email);
 
         // Also throttled (not just login) - otherwise this form is an
         // unlimited email-bombing / token-guessing surface on its own,
@@ -321,7 +322,7 @@ final class AuthController extends Controller
             $this->rateLimiter->recordFailedAttempt($rateLimitId);
             $this->rateLimiter->recordFailedAttempt($addressId);
 
-            $stmt = $this->pdo->prepare("SELECT * FROM customers WHERE email = ? AND status = 'active'");
+            $stmt = $this->pdo->prepare("SELECT * FROM customers WHERE shop_id = " . Shop::id() . " AND email = ? AND status = 'active'");
             $stmt->execute([$email]);
             $customer = $stmt->fetch();
 
@@ -376,7 +377,7 @@ final class AuthController extends Controller
         // fails to match any row here, same as a wrong/unknown token -
         // both end up with $customer === null below.
         $stmt = $this->pdo->prepare(
-            "SELECT * FROM customers WHERE password_reset_token = ? AND password_reset_expires_at > NOW() AND status = 'active'"
+            "SELECT * FROM customers WHERE shop_id = " . Shop::id() . " AND password_reset_token = ? AND password_reset_expires_at > NOW() AND status = 'active'"
         );
         $stmt->execute([hash('sha256', $token)]);
         $customer = $stmt->fetch();
@@ -431,7 +432,7 @@ final class AuthController extends Controller
     {
         $token = $request->get('token', '') ?: $request->post('token', '');
         $stmt = $this->pdo->prepare(
-            "SELECT * FROM customers WHERE password_reset_token = ? AND password_reset_expires_at > NOW() AND status = 'active'"
+            "SELECT * FROM customers WHERE shop_id = " . Shop::id() . " AND password_reset_token = ? AND password_reset_expires_at > NOW() AND status = 'active'"
         );
         $stmt->execute([hash('sha256', $token)]);
         $customer = $stmt->fetch();

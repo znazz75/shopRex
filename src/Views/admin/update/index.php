@@ -17,7 +17,7 @@
     <h2 style="margin-top:0;"><?= e(__('admin.update.needed')) ?></h2>
     <p><?= e(__('admin.update.explain', ['from' => $current, 'to' => end($pending)])) ?></p>
     <p><strong><?= e(__('admin.update.backup')) ?></strong></p>
-    <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/update">
+    <form method="post" action="<?= adminUrl() ?>/admin/update">
       <?= csrfField() ?>
       <button class="btn" type="submit"><?= e(__('admin.update.start')) ?></button>
     </form>

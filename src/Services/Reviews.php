@@ -2,6 +2,8 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Shop;
+
 /** Product reviews: only from customers whose order of the product was shipped, one each, shown after somebody approved them. */
 final class Reviews
 {
@@ -36,8 +38,8 @@ final class Reviews
      */
     public function approved(int $productId): array
     {
-        $stmt = $this->pdo->prepare("SELECT author_name, rating, review_text, created_at FROM product_reviews WHERE product_id = ? AND status = 'approved' ORDER BY created_at DESC, id DESC LIMIT 50");
-        $stmt->execute([$productId]);
+        $stmt = $this->pdo->prepare("SELECT author_name, rating, review_text, created_at FROM product_reviews WHERE product_id = ? AND shop_id = ? AND status = 'approved' ORDER BY created_at DESC, id DESC LIMIT 50");
+        $stmt->execute([$productId, Shop::id()]);
         return $stmt->fetchAll();
     }
 
@@ -84,9 +86,9 @@ final class Reviews
     public function save(int $productId, array $customer, int $rating, string $text): void
     {
         $name = trim($customer['first_name'] . ' ' . ($customer['last_name'] !== '' ? mb_substr($customer['last_name'], 0, 1) . '.' : ''));
-        $this->pdo->prepare("INSERT INTO product_reviews (product_id, customer_id, author_name, rating, review_text) VALUES (?, ?, ?, ?, ?)
+        $this->pdo->prepare("INSERT INTO product_reviews (shop_id, product_id, customer_id, author_name, rating, review_text) VALUES (?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE author_name = VALUES(author_name), rating = VALUES(rating), review_text = VALUES(review_text), status = 'pending', created_at = NOW()")
-            ->execute([$productId, $customer['id'], $name, $rating, $text]);
+            ->execute([$customer['shop_id'], $productId, $customer['id'], $name, $rating, $text]);
         $this->recount($productId);
     }
 
@@ -123,7 +125,7 @@ final class Reviews
      */
     public function recount(int $productId): void
     {
-        $this->pdo->prepare("UPDATE products p SET rating_count = (SELECT COUNT(*) FROM product_reviews r WHERE r.product_id = p.id AND r.status = 'approved'),
-            rating_average = (SELECT AVG(r.rating) FROM product_reviews r WHERE r.product_id = p.id AND r.status = 'approved') WHERE p.id = ?")->execute([$productId]);
+        $this->pdo->prepare("UPDATE product_shops p SET rating_count = (SELECT COUNT(*) FROM product_reviews r WHERE r.product_id = p.product_id AND r.shop_id = p.shop_id AND r.status = 'approved'),
+            rating_average = (SELECT AVG(r.rating) FROM product_reviews r WHERE r.product_id = p.product_id AND r.shop_id = p.shop_id AND r.status = 'approved') WHERE p.product_id = ?")->execute([$productId]);
     }
 }

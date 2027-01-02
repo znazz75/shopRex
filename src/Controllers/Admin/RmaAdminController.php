@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Auth\AdminShops;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -55,14 +56,15 @@ final class RmaAdminController extends AdminCrudController
         // reference a real order and order line), but customers is a LEFT JOIN
         // + COALESCE because a guest checkout has no customers row - falls back
         // to the order's own guest_email in that case.
-        $sql = "SELECT rt.*, o.order_number, oi.product_name, COALESCE(c.email, o.guest_email) AS customer_email
+        $sql = "SELECT rt.*, o.shop_id, o.order_number, oi.product_name, COALESCE(c.email, o.guest_email) AS customer_email
                 FROM rma_tickets rt
                 JOIN orders o ON o.id = rt.order_id
                 JOIN order_items oi ON oi.id = rt.order_item_id
-                LEFT JOIN customers c ON c.id = rt.customer_id";
+                LEFT JOIN customers c ON c.id = rt.customer_id
+                WHERE " . AdminShops::sql('o.shop_id');
         $params = [];
         if ($statusFilter !== '') {
-            $sql .= ' WHERE rt.status = ?';
+            $sql .= ' AND rt.status = ?';
             $params[] = $statusFilter;
         }
         $sql .= ' ORDER BY rt.requested_at DESC';

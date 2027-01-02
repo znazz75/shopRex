@@ -13,7 +13,7 @@ define('SHOPREX_INSTALLED_FILE', __DIR__ . '/installed.php');
 define('IS_INSTALLED', file_exists(SHOPREX_INSTALLED_FILE));
 
 if (IS_INSTALLED) {
-    // Defines DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASS, and SITE_URL, and
+    // Defines DB_HOST, DB_PORT, DB_NAME, DB_USER, and DB_PASS, and
     // may also override ADMIN_EMAIL / MAIL_FROM - written by install.php
     // (and re-written by Admin -> Settings if the Site URL is edited later).
     require SHOPREX_INSTALLED_FILE;
@@ -38,7 +38,7 @@ function isHttpsRequest(): bool
  * it works no matter how deep the currently-running script is nested (root
  * pages, admin/, admin/cron/, ...). Used to prefill the installer's Site URL
  * field and as a fallback default before installation; the authoritative
- * value normally comes from config/installed.php (SITE_URL), set once at
+ * addresses of the shops are in the table shops; this one is only the guess at
  * install time and editable later from Admin -> Settings, since a live
  * per-request guess isn't available at all in a CLI/cron context.
  *
@@ -97,31 +97,15 @@ if (!defined('DB_PASS')) define('DB_PASS', getenv('SHOPREX_DB_PASS') ?: '');
 // "Versioning" section for the project's release/bump convention. Kept as
 // a literal string (not computed from the file) so it's available even in
 // contexts that would rather not touch the filesystem on every request.
-define('SHOPREX_VERSION', '4.04');
+define('SHOPREX_VERSION', '5.00');
 define('SITE_NAME', 'shopRex');
-if (!defined('SITE_URL')) define('SITE_URL', getenv('SHOPREX_SITE_URL') ?: detectSiteUrl());
 if (!defined('ADMIN_EMAIL')) define('ADMIN_EMAIL', getenv('SHOPREX_ADMIN_EMAIL') ?: 'admin@example.com');
 
-// Force HTTPS whenever the configured Site URL itself uses https:// - that's
-// treated as "this site should always be served over HTTPS". A http://
-// Site URL (e.g. local development, `php -S localhost:8000`) never
-// triggers a redirect, so this can't break local dev or a not-yet-HTTPS
-// staging site. isHttpsRequest() already understands X-Forwarded-Proto, so
-// this is also safe behind a TLS-terminating reverse proxy/load balancer.
-if (str_starts_with(SITE_URL, 'https://') && !isHttpsRequest() && PHP_SAPI !== 'cli') {
-    // Host and port come from the configured Site URL, never from the
-    // request's own Host header - that one is chosen by the client.
-    $sitePort = parse_url(SITE_URL, PHP_URL_PORT);
-    $httpsUrl = 'https://' . parse_url(SITE_URL, PHP_URL_HOST) . ($sitePort ? ':' . $sitePort : '') . '/' . ltrim($_SERVER['REQUEST_URI'] ?? '/', '/');
-    header('Location: ' . $httpsUrl, true, 301);
-    exit;
-}
 
 // Prefixed on purpose: PHP on Linux can already have a global CURRENCY_SYMBOL
 // constant (an integer meant for nl_langinfo()), which would win over ours.
 define('SHOPREX_CURRENCY_SYMBOL', '€');
 define('UPLOAD_DIR', __DIR__ . '/../uploads/products/');
-define('UPLOAD_URL', SITE_URL . '/uploads/products/');
 // Never web-accessible (see storage/invoices/.htaccess) - served only
 // through invoice_download.php, which checks the requester is the
 // order's owner or an admin.
@@ -130,7 +114,6 @@ define('INVOICE_DIR', __DIR__ . '/../storage/invoices/');
 // like product images (not gated like invoices), so it only needs the
 // execute-block uploads/.htaccess already applies to every subdirectory.
 define('BRANDING_UPLOAD_DIR', __DIR__ . '/../uploads/branding/');
-define('BRANDING_UPLOAD_URL', SITE_URL . '/uploads/branding/');
 
 // ---------------------------------------------------------------
 // Email (used by Services\Mailer)
@@ -195,11 +178,21 @@ date_default_timezone_set('Europe/Berlin');
 //     being signed in as admin number 1 of one shop would count as being
 //     signed in as admin number 1 of all the others.
 // ---------------------------------------------------------------
-// The command line (bin/shoprex, admin/cron/*) has no visitor and no cookie:
-// $_SESSION is just an array there, without leaving session files behind.
-if (PHP_SAPI === 'cli') {
-    $_SESSION = [];
-} elseif (session_status() === PHP_SESSION_NONE) {
+/**
+ * Starts the session. Every shop has its own, and the back office has one for all shops: whoever is
+ * signed in at example.com/a isn't signed in at example.com/b, although both use the same browser.
+ *
+ * @param string $area The id of a shop, "admin" or "install"
+ * @return void
+ */
+function startSession(string $area): void
+{
+    // The command line (bin/shoprex) has no visitor and no cookie: $_SESSION is
+    // just an array there, without leaving session files behind.
+    if (PHP_SAPI === 'cli') {
+        $_SESSION = [];
+        return;
+    }
     session_set_cookie_params([
         'lifetime' => 0,
         'path'     => '/',
@@ -209,7 +202,7 @@ if (PHP_SAPI === 'cli') {
     ]);
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
-    $installation = substr(hash('sha256', dirname(__DIR__)), 0, 12);
+    $installation = substr(hash('sha256', dirname(__DIR__)), 0, 12) . '_' . $area;
     session_name('shoprex_' . $installation);
     session_start();
     if (($_SESSION['installation'] ?? $installation) !== $installation || ($_SESSION && !isset($_SESSION['installation']))) {

@@ -2,6 +2,8 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Auth\AdminShops;
+use ShopRex\Core\Shop;
 use ShopRex\Core\Auth\AdminAuth;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
@@ -88,7 +90,7 @@ final class MenuAdminController extends AdminCrudController
         $editItem = null;
         $labelForLang = '';
         if ($editId) {
-            $stmt = $this->pdo->prepare('SELECT * FROM menu_items WHERE id = ?');
+            $stmt = $this->pdo->prepare('SELECT * FROM menu_items WHERE id = ? AND shop_id = ' . Shop::id());
             $stmt->execute([$editId]);
             $editItem = $stmt->fetch();
             if (!$editItem) {
@@ -113,7 +115,7 @@ final class MenuAdminController extends AdminCrudController
         $activeLocation = in_array($activeLocation, ['main', 'footer'], true) ? $activeLocation : 'main';
 
         $categories = $this->categories->flatten($this->categories->tree());
-        $pages = $this->pdo->query('SELECT slug, title FROM pages ORDER BY title')->fetchAll();
+        $pages = $this->pdo->query('SELECT slug, title FROM pages WHERE shop_id = ' . Shop::id() . ' ORDER BY title')->fetchAll();
         $menuTree = $this->menus->tree($activeLocation, includeInactive: true);
         // CategoryTreeService::flatten() is structurally generic (only
         // needs a node's children[]/depth), reused here for the menu
@@ -138,7 +140,7 @@ final class MenuAdminController extends AdminCrudController
         }
 
         if ($request->post('delete_id') !== null) {
-            $this->pdo->prepare('DELETE FROM menu_items WHERE id = ?')->execute([(int)$request->post('delete_id')]);
+            $this->pdo->prepare('DELETE FROM menu_items WHERE id = ? AND shop_id = ' . Shop::id())->execute([(int)$request->post('delete_id')]);
             $this->flash('success', __('admin.menus.flash_deleted'));
             return $this->redirect('/admin/menus');
         }
@@ -182,7 +184,7 @@ final class MenuAdminController extends AdminCrudController
         // only renders on the OTHER menu (main vs footer), where it would
         // never actually display.
         if (!$errors && $parentId) {
-            $parentStmt = $this->pdo->prepare('SELECT location FROM menu_items WHERE id = ?');
+            $parentStmt = $this->pdo->prepare('SELECT location FROM menu_items WHERE id = ? AND shop_id = ' . Shop::id());
             $parentStmt->execute([$parentId]);
             $parentLocation = $parentStmt->fetchColumn();
             if ($parentLocation === false || $parentLocation !== $location) {
@@ -198,7 +200,7 @@ final class MenuAdminController extends AdminCrudController
                 // updates every OTHER (language-agnostic) field but leaves
                 // label alone, writing the translation separately below.
                 if ($id) {
-                    $stmt = $this->pdo->prepare('UPDATE menu_items SET location=?, parent_id=?, label=?, link_type=?, link_value=?, open_new_tab=?, is_active=? WHERE id=?');
+                    $stmt = $this->pdo->prepare('UPDATE menu_items SET location=?, parent_id=?, label=?, link_type=?, link_value=?, open_new_tab=?, is_active=? WHERE id=? AND shop_id = ' . Shop::id());
                     $stmt->execute([$location, $parentId, $label, $linkType, $linkValue, $openNewTab, $isActive, $id]);
                     $this->flash('success', __('admin.menus.flash_updated'));
                 } else {
@@ -206,16 +208,16 @@ final class MenuAdminController extends AdminCrudController
                     // list - one more than the current highest sort_order
                     // (COALESCE handles the "no items yet" case, where MAX()
                     // would otherwise return null).
-                    $maxSortStmt = $this->pdo->prepare('SELECT COALESCE(MAX(sort_order),0) FROM menu_items WHERE location = ?');
+                    $maxSortStmt = $this->pdo->prepare('SELECT COALESCE(MAX(sort_order),0) FROM menu_items WHERE location = ? AND shop_id = ' . Shop::id());
                     $maxSortStmt->execute([$location]);
                     $maxSort = (int)$maxSortStmt->fetchColumn();
-                    $stmt = $this->pdo->prepare('INSERT INTO menu_items (location, parent_id, label, link_type, link_value, open_new_tab, is_active, sort_order) VALUES (?,?,?,?,?,?,?,?)');
+                    $stmt = $this->pdo->prepare('INSERT INTO menu_items (shop_id, location, parent_id, label, link_type, link_value, open_new_tab, is_active, sort_order) VALUES (' . Shop::id() . ',?,?,?,?,?,?,?,?)');
                     $stmt->execute([$location, $parentId, $label, $linkType, $linkValue, $openNewTab, $isActive, $maxSort + 1]);
                     $id = (int)$this->pdo->lastInsertId();
                     $this->flash('success', __('admin.menus.flash_added'));
                 }
             } else {
-                $stmt = $this->pdo->prepare('UPDATE menu_items SET location=?, parent_id=?, link_type=?, link_value=?, open_new_tab=?, is_active=? WHERE id=?');
+                $stmt = $this->pdo->prepare('UPDATE menu_items SET location=?, parent_id=?, link_type=?, link_value=?, open_new_tab=?, is_active=? WHERE id=? AND shop_id = ' . Shop::id());
                 $stmt->execute([$location, $parentId, $linkType, $linkValue, $openNewTab, $isActive, $id]);
                 $this->flash('success', __('admin.menus.flash_updated'));
 
@@ -245,7 +247,7 @@ final class MenuAdminController extends AdminCrudController
         $lang = $postLang;
         $activeLocation = $location;
         $categories = $this->categories->flatten($this->categories->tree());
-        $pages = $this->pdo->query('SELECT slug, title FROM pages ORDER BY title')->fetchAll();
+        $pages = $this->pdo->query('SELECT slug, title FROM pages WHERE shop_id = ' . Shop::id() . ' ORDER BY title')->fetchAll();
         $menuTree = $this->menus->tree($activeLocation, includeInactive: true);
         $menuTreeFlat = $this->categories->flatten($menuTree);
 
@@ -280,7 +282,7 @@ final class MenuAdminController extends AdminCrudController
         // in the array IS its new sort_order, just written straight back
         // to the row. "AND location = ?" stops one drag operation from
         // being able to touch an item that belongs to the other menu.
-        $stmt = $this->pdo->prepare('UPDATE menu_items SET sort_order = ? WHERE id = ? AND location = ?');
+        $stmt = $this->pdo->prepare('UPDATE menu_items SET sort_order = ? WHERE id = ? AND location = ? AND shop_id IN (' . implode(',', AdminShops::allowed()) . ')');
         foreach ($ids as $index => $id) {
             $stmt->execute([$index, $id, $location]);
         }

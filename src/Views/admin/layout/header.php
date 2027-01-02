@@ -64,6 +64,7 @@ $navGroups = [
         '/admin/maintenance' => ['admin.maintenance', 'maintenance'],
     ],
     'system' => [
+        '/admin/shops' => ['admin.shops', 'shops'],
         '/admin/admins' => ['admin.admin_accounts', 'admins'],
         '/admin/audit-log' => ['admin.audit_log', 'audit_log'],
         '/admin/error-log' => ['admin.error_log', 'error_log'],
@@ -116,11 +117,11 @@ $availableLangs = getEnabledLanguages();
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= isset($pageTitle) ? e($pageTitle) . ' - ' : '' ?><?= e(__('admin.area')) ?> - <?= e($shopName) ?></title>
   <?php if ($favicon = faviconUrl()): ?><link rel="icon" href="<?= e($favicon) ?>"><?php endif; ?>
-  <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/css/admin.css">
+  <link rel="stylesheet" href="<?= assetUrl() ?>/assets/css/admin.css">
 </head>
 <body data-texts="<?= e(json_encode(['error' => __('a11y.error'), 'up' => __('a11y.move_up'), 'down' => __('a11y.move_down'), 'moved' => __('a11y.moved'), 'remove' => __('a11y.remove_file')])) ?>" style="--required-note: '<?= e(__('a11y.required')) ?>';">
 <a class="skip-link" href="#main"><?= e(__('a11y.skip')) ?></a>
-<script src="<?= rtrim(SITE_URL, '/') ?>/assets/js/accessibility.js"></script>
+<script src="<?= assetUrl() ?>/assets/js/accessibility.js"></script>
 <div class="admin-layout">
   <header class="admin-sidebar">
     <div class="admin-logo"><?= e($shopName) ?> <span><?= e(__('admin.area')) ?></span></div>
@@ -134,7 +135,7 @@ $availableLangs = getEnabledLanguages();
         <?php if ($group !== ''): ?><p class="admin-nav-group" id="nav-<?= $group ?>"><?= e(__("admin.nav.$group")) ?></p><?php endif; ?>
         <ul<?= $group !== '' ? ' aria-labelledby="nav-' . $group . '"' : '' ?>>
         <?php foreach ($items as $path => [$label]): ?>
-          <li><a href="<?= rtrim(SITE_URL, '/') ?><?= e($path) ?>"<?= $currentNavPath === $path ? ' class="active" aria-current="page"' : '' ?>><?= e(__($label)) ?></a></li>
+          <li><a href="<?= adminUrl() ?><?= e($path) ?>"<?= $currentNavPath === $path ? ' class="active" aria-current="page"' : '' ?>><?= e(__($label)) ?></a></li>
         <?php endforeach; ?>
         </ul>
       <?php endforeach; ?>
@@ -152,19 +153,37 @@ $availableLangs = getEnabledLanguages();
     <div class="admin-user">
       <?php /* adminRoleLabel() turns the raw role value ('super_admin', 'manager', 'support') into its human-readable display label. */ ?>
       <div><?= e($admin['username'] ?? '') ?> <span>(<?= e(adminRoleLabel($admin['role'] ?? '')) ?>)</span></div>
-      <a href="<?= rtrim(SITE_URL, '/') ?>/admin/account"><?= e(__('admin.account')) ?></a> &middot;
-      <a href="<?= rtrim(SITE_URL, '/') ?>/admin/logout"><?= e(__('nav.logout')) ?></a>
-      &middot; <a href="<?= rtrim(SITE_URL, '/') ?>/" target="_blank"><?= e(__('admin.view_shop')) ?><?= newWindowHint() ?></a>
+      <a href="<?= adminUrl() ?>/admin/account"><?= e(__('admin.account')) ?></a> &middot;
+      <a href="<?= adminUrl() ?>/admin/logout"><?= e(__('nav.logout')) ?></a>
+      &middot; <a href="<?= siteUrl() ?>/" target="_blank"><?= e(__('admin.view_shop')) ?><?= newWindowHint() ?></a>
     </div>
     <div class="admin-user" style="font-size:0.6875rem;">shopRex v<?= e(SHOPREX_VERSION) ?></div>
     </div>
   </header>
   <main class="admin-main" id="main" tabindex="-1">
+    <?php /* Which shop: every page shows what belongs to the chosen one. Sent by the button, never by choosing. */ ?>
+    <?php $myShops = \ShopRex\Core\Auth\AdminShops::allowed(); ?>
+    <?php if (\ShopRex\Core\Shop::several()): ?>
+      <?php $isSingle = \ShopRex\Core\Auth\AdminShops::isSingle($requestPath); $chosenShop = $isSingle ? \ShopRex\Core\Shop::id() : \ShopRex\Core\Auth\AdminShops::chosen(); ?>
+      <form class="shop-choice" method="get" action="<?= adminUrl() . e($requestPath === '/admin/orders/create' ? $requestPath : ($currentNavPath ?? '/admin')) ?>">
+        <?php if (count($myShops) > 1): ?>
+          <label for="shopChoice"><?= e(__('admin.shops.shop')) ?></label>
+          <select id="shopChoice" name="shop">
+            <?php if (!$isSingle): ?><option value="all"><?= e(__('admin.shops.all')) ?></option><?php endif; ?>
+            <?php foreach ($myShops as $id): ?><option value="<?= $id ?>"<?= $chosenShop === $id ? ' selected' : '' ?>><?= e(\ShopRex\Core\Shop::name($id)) ?></option><?php endforeach; ?>
+          </select>
+          <button class="btn btn-sm btn-secondary" type="submit"><?= e(__('admin.shops.choose')) ?></button>
+        <?php else: ?>
+          <strong><?= e(withColon(__('admin.shops.shop')) . ' ' . implode('', array_map(\ShopRex\Core\Shop::name(...), $myShops))) ?></strong>
+        <?php endif; ?>
+        <?php if ($isSingle): ?><span><?= e(__('admin.shops.only_this', ['name' => \ShopRex\Core\Shop::name(\ShopRex\Core\Shop::id())])) ?></span><?php endif; ?>
+      </form>
+    <?php endif; ?>
     <?php /* On every page, so that nobody forgets to open the shop again. */ ?>
     <?php if (($maintenanceMode = maintenanceMode()) !== 'off'): ?>
       <div class="flash flash-error">
         <?= e(__("admin.maintenance.active_$maintenanceMode")) ?>
-        <?php if (adminCan($admin, 'maintenance')): ?><a href="<?= rtrim(SITE_URL, '/') ?>/admin/maintenance"><?= e(__('admin.maintenance.change')) ?></a><?php endif; ?>
+        <?php if (adminCan($admin, 'maintenance')): ?><a href="<?= adminUrl() ?>/admin/maintenance"><?= e(__('admin.maintenance.change')) ?></a><?php endif; ?>
       </div>
     <?php endif; ?>
     <?php /* getFlashes() both READS and CLEARS (pull()s) the one-shot flash messages queued by Core\FlashBag - e.g. "Product saved." after a redirect. Calling it here means each flash is shown exactly once, then gone even if the page is refreshed. */ ?>

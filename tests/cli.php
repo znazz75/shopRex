@@ -99,10 +99,13 @@ fails('must be one of', 'setting:set', 'site_theme', 'pink');
 fails('at least 4', 'setting:set', 'gdpr_inactivity_months', '1');
 fails('Unknown setting', 'setting:set', 'nonsense', '1');
 fails('must stay enabled', 'setting:set', 'enabled_languages', 'en');
-ok('setting:set', 'site_url', 'http://localhost/shop2');
-same('site_url saved', 'http://localhost/shop2', ok('setting:get', 'site_url'));
-ok('setting:set', 'site_url', 'http://localhost/shop');
-fails('http', 'setting:set', 'site_url', 'nonsense');
+ok('shop:update', '1', '--url=http://localhost/shop2/');
+same('address saved', 'http://localhost/shop2', ok('shop:list')[0]['url']);
+ok('shop:update', '1', '--url=http://localhost/shop');
+fails('http', 'shop:update', '1', '--url=nonsense');
+same('a second shop', 2, ok('shop:create', 'Two', 'http://localhost/two')['id']);
+same('one shop for a command', 'Two', ok('setting:get', 'shop_name', '--shop=Two'));
+ok('shop:delete', 'Two', '--yes');
 
 $image = imagecreatetruecolor(300, 200);
 imagefill($image, 0, 0, imagecolorallocate($image, 200, 30, 30));
@@ -328,28 +331,10 @@ ok('error:report', "--output=$tmp/errors.txt");
 check('the report names version and settings', str_contains((string)file_get_contents("$tmp/errors.txt"), 'shopRex: ' . ok('version')['shopRex']));
 ok('error:clear', '--yes');
 
-// The real thing: a shop installed with 4.00, updated with the files in sql/
-$published = (string)shell_exec('git -C ' . escapeshellarg($source) . ' show v4.00:sql/schema.sql 2>/dev/null');
-if ($published !== '') {
-    // Except for the page about accessibility: an update doesn't publish a statement nobody has checked
-    // or a legal text in a further language. It writes down the languages the shop has had so far.
-    $notUpdated = ['page accessibility de', 'page accessibility en', 'page accessibility fr'];
-    foreach (['es', 'nl', 'pl'] as $l) {
-        foreach (['about-us', 'accessibility', 'battery-return', 'copyright', 'legal-notice', 'privacy-policy', 'right-of-withdrawal', 'terms-conditions'] as $legal) {
-            $notUpdated[] = "page $legal $l";
-        }
-    }
-    sort($notUpdated);
-    array_unshift($notUpdated, 'setting enabled_languages');
-    same('an updated 4.00 equals a new shop', ['rows' => $notUpdated], $differences($build('_old', $published, "$source/sql"), $new));
-} else {
-    echo "Skipped: updating a shop from 4.00 (needs git and the tag v4.00).\n";
-}
-
-same('a new shop is up to date', ['4.04', []], [ok('db:status')['database'], ok('db:status')['waiting']]);
+same('a new shop is up to date', ['5.00', []], [ok('db:status')['database'], ok('db:status')['waiting']]);
 ok('db:update');
 file_put_contents("$shop/sql/upgrade-99.01.sql", "-- test\nALTER TABLE products ADD COLUMN test_a INT NULL;\nALTER TABLE products ADD COLUMN test_b INT NULL;");
-file_put_contents("$shop/sql/upgrade-99.02.sql", "INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('test_setting', 'a;b''c');");
+file_put_contents("$shop/sql/upgrade-99.02.sql", "INSERT IGNORE INTO settings (shop_id, setting_key, setting_value) VALUES (0, 'test_setting', 'a;b''c');");
 file_put_contents("$shop/sql/upgrade-3.99.sql", 'DROP TABLE products;');
 $pdo->exec('ALTER TABLE products ADD COLUMN test_a INT NULL'); // left over from an interrupted attempt
 same('waiting updates, oldest first', ['99.01', '99.02'], ok('db:status')['waiting']);
@@ -370,9 +355,9 @@ if (!is_readable("$shop/sql/upgrade-99.04.sql")) { // root reads everything
 }
 array_map('unlink', glob("$shop/sql/upgrade-*.sql"));
 $pdo->exec("DELETE FROM settings WHERE setting_key = 'db_version'");
-fails('4.00', 'db:update');
+fails('5.00', 'db:update');
 fails('db:update', 'product:list');
-$pdo->exec("INSERT INTO settings VALUES ('db_version', '4.01')");
+$pdo->exec("INSERT INTO settings (shop_id, setting_key, setting_value) VALUES (0, 'db_version', '5.00')");
 $pdo->exec("DELETE FROM settings WHERE setting_key = 'test_setting'");
 $pdo->exec('ALTER TABLE products DROP COLUMN test_a, DROP COLUMN test_b');
 ok('product:list');
@@ -501,12 +486,12 @@ same('coupon:list', ['CLI5'], array_column(ok('coupon:list'), 'code'));
 ok('coupon:delete', 'CLI5', '--yes');
 same('coupon gone', 0, (int)row('SELECT COUNT(*) n FROM coupons')['n']);
 $reviewer = (int)row('SELECT id FROM customers ORDER BY id LIMIT 1')['id'];
-$pdo->exec("INSERT INTO product_reviews (product_id, customer_id, author_name, rating) SELECT MIN(id), $reviewer, 'T.', 3 FROM products");
+$pdo->exec("INSERT INTO product_reviews (shop_id, product_id, customer_id, author_name, rating) SELECT 1, MIN(id), $reviewer, 'T.', 3 FROM products");
 $reviewId = ok('review:list', '--status=pending')[0]['id'];
 ok('review:approve', $reviewId);
-same('review counted', 1, (int)row('SELECT SUM(rating_count) n FROM products')['n']);
+same('review counted', 1, (int)row("SELECT COUNT(*) n FROM product_reviews WHERE status = 'approved'")['n']);
 ok('review:reject', $reviewId);
-same('review not counted', 0, (int)row('SELECT SUM(rating_count) n FROM products')['n']);
+same('review not counted', 0, (int)row("SELECT COUNT(*) n FROM product_reviews WHERE status = 'approved'")['n']);
 ok('review:delete', $reviewId, '--yes');
 same('no reviews left', [], ok('review:list'));
 ok('order:export', "--output=$tmp/orders.csv");
@@ -584,7 +569,7 @@ same('two are left', 2, (int)ok('license:products')[0]['free']);
 ok('product:update', 'STUHL-1', '--no-digital', '--license=none');
 ok('setting:set', 'license_keys_enabled', '0');
 ok('setting:set', 'newsletter_enabled', '1');
-$pdo->exec("INSERT INTO newsletter_subscribers (email, language, token, confirmed_at) VALUES ('nele@example.com', 'de', REPEAT('b', 32), NOW()), ('ole@example.com', 'en', REPEAT('c', 32), NOW())");
+$pdo->exec("INSERT INTO newsletter_subscribers (shop_id, email, language, token, confirmed_at) VALUES (1, 'nele@example.com', 'de', REPEAT('b', 32), NOW()), (1, 'ole@example.com', 'en', REPEAT('c', 32), NOW())");
 same('subscribers', ['de' => 1, 'en' => 1], ok('newsletter:subscribers'));
 $id = (string)ok('newsletter:create', '--subject=Neu', '--content=<p>Hallo</p>', '--language=de')['id'];
 ok('newsletter:update', $id, '--subject=Neues');
@@ -608,7 +593,7 @@ same('tier prices and quantities', [2, 2, 2], [(int)$pdo->query('SELECT COUNT(*)
 ok('product:update', 'STUHL-1', '--tier-price=', '--min-per-order=', '--quantity-step=');
 same('removed', 0, (int)$pdo->query('SELECT COUNT(*) FROM product_tier_prices')->fetchColumn());
 same('no quotes', [], ok('quote:list'));
-$pdo->exec('INSERT INTO quotes (customer_id) SELECT MIN(id) FROM customers');
+$pdo->exec('INSERT INTO quotes (shop_id, customer_id) SELECT 1, MIN(id) FROM customers');
 $quote = (string)$pdo->lastInsertId();
 $pdo->exec("INSERT INTO quote_items (quote_id, product_id, product_name, sku, quantity, listed_price) SELECT $quote, id, name, sku, 2, price FROM products WHERE sku = 'STUHL-1'");
 ok('quote:offer', $quote, '--price=' . ok('quote:show', $quote)['items'][0]['id'] . '=8.50', '--answer=Gern');
@@ -671,7 +656,7 @@ foreach (json_decode($argv[2], true) as $path) {
     if ($response->status() !== 200 || $response->body() === '' || preg_match('/<b>(Warning|Notice|Deprecated|Fatal error)<\/b>/', $response->body())) { echo $path . ' -> ' . $response->status() . "\n"; }
 }
 PHP;
-$pages = ['/', '/product/hemd', '/search?q=hemd', '/cart', '/login', '/register', '/contact', '/page/legal-notice', "/order/$number"];
+$pages = ['/', '/product/hemd', '/search?q=hemd', '/cart', '/login', '/register', '/contact', '/page/legal-notice'];
 foreach (ok('route:list') as $route) {
     if ($route['method'] === 'GET' && str_starts_with($route['path'], '/admin') && !str_contains($route['path'], '{') && !str_contains($route['path'], 'log')) {
         $pages[] = $route['path'];

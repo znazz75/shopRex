@@ -25,7 +25,7 @@ final class WishlistController extends Controller
         }
         $stmt = $this->container->make(\PDO::class)->prepare(
             'SELECT ' . Product::listColumnsSql() . "
-             FROM wishlist_items w JOIN products p ON p.id = w.product_id WHERE w.customer_id = ? AND p.status = 'active' ORDER BY w.created_at DESC, p.id DESC"
+             FROM wishlist_items w JOIN products p ON p.id = w.product_id WHERE w.customer_id = ? AND p.status = 'active' AND " . \ShopRex\Models\Product::inShopSql() . " ORDER BY w.created_at DESC, p.id DESC"
         );
         $stmt->execute([CustomerAuth::current()['id']]);
         $translations = $this->container->make(TranslationOverlay::class);
@@ -51,7 +51,7 @@ final class WishlistController extends Controller
         }
         // Only products that are for sale can be put on the list.
         $pdo = $this->container->make(\PDO::class);
-        $product = $pdo->prepare("SELECT id, slug FROM products WHERE id = ? AND status = 'active'");
+        $product = $pdo->prepare("SELECT id, slug FROM products p WHERE id = ? AND status = 'active' AND " . \ShopRex\Models\Product::inShopSql());
         $product->execute([(int)$request->post('product_id', 0)]);
         if (!$product = $product->fetch()) {
             return $this->redirect('/account/wishlist');

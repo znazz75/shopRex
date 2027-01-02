@@ -6,7 +6,7 @@
  * @var bool     $enabled Whether the shop shows reviews at all (Settings).
  * @var string $pageTitle Title of the page, also read by the header
  */
-$base = rtrim(SITE_URL, '/') . '/admin/reviews';
+$base = adminUrl() . '/admin/reviews';
 $badges = ['pending' => 'pending', 'approved' => 'completed', 'rejected' => 'cancelled'];
 ?>
 <div class="page-header"><h1><?= e(__('admin.reviews')) ?></h1></div>
@@ -24,7 +24,7 @@ $badges = ['pending' => 'pending', 'approved' => 'completed', 'rejected' => 'can
   <tbody>
   <?php foreach ($reviews as $r): ?>
     <tr>
-      <td><a href="<?= rtrim(SITE_URL, '/') ?>/product/<?= urlencode($r['slug']) ?>" target="_blank"><?= e($r['product_name']) ?><?= newWindowHint() ?></a></td>
+      <td><a href="<?= \ShopRex\Core\Shop::url((int)$r['shop_id']) ?>/product/<?= urlencode($r['slug']) ?>" target="_blank"><?= e($r['product_name']) ?><?= newWindowHint() ?></a> <?= shopTags($r['shop_id']) ?></td>
       <td style="white-space:nowrap;"><span role="img" aria-label="<?= e(__('review.stars', ['n' => (int)$r['rating']])) ?>"><?= str_repeat('★', (int)$r['rating']) . str_repeat('☆', 5 - (int)$r['rating']) ?></span></td>
       <td><strong><?= e($r['author_name']) ?></strong><br><?= nl2br(e($r['review_text'])) ?></td>
       <td><span class="badge badge-<?= $badges[$r['status']] ?>"><?= e(__('admin.reviews.status_' . $r['status'])) ?></span></td>

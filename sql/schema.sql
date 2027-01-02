@@ -11,6 +11,28 @@
 -- ============================================================
 
 -- ------------------------------------------------------------
+-- The shops. One installation runs any number of them: each has its own
+-- address, a domain and/or a folder, and with it its own customers, orders,
+-- pages, menus, emails, shipping methods, coupons and settings (shop_id in
+-- those tables). Products and categories belong to all shops together;
+-- product_shops and category_shops say where they are offered.
+-- ------------------------------------------------------------
+CREATE TABLE shops (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    -- Its name in the back office; customers see the setting shop_name
+    name VARCHAR(100) NOT NULL UNIQUE,
+    -- Without a slash at the end, e.g. https://example.com/outlet
+    url VARCHAR(190) NOT NULL UNIQUE,
+    -- The back office is reached at the address of this one
+    is_main TINYINT(1) NOT NULL DEFAULT 0,
+    -- 0 = switched off: its address answers "not found"
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+INSERT INTO shops (id, name, url, is_main) VALUES (1, 'shopRex', 'http://localhost', 1);
+
+-- ------------------------------------------------------------
 -- Categories (unlimited nesting via self-referencing parent_id)
 -- ------------------------------------------------------------
 CREATE TABLE categories (
@@ -169,8 +191,6 @@ CREATE TABLE products (
     is_digital TINYINT(1) NOT NULL DEFAULT 0,
     license_mode VARCHAR(10) NOT NULL DEFAULT 'none', -- or 'pool', 'manual', 'generated', see Services\LicenseKeys
     -- Kept up to date by Services\Reviews: approved reviews only
-    rating_average DECIMAL(3,2) NULL,
-    rating_count INT UNSIGNED NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL,
@@ -326,11 +346,12 @@ CREATE TABLE product_variant_values (
 -- GDPR inactivity automation (see bin/shoprex cron:gdpr).
 CREATE TABLE customers (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    shop_id INT UNSIGNED NOT NULL DEFAULT 1, -- the shop it belongs to
     -- Format: Admin -> Numbering (Services\NumberSequenceService).
     customer_number VARCHAR(50) NOT NULL UNIQUE,
     first_name VARCHAR(100) NOT NULL,
     last_name VARCHAR(100) NOT NULL,
-    email VARCHAR(190) NOT NULL UNIQUE,
+    email VARCHAR(190) NOT NULL, -- once per shop, so the same person can be a customer of several
     password_hash VARCHAR(255) NOT NULL,
     phone VARCHAR(40) NULL,
     language VARCHAR(5) NOT NULL DEFAULT 'en',
@@ -361,7 +382,9 @@ CREATE TABLE customers (
     deletion_warning_sent_at DATETIME NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX idx_customers_reset_token (password_reset_token)
+    UNIQUE KEY uniq_customer_email (shop_id, email),
+    INDEX idx_customers_reset_token (password_reset_token),
+    FOREIGN KEY (shop_id) REFERENCES shops(id)
 ) ENGINE=InnoDB;
 
 -- Addresses a customer saved to choose from at the checkout (Services\AddressBook).
@@ -394,6 +417,9 @@ CREATE TABLE admin_users (
     email VARCHAR(190) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
     role ENUM('super_admin','manager','support') NOT NULL DEFAULT 'manager',
+    -- 1 = works for every shop, also for future ones; 0 = only for those in
+    -- admin_user_shops. A Super Admin always works for all of them.
+    all_shops TINYINT(1) NOT NULL DEFAULT 1,
     status ENUM('active','disabled') NOT NULL DEFAULT 'active',
     -- Two-factor sign-in (Services\TwoFactor); NULL = off. The last used time
     -- step makes every code work only once; recovery codes are stored hashed.
@@ -412,12 +438,14 @@ CREATE TABLE admin_users (
 -- ------------------------------------------------------------
 CREATE TABLE terms_versions (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    shop_id INT UNSIGNED NOT NULL DEFAULT 1, -- the shop it belongs to
     text_hash CHAR(64) NOT NULL,                -- of all languages together
     must_accept TINYINT(1) NOT NULL DEFAULT 0,  -- customers with an account have to agree again
     notified_at DATETIME NULL,                  -- when the emails about it were put in the queue
     created_by INT UNSIGNED NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (created_by) REFERENCES admin_users(id) ON DELETE SET NULL
+    FOREIGN KEY (created_by) REFERENCES admin_users(id) ON DELETE SET NULL,
+    FOREIGN KEY (shop_id) REFERENCES shops(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE terms_version_texts (
@@ -433,21 +461,26 @@ ALTER TABLE customers ADD FOREIGN KEY (terms_version_id) REFERENCES terms_versio
 -- The newsletter, see Services\Newsletter
 CREATE TABLE newsletter_subscribers (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    email VARCHAR(190) NOT NULL UNIQUE,
+    shop_id INT UNSIGNED NOT NULL DEFAULT 1, -- the shop it belongs to
+    email VARCHAR(190) NOT NULL,
     language VARCHAR(5) NOT NULL DEFAULT 'en',
     token CHAR(32) NOT NULL UNIQUE, -- in the links for confirming and leaving
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    confirmed_at DATETIME NULL      -- only who has confirmed gets a newsletter
+    confirmed_at DATETIME NULL,     -- only who has confirmed gets a newsletter
+    FOREIGN KEY (shop_id) REFERENCES shops(id),
+    UNIQUE KEY uniq_subscriber_email (shop_id, email)
 ) ENGINE=InnoDB;
 
 CREATE TABLE newsletters (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    shop_id INT UNSIGNED NOT NULL DEFAULT 1, -- the shop it belongs to
     subject VARCHAR(200) NOT NULL,
     language VARCHAR(5) NULL,       -- for subscribers of this language; none: for all
     content MEDIUMTEXT NOT NULL,
     recipients INT UNSIGNED NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    sent_at DATETIME NULL           -- none: a draft
+    sent_at DATETIME NULL,          -- none: a draft
+    FOREIGN KEY (shop_id) REFERENCES shops(id)
 ) ENGINE=InnoDB;
 
 -- Emails to many people, sent bit by bit - see src/Services/MailQueue.php
@@ -491,6 +524,7 @@ CREATE TABLE login_attempts (
 -- ------------------------------------------------------------
 CREATE TABLE shipping_methods (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    shop_id INT UNSIGNED NOT NULL DEFAULT 1, -- the shop it belongs to
     name VARCHAR(150) NOT NULL,
     is_active TINYINT(1) NOT NULL DEFAULT 1,
     sort_order INT NOT NULL DEFAULT 0,
@@ -506,7 +540,8 @@ CREATE TABLE shipping_methods (
     extra_weight_step_price DECIMAL(10,2) NULL,
     -- The customer fetches the goods: nothing is sent, and cash on pickup is possible
     is_pickup TINYINT(1) NOT NULL DEFAULT 0,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (shop_id) REFERENCES shops(id)
 ) ENGINE=InnoDB;
 
 -- Weight brackets for a shipping method, e.g. (up_to_weight_kg=2, price=3.90),
@@ -548,6 +583,7 @@ INSERT INTO shipping_weight_tiers (shipping_method_id, up_to_weight_kg, price, s
 -- ------------------------------------------------------------
 CREATE TABLE orders (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    shop_id INT UNSIGNED NOT NULL DEFAULT 1, -- the shop it belongs to
     order_number VARCHAR(32) NOT NULL UNIQUE,
     customer_id INT UNSIGNED NULL,
     guest_email VARCHAR(190) NULL,
@@ -642,11 +678,13 @@ CREATE TABLE orders (
     FOREIGN KEY (terms_version_id) REFERENCES terms_versions(id) ON DELETE SET NULL,
     FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,
     FOREIGN KEY (shipping_method_id) REFERENCES shipping_methods(id) ON DELETE SET NULL,
+    INDEX idx_orders_shop (shop_id, created_at),
     INDEX idx_orders_status (status),
     INDEX idx_orders_payment_status (payment_status),
     INDEX idx_orders_is_test (is_test_order),
     INDEX idx_orders_coupon (coupon_code),
-    INDEX idx_orders_created (created_at)
+    INDEX idx_orders_created (created_at),
+    FOREIGN KEY (shop_id) REFERENCES shops(id)
 ) ENGINE=InnoDB;
 
 -- unit_price/total_price include tax - tax_rate_percent and
@@ -902,6 +940,7 @@ CREATE TABLE admin_action_log (
 -- ------------------------------------------------------------
 CREATE TABLE email_log (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    shop_id INT UNSIGNED NULL, -- the shop that sent it
     recipient VARCHAR(190) NOT NULL,
     subject VARCHAR(255) NOT NULL,
     template VARCHAR(100) NOT NULL,
@@ -912,7 +951,8 @@ CREATE TABLE email_log (
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL,
     INDEX idx_email_log_status (status, created_at),
     INDEX idx_email_log_recipient (recipient),
-    INDEX idx_email_log_created (created_at)
+    INDEX idx_email_log_created (created_at),
+    FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
@@ -927,13 +967,15 @@ CREATE TABLE email_log (
 -- ------------------------------------------------------------
 CREATE TABLE email_templates (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    shop_id INT UNSIGNED NOT NULL DEFAULT 1, -- the shop it belongs to
     template_key VARCHAR(50) NOT NULL,
     language VARCHAR(5) NOT NULL,
     subject VARCHAR(255) NULL,
     body_html LONGTEXT NULL,
     is_customized TINYINT(1) NOT NULL DEFAULT 0, -- somebody saved a text of their own
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uniq_template_lang (template_key, language)
+    UNIQUE KEY uniq_template_lang (shop_id, template_key, language),
+    FOREIGN KEY (shop_id) REFERENCES shops(id)
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
@@ -955,13 +997,15 @@ CREATE TABLE invoices (
 -- Site settings (key/value store used by the back office)
 -- ------------------------------------------------------------
 CREATE TABLE settings (
-    setting_key VARCHAR(100) NOT NULL PRIMARY KEY,
-    setting_value TEXT NULL
+    shop_id INT UNSIGNED NOT NULL DEFAULT 1, -- 0 = applies to all shops, see SettingsRepository::COMMON
+    setting_key VARCHAR(100) NOT NULL,
+    setting_value TEXT NULL,
+    PRIMARY KEY (shop_id, setting_key)
 ) ENGINE=InnoDB;
 
 INSERT INTO settings (setting_key, setting_value) VALUES
     -- Newest change to the tables; raise it together with sql/upgrade-X.XX.sql
-    ('db_version', '4.04'),
+    ('db_version', '5.00'),
     ('shop_name', 'shopRex'),
     ('shop_email', 'shop@example.com'),
     ('currency', 'EUR'),
@@ -1030,6 +1074,7 @@ INSERT INTO settings (setting_key, setting_value) VALUES
 -- missing translation degrades gracefully instead of 404ing.
 CREATE TABLE pages (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    shop_id INT UNSIGNED NOT NULL DEFAULT 1, -- the shop it belongs to
     slug VARCHAR(160) NOT NULL,
     language VARCHAR(5) NOT NULL DEFAULT 'en',
     title VARCHAR(200) NOT NULL,
@@ -1037,7 +1082,8 @@ CREATE TABLE pages (
     is_system TINYINT(1) NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uniq_page_slug_lang (slug, language)
+    UNIQUE KEY uniq_page_slug_lang (shop_id, slug, language),
+    FOREIGN KEY (shop_id) REFERENCES shops(id)
 ) ENGINE=InnoDB;
 
 INSERT INTO pages (slug, language, title, content, is_system) VALUES
@@ -1181,6 +1227,7 @@ INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
 -- ------------------------------------------------------------
 CREATE TABLE menu_items (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    shop_id INT UNSIGNED NOT NULL DEFAULT 1, -- the shop it belongs to
     location ENUM('main','footer') NOT NULL,
     parent_id INT UNSIGNED NULL,
     label VARCHAR(150) NOT NULL,
@@ -1189,7 +1236,8 @@ CREATE TABLE menu_items (
     open_new_tab TINYINT(1) NOT NULL DEFAULT 0,
     sort_order INT NOT NULL DEFAULT 0,
     is_active TINYINT(1) NOT NULL DEFAULT 1,
-    FOREIGN KEY (parent_id) REFERENCES menu_items(id) ON DELETE CASCADE
+    FOREIGN KEY (parent_id) REFERENCES menu_items(id) ON DELETE CASCADE,
+    FOREIGN KEY (shop_id) REFERENCES shops(id)
 ) ENGINE=InnoDB;
 
 INSERT INTO menu_items (location, label, link_type, link_value, sort_order) VALUES
@@ -1567,6 +1615,7 @@ INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
 -- ------------------------------------------------------------
 CREATE TABLE contact_messages (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    shop_id INT UNSIGNED NOT NULL DEFAULT 1, -- the shop it belongs to
     name VARCHAR(150) NOT NULL,
     email VARCHAR(190) NOT NULL,
     subject VARCHAR(200) NULL,
@@ -1580,7 +1629,8 @@ CREATE TABLE contact_messages (
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,
     INDEX idx_contact_messages_status (status),
-    INDEX idx_contact_messages_email (email)
+    INDEX idx_contact_messages_email (email),
+    FOREIGN KEY (shop_id) REFERENCES shops(id)
 ) ENGINE=InnoDB;
 
 -- Recent uses of the contact form, to slow down whoever sends too many
@@ -1693,6 +1743,7 @@ CREATE TABLE rma_ticket_attachments (
 -- ------------------------------------------------------------
 CREATE TABLE legal_documents (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    shop_id INT UNSIGNED NOT NULL DEFAULT 1, -- the shop it belongs to
     type VARCHAR(60) NOT NULL,
     language VARCHAR(5) NOT NULL DEFAULT 'en',
     title VARCHAR(200) NOT NULL,
@@ -1702,7 +1753,8 @@ CREATE TABLE legal_documents (
     generated_pdf_path VARCHAR(255) NULL,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uniq_legal_doc_type_lang (type, language)
+    UNIQUE KEY uniq_legal_doc_type_lang (shop_id, type, language),
+    FOREIGN KEY (shop_id) REFERENCES shops(id)
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
@@ -1749,7 +1801,8 @@ INSERT INTO number_sequences (type, prefix, suffix, date_format, padding, start_
 -- Coupon codes (Services\Coupons). How often one was used is counted from the orders.
 CREATE TABLE coupons (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    code VARCHAR(40) NOT NULL UNIQUE,
+    shop_id INT UNSIGNED NOT NULL DEFAULT 1, -- the shop it belongs to
+    code VARCHAR(40) NOT NULL,
     type ENUM('percent','fixed','shipping') NOT NULL,
     value DECIMAL(10,2) NOT NULL DEFAULT 0.00, -- per cent, or an amount including tax
     min_order_value DECIMAL(10,2) NULL, -- goods including tax
@@ -1758,7 +1811,9 @@ CREATE TABLE coupons (
     max_uses INT UNSIGNED NULL,
     once_per_customer TINYINT(1) NOT NULL DEFAULT 0,
     is_active TINYINT(1) NOT NULL DEFAULT 1,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (shop_id) REFERENCES shops(id),
+    UNIQUE KEY uniq_coupon_code (shop_id, code)
 ) ENGINE=InnoDB;
 
 -- Wishlists: a pair of customer and product, which can only exist once
@@ -1774,6 +1829,7 @@ CREATE TABLE wishlist_items (
 -- One review per customer and product, shown once approved (Services\Reviews).
 CREATE TABLE product_reviews (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    shop_id INT UNSIGNED NOT NULL DEFAULT 1, -- the shop it belongs to
     product_id INT UNSIGNED NOT NULL,
     customer_id INT UNSIGNED NOT NULL,
     author_name VARCHAR(110) NOT NULL,
@@ -1784,7 +1840,8 @@ CREATE TABLE product_reviews (
     UNIQUE KEY uq_review (product_id, customer_id),
     INDEX idx_review_status (status),
     FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
-    FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE
+    FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE,
+    FOREIGN KEY (shop_id) REFERENCES shops(id)
 ) ENGINE=InnoDB;
 
 -- Changing the email address of an account (Controllers\Storefront\ProfileController).
@@ -1817,6 +1874,7 @@ INSERT IGNORE INTO email_templates (template_key, language, subject, body_html) 
 -- Services\Quotes. Prices are without tax, in the currency of the shop.
 CREATE TABLE quotes (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    shop_id INT UNSIGNED NOT NULL DEFAULT 1, -- the shop it belongs to
     customer_id INT UNSIGNED NOT NULL,
     status ENUM('requested','offered','rejected','declined','accepted') NOT NULL DEFAULT 'requested',
     message TEXT NULL,        -- from the customer
@@ -1826,7 +1884,8 @@ CREATE TABLE quotes (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     answered_at DATETIME NULL,
     FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE,
-    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL,
+    FOREIGN KEY (shop_id) REFERENCES shops(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE quote_items (
@@ -2347,3 +2406,59 @@ INSERT INTO pages (slug, language, title, content, is_system) VALUES
       Baterii nie wolno wyrzucać do odpadów domowych - informuje o tym symbol przekreślonego kosza na baterii lub
       opakowaniu. Oddawanie zużytych baterii pomaga zapobiegać szkodom dla środowiska powodowanym przez zawarte
       w nich substancje.</p>', 1);
+
+-- ------------------------------------------------------------
+-- In which shops a category or product is offered. The rating of a product
+-- is the one of the shop's own customers (Services\Reviews).
+-- ------------------------------------------------------------
+CREATE TABLE category_shops (
+    category_id INT UNSIGNED NOT NULL,
+    shop_id INT UNSIGNED NOT NULL,
+    PRIMARY KEY (category_id, shop_id),
+    FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE,
+    FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE product_shops (
+    product_id INT UNSIGNED NOT NULL,
+    shop_id INT UNSIGNED NOT NULL,
+    rating_average DECIMAL(3,2) NULL,
+    rating_count INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (product_id, shop_id),
+    INDEX idx_product_shops_shop (shop_id, product_id),
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ------------------------------------------------------------
+-- The shops a manager or somebody from customer service works for, when it
+-- isn't all of them (admin_users.all_shops = 0).
+-- ------------------------------------------------------------
+CREATE TABLE admin_user_shops (
+    admin_id INT UNSIGNED NOT NULL,
+    shop_id INT UNSIGNED NOT NULL,
+    PRIMARY KEY (admin_id, shop_id),
+    FOREIGN KEY (admin_id) REFERENCES admin_users(id) ON DELETE CASCADE,
+    FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- These settings apply to all shops (Services\SettingsRepository::COMMON)
+UPDATE settings SET shop_id = 0 WHERE setting_key IN ('db_version', 'default_language', 'currency', 'currency_symbol', 'vat_enabled', 'gdpr_inactivity_months', 'audit_log_days', 'email_log_days', 'license_keys_enabled');
+
+-- The rows above belong to the first shop. From here on every row has to say
+-- which shop it is for, so that none ends up in the first one by mistake.
+ALTER TABLE customers ALTER COLUMN shop_id DROP DEFAULT;
+ALTER TABLE orders ALTER COLUMN shop_id DROP DEFAULT;
+ALTER TABLE pages ALTER COLUMN shop_id DROP DEFAULT;
+ALTER TABLE menu_items ALTER COLUMN shop_id DROP DEFAULT;
+ALTER TABLE email_templates ALTER COLUMN shop_id DROP DEFAULT;
+ALTER TABLE coupons ALTER COLUMN shop_id DROP DEFAULT;
+ALTER TABLE newsletter_subscribers ALTER COLUMN shop_id DROP DEFAULT;
+ALTER TABLE newsletters ALTER COLUMN shop_id DROP DEFAULT;
+ALTER TABLE contact_messages ALTER COLUMN shop_id DROP DEFAULT;
+ALTER TABLE legal_documents ALTER COLUMN shop_id DROP DEFAULT;
+ALTER TABLE terms_versions ALTER COLUMN shop_id DROP DEFAULT;
+ALTER TABLE shipping_methods ALTER COLUMN shop_id DROP DEFAULT;
+ALTER TABLE product_reviews ALTER COLUMN shop_id DROP DEFAULT;
+ALTER TABLE quotes ALTER COLUMN shop_id DROP DEFAULT;
+ALTER TABLE settings ALTER COLUMN shop_id DROP DEFAULT;

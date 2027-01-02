@@ -12,13 +12,13 @@
  * @var string[] $errors Validation/upload error messages to show above the page.
  */
 // Every form action on this page targets the same base URL - built once
-// here instead of repeating rtrim(SITE_URL, '/') + the product id string
+// here instead of repeating siteUrl() + the product id string
 // on every single form below.
-$base = rtrim(SITE_URL, '/') . '/admin/products/' . $productId . '/images';
+$base = adminUrl() . '/admin/products/' . $productId . '/images';
 ?>
 <div class="page-header">
   <h1><?= e(__('admin.product_images.heading', ['name' => $product['name']])) ?></h1>
-  <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$productId ?>/edit">&larr; <?= e(__('admin.product_images.back_to_product')) ?></a>
+  <a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/products/<?= (int)$productId ?>/edit">&larr; <?= e(__('admin.product_images.back_to_product')) ?></a>
 </div>
 <?= errorList($errors) ?>
 
@@ -45,7 +45,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/products/' . $productId . '/images';
     <?= str_replace('%icon%', '<i style="font-style:normal;">&#10021;</i>', e(__('admin.product_images.drag_hint'))) ?>
   </p>
 
-  <ul class="image-manager-list" data-sort-url="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$productId ?>/images/reorder"
+  <ul class="image-manager-list" data-sort-url="<?= adminUrl() ?>/admin/products/<?= (int)$productId ?>/images/reorder"
       data-sort-fields="<?= e(json_encode(['csrf_token' => csrfToken(), 'product_id' => (int)$productId])) ?>">
     <?php foreach ($images as $i => $img): ?>
       <li data-id="<?= (int)$img['id'] ?>" data-name="<?= e($img['description'] ?: __('a11y.image_of', ['n' => $i + 1, 'all' => count($images)])) ?>" class="image-manager-row">
@@ -67,7 +67,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/products/' . $productId . '/images';
           </div>
         </div>
         <div class="image-manager-actions">
-          <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/images/<?= (int)$img['id'] ?>/crop"><?= e(__('admin.product_images.crop')) ?><?= srOnly($img['description'] ?: __('a11y.image_of', ['n' => $i + 1, 'all' => count($images)])) ?></a>
+          <a class="btn btn-sm btn-secondary" href="<?= adminUrl() ?>/admin/images/<?= (int)$img['id'] ?>/crop"><?= e(__('admin.product_images.crop')) ?><?= srOnly($img['description'] ?: __('a11y.image_of', ['n' => $i + 1, 'all' => count($images)])) ?></a>
           <?php /* Only offer "set as primary" on images that AREN'T already the primary one - the current primary image doesn't need a button to become what it already is. */ ?>
           <?php if (!$img['is_primary']): ?>
             <form method="post" action="<?= e($base) ?>" style="display:inline;">
@@ -107,4 +107,4 @@ $base = rtrim(SITE_URL, '/') . '/admin/products/' . $productId . '/images';
 </style>
 
 <?php /* Makes the list with data-sort-url sortable, see assets/js/admin.js. */ ?>
-<script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/sortablejs/Sortable.min.js"></script>
+<script src="<?= assetUrl() ?>/assets/vendor/sortablejs/Sortable.min.js"></script>

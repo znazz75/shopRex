@@ -2,6 +2,8 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Auth\AdminShops;
+
 /**
  * Customers who buy for a company. They enter its name and VAT ID, somebody
  * from the shop approves them, and only then do special prices apply.
@@ -80,7 +82,7 @@ final class Companies
         try {
             Mailer::notifyShop('company_request_notify_shop', [
                 'customer_name' => e($customer['first_name'] . ' ' . $customer['last_name']), 'company' => e($values['company']), 'vat_id' => e($values['vat_id'] ?: '-'),
-                'admin_url' => e(rtrim(SITE_URL, '/') . '/admin/customers/' . $customer['id']),
+                'admin_url' => e(adminUrl() . '/admin/customers/' . $customer['id']),
             ], $customer['email']);
         } catch (\Throwable $e) {
             \ShopRex\Support\ErrorLog::write('company request not reported', $e);
@@ -105,7 +107,7 @@ final class Companies
                     vat_id_checked_at = IF(?, IF(vat_id <=> ?, COALESCE(vat_id_checked_at, NOW()), NOW()), NULL) WHERE id = ?'
         )->execute([$status, $values['company'] ?: null, $values['vat_id'] ?: null, $values['buyer_reference'] ?: null, $groupId, $isVatIdChecked && $values['vat_id'] !== '' ? 1 : 0, $values['vat_id'] ?: null, $customer['id']]);
         if ($status !== $customer['company_status'] && in_array($status, ['approved', 'rejected'], true)) {
-            Mailer::sendToCustomer("company_$status", $customer, ['company' => e($values['company']), 'login_url' => e(rtrim(SITE_URL, '/') . '/login')]);
+            Mailer::sendToCustomer("company_$status", $customer, ['company' => e($values['company']), 'login_url' => e(siteUrl() . '/login')]);
         }
     }
 
@@ -116,7 +118,7 @@ final class Companies
      */
     public function pending(): int
     {
-        return $this->isEnabled() ? (int)$this->pdo->query("SELECT COUNT(*) FROM customers WHERE company_status = 'pending'")->fetchColumn() : 0;
+        return $this->isEnabled() ? (int)$this->pdo->query("SELECT COUNT(*) FROM customers WHERE company_status = 'pending' AND " . \ShopRex\Core\Auth\AdminShops::sql())->fetchColumn() : 0;
     }
 
     /**

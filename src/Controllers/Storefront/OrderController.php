@@ -2,7 +2,6 @@
 
 namespace ShopRex\Controllers\Storefront;
 
-use ShopRex\Core\Auth\AdminAuth;
 use ShopRex\Core\Auth\CustomerAuth;
 use ShopRex\Core\Container;
 use ShopRex\Core\Controller;
@@ -40,7 +39,7 @@ final class OrderController extends Controller
 
     /**
      * Shows the "thank you for your order" confirmation page. Access is
-     * gated by isAccessible() below (order owner, an admin, or the guest
+     * gated by isAccessible() below (order owner, or the guest
      * who just placed it) rather than the order number alone being
      * sufficient - see this class's docblock for why.
      *
@@ -50,7 +49,7 @@ final class OrderController extends Controller
     public function confirmation(Request $request): Response
     {
         $orderNumber = (string)$request->routeParam('orderNumber', '');
-        $order = Order::findByNumber($orderNumber);
+        $order = Order::inShop($orderNumber);
 
         if (!$order) {
             $html = $this->view->render('order/not_found', ['pageTitle' => __('order.not_found_title')]);
@@ -68,7 +67,7 @@ final class OrderController extends Controller
 
         $downloads = $this->container->make(Downloads::class);
         $downloads->release($order->orderNumber); // in case the request that booked the payment was cut off
-        $order = Order::findByNumber($order->orderNumber);
+        $order = Order::inShop($order->orderNumber);
         $downloadState = $downloads->state($order);
         $downloadFiles = $downloads->forOrder($order);
         $licenseKeys = $downloads->keysOf($order);
@@ -101,13 +100,13 @@ final class OrderController extends Controller
     public function downloadInvoice(Request $request): Response
     {
         $orderNumber = (string)$request->routeParam('orderNumber', '');
-        $order = Order::findByNumber($orderNumber);
+        $order = Order::inShop($orderNumber);
 
         if (!$order) {
             return Response::error(__('order.not_found_text'), 404);
         }
 
-        // Same rule as the page with the download link (owner, admin, or the
+        // Same rule as the page with the download link (owner, or the
         // guest who just placed this order) - without it anyone who knew an
         // order number could pull another customer's invoice.
         if (!$this->isAccessible($order, $request)) {
@@ -118,30 +117,15 @@ final class OrderController extends Controller
         $invStmt->execute([$order->id]);
         $invoice = $invStmt->fetch();
 
-        // .../invoice.xml is the data of an e-invoice, which only some have
-        $isXml = str_ends_with($request->path(), '.xml');
-        $path = $invoice ? ($isXml ? InvoiceGenerator::xmlFile($invoice) : InvoiceGenerator::file($invoice)) : null;
-        if ($path === null) {
-            return Response::error(__('order.invoice_not_ready'), 404);
-        }
-
-        $pdfBytes = (string)file_get_contents($path);
-        return Response::html($pdfBytes)
-            ->withHeader('Content-Type', $isXml ? 'application/xml' : 'application/pdf')
-            ->withHeader('Content-Disposition', ($isXml ? 'attachment' : 'inline') . '; filename="' . preg_replace('/[^A-Za-z0-9._-]+/', '-', $invoice['invoice_number']) . ($isXml ? '.xml"' : '.pdf"'))
-            // X-Content-Type-Options: nosniff stops the browser from
-            // second-guessing the declared Content-Type based on sniffed
-            // file content.
-            ->withHeader('Content-Length', (string)strlen($pdfBytes))
-            ->withHeader('X-Content-Type-Options', 'nosniff');
+        return InvoiceGenerator::response($invoice ?: null, str_ends_with($request->path(), '.xml'));
     }
 
     /**
-     * The three ways a visitor is allowed to view this order's
+     * The two ways a visitor is allowed to view this order's
      * confirmation page: they own it (logged-in customer whose id matches),
-     * they're an admin, or this is the guest who just placed it this same
+     * or this is the guest who just placed it this same
      * browser session (see CheckoutController::process(), which sets
-     * 'last_order_id' right after order creation) - that third case is what
+     * 'last_order_id' right after order creation) - that second case is what
      * lets a guest with no account see their own just-placed order without
      * requiring login. Delegates the actual decision to
      * Order::isAccessibleBy() so the rule lives on the model, not duplicated
@@ -154,10 +138,9 @@ final class OrderController extends Controller
     private function isAccessible(Order $order, Request $request): bool
     {
         $customer = CustomerAuth::current();
-        $isAdmin = AdminAuth::current() !== null;
         $lastOrderId = $request->session()->get('last_order_id');
         $isJustPlaced = $lastOrderId !== null && (int)$lastOrderId === (int)$order->id;
 
-        return $order->isAccessibleBy($customer, $isAdmin, $isJustPlaced);
+        return $order->isAccessibleBy($customer, $isJustPlaced);
     }
 }

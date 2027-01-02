@@ -2,6 +2,7 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Shop;
 use ShopRex\Payment\PaymentMethods;
 
 /**
@@ -19,6 +20,15 @@ final class SettingsRepository
      * @var array<string, string|null>|null
      */
     private ?array $cache = null;
+
+    /**
+     * Settings with one value for all shops: what the shared products are priced and written in, and
+     * how long data is kept. Every other setting exists once per shop.
+     */
+    public const COMMON = [
+        'db_version', 'default_language', 'currency', 'currency_symbol', 'vat_enabled',
+        'gdpr_inactivity_months', 'audit_log_days', 'email_log_days', 'license_keys_enabled',
+    ];
 
     /**
      * Stores what it is given, for the functions below. PHP does that by itself for parameters
@@ -40,7 +50,7 @@ final class SettingsRepository
     public function get(string $key, ?string $default = null): ?string
     {
         $this->loadIfNeeded();
-        return $this->cache[$key] ?? $default;
+        return $this->cache[self::shopFor($key)][$key] ?? $default;
     }
 
     /**
@@ -52,7 +62,7 @@ final class SettingsRepository
      */
     public function update(string $key, ?string $value): void
     {
-        $this->pdo->prepare('UPDATE settings SET setting_value = ? WHERE setting_key = ?')->execute([$value, $key]);
+        $this->pdo->prepare('UPDATE settings SET setting_value = ? WHERE shop_id = ? AND setting_key = ?')->execute([$value, self::shopFor($key), $key]);
         $this->invalidate();
     }
 
@@ -66,8 +76,8 @@ final class SettingsRepository
     public function upsert(string $key, ?string $value): void
     {
         $this->pdo->prepare(
-            'INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)'
-        )->execute([$key, $value]);
+            'INSERT INTO settings (shop_id, setting_key, setting_value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)'
+        )->execute([self::shopFor($key), $key, $value]);
         $this->invalidate();
     }
 
@@ -140,8 +150,8 @@ final class SettingsRepository
             return;
         }
         $this->cache = [];
-        foreach ($this->pdo->query('SELECT setting_key, setting_value FROM settings')->fetchAll() as $row) {
-            $this->cache[$row['setting_key']] = $row['setting_value'];
+        foreach ($this->pdo->query('SELECT shop_id, setting_key, setting_value FROM settings')->fetchAll() as $row) {
+            $this->cache[(int)$row['shop_id']][$row['setting_key']] = $row['setting_value'];
         }
     }
 
@@ -154,5 +164,16 @@ final class SettingsRepository
     private function invalidate(): void
     {
         $this->cache = null;
+    }
+
+    /**
+     * Under which shop a setting is stored: 0 for those that apply to all.
+     *
+     * @param string $key Name of the setting
+     * @return int
+     */
+    private static function shopFor(string $key): int
+    {
+        return in_array($key, self::COMMON, true) ? 0 : Shop::id();
     }
 }

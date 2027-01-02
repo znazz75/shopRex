@@ -2,6 +2,7 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Auth\AdminShops;
 use ShopRex\Models\Product;
 use ShopRex\Support\BasePrice;
 use ShopRex\Support\Csv;
@@ -20,7 +21,7 @@ final class ProductCsv
         'sku' => 'sku', 'name' => 'name', 'category' => '', 'status' => 'status', 'price_net' => 'price', 'tax_rate' => '', 'stock' => '',
         'low_stock' => 'stock_threshold', 'max_per_order' => 'max_order_quantity', 'weight_kg' => 'weight_kg',
         'delivery_days_min' => 'delivery_days_min', 'delivery_days_max' => 'delivery_days_max', 'content_amount' => 'content_amount', 'content_unit' => 'content_unit',
-        'short_description' => 'short_description', 'description' => 'description',
+        'short_description' => 'short_description', 'description' => 'description', 'shops' => '',
     ];
     /** Number columns: whole numbers only, empty allowed (= not set). */
     private const NUMBERS = ['price_net' => [false, false], 'stock' => [true, false], 'low_stock' => [true, false], 'max_per_order' => [true, true], 'weight_kg' => [false, true], 'delivery_days_min' => [true, true], 'delivery_days_max' => [true, true], 'content_amount' => [false, true]];
@@ -43,11 +44,11 @@ final class ProductCsv
      */
     public function export(): string
     {
-        $rows = $this->pdo->query('SELECT p.*, c.slug AS category, t.rate AS tax_rate, EXISTS(SELECT 1 FROM product_variants v WHERE v.product_id = p.id) AS has_variants
-            FROM products p LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN tax_rates t ON t.id = p.tax_rate_id ORDER BY p.sku')->fetchAll();
+        $rows = $this->pdo->query('SELECT p.*, c.slug AS category, t.rate AS tax_rate, (SELECT GROUP_CONCAT(s.shop_id ORDER BY s.shop_id SEPARATOR "|") FROM product_shops s WHERE s.product_id = p.id) AS shops, EXISTS(SELECT 1 FROM product_variants v WHERE v.product_id = p.id) AS has_variants
+            FROM products p LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN tax_rates t ON t.id = p.tax_rate_id WHERE ' . AdminShops::productSql() . ' ORDER BY p.sku')->fetchAll();
         return Csv::write(array_keys(self::COLUMNS), array_map(fn ($p) => array_map(function ($column) use ($p) {
             $value = match ($column) {
-                'category', 'tax_rate' => $p[$column],
+                'category', 'tax_rate', 'shops' => $p[$column],
                 'stock' => $p['has_variants'] ? null : $p['stock_quantity'], // counted per combination
                 default => $p[self::COLUMNS[$column]],
             };
@@ -82,7 +83,7 @@ final class ProductCsv
         foreach ($this->pdo->query('SELECT id, rate FROM tax_rates ORDER BY id') as $rate) {
             $rates += [(string)(float)$rate['rate'] => (int)$rate['id']];
         }
-        foreach ($this->pdo->query('SELECT p.*, t.rate AS tax_rate, EXISTS(SELECT 1 FROM product_variants v WHERE v.product_id = p.id) AS has_variants FROM products p LEFT JOIN tax_rates t ON t.id = p.tax_rate_id') as $p) {
+        foreach ($this->pdo->query('SELECT p.*, t.rate AS tax_rate, (SELECT GROUP_CONCAT(s.shop_id ORDER BY s.shop_id SEPARATOR "|") FROM product_shops s WHERE s.product_id = p.id) AS shops, EXISTS(SELECT 1 FROM product_variants v WHERE v.product_id = p.id) AS has_variants FROM products p LEFT JOIN tax_rates t ON t.id = p.tax_rate_id') as $p) {
             $known[mb_strtolower($p['sku'])] = $p;
         }
         $defaultRate = (int)$this->pdo->query('SELECT id FROM tax_rates ORDER BY is_default DESC, id LIMIT 1')->fetchColumn() ?: null;
@@ -94,6 +95,11 @@ final class ProductCsv
             [$values, $errors] = $this->values(array_intersect_key($row, array_flip($columns)), $product, $categories, $rates);
             if (!$product && !in_array('tax_rate', $columns, true)) {
                 $values['tax_rate_id'] = $defaultRate;
+            }
+            if (!$product) {
+                $values += ['shops' => implode('|', AdminShops::ids())];
+            } elseif (!AdminShops::seesAll() && !array_intersect(explode('|', (string)$product['shops']), AdminShops::allowed())) {
+                $errors[] = __('admin.shops.not_yours'); // a product of shops this account doesn't work for
             }
             if (!$product && Product::skuIsTaken($row['sku'], null, $this->pdo)) {
                 $errors[] = __('admin.product_edit.sku_taken', ['sku' => $row['sku']]);
@@ -151,6 +157,14 @@ final class ProductCsv
                 // A category by its name or address. "false" marks one that doesn't exist, see
                 // below.
                 $values['category_id'] = $text === '' ? null : ($categories[mb_strtolower($text)] ?? false);
+            } elseif ($column === 'shops') {
+                $shops = array_map('intval', preg_split('/\D+/', $text, -1, PREG_SPLIT_NO_EMPTY) ?: []);
+                sort($shops);
+                if (array_diff($shops, AdminShops::allowed(), array_map('intval', explode('|', (string)($product['shops'] ?? ''))))) {
+                    $errors[] = __('admin.import.bad_value', ['column' => $column, 'value' => mb_substr($text, 0, 40)]);
+                    continue;
+                }
+                $values['shops'] = implode('|', array_unique($shops));
             } elseif ($column === 'tax_rate') {
                 // Several tax rates can have the same percentage. If it is the product's own one,
                 // keep it.
@@ -200,6 +214,8 @@ final class ProductCsv
             $result = $this->preview($content);
             foreach ($result['rows'] as $row) {
                 $set = array_map(fn ($change) => $change[1], $row['changes']);
+                $shops = $set['shops'] ?? null; // in a table of its own
+                unset($set['shops']);
                 if (!in_array($row['state'], ['new', 'changed'], true)) {
                     continue;
                 }
@@ -218,9 +234,14 @@ final class ProductCsv
                     $id = (int)$this->pdo->lastInsertId();
                 } else {
                     $id = $row['id'];
+                }
+                if ($row['state'] === 'changed' && $set) {
                     $this->pdo->prepare('UPDATE products SET ' . implode(', ', array_map(fn ($c) => "$c = ?", array_keys($set))) . ' WHERE id = ?')->execute([...array_values($set), $id]);
                 }
                 // Every change of stock goes into the log.
+                if ($shops !== null) {
+                    AdminShops::offer('product', $id, explode('|', $shops));
+                }
                 if (isset($row['changes']['stock_quantity'])) {
                     $writer->logStock($id, null, $set['stock_quantity'] - (int)$row['changes']['stock_quantity'][0], $adminId);
                 }

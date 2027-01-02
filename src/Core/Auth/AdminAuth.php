@@ -67,6 +67,7 @@ final class AdminAuth
         'license_keys'     => ['super_admin', 'manager'],
         'newsletter'       => ['super_admin', 'manager'],
         'admins'           => ['super_admin'],
+        'shops'            => ['super_admin'], // add shops and change their addresses
         'settings'         => ['super_admin'],
         // Closes the shop for visitors (Services\Maintenance).
         'maintenance'      => ['super_admin'],
@@ -250,7 +251,7 @@ final class AdminAuth
     public static function requireLogin(): void
     {
         if (!self::current()) {
-            header('Location: ' . rtrim(SITE_URL, '/') . '/admin/login');
+            header('Location: ' . adminUrl() . '/admin/login');
             exit;
         }
     }
@@ -264,13 +265,13 @@ final class AdminAuth
     {
         if (!self::current()) {
             // Not logged in at all -> send them to log in first.
-            return Response::redirect(rtrim(SITE_URL, '/') . '/admin/login');
+            return Response::redirect(adminUrl() . '/admin/login');
         }
         // Logged in, but their role isn't on this capability's allow-list ->
         // send them back to the dashboard with an explanatory flash message
         // rather than a bare 403 page.
         $_SESSION['flash'][] = ['type' => 'error', 'message' => __('admin.no_access')];
-        return Response::redirect(rtrim(SITE_URL, '/') . '/admin');
+        return Response::redirect(adminUrl() . '/admin');
     }
 
     /**

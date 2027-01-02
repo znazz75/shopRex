@@ -2,6 +2,8 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Auth\AdminAuth;
+use ShopRex\Core\Auth\AdminShops;
 use ShopRex\Support\DbLock;
 
 /**
@@ -67,7 +69,7 @@ final class LicenseKeys
             "SELECT p.id, p.name, p.sku, p.license_mode,
                     (SELECT COUNT(*) FROM product_license_keys k WHERE k.product_id = p.id AND k.assigned_at IS NULL) AS free,
                     (SELECT COUNT(*) FROM product_license_keys k WHERE k.product_id = p.id AND k.assigned_at IS NOT NULL) AS assigned
-             FROM products p WHERE p.license_mode <> 'none' OR EXISTS (SELECT 1 FROM product_license_keys k WHERE k.product_id = p.id) ORDER BY p.name, p.id"
+             FROM products p WHERE (p.license_mode <> 'none' OR EXISTS (SELECT 1 FROM product_license_keys k WHERE k.product_id = p.id)) AND " . AdminShops::productSql() . " ORDER BY p.name, p.id"
         )->fetchAll();
     }
 
@@ -236,6 +238,7 @@ final class LicenseKeys
         $stmt = $this->pdo->prepare(
             "SELECT DISTINCT o.order_number, o.id FROM order_items i JOIN orders o ON o.id = i.order_id
              WHERE i.license_mode <> 'none' AND i.product_id IS NOT NULL AND (? IS NULL OR i.product_id = ?) AND o.downloads_released_at IS NOT NULL AND o.status NOT IN ('cancelled', 'refunded')
+               AND " . (AdminAuth::current() ? AdminShops::sql('o.shop_id') : '1') . "
                AND i.quantity > (SELECT COUNT(*) FROM product_license_keys k WHERE k.order_item_id = i.id) ORDER BY o.id"
         );
         $stmt->execute([$productId, $productId]);

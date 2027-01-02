@@ -2,7 +2,7 @@
 
 [English](README.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Español](README.es.md) | **Nederlands** | [Polski](README.pl.md)
 
-[![Versie](https://img.shields.io/badge/version-4.04-blue.svg)](https://github.com/znazz75/shopRex/releases)
+[![Versie](https://img.shields.io/badge/version-5.00-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![Licentie: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
@@ -51,6 +51,7 @@ weten. De andere systemen veranderen voortdurend en zijn sterk uit te breiden.
 - **Medewerkersaccounts** met rollen
 - **Eigen pagina's en menu's**, zoekmachinevriendelijke adressen en een sitemap
 - **CSV-import** van producten, **CSV-export** van producten en bestellingen
+- **Meerdere winkels** in één installatie, met eigen domeinen of submappen
 
 ### 2. Wat shopRex heeft en de andere niet
 
@@ -83,7 +84,7 @@ weten biedt geen enkel systeem het standaard in deze vorm:
   ERP-systemen, marktplaatsen of vervoerders
 - **Betaalproviders** anders dan PayPal en Stripe
 - **Automatische wisselkoersen en btw-nummercontrole:** beide gebeuren met de hand
-- **Meerdere winkels of magazijnen** in één installatie
+- **Meerdere magazijnen**
 - **Marketing:** geen herinnering aan verlaten winkelwagens, geen productaanbevelingen,
   geen cadeaubonnen
 - **Abonnementen**
@@ -126,6 +127,7 @@ weten biedt geen enkel systeem het standaard in deze vorm:
 **Beheer** (`/admin`)
 - **Installatie met hulpprogramma** - geen SQL met de hand importeren, zie hieronder
 - **Onderhoudsmodus in twee varianten** met bewerkbare teksten: helemaal gesloten, of gesloten voor aankopen terwijl klanten hun bestellingen nog kunnen regelen; zie [Onderhoud](#onderhoud)
+- **Meerdere winkels in één installatie** - elk met een eigen domein of submap, klanten, bestellingen, pagina's, e-mails en instellingen; artikelen, voorraad en beheer zijn gedeeld, en accounts kunnen tot bepaalde winkels worden beperkt; zie [Meerdere winkels](#meerdere-winkels-domeinen-en-submappen)
 - **Meerdere beheerdersaccounts met rollen** - superbeheerder (volledige toegang), manager (producten, bestellingen, inhoud) en klantenservice (aanvragen en beoordelingen), met optioneel **inloggen in twee stappen**; zie [Beheerdersrollen](#beheerdersrollen)
 - **Testaccounts** om te oefenen - bestellingen daarmee gebruiken een gesimuleerde betaling, raken nooit de echte voorraad en tellen niet mee in financiële overzichten; zie [Testgebruikers](#testgebruikers)
 - Productbeheer (aanmaken, bewerken, verwijderen, dupliceren, filters, opties met **toeslagen** en **voorraad, artikelnummer en afbeelding per combinatie**, een afbeelding per optie, **korting per artikel + geplande beschikbaarheid**, **prijs netto of bruto met directe omrekening**, wettelijke/fabrieksgarantie per product + markeringen voor batterij/hygiëne) en een eigen **afbeeldingenbeheer**: meerdere tegelijk uploaden (locatie- en cameragegevens worden verwijderd), elk een bijschrift geven, slepen om te sorteren, de hoofdafbeelding kiezen en **bijsnijden met Cropper.js** (kader en uitvoermaat; de server maakt de bijgesneden versie met GD)
@@ -161,7 +163,7 @@ weten biedt geen enkel systeem het standaard in deze vorm:
    ```
    Voor echte hosting laat u de documentroot van uw webserver naar deze map wijzen
    **of naar een submap ervan** (bijv. `https://example.com/shopRex/`) - beide werkt
-   zonder codewijziging, zie [In een submap gebruiken](#in-een-submap-gebruiken).
+   zonder codewijziging, zie [Meerdere winkels, domeinen en submappen](#meerdere-winkels-domeinen-en-submappen).
    Zorg dat `config/`, `lang/`, `sql/`, `src/`, `storage/`, `bin/` en `tests/` **niet** via
    het web bereikbaar zijn (of voeg een regel in `.htaccess`/nginx toe die ze blokkeert) -
    alles wat de browser nodig heeft, staat in de hoofdmap, `assets/`, `themes/` en
@@ -170,13 +172,13 @@ weten biedt geen enkel systeem het standaard in deze vorm:
 2. **De site in een browser openen.** De eerste keer leidt elke pagina (winkel of beheer)
    naar het installatieprogramma, [install.php](install.php):
    1. **Controle van de vereisten** - PHP-versie, extensies `pdo_mysql`/`curl` en of `config/` en `uploads/products/` beschrijfbaar zijn.
-   2. **Site en database** - het veld **Site-URL** is al ingevuld, doordat protocol, host en submap uit dit verzoek worden afgeleid (corrigeer het als het niet klopt, bijv. achter een reverse proxy - zie [In een submap gebruiken](#in-een-submap-gebruiken)); voer host, poort, naam, gebruiker en wachtwoord van de database in. Bestaat de database nog niet, dan wordt ze aangemaakt en wordt het schema automatisch geïmporteerd (met optionele voorbeeldinhoud). Dit schrijft `config/installed.php` - **niet opgenomen in git**, want het bevat uw databasewachtwoord.
+   2. **Site en database** - het veld **Site-URL** is al ingevuld, doordat protocol, host en submap uit dit verzoek worden afgeleid (corrigeer het als het niet klopt, bijv. achter een reverse proxy - zie [Meerdere winkels, domeinen en submappen](#meerdere-winkels-domeinen-en-submappen)); voer host, poort, naam, gebruiker en wachtwoord van de database in. Bestaat de database nog niet, dan wordt ze aangemaakt en wordt het schema automatisch geïmporteerd (met optionele voorbeeldinhoud). Dit schrijft `config/installed.php` - **niet opgenomen in git**, want het bevat uw databasewachtwoord.
    3. **Beheerdersaccount** - gebruikersnaam, e-mailadres en wachtwoord van de eerste beheerder, die de rol **superbeheerder** krijgt.
 
    Zodra er een beheerdersaccount bestaat, weigert `install.php` definitief opnieuw te
    draaien (ook als u het rechtstreeks opent), zodat het niet kan worden gebruikt om een
    winkel in bedrijf te wissen. Moet u de databaseverbinding ooit met de hand wijzigen,
-   bewerk dan `config/installed.php` (of wijzig de site-URL in **Admin → Instellingen**
+   bewerk dan `config/installed.php` (of wijzig het adres in **Admin → Winkels**
    zonder de verbinding aan te raken).
 
    Winkel: http://localhost:8000/index.php
@@ -194,23 +196,52 @@ weten biedt geen enkel systeem het standaard in deze vorm:
 
    *(Helemaal met de hand: u kunt het installatieprogramma ook overslaan door zelf
    `mysql -u root -p uw_db < sql/schema.sql` uit te voeren en de omgevingsvariabelen
-   `SHOPREX_DB_*`/`SHOPREX_SITE_URL` in te stellen - zie `config/config.php`. U moet dan nog
+   `SHOPREX_DB_*` in te stellen - zie `config/config.php`. U moet dan nog
    wel zelf een rij in `admin_users` invoegen.)*
 
-## In een submap gebruiken
+## Meerdere winkels, domeinen en submappen
 
-Elke interne link, doorverwijzing, bestands-URL en e-mail wordt opgebouwd met de constante
-`SITE_URL` (`rtrim(SITE_URL, '/') . '/index.php'` enz.) - nergens wordt aangenomen dat de site
-in de hoofdmap van uw domein staat. `SITE_URL` komt, in deze volgorde, uit
-`config/installed.php` (ingesteld door het installatieprogramma, later te wijzigen via **Admin →
-Instellingen → Site-URL**), uit de omgevingsvariabele `SHOPREX_SITE_URL`, of - voordat een van
-beide bestaat - uit een automatische schatting (`detectSiteUrl()` in `config/config.php`) die het
-echte pad van het project vergelijkt met de documentroot van de webserver, zodat een submap als
-`https://localhost/shopRex` zonder instelling goed wordt herkend. Klopt die schatting een keer
-niet (ongebruikelijke servers, sommige reverse proxies), corrigeer het dan in het
-installatieprogramma of in **Admin → Instellingen** - verder hoeft er niets te veranderen. Begint
-de site-URL met `https://`, dan wordt elk onversleuteld HTTP-verzoek bovendien naar HTTPS
-doorgestuurd (zie [Beveiliging](#beveiliging)).
+Het programma werkt zowel in de hoofdmap van een domein als in een submap, bijv.
+`https://example.com/shopRex`. Het installatieprogramma vraagt naar het adres; later
+wijzigt u het in **Admin → Winkels**, waar u ook winkels toevoegt. Alle winkels
+gebruiken dezelfde programmamap en dezelfde database. Voor bezoekers zijn het aparte
+winkels.
+
+**1. Het adres op de webserver naar deze map laten leiden:**
+
+| Nieuw adres | Wat te doen |
+|---|---|
+| Een ander domein of subdomein | Dezelfde documentroot instellen. Voor HTTPS is een certificaat nodig. |
+| Een map onder een adres dat al hierheen leidt, bijv. `example.com/outlet` als `example.com` een winkel is | Niets |
+| Elke andere map | In Apache `Alias /outlet /pad/naar/shopRex`, of een symbolische koppeling naar deze map |
+
+**2. De winkel toevoegen in Admin → Winkels.** Een nieuwe winkel begint als kopie van
+een andere: instellingen, pagina's, menu's, e-mails en verzendmethoden, en desgewenst
+dezelfde artikelen. Kies de winkel daarna bovenaan in het beheer en controleer de
+instellingen, juridische teksten en betaalrekeningen.
+
+| Elke winkel apart | Gedeeld door alle winkels |
+|---|---|
+| Naam, ontwerp, talen, bedrijfsgegevens, betaal- en verzendmethoden | Artikelen, categorieën, prijzen en **voorraad** |
+| Klanten, winkelwagens, bestellingen, facturen, retouren, berichten, offertes, beoordelingen | Btw-tarieven, valuta, klantgroepen, landen |
+| Pagina's, menu's, e-mails, kortingscodes, nieuwsbrief, juridische documenten, onderhoud | Nummerreeksen, zodat geen factuurnummer twee keer voorkomt |
+
+- **Artikelen en categorieën**: vink in het formulier aan in welke winkels ze worden
+  aangeboden. Teksten en prijzen zijn overal gelijk; dupliceer het artikel voor een
+  andere prijs.
+- **Beheer**: er is er één, op het adres van de hoofdwinkel. Bovenaan kiest u één
+  winkel of alle.
+- **Medewerkers**: in **Admin → Beheerdersaccounts** kan een account van een manager of
+  de klantenservice tot een of meer winkels worden beperkt. Het ziet dan niets van de
+  andere.
+- **Bezoekers** hebben in elke winkel een eigen account, winkelwagen en aanmelding, ook
+  op hetzelfde domein.
+- **Opdrachtregel**: `shop:list`, `shop:create`, `shop:update` en `shop:delete`. Met
+  `--shop=<naam>` geldt elke opdracht voor één winkel; zonder zijn instellingen en
+  pagina's die van de hoofdwinkel.
+
+Een adres dat met `https://` begint, stuurt elk onversleuteld HTTP-verzoek door naar
+HTTPS.
 
 ## Opdrachtregel
 
@@ -280,10 +311,10 @@ SHOPREX_INSTALL_DB_PASS=... SHOPREX_INSTALL_ADMIN_PASS=... bin/shoprex install \
   zijn volledig afgesloten voor rechtstreekse webtoegang; `uploads/` voert geen PHP uit (extra
   bescherming tegen kwaadaardige uploads); facturen in `storage/` worden alleen geleverd via de
   route met toegangscontrole `/order/{orderNumber}/invoice`.
-- **HTTPS afdwingen**: gebruikt de ingestelde site-URL (**Admin → Instellingen**) `https://`, dan
+- **HTTPS afdwingen**: gebruikt het adres van de winkel (**Admin → Winkels**) `https://`, dan
   wordt elk HTTP-verzoek met 301 naar HTTPS doorgestuurd (`config/config.php`, dat rekening houdt
-  met `X-Forwarded-Proto` achter een reverse proxy). Het hangt af van het protocol van de site-URL
-  en staat niet altijd aan, dus een site-URL met `http://` - lokale ontwikkeling, een testomgeving
+  met `X-Forwarded-Proto` achter een reverse proxy). Het hangt af van het protocol van het adres
+  en staat niet altijd aan, dus een adres met `http://` - lokale ontwikkeling, een testomgeving
   zonder HTTPS - wordt nooit gedwongen en raakt nooit in een lus. Een gelijkwaardige versie op
   serverniveau (standaard uitgecommentarieerd) staat in de `.htaccess` van de hoofdmap voor wie dit
   liever door Apache laat doen.
@@ -307,6 +338,9 @@ Accounts beheert u onder **Admin → Beheerdersaccounts** (alleen superbeheerder
 een rol toewijzen, uit- en weer inschakelen, wachtwoorden herstellen of verwijderen. Er blijft altijd
 minstens één actieve superbeheerder - de laatste kunt u niet verwijderen, een lagere rol geven of
 uitschakelen.
+
+Een account van een manager of de klantenservice kan tot bepaalde winkels worden
+beperkt, zie [Meerdere winkels](#meerdere-winkels-domeinen-en-submappen).
 
 Iedereen stelt **inloggen in twee stappen** in en wijzigt het eigen wachtwoord onder de eigen naam
 onder aan het menu. Inloggen vraagt dan ook een code uit een authenticatie-app, of een van tien
@@ -383,8 +417,7 @@ beheer, en gemaakt om meer talen op te nemen zonder de code van elke pagina te w
   (`Services\I18n::enabledLanguages()`, tegenover `::availableLanguages()` voor "elk bestand dat
   bestaat"). **Is er maar één taal ingeschakeld, dan verdwijnt de taalkeuze helemaal** - ze wordt alleen
   bij meer dan één taal getoond. Er blijft altijd minstens één taal ingeschakeld; slaat u op zonder
-  vinkje, dan worden ze allemaal weer ingeschakeld. Een winkel die van een versie vóór 4.04 wordt
-  bijgewerkt, houdt de talen die ze had; vink Spaans, Nederlands of Pools daar aan als u ze wilt.
+  vinkje, dan worden ze allemaal weer ingeschakeld.
 - Bezoekers en beheerders kunnen **op elk moment van taal wisselen** in de navigatiebalk (winkel) of de
   zijbalk (beheer) - `?lang=xx` blijft de rest van het bezoek in `$_SESSION['language']` staan
   (`getCurrentLanguage()`/`languageSwitchUrl()`). Zolang ze niet kiezen, geldt **Admin → Instellingen →

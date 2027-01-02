@@ -2,6 +2,8 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Shop;
+
 /**
  * Kept array-based for the same
  * reason as CategoryTreeService - the storefront theme header/footer
@@ -75,9 +77,9 @@ final class MenuTreeService
      */
     public function tree(string $location, bool $includeInactive = false): array
     {
-        $key = $location . ($includeInactive ? ':all' : '');
+        $key = Shop::id() . $location . ($includeInactive ? ':all' : '');
         if (!isset($this->treeCache[$key])) {
-            $stmt = $this->pdo->prepare('SELECT * FROM menu_items WHERE location = ?' . ($includeInactive ? '' : ' AND is_active = 1') . ' ORDER BY sort_order, id');
+            $stmt = $this->pdo->prepare('SELECT * FROM menu_items WHERE shop_id = ' . Shop::id() . ' AND location = ?' . ($includeInactive ? '' : ' AND is_active = 1') . ' ORDER BY sort_order, id');
             $stmt->execute([$location]);
             $this->treeCache[$key] = $this->buildTree($stmt->fetchAll());
         }
@@ -146,7 +148,7 @@ final class MenuTreeService
      */
     public function descendantIds(int $itemId): array
     {
-        $rows = $this->pdo->query('SELECT id, parent_id FROM menu_items')->fetchAll();
+        $rows = $this->pdo->query('SELECT id, parent_id FROM menu_items WHERE shop_id = ' . Shop::id())->fetchAll();
         // Same adjacency-map + work-queue walk as CategoryTreeService::descendantIds().
         $childrenOf = [];
         foreach ($rows as $row) {
@@ -190,7 +192,7 @@ final class MenuTreeService
      */
     public function resolveUrl(array $item): string
     {
-        $base = rtrim(SITE_URL, '/');
+        $base = siteUrl();
         switch ($item['link_type']) {
             case 'category':
                 // link_value for a 'category'-type menu item is a category

@@ -200,7 +200,45 @@ function languageSwitchUrl(string $code): string
  */
 function csrfField(): string
 {
-    return Registry::container()->make(Csrf::class)->field();
+    $field = Registry::container()->make(Csrf::class)->field();
+    // A form of the back office belongs to the shop it was opened for, even if another one is chosen
+    // in a second tab before it is sent. See AdminShops::start().
+    return $field . (currentAdmin() && str_starts_with(currentPath() . '/', '/admin/') ? '<input type="hidden" name="admin_shop" value="' . \ShopRex\Core\Shop::id() . '">' : '');
+}
+
+/**
+ * Check boxes for the shops that offer a product or a category. Shops the account doesn't work for
+ * are left out and stay as they are. With a single shop there is nothing to choose.
+ *
+ * @param int[] $chosen Ids of the shops that offer it
+ * @return string HTML
+ */
+function shopChoice(array $chosen): string
+{
+    $shops = \ShopRex\Core\Auth\AdminShops::allowed();
+    if (!\ShopRex\Core\Shop::several()) {
+        return '';
+    }
+    $html = '<fieldset class="form-group"><legend>' . e(__('admin.shops.offered_in')) . '</legend><input type="hidden" name="shops_sent" value="1">';
+    foreach ($shops as $id) {
+        $html .= '<label style="display:inline-block;margin-right:16px;font-weight:normal;"><input type="checkbox" name="shops[]" value="' . $id . '" style="width:auto;"' . (in_array($id, $chosen, true) ? ' checked' : '') . '> ' . e(\ShopRex\Core\Shop::name($id)) . '</label>';
+    }
+    return $html . '<small style="display:block;color:var(--color-muted);">' . e(__('admin.shops.offered_hint')) . '</small></fieldset>';
+}
+
+/**
+ * Names of the shops a row of a list belongs to, as small labels. Nothing with a single shop.
+ *
+ * @param int|string|null $ids One id, or several separated by commas
+ * @return string HTML
+ */
+function shopTags(int|string|null $ids): string
+{
+    if (!\ShopRex\Core\Shop::several()) {
+        return '';
+    }
+    $names = array_filter(array_map(fn ($id) => \ShopRex\Core\Shop::name((int)$id), explode(',', (string)$ids)));
+    return implode(' ', array_map(fn ($name) => '<span class="badge badge-shop">' . e($name) . '</span>', $names)) ?: '<span class="badge badge-pending">' . e(__('admin.shops.nowhere')) . '</span>';
 }
 
 /**
@@ -321,7 +359,7 @@ function getFlashes(): array
 function faviconUrl(): ?string
 {
     $filename = Registry::container()->make(SettingsRepository::class)->get('favicon_path');
-    return $filename ? BRANDING_UPLOAD_URL . $filename : null;
+    return $filename ? assetUrl() . '/uploads/branding/' . $filename : null;
 }
 
 /**
@@ -444,7 +482,7 @@ function getLegalDocuments(): array
  */
 function getLegalDocumentUrl(string $type): string
 {
-    return rtrim(SITE_URL, '/') . '/legal/' . urlencode($type);
+    return siteUrl() . '/legal/' . urlencode($type);
 }
 
 /**
@@ -508,13 +546,13 @@ function getPrimaryImage(array $product): string
     // the intentionally-framed one an admin chose, so prefer it over
     // the raw upload whenever it exists.
     if (!empty($product['primary_cropped_image'])) {
-        return UPLOAD_URL . $product['primary_cropped_image'];
+        return uploadUrl() . $product['primary_cropped_image'];
     }
     if (!empty($product['primary_image'])) {
-        return UPLOAD_URL . $product['primary_image'];
+        return uploadUrl() . $product['primary_image'];
     }
     // No image at all - show a placeholder rather than a broken <img>.
-    return rtrim(SITE_URL, '/') . '/assets/img/placeholder.svg';
+    return assetUrl() . '/assets/img/placeholder.svg';
 }
 
 /**
@@ -656,37 +694,61 @@ function adminRoleLabel(string $role): string
 }
 
 /**
- * Same SITE_URL-based stripping as Core\Request::path() (not a call to
- * it - a view has no Request instance in scope), for the one thing a
- * template needs the current path for: admin layout's nav
- * active-highlighting. Keep this in sync with Request::path() if that
- * ever changes.
+ * Path of the requested page within the shop, e.g. to highlight its entry in the menu.
  *
  * @return string
  */
 function currentPath(): string
 {
-    $uri = $_SERVER['REQUEST_URI'] ?? '/';
-    // Strip the query string, keeping only the path portion of the URL.
-    $path = (string)(parse_url($uri, PHP_URL_PATH) ?: '/');
+    return \ShopRex\Core\Request::currentPath();
+}
 
-    // Same "chop off the install's subdirectory prefix" logic as
-    // Core\Request::path() - see that method's docblock for the full
-    // reasoning on why this is derived from SITE_URL specifically.
-    $basePath = defined('SITE_URL') ? (string)parse_url(SITE_URL, PHP_URL_PATH) : '';
-    $basePath = rtrim($basePath, '/');
-    if ($basePath !== '' && ($path === $basePath || str_starts_with($path, $basePath . '/'))) {
-        $path = substr($path, strlen($basePath));
+/**
+ * Address of the current shop without a slash at the end. Every link to a page of the shop starts
+ * with it, also in emails. In the back office the current shop is the one being edited.
+ *
+ * @return string
+ */
+function siteUrl(): string
+{
+    return \ShopRex\Core\Shop::url();
+}
+
+/**
+ * Address below which the back office is found: that of the main shop. Every link to /admin starts
+ * with it.
+ *
+ * @return string
+ */
+function adminUrl(): string
+{
+    return rtrim((string)\ShopRex\Core\Shop::main()['url'], '/');
+}
+
+/**
+ * Address of the folder with the files of the program, for everything in assets/, themes/ and
+ * uploads/. A shop like example.com/outlet needs no folder of its own on the server, so its files
+ * are loaded from where index.php is.
+ *
+ * @return string
+ */
+function assetUrl(): string
+{
+    if (PHP_SAPI === 'cli') {
+        return siteUrl();
     }
-    if ($path === '') {
-        $path = '/';
-    }
-    // Normalize away a trailing slash, same as Request::path() (but
-    // written as a one-liner here rather than a separate if-block).
-    if (strlen($path) > 1) {
-        $path = rtrim($path, '/') ?: '/';
-    }
-    return $path;
+    $isAdmin = str_starts_with(currentPath() . '/', '/admin/');
+    return \ShopRex\Core\Shop::origin($isAdmin ? adminUrl() : siteUrl()) . rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php')), '/');
+}
+
+/**
+ * Address of the folder with the product images, with a slash at the end.
+ *
+ * @return string
+ */
+function uploadUrl(): string
+{
+    return assetUrl() . '/uploads/products/';
 }
 
 /**

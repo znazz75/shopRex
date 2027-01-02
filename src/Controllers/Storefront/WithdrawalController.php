@@ -83,7 +83,7 @@ final class WithdrawalController extends Controller
         if ($this->rateLimiter->tooManyAttempts($attempt) || $this->rateLimiter->tooManyAttempts($address, 20)) {
             return $this->lookupForm($number, $email, __('auth.too_many_attempts'));
         }
-        $order = Order::findByNumber($number);
+        $order = Order::inShop($number);
         // The same message for a wrong number and a wrong address: it must not tell which orders
         // exist.
         if (!$order || $email === '' || strcasecmp((string)$order->customerEmail, $email) !== 0) {
@@ -223,7 +223,7 @@ final class WithdrawalController extends Controller
      */
     private function accessibleOrder(Request $request): ?Order
     {
-        $order = Order::findByNumber((string)$request->routeParam('orderNumber', ''));
+        $order = Order::inShop((string)$request->routeParam('orderNumber', ''));
         if (!$order) {
             return null;
         }

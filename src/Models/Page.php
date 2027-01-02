@@ -2,6 +2,7 @@
 
 namespace ShopRex\Models;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Model;
 use ShopRex\Services\SettingsRepository;
 
@@ -57,7 +58,7 @@ class Page extends Model
     {
         // First choice: an exact match for this slug in the visitor's
         // current language.
-        $stmt = static::pdo()->prepare('SELECT * FROM pages WHERE slug = ? AND language = ?');
+        $stmt = static::pdo()->prepare('SELECT * FROM pages WHERE shop_id = ' . Shop::id() . ' AND slug = ? AND language = ?');
         $stmt->execute([$slug, $lang]);
         $row = $stmt->fetch();
 
@@ -74,7 +75,7 @@ class Page extends Model
             // Last resort: any row at all for this slug, in whatever
             // language it happens to exist - better to show something than
             // a 404 for a page an admin clearly created.
-            $stmt = static::pdo()->prepare('SELECT * FROM pages WHERE slug = ? LIMIT 1');
+            $stmt = static::pdo()->prepare('SELECT * FROM pages WHERE shop_id = ' . Shop::id() . ' AND slug = ? LIMIT 1');
             $stmt->execute([$slug]);
             $row = $stmt->fetch();
         }

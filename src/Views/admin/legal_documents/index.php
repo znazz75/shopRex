@@ -18,7 +18,7 @@
  * @var array<string, mixed>|null $current The existing document row for ($editType, $lang), or null/empty when creating a new one.
  * @var string[] $errors Validation error messages to show above the page.
  */
-$base = rtrim(SITE_URL, '/') . '/admin/legal-documents';
+$base = adminUrl() . '/admin/legal-documents';
 ?>
 <div class="page-header"><h1><?= e(__('admin.legal_documents')) ?></h1></div>
 <?= errorList($errors) ?>

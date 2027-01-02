@@ -128,7 +128,7 @@ final class OrderCommands
             new Command('invoice:save', 'Save an invoice as a PDF file', ['order'], ['xml' => 'The data of the e-invoice (XRechnung) instead, if there is one', 'output=' => 'File name (default: the invoice number)'], function (Input $in, Kernel $k) {
                 $order = self::order($k, $in->arg('order'));
                 $invoice = $k->rows('SELECT invoice_number FROM invoices WHERE order_id = ?', [$order['id']])[0]['invoice_number'] ?? 'invoice';
-                $result = $k->request('GET', '/order/' . rawurlencode($order['order_number']) . '/invoice' . ($in->has('xml') ? '.xml' : ''))->orFail();
+                $result = $k->request('GET', '/admin/orders/' . $order['id'] . '/invoice' . ($in->has('xml') ? '.xml' : ''))->orFail();
                 return SystemCommands::save($result->response->body(), (string)$in->get('output', basename($invoice) . ($in->has('xml') ? '.xml' : '.pdf')));
             }),
             new Command('invoice:send', 'Email the invoice to the customer again', ['order'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/orders/' . self::order($k, $in->arg('order'))['id'] . '/resend-invoice')->report()),
@@ -403,7 +403,7 @@ final class OrderCommands
         // If a payment provider is involved, the shop leads to its page instead of its own order
         // page.
         $location = (string)$result->response->header('Location');
-        return $result->report(self::created($k) + (str_starts_with($location, rtrim(SITE_URL, '/') . '/order/') ? [] : ['payment_url' => $location]));
+        return $result->report(self::created($k) + (str_starts_with($location, siteUrl() . '/order/') ? [] : ['payment_url' => $location]));
     }
 
     /**

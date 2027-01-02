@@ -16,7 +16,7 @@
 ?>
 <div class="page-header"><h1><?= e(__('admin.customers')) ?></h1></div>
 <?= errorList($errors) ?>
-<?php if ($pending): ?><div class="flash flash-info"><a href="<?= rtrim(SITE_URL, '/') ?>/admin/customers?pending=1"><?= e(__('admin.customers.pending', ['n' => $pending])) ?></a></div><?php endif; ?>
+<?php if ($pending): ?><div class="flash flash-info"><a href="<?= adminUrl() ?>/admin/customers?pending=1"><?= e(__('admin.customers.pending', ['n' => $pending])) ?></a></div><?php endif; ?>
 
 <?php /* Creates a real customers row flagged is_test_account = 1 - from then on, an admin can log into the storefront as this account (or hand its credentials to a tester) and every order it places is automatically routed through TestGateway instead of a real payment gateway. */ ?>
 <div class="card">
@@ -24,7 +24,7 @@
   <p style="color:var(--color-muted);font-size:0.8125rem;margin-top:0;">
     <?= e(__('admin.customers.test_user_hint')) ?>
   </p>
-  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/customers/create-test-user" class="form-grid">
+  <form method="post" action="<?= adminUrl() ?>/admin/customers/create-test-user" class="form-grid">
     <?= csrfField() ?>
     <div class="form-group"><label for="first_name"><?= e(__('auth.first_name')) ?></label><input type="text" id="first_name" name="first_name" required></div>
     <div class="form-group"><label for="last_name"><?= e(__('auth.last_name')) ?></label><input type="text" id="last_name" name="last_name" required></div>
@@ -45,7 +45,7 @@
   <tbody>
   <?php foreach ($customers as $c): ?>
     <tr>
-      <td><?= e($c['customer_number']) ?></td>
+      <td><?= e($c['customer_number']) ?> <?= shopTags($c['shop_id']) ?></td>
       <td>
         <?= e($c['first_name'] . ' ' . $c['last_name']) ?>
         <?php /* Flags accounts created via the "create test user" form above, so they're not mistaken for real customers in this list. */ ?>
@@ -61,7 +61,7 @@
       <td><?= formatPrice((float)$c['lifetime_value']) ?></td>
       <td><span class="badge badge-<?= $c['status'] === 'active' ? 'completed' : 'cancelled' ?>"><?= e(codeLabel($c['status'])) ?></span></td>
       <td><?= e(formatLocalDate($c['created_at'])) ?></td>
-      <td><a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/customers/<?= (int)$c['id'] ?>"><?= e(__('admin.customers.view')) ?><?= srOnly($c['first_name'] . ' ' . $c['last_name']) ?></a></td>
+      <td><a class="btn btn-sm btn-secondary" href="<?= adminUrl() ?>/admin/customers/<?= (int)$c['id'] ?>"><?= e(__('admin.customers.view')) ?><?= srOnly($c['first_name'] . ' ' . $c['last_name']) ?></a></td>
     </tr>
   <?php endforeach; ?>
   <?php if (empty($customers)): ?><tr><td colspan="9"><?= e(__('admin.customers.none_found')) ?></td></tr><?php endif; ?>

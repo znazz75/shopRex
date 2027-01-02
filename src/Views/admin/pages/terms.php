@@ -21,7 +21,7 @@
       <td><?= $v['notified_at'] ? e(formatLocalDate($v['notified_at'], true)) : '&mdash;' ?></td>
       <td><?= (int)$v['customers'] ?></td>
       <td><?= (int)$v['orders'] ?></td>
-      <td><a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/terms?version=<?= (int)$v['id'] ?>"><?= e(__('admin.terms.read')) ?><?= srOnly(formatLocalDate($v['created_at'], true)) ?></a></td>
+      <td><a class="btn btn-sm btn-secondary" href="<?= adminUrl() ?>/admin/terms?version=<?= (int)$v['id'] ?>"><?= e(__('admin.terms.read')) ?><?= srOnly(formatLocalDate($v['created_at'], true)) ?></a></td>
     </tr>
   <?php endforeach; ?>
   <?php if (!$versions): ?><tr><td colspan="6"><?= e(__('admin.terms.none')) ?></td></tr><?php endif; ?>

@@ -2,6 +2,8 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Shop;
+
 /**
  * The category tree. Operates on plain arrays (row shape:
  * id/parent_id/name/slug/... plus a children[] key once treed) rather than
@@ -77,16 +79,27 @@ final class CategoryTreeService
     }
 
     /**
+     * The categories the current shop offers.
+     *
+     * @return array<int, int> Category ids as keys
+     */
+    private function offered(): array
+    {
+        return array_flip($this->pdo->query('SELECT category_id FROM category_shops WHERE shop_id = ' . Shop::id())->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
+    /**
      * The tree without hidden categories and everything below them.
      *
      * @return array<int, array<string, mixed>>
      */
     public function visibleTree(): array
     {
-        $visible = function (array $nodes) use (&$visible): array {
+        $offered = $this->offered();
+        $visible = function (array $nodes) use (&$visible, $offered): array {
             return array_values(array_map(
                 fn ($node) => ['children' => $visible($node['children'])] + $node,
-                array_filter($nodes, fn ($node) => (bool)$node['is_visible'])
+                array_filter($nodes, fn ($node) => $node['is_visible'] && isset($offered[$node['id']]))
             ));
         };
         return $visible($this->tree());
@@ -214,7 +227,7 @@ final class CategoryTreeService
         if (!$categoryId) {
             return [];
         }
-        $rows = $this->pdo->query('SELECT id, parent_id, name, slug, is_visible FROM categories')->fetchAll();
+        $rows = $this->pdo->query('SELECT c.id, c.parent_id, c.name, c.slug, c.is_visible AND EXISTS (SELECT 1 FROM category_shops s WHERE s.category_id = c.id AND s.shop_id = ' . Shop::id() . ') AS is_visible FROM categories c')->fetchAll();
         $byId = [];
         foreach ($rows as $row) {
             $byId[(int)$row['id']] = $row;
@@ -258,7 +271,7 @@ final class CategoryTreeService
      */
     public function urlFor(array $category): string
     {
-        return rtrim(SITE_URL, '/') . '/category/' . urlencode($category['slug']);
+        return siteUrl() . '/category/' . urlencode($category['slug']);
     }
 
     /**

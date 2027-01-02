@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Auth\AdminShops;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -58,7 +59,7 @@ final class CategoryAdminController extends AdminCrudController
             return $this->form($lang, null, '', '');
         }
         $category = $this->find($id);
-        if (!$category) {
+        if (!$category || !AdminShops::mayEdit('category', $id)) {
             $this->flash('error', __('admin.categories.not_found'));
             return $this->redirect('/admin/categories');
         }
@@ -86,7 +87,7 @@ final class CategoryAdminController extends AdminCrudController
         // 1. What is being saved? Without an id it is a new category.
         $id = (int)$request->post('id', 0) ?: null;
         $current = $id ? $this->find($id) : null;
-        if ($id && !$current) {
+        if ($id && (!$current || !AdminShops::mayEdit('category', $id))) {
             $this->flash('error', __('admin.categories.not_found'));
             return $this->redirect('/admin/categories');
         }
@@ -151,6 +152,10 @@ final class CategoryAdminController extends AdminCrudController
             // There is one row per language: add it, or change it if it exists already.
             $this->pdo->prepare('INSERT INTO category_translations (category_id, language, name, intro_text) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name), intro_text = VALUES(intro_text)')
                 ->execute([$id, $lang, $isDefault || $name === '' ? null : $name, $introText !== '' ? $introText : null]);
+            // The form always says in which shops; only the command line may leave it out.
+            if ($request->post('shops_sent') || !$current) {
+                AdminShops::offer('category', $id, $request->post('shops_sent') ? (array)$request->post('shops', []) : AdminShops::ids());
+            }
             $this->pdo->commit();
         } catch (\Throwable $e) {
             $this->pdo->rollBack();
@@ -177,7 +182,9 @@ final class CategoryAdminController extends AdminCrudController
     private function delete(int $id): Response
     {
         $category = $this->find($id);
-        if ($category) {
+        if ($category && !AdminShops::mayDelete('category', $id)) { // another shop shows it, too
+            $this->flash('error', __('admin.shops.delete_elsewhere'));
+        } elseif ($category) {
             $this->pdo->prepare('UPDATE categories SET parent_id = ? WHERE parent_id = ?')->execute([$category['parent_id'], $id]);
             $this->pdo->prepare('DELETE FROM categories WHERE id = ?')->execute([$id]);
             FormerAddress::forget('category', $id, $this->pdo);
@@ -204,10 +211,30 @@ final class CategoryAdminController extends AdminCrudController
         return $this->render('categories/index', compact('lang', 'editCategory', 'nameForLang', 'introText', 'errors') + [
             'availableLangs' => I18n::enabledLanguages(),
             'defaultLang' => $this->defaultLang,
-            'flatTree' => $this->categories->flatten($this->categories->tree()),
-            'counts' => $this->pdo->query('SELECT category_id, COUNT(*) FROM products WHERE category_id IS NOT NULL GROUP BY category_id')->fetchAll(\PDO::FETCH_KEY_PAIR),
+            'flatTree' => $this->listed(),
+            'counts' => $this->pdo->query('SELECT category_id, COUNT(*) FROM products WHERE category_id IS NOT NULL AND ' . AdminShops::productSql('products.id') . ' GROUP BY category_id')->fetchAll(\PDO::FETCH_KEY_PAIR),
+            'shops' => $errors && ($sent = $_POST['shops'] ?? null) ? array_map('intval', (array)$sent) : ($editCategory && $editCategory['id'] ? AdminShops::offeredIn('category', (int)$editCategory['id']) : AdminShops::ids()),
             'pageTitle' => __('admin.categories'),
         ]);
+    }
+
+    /**
+     * The categories this account gets to see, each with its level and the shops that offer it. One
+     * below a category of another shop is shown as well, so that nothing gets lost.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function listed(): array
+    {
+        $seen = array_flip($this->pdo->query('SELECT c.id FROM categories c WHERE ' . AdminShops::categorySql())->fetchAll(\PDO::FETCH_COLUMN));
+        $shops = $this->pdo->query('SELECT category_id, GROUP_CONCAT(shop_id ORDER BY shop_id) FROM category_shops GROUP BY category_id')->fetchAll(\PDO::FETCH_KEY_PAIR);
+        $list = [];
+        foreach ($this->categories->flatten($this->categories->tree()) as $category) {
+            if (isset($seen[$category['id']])) {
+                $list[] = $category + ['shops' => $shops[$category['id']] ?? ''];
+            }
+        }
+        return $list;
     }
 
     /**

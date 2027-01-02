@@ -19,11 +19,11 @@
  * @var array<int, array<string, mixed>> $shippingMethods Every active shipping method (id, name), for the shipping method dropdown.
  * @var array<int, array<string, mixed>> $customers Every active customer (id, first_name, last_name, email), for the customer picker.
  */
-$base = rtrim(SITE_URL, '/') . '/admin/orders/create';
+$base = adminUrl() . '/admin/orders/create';
 ?>
 <div class="page-header">
   <h1><?= e(__('admin.orders.create.title')) ?></h1>
-  <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/orders">&larr; <?= e(__('admin.orders')) ?></a>
+  <a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/orders">&larr; <?= e(__('admin.orders')) ?></a>
 </div>
 <?= errorList($errors) ?>
 

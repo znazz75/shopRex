@@ -13,12 +13,12 @@
     <h1 class="h3 mb-3"><?= e(__('withdrawal.link')) ?></h1>
     <p class="text-secondary"><?= e(__('withdrawal.lookup_intro')) ?></p>
     <?= errorList($error, 'alert alert-danger') ?>
-    <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/withdrawal">
+    <form method="post" action="<?= siteUrl() ?>/withdrawal">
       <?= csrfField() ?>
       <div class="mb-3"><label class="form-label" for="order_number"><?= e(__('order.number')) ?></label><input class="form-control" type="text" id="order_number" name="order_number" value="<?= e($orderNumber) ?>" required></div>
       <div class="mb-3"><label class="form-label" for="email"><?= e(__('withdrawal.lookup_email')) ?></label><input class="form-control" type="email" id="email" name="email" autocomplete="email" value="<?= e($email) ?>" required></div>
       <button class="btn btn-primary" type="submit"><?= e(__('common.continue')) ?></button>
     </form>
-    <p class="mt-4"><a href="<?= rtrim(SITE_URL, '/') ?>/page/right-of-withdrawal"><?= e(__('withdrawal.read_policy')) ?></a></p>
+    <p class="mt-4"><a href="<?= siteUrl() ?>/page/right-of-withdrawal"><?= e(__('withdrawal.read_policy')) ?></a></p>
   </div>
 </div>

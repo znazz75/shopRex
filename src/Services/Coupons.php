@@ -2,6 +2,8 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Shop;
+
 /**
  * Coupon codes. A percentage or fixed amount refers to the prices including
  * tax; it is spread over the lines in proportion, and
@@ -44,8 +46,8 @@ final class Coupons
      */
     public function find(string $code, bool $lock = false): ?array
     {
-        $stmt = $this->pdo->prepare('SELECT * FROM coupons WHERE code = ?' . ($lock ? ' FOR UPDATE' : ''));
-        $stmt->execute([self::clean($code)]);
+        $stmt = $this->pdo->prepare('SELECT * FROM coupons WHERE shop_id = ? AND code = ?' . ($lock ? ' FOR UPDATE' : ''));
+        $stmt->execute([Shop::id(), self::clean($code)]);
         return $stmt->fetch() ?: null;
     }
 
@@ -87,7 +89,7 @@ final class Coupons
      */
     public function uses(string $code, ?int $customerId = null, ?string $email = null): int
     {
-        $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.coupon_code = ? AND o.status <> 'cancelled' AND o.is_test_order = 0"
+        $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.shop_id = " . Shop::id() . " AND o.coupon_code = ? AND o.status <> 'cancelled' AND o.is_test_order = 0"
             . ($customerId || $email ? ' AND (o.customer_id = ? OR o.guest_email = ? OR c.email = ?)' : ''));
         $stmt->execute($customerId || $email ? [$code, $customerId, $email, $email] : [$code]);
         return (int)$stmt->fetchColumn();

@@ -33,7 +33,7 @@ use ShopRex\Support\StorefrontMenuRenderer;
     <ul class="sidebar-category-tree">
       <?php // "All products" link at the top of the tree - marked active only
             // when we're not inside any category (home page or a search). ?>
-      <li><a href="<?= rtrim(SITE_URL, '/') ?>/" <?= !$categoryId ? 'class="active" aria-current="page"' : '' ?>><?= e(__('shop.all_products')) ?></a></li>
+      <li><a href="<?= siteUrl() ?>/" <?= !$categoryId ? 'class="active" aria-current="page"' : '' ?>><?= e(__('shop.all_products')) ?></a></li>
     </ul>
     <?php
     // The full category tree, rendered recursively by a static helper

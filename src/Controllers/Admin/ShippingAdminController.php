@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -57,7 +58,7 @@ final class ShippingAdminController extends AdminCrudController
         $editMethod = null;
         $editTiers = [];
         if ($editId) {
-            $stmt = $this->pdo->prepare('SELECT * FROM shipping_methods WHERE id = ?');
+            $stmt = $this->pdo->prepare('SELECT * FROM shipping_methods WHERE id = ? AND shop_id = ' . Shop::id());
             $stmt->execute([$editId]);
             $editMethod = $stmt->fetch();
             if (!$editMethod) {
@@ -117,7 +118,7 @@ final class ShippingAdminController extends AdminCrudController
         }
 
         if ($request->post('delete_id') !== null) {
-            $this->pdo->prepare('DELETE FROM shipping_methods WHERE id = ?')->execute([(int)$request->post('delete_id')]);
+            $this->pdo->prepare('DELETE FROM shipping_methods WHERE id = ? AND shop_id = ' . Shop::id())->execute([(int)$request->post('delete_id')]);
             $this->flash('success', __('admin.shipping.flash_deleted'));
             return $this->redirect('/admin/shipping');
         }
@@ -186,7 +187,7 @@ final class ShippingAdminController extends AdminCrudController
             try {
                 if ($id) {
                     $stmt = $this->pdo->prepare(
-                        'UPDATE shipping_methods SET name=?, is_active=?, is_pickup=?, sort_order=?, free_shipping_min_order_value=?, free_shipping_min_quantity=?, extra_weight_step_kg=?, extra_weight_step_price=? WHERE id=?'
+                        'UPDATE shipping_methods SET name=?, is_active=?, is_pickup=?, sort_order=?, free_shipping_min_order_value=?, free_shipping_min_quantity=?, extra_weight_step_kg=?, extra_weight_step_price=? WHERE id=? AND shop_id = ' . Shop::id()
                     );
                     $stmt->execute([$name, $isActive, $isPickup, $sortOrder, $freeMinValue, $freeMinQty, $extraStepKg, $extraStepPrice, $id]);
                     $methodId = $id;
@@ -197,7 +198,7 @@ final class ShippingAdminController extends AdminCrudController
                     $this->flash('success', __('admin.shipping.flash_updated'));
                 } else {
                     $stmt = $this->pdo->prepare(
-                        'INSERT INTO shipping_methods (name, is_active, is_pickup, sort_order, free_shipping_min_order_value, free_shipping_min_quantity, extra_weight_step_kg, extra_weight_step_price) VALUES (?,?,?,?,?,?,?,?)'
+                        'INSERT INTO shipping_methods (shop_id, name, is_active, is_pickup, sort_order, free_shipping_min_order_value, free_shipping_min_quantity, extra_weight_step_kg, extra_weight_step_price) VALUES (' . Shop::id() . ',?,?,?,?,?,?,?,?)'
                     );
                     $stmt->execute([$name, $isActive, $isPickup, $sortOrder, $freeMinValue, $freeMinQty, $extraStepKg, $extraStepPrice]);
                     $methodId = (int)$this->pdo->lastInsertId();
@@ -282,7 +283,7 @@ final class ShippingAdminController extends AdminCrudController
      */
     private function methodsWithTierCounts(): array
     {
-        $methods = $this->pdo->query('SELECT * FROM shipping_methods ORDER BY sort_order, id')->fetchAll();
+        $methods = $this->pdo->query('SELECT * FROM shipping_methods WHERE shop_id = ' . Shop::id() . ' ORDER BY sort_order, id')->fetchAll();
         // One extra COUNT(*) query per method (N+1) rather than one JOIN -
         // fine here since the number of shipping methods on a real store
         // is always tiny, and it keeps this simple. `&$m` modifies each

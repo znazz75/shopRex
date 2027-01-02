@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Auth\AdminShops;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -44,10 +45,10 @@ final class ContactAdminController extends AdminCrudController
         $statusFilter = (string)$request->get('status', '');
         // The condition is only added if a status was chosen. Its value is passed separately ("?"),
         // so nobody can slip in SQL.
-        $sql = 'SELECT * FROM contact_messages';
+        $sql = 'SELECT * FROM contact_messages WHERE ' . AdminShops::sql();
         $params = [];
         if ($statusFilter !== '') {
-            $sql .= ' WHERE status = ?';
+            $sql .= ' AND status = ?';
             $params[] = $statusFilter;
         }
         $sql .= ' ORDER BY created_at DESC';

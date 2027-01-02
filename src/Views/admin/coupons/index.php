@@ -7,7 +7,7 @@
  */
 use ShopRex\Services\Coupons;
 
-$base = rtrim(SITE_URL, '/') . '/admin/coupons';
+$base = adminUrl() . '/admin/coupons';
 $number = fn ($value) => $value === null || $value === '' ? '' : (is_numeric($value) ? (string)(float)$value : $value);
 ?>
 <div class="page-header"><h1><?= e(__('admin.coupons')) ?></h1></div>

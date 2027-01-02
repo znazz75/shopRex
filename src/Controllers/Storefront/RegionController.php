@@ -28,10 +28,10 @@ final class RegionController extends Controller
         $this->container->make(Market::class)->choose($text('country'), $text('currency'));
         // Only a path within this shop, never another site ("//evil.example" would be one).
         $back = (string)$text('back');
-        $shop = rtrim((string)parse_url(SITE_URL, PHP_URL_PATH), '/') . '/';
+        $shop = rtrim((string)parse_url(siteUrl(), PHP_URL_PATH), '/') . '/';
         if (!str_starts_with($back, $shop) || preg_match('~^//|[\\\\\x00-\x20]~', $back)) {
             return $this->redirect('/');
         }
-        return Response::redirect(preg_replace('~^(https?://[^/]+).*~', '$1', SITE_URL) . $back);
+        return Response::redirect(\ShopRex\Core\Shop::origin(siteUrl()) . $back);
     }
 }

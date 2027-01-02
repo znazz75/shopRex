@@ -11,7 +11,7 @@
     <h1 class="h3 mb-3"><?= e(__('profile.confirm_title')) ?></h1>
     <?php if ($customer): ?>
       <p class="text-break"><?= e(__('profile.confirm_text', ['email' => $customer['pending_email']])) ?></p>
-      <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/account/email/confirm">
+      <form method="post" action="<?= siteUrl() ?>/account/email/confirm">
         <?= csrfField() ?>
         <input type="hidden" name="token" value="<?= e($token) ?>">
         <button class="btn btn-primary" type="submit"><?= e(__('profile.confirm')) ?></button>

@@ -22,7 +22,7 @@ final class CustomerCommands
     public static function all(): array
     {
         // Options that creating and changing a back-office account have in common
-        $admin = ['username=' => 'User name', 'email=' => 'Email address', 'role=super_admin|manager|support' => 'Role (default: manager)', 'status=active|disabled' => 'A disabled account cannot sign in', 'password=' => 'Password; "-" reads it from standard input'];
+        $admin = ['username=' => 'User name', 'email=' => 'Email address', 'role=super_admin|manager|support' => 'Role (default: manager)', 'status=active|disabled' => 'A disabled account cannot sign in', 'password=' => 'Password; "-" reads it from standard input', 'shops=' => 'Shops a manager or support account works for, separated by commas, or "all" (default: all)'];
         $group = ['name=' => 'Name', 'discount=' => 'Per cent off the usual prices', 'net' => 'Sees prices without tax', 'min-order=' => 'Minimum value of an order ("" = none)'];
         return [
             // Customers
@@ -61,7 +61,7 @@ final class CustomerCommands
                     if (!filter_var($in->get('email'), FILTER_VALIDATE_EMAIL) || strlen((string)$in->get('email')) > 190) {
                         throw new CliError(__('validation.valid_email_required'));
                     }
-                    if ($k->rows('SELECT id FROM customers WHERE email = ? AND id <> ?', [$in->get('email'), $id])) {
+                    if ($k->rows('SELECT id FROM customers WHERE email = ? AND id <> ? AND shop_id = (SELECT shop_id FROM customers WHERE id = ?)', [$in->get('email'), $id, $id])) {
                         throw new CliError(__('validation.email_already_exists'));
                     }
                     $k->pdo()->prepare('UPDATE customers SET email = ?, pending_email = NULL, pending_email_token = NULL WHERE id = ?')->execute([$in->get('email'), $id]);
@@ -145,14 +145,16 @@ final class CustomerCommands
             }),
 
             // Accounts for the back office
-            new Command('admin:list', 'List back-office accounts', [], [], fn (Input $in, Kernel $k) => CatalogCommands::pick($k->get('/admin/admins')['admins'], ['id', 'username', 'email', 'role', 'status', 'last_login', 'created_at'])),
+            new Command('admin:list', 'List back-office accounts', [], [], fn (Input $in, Kernel $k) => CatalogCommands::pick($k->get('/admin/admins')['admins'], ['id', 'username', 'email', 'role', 'status', 'all_shops', 'shops', 'last_login', 'created_at'])),
             new Command('admin:create', 'Create a back-office account', [], $admin, function (Input $in, Kernel $k) {
                 $fields = $in->apply(['role' => 'manager', 'status' => 'active'], ['username' => 'username', 'email' => 'email', 'role' => 'role', 'status' => 'status', 'password' => 'password']);
+                $fields = self::applyShops($in, $k, $fields, null);
                 return $k->submit('/admin/admins', $fields)->report(['id' => $k->lastId('admin_users')]);
             }),
             new Command('admin:update', 'Change a back-office account, e.g. a forgotten password', ['admin'], $admin + ['reset-two-factor' => 'Turn off two-factor sign-in (lost phone)'], function (Input $in, Kernel $k) {
                 $account = self::admin($k, $in->arg('admin'));
-                return $k->submit('/admin/admins', $in->apply(['id' => $account['id'], 'username' => $account['username'], 'email' => $account['email'], 'role' => $account['role'], 'status' => $account['status']], ['username' => 'username', 'email' => 'email', 'role' => 'role', 'status' => 'status', 'password' => 'password', 'reset-two-factor' => 'reset_two_factor']))->report();
+                $fields = $in->apply(['id' => $account['id'], 'username' => $account['username'], 'email' => $account['email'], 'role' => $account['role'], 'status' => $account['status']], ['username' => 'username', 'email' => 'email', 'role' => 'role', 'status' => 'status', 'password' => 'password', 'reset-two-factor' => 'reset_two_factor']);
+                return $k->submit('/admin/admins', self::applyShops($in, $k, $fields, $account))->report();
             }, help: '<admin> is an id, user name or email address.'),
             new Command('admin:delete', 'Delete a back-office account', ['admin'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/admins', ['delete_id' => self::admin($k, $in->arg('admin'))['id']])->report(), 'Delete this account'),
         ];
@@ -199,6 +201,28 @@ final class CustomerCommands
     {
         return $k->rows('SELECT * FROM customer_addresses WHERE customer_id = ? AND id = ?', [$customer['id'], $id])[0]
             ?? throw new CliError("This customer has no address $id.");
+    }
+
+    /**
+     * Adds for which shops an account works. Unlike other options the present ones have to be sent
+     * along, because the form takes missing ones as "all shops".
+     *
+     * @param Input                     $in      Arguments and options of the command
+     * @param Kernel                    $k       Runs requests against the shop, see Cli\Kernel
+     * @param array<string, mixed>      $fields  Form fields with their values
+     * @param array<string, mixed>|null $account Row from admin_users, null for a new one
+     * @return array<string, mixed>
+     */
+    private static function applyShops(Input $in, Kernel $k, array $fields, ?array $account): array
+    {
+        $fields['shops_sent'] = '1';
+        if ($in->has('shops')) {
+            $isAll = $in->get('shops') === 'all';
+            return ['all_shops' => $isAll ? '1' : ''] + ($isAll ? [] : CatalogCommands::applyShops($in, $k, [])) + $fields;
+        }
+        $fields['all_shops'] = $account['all_shops'] ?? 1 ? '1' : '';
+        $fields['shops'] = $account ? array_column($k->rows('SELECT shop_id FROM admin_user_shops WHERE admin_id = ?', [$account['id']]), 'shop_id') : [];
+        return $fields;
     }
 
     /**

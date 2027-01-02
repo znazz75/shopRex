@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Auth\AdminShops;
 use ShopRex\Core\Auth\AdminAuth;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
@@ -55,20 +56,21 @@ final class DashboardController extends AdminCrudController
         // Manager shouldn't see revenue/order figures even though both roles can
         // view this page at all.
         $isSuperAdmin = AdminAuth::can('finance');
+        $shops = AdminShops::sql(); // only numbers of the shops this account works for
 
-        $productCount = (int)$this->pdo->query('SELECT COUNT(*) FROM products')->fetchColumn();
+        $productCount = (int)$this->pdo->query('SELECT COUNT(*) FROM products p WHERE ' . AdminShops::productSql())->fetchColumn();
         // "Low stock" = current stock at or below the per-product reorder
         // threshold. A product with variants is stocked per variant (its own
         // figure means nothing then), and archived products aren't restocked.
         $lowStock = $this->pdo->query(
             "SELECT * FROM (
                  SELECT p.id, p.name, p.sku, p.stock_quantity, p.stock_threshold FROM products p
-                 WHERE p.status != 'archived' AND p.is_digital = 0 AND NOT EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id)
+                 WHERE " . AdminShops::productSql() . " AND p.status != 'archived' AND p.is_digital = 0 AND NOT EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id)
                  UNION ALL
                  SELECT p.id, CONCAT(p.name, ' (', COALESCE((SELECT GROUP_CONCAT(ov.value ORDER BY po.sort_order SEPARATOR ', ') FROM product_variant_values vv
                      JOIN product_option_values ov ON ov.id = vv.product_option_value_id JOIN product_options po ON po.id = ov.product_option_id
                      WHERE vv.product_variant_id = pv.id), ''), ')'), COALESCE(pv.sku, p.sku), pv.stock_quantity, p.stock_threshold
-                 FROM product_variants pv JOIN products p ON p.id = pv.product_id WHERE p.status != 'archived' AND p.is_digital = 0
+                 FROM product_variants pv JOIN products p ON p.id = pv.product_id WHERE " . AdminShops::productSql() . " AND p.status != 'archived' AND p.is_digital = 0
              ) AS stock WHERE stock_quantity <= stock_threshold ORDER BY stock_quantity ASC, name ASC"
         )->fetchAll();
         $lowStockCount = count($lowStock);
@@ -91,39 +93,39 @@ final class DashboardController extends AdminCrudController
             // those are sandbox activity, not real sales, and must never appear in
             // financial totals.
             $revenueToday = (float)$this->pdo->query(
-                "SELECT COALESCE(SUM(total / exchange_rate),0) FROM orders WHERE payment_status = 'paid' AND is_test_order = 0 AND created_at >= CURDATE()"
+                "SELECT COALESCE(SUM(total / exchange_rate),0) FROM orders WHERE {$shops} AND payment_status = 'paid' AND is_test_order = 0 AND created_at >= CURDATE()"
             )->fetchColumn();
             $revenueMonth = (float)$this->pdo->query(
-                "SELECT COALESCE(SUM(total / exchange_rate),0) FROM orders WHERE payment_status = 'paid' AND is_test_order = 0 AND created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')"
+                "SELECT COALESCE(SUM(total / exchange_rate),0) FROM orders WHERE {$shops} AND payment_status = 'paid' AND is_test_order = 0 AND created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')"
             )->fetchColumn();
-            $orderCount = (int)$this->pdo->query('SELECT COUNT(*) FROM orders WHERE is_test_order = 0')->fetchColumn();
-            $pendingOrders = (int)$this->pdo->query("SELECT COUNT(*) FROM orders WHERE status = 'pending' AND is_test_order = 0")->fetchColumn();
-            $customerCount = (int)$this->pdo->query('SELECT COUNT(*) FROM customers WHERE is_test_account = 0')->fetchColumn();
-            $testOrderCount = (int)$this->pdo->query('SELECT COUNT(*) FROM orders WHERE is_test_order = 1')->fetchColumn();
+            $orderCount = (int)$this->pdo->query("SELECT COUNT(*) FROM orders WHERE {$shops} AND is_test_order = 0")->fetchColumn();
+            $pendingOrders = (int)$this->pdo->query("SELECT COUNT(*) FROM orders WHERE {$shops} AND status = 'pending' AND is_test_order = 0")->fetchColumn();
+            $customerCount = (int)$this->pdo->query("SELECT COUNT(*) FROM customers WHERE $shops AND is_test_account = 0")->fetchColumn();
+            $testOrderCount = (int)$this->pdo->query("SELECT COUNT(*) FROM orders WHERE {$shops} AND is_test_order = 1")->fetchColumn();
             // LEFT JOIN + COALESCE so a guest checkout (no customers row, customer_id
             // is null) still shows an email address by falling back to the order's own
             // guest_email column.
             $recentOrders = $this->pdo->query(
                 "SELECT o.*, COALESCE(c.email, o.guest_email) AS customer_email
-                 FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
+                 FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.$shops
                  ORDER BY o.created_at DESC LIMIT 8"
             )->fetchAll();
         }
 
         // Nobody notices an email that wasn't sent, so say it here.
-        $failedEmails = (int)$this->pdo->query("SELECT COUNT(*) FROM email_log WHERE status = 'failed' AND created_at > NOW() - INTERVAL 7 DAY")->fetchColumn();
+        $failedEmails = (int)$this->pdo->query("SELECT COUNT(*) FROM email_log WHERE $shops AND status = 'failed' AND created_at > NOW() - INTERVAL 7 DAY")->fetchColumn();
 
-        $paymentProblems = AdminAuth::can('orders') ? $this->pdo->query('SELECT id, order_number, payment_problem FROM orders WHERE payment_problem IS NOT NULL ORDER BY id DESC LIMIT 10')->fetchAll() : [];
+        $paymentProblems = AdminAuth::can('orders') ? $this->pdo->query("SELECT id, order_number, payment_problem FROM orders WHERE {$shops} AND payment_problem IS NOT NULL ORDER BY id DESC LIMIT 10")->fetchAll() : [];
 
         // Requests waiting for an answer, for whoever may handle them
         $waiting = [];
-        foreach (['withdrawals' => "withdrawal_requests WHERE status IN ('submitted', 'under_review')", 'rma_tickets' => "rma_tickets WHERE status IN ('submitted', 'under_review')", 'contact_messages' => "contact_messages WHERE status = 'new'", 'reviews' => "product_reviews WHERE status = 'pending'"] as $capability => $from) {
+        foreach (['withdrawals' => "withdrawal_requests w JOIN orders o ON o.id = w.order_id WHERE o.$shops AND w.status IN ('submitted', 'under_review')", 'rma_tickets' => "rma_tickets r JOIN orders o ON o.id = r.order_id WHERE o.$shops AND r.status IN ('submitted', 'under_review')", 'contact_messages' => "contact_messages WHERE $shops AND status = 'new'", 'reviews' => "product_reviews WHERE $shops AND status = 'pending'"] as $capability => $from) {
             if (AdminAuth::can($capability)) {
                 $waiting[$capability] = (int)$this->pdo->query("SELECT COUNT(*) FROM $from")->fetchColumn();
             }
         }
         if (AdminAuth::can('quotes') && getSetting('b2b_quotes_enabled', '0') === '1') {
-            $waiting['quotes'] = (int)$this->pdo->query("SELECT COUNT(*) FROM quotes WHERE status = 'requested'")->fetchColumn();
+            $waiting['quotes'] = (int)$this->pdo->query("SELECT COUNT(*) FROM quotes WHERE $shops AND status = 'requested'")->fetchColumn();
         }
         if (AdminAuth::can('error_log') && ($errors = \ShopRex\Support\ErrorLog::groups())) {
             $waiting['error_log'] = count($errors);

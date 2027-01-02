@@ -2,6 +2,8 @@
 
 namespace ShopRex\Cli\Commands;
 
+use ShopRex\Core\Auth\AdminShops;
+use ShopRex\Core\Shop;
 use ShopRex\Cli\CliError;
 use ShopRex\Cli\Command;
 use ShopRex\Cli\Input;
@@ -29,7 +31,7 @@ final class ContentCommands
         $menu = ['label=' => 'Text of the link', 'link=' => 'Target: "page:about-us", "category:shoes" or an address like "/contact"', 'parent=' => 'Id of the parent item ("" = top level)', 'new-tab' => 'Open in a new tab', 'active' => 'Visible (--no-active hides it)', 'lang=' => 'Language of --label (default: the shop\'s)'];
         return [
             // Pages. A page with the same slug in another language is its translation.
-            new Command('page:list', 'List pages', [], ['lang=' => 'Only this language'], fn (Input $in, Kernel $k) => $k->rows('SELECT id, slug, language, title, is_system FROM pages' . ($in->has('lang') ? ' WHERE language = ?' : '') . ' ORDER BY slug, language', $in->has('lang') ? [$in->get('lang')] : [])),
+            new Command('page:list', 'List pages', [], ['lang=' => 'Only this language'], fn (Input $in, Kernel $k) => $k->rows('SELECT id, slug, language, title, is_system FROM pages WHERE shop_id = ' . Shop::id() . ($in->has('lang') ? ' AND language = ?' : '') . ' ORDER BY slug, language', $in->has('lang') ? [$in->get('lang')] : [])),
             new Command('page:show', 'Show a page', ['page'], ['lang=' => 'Language, if <page> is a slug'], fn (Input $in, Kernel $k) => self::page($in, $k), help: '<page> is an id or slug, here and in page:update/page:delete.'),
             new Command('page:create', 'Create a page, or a translation of one (same --slug)', [], $page + ['lang=' => 'Language (default: the shop\'s)'], function (Input $in, Kernel $k) {
                 $lang = $k->checkLanguage((string)$in->get('lang', $k->defaultLanguage()));
@@ -60,7 +62,7 @@ final class ContentCommands
             new Command('menu:sort', 'Set the order of menu items', ['items...'], [], function (Input $in, Kernel $k) {
                 $first = $k->find('menu_items', $in->rest()[0] ?? throw CliError::usage('Pass the ids in the order you want.'));
                 // Only the items next to it: the same menu and the same parent
-                $siblings = $k->rows('SELECT id FROM menu_items WHERE location = ? AND parent_id <=> ? ORDER BY sort_order, id', [$first['location'], $first['parent_id']]);
+                $siblings = $k->rows('SELECT id FROM menu_items WHERE shop_id = ? AND location = ? AND parent_id <=> ? ORDER BY sort_order, id', [$first['shop_id'], $first['location'], $first['parent_id']]);
                 $k->submit('/admin/menus/reorder', ['location' => $first['location'], 'ids' => CatalogCommands::completeOrder($in->rest(), array_column($siblings, 'id'))]);
                 return 'Order saved.';
             }, help: 'All items must be on the same level. Those you leave out keep their order after the ones you list.'),
@@ -82,13 +84,13 @@ final class ContentCommands
                     throw CliError::usage('Pass either --text or --file.');
                 }
                 $lang = $k->checkLanguage((string)$in->get('lang', $k->defaultLanguage()));
-                $current = $k->rows('SELECT * FROM legal_documents WHERE type = ? AND language = ?', [$in->arg('type'), $lang])[0] ?? null;
+                $current = $k->rows('SELECT * FROM legal_documents WHERE shop_id = ? AND type = ? AND language = ?', [Shop::id(), $in->arg('type'), $lang])[0] ?? null;
                 $fields = ['type' => $in->arg('type'), 'language' => $lang, 'title' => $in->get('title', $current['title'] ?? '')];
                 if ($in->has('text') || (!$in->has('file') && ($current['source_mode'] ?? '') === 'generated')) {
                     $fields += ['generate_pdf' => '1', 'generated_text' => $in->get('text', $current['generated_text'] ?? '')];
                 }
                 $result = $k->submit('/admin/legal-documents', $fields, $in->has('file') ? ['document' => Kernel::file($in->get('file'))] : []);
-                return $result->report(['id' => (int)$k->rows('SELECT id FROM legal_documents WHERE type = ? AND language = ?', [$in->arg('type'), $lang])[0]['id']]);
+                return $result->report(['id' => (int)$k->rows('SELECT id FROM legal_documents WHERE shop_id = ? AND type = ? AND language = ?', [Shop::id(), $in->arg('type'), $lang])[0]['id']]);
             }, help: '<type> is part of the address /legal/<type>, e.g. terms or privacy.'),
             new Command('legal:delete', 'Delete a legal document', ['document'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/legal-documents/delete', ['delete_id' => $k->find('legal_documents', $in->arg('document'))['id']])->report(), 'Delete this document'),
 
@@ -116,7 +118,7 @@ final class ContentCommands
                 }
                 return $k->submit('/admin/email-templates', $in->apply(['template_key' => $in->arg('key'), 'language' => $lang, 'subject' => (string)$current['subject'], 'body_html' => $current['body_html']], ['subject' => 'subject', 'body' => 'body_html']))->report();
             }),
-            new Command('email:log', 'Latest sent and failed emails', [], ['failed' => 'Only failed ones', 'limit=' => 'Number of entries (default: 50)'], fn (Input $in, Kernel $k) => $k->rows('SELECT * FROM email_log' . ($in->get('failed') ? " WHERE status = 'failed'" : '') . ' ORDER BY id DESC LIMIT ' . max(1, (int)$in->get('limit', 50)))),
+            new Command('email:log', 'Latest sent and failed emails', [], ['failed' => 'Only failed ones', 'limit=' => 'Number of entries (default: 50)'], fn (Input $in, Kernel $k) => $k->rows('SELECT * FROM email_log WHERE (shop_id IS NULL OR ' . AdminShops::sql() . ')' . ($in->get('failed') ? " AND status = 'failed'" : '') . ' ORDER BY id DESC LIMIT ' . max(1, (int)$in->get('limit', 50)))),
             // Goes straight to the mail system, without a page of the back office
             new Command('email:test', 'Send a test email', ['address'], [], function (Input $in) {
                 if (!filter_var($in->arg('address'), FILTER_VALIDATE_EMAIL)) {
@@ -162,7 +164,7 @@ final class ContentCommands
             return $k->find('pages', $value);
         }
         $lang = (string)$in->get('lang', $k->defaultLanguage());
-        return $k->rows('SELECT * FROM pages WHERE slug = ? AND language = ?', [$value, $lang])[0]
+        return $k->rows('SELECT * FROM pages WHERE shop_id = ? AND slug = ? AND language = ?', [Shop::id(), $value, $lang])[0]
             ?? throw new CliError("There is no page \"$value\" in language \"$lang\".");
     }
 
@@ -199,7 +201,7 @@ final class ContentCommands
         if ($in->has('link')) {
             [$type, $value] = array_pad(explode(':', (string)$in->get('link'), 2), 2, '');
             if ($type === 'page') {
-                $k->rows('SELECT id FROM pages WHERE slug = ?', [$value]) || throw new CliError("There is no page \"$value\".");
+                $k->rows('SELECT id FROM pages WHERE shop_id = ? AND slug = ?', [Shop::id(), $value]) || throw new CliError("There is no page \"$value\".");
             } elseif ($type === 'category') {
                 $value = (string)$k->find('categories', $value, ['slug'])['id'];
             } else {

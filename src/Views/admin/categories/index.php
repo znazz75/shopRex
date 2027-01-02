@@ -30,7 +30,7 @@
 <?php if (count($availableLangs) > 1): ?>
   <div class="toolbar">
     <?php foreach ($availableLangs as $code => $label): ?>
-      <a class="btn <?= $code === $lang ? '" aria-current="true' : 'btn-secondary' ?>" href="<?= rtrim(SITE_URL, '/') ?>/admin/categories?lang=<?= e($code) ?><?= !empty($editCategory['id']) ? '&edit=' . (int)$editCategory['id'] : '' ?>"><?= e($label) ?></a>
+      <a class="btn <?= $code === $lang ? '" aria-current="true' : 'btn-secondary' ?>" href="<?= adminUrl() ?>/admin/categories?lang=<?= e($code) ?><?= !empty($editCategory['id']) ? '&edit=' . (int)$editCategory['id'] : '' ?>"><?= e($label) ?></a>
     <?php endforeach; ?>
   </div>
 <?php endif; ?>
@@ -38,7 +38,7 @@
 <div class="card">
   <?php /* Same form serves both "add" and "edit" - only the heading text and the hidden "id" field differ based on whether $editCategory is set. */ ?>
   <h2 style="margin-top:0;"><?= !empty($editCategory['id']) ? e(__('admin.categories.edit_title')) : e(__('admin.categories.add_title')) ?></h2>
-  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/categories" enctype="multipart/form-data">
+  <form method="post" action="<?= adminUrl() ?>/admin/categories" enctype="multipart/form-data">
     <?= csrfField() . seenField('category', $editCategory['id'] ?? null) ?>
     <?php /* Empty "id" value means the controller treats this submission as a create; a non-empty one means update. */ ?>
     <input type="hidden" name="id" value="<?= e($editCategory['id'] ?? '') ?>">
@@ -73,7 +73,7 @@
       <div class="form-group">
         <label for="image"><?= e(__('admin.categories.image')) ?></label>
         <?php if (!empty($editCategory['image_path'])): ?>
-          <p style="display:flex;gap:12px;align-items:center;margin:0 0 8px;"><img src="<?= e(UPLOAD_URL . 'thumbs/200/' . rawurlencode($editCategory['image_path'])) ?>" alt="" style="width:60px;height:60px;object-fit:cover;border-radius:6px;"><label style="font-weight:normal;"><input type="checkbox" name="remove_image" value="1" style="width:auto;"> <?= e(__('admin.categories.remove_image')) ?></label></p>
+          <p style="display:flex;gap:12px;align-items:center;margin:0 0 8px;"><img src="<?= e(uploadUrl() . 'thumbs/200/' . rawurlencode($editCategory['image_path'])) ?>" alt="" style="width:60px;height:60px;object-fit:cover;border-radius:6px;"><label style="font-weight:normal;"><input type="checkbox" name="remove_image" value="1" style="width:auto;"> <?= e(__('admin.categories.remove_image')) ?></label></p>
         <?php endif; ?>
         <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp">
         <small style="color:var(--color-muted);"><?= e(__('admin.categories.image_hint')) ?></small>
@@ -84,6 +84,7 @@
       <label><input type="checkbox" name="is_visible" value="1" style="width:auto;" <?= ($editCategory['is_visible'] ?? 1) ? 'checked' : '' ?>> <?= e(__('admin.categories.visible')) ?></label>
       <small style="color:var(--color-muted);"><?= e(__('admin.categories.visible_hint')) ?></small>
     </div>
+    <?= shopChoice($shops) ?>
     <div class="form-group">
       <label for="intro_text"><?= e(__('admin.categories.intro_text_label', ['lang' => $availableLangs[$lang]])) ?></label>
       <textarea id="intro_text" name="intro_text" rows="3"><?= e($introText) ?></textarea>
@@ -91,7 +92,7 @@
     </div>
     <button class="btn" type="submit"><?= e(__('admin.categories.save')) ?></button>
     <?php /* "Cancel" only makes sense (and only appears) while editing - there's nothing to cancel back to when already creating fresh. */ ?>
-    <?php if (!empty($editCategory['id'])): ?><a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/categories"><?= e(__('common.cancel')) ?></a><?php endif; ?>
+    <?php if (!empty($editCategory['id'])): ?><a class="btn btn-secondary" href="<?= adminUrl() ?>/admin/categories"><?= e(__('common.cancel')) ?></a><?php endif; ?>
   </form>
 </div>
 
@@ -101,15 +102,15 @@
   <?php /* Same flattened tree as the parent-category dropdown above, but here every category (including the one being edited) is listed, indented by depth with a small "└" corner mark for anything nested under a parent. */ ?>
   <?php foreach ($flatTree as $cat): ?>
     <tr>
-      <td><?= str_repeat('&nbsp;&nbsp;&nbsp;&nbsp;', $cat['depth']) ?><?= $cat['depth'] > 0 ? '&#8627; ' : '' ?><?= e($cat['name']) ?><?php if (!$cat['is_visible']): ?> <span class="badge badge-pending"><?= e(__('admin.categories.hidden')) ?></span><?php endif; ?></td>
+      <td><?= str_repeat('&nbsp;&nbsp;&nbsp;&nbsp;', $cat['depth']) ?><?= $cat['depth'] > 0 ? '&#8627; ' : '' ?><?= e($cat['name']) ?><?php if (!$cat['is_visible']): ?> <span class="badge badge-pending"><?= e(__('admin.categories.hidden')) ?></span><?php endif; ?> <?= shopTags($cat['shops'] ?? null) ?></td>
       <td><?= e($cat['slug']) ?></td>
       <td><?= (int)$cat['sort_order'] ?></td>
       <?php /* $counts may not have an entry for a category with zero directly-assigned products, hence the ?? 0 fallback. */ ?>
       <td><?= $counts[(int)$cat['id']] ?? 0 ?></td>
       <td>
-        <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/categories?edit=<?= (int)$cat['id'] ?>"><?= e(__('common.edit')) ?><?= srOnly($cat['name']) ?></a>
+        <a class="btn btn-sm btn-secondary" href="<?= adminUrl() ?>/admin/categories?edit=<?= (int)$cat['id'] ?>"><?= e(__('common.edit')) ?><?= srOnly($cat['name']) ?></a>
         <?php /* data-confirm triggers a JS "are you sure?" prompt (see admin.js) before this delete form actually submits. */ ?>
-        <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/categories" style="display:inline;" data-confirm="<?= e(__('admin.categories.confirm_delete', ['name' => $cat['name']])) ?>">
+        <form method="post" action="<?= adminUrl() ?>/admin/categories" style="display:inline;" data-confirm="<?= e(__('admin.categories.confirm_delete', ['name' => $cat['name']])) ?>">
           <?= csrfField() ?>
           <input type="hidden" name="delete_id" value="<?= (int)$cat['id'] ?>">
           <button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?><?= srOnly($cat['name']) ?></button>

@@ -11,7 +11,7 @@
  * @var string      $email Address of this account.
  * @var int         $logDays How long the audit log is kept.
  */
-$base = rtrim(SITE_URL, '/') . '/admin/account';
+$base = adminUrl() . '/admin/account';
 $password = fn (string $id) => '<div class="form-group"><label for="' . $id . '">' . e(__('profile.current_password')) . '</label><input type="password" id="' . $id . '" name="current_password" autocomplete="current-password" required></div>';
 $code = fn (string $id) => '<div class="form-group"><label for="' . $id . '">' . e(__('admin.two_factor.code')) . '</label><input type="text" id="' . $id . '" name="code" autocomplete="one-time-code" maxlength="20" required></div>';
 ?>

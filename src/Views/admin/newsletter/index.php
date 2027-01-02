@@ -9,10 +9,10 @@
  * @var array<string, string> $languages Enabled languages, code => name
  * @var string $pageTitle Title of the page, also read by the header
  */
-$base = rtrim(SITE_URL, '/') . '/admin/newsletter';
+$base = adminUrl() . '/admin/newsletter';
 $isSent = !empty($edit['sent_at']);
 ?>
-<link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/suneditor/suneditor.min.css">
+<link rel="stylesheet" href="<?= assetUrl() ?>/assets/vendor/suneditor/suneditor.min.css">
 <div class="page-header"><h1><?= e($pageTitle) ?></h1></div>
 <?= errorList($errors) ?>
 <p><?= e(__('admin.newsletter.subscribers', ['n' => array_sum($counts)])) ?><?php foreach ($counts as $code => $count): ?> · <?= e(withColon($languages[$code] ?? $code)) ?> <?= (int)$count ?><?php endforeach; ?></p>
@@ -67,4 +67,4 @@ $isSent = !empty($edit['sent_at']);
   </form>
 </div>
 <?php /* Turns the textarea with data-editor into a rich-text editor, see assets/js/admin.js. */ ?>
-<script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/suneditor/suneditor.min.js"></script>
+<script src="<?= assetUrl() ?>/assets/vendor/suneditor/suneditor.min.js"></script>

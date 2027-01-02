@@ -44,16 +44,18 @@ There is no build step or package manager.
   (5 seconds): search, filters, categories, options, images, product lists.
   `php tests/parallel.php` (20 seconds): several people at the same moment,
   double clicks, forms that are out of date. `php tests/accessibility.php`
-  (5 seconds): the HTML of about 100 pages.
-  Shared setup is in `tests/shop.php` and `tests/http.php`; run all six next
+  (5 seconds): the HTML of about 100 pages. `php tests/shops.php` (15 seconds): several
+  shops in one installation, and staff limited to some of them.
+  Shared setup is in `tests/shop.php` and `tests/http.php`; run all seven next
   to each other.
 - **Drive the shop without a browser**: `bin/shoprex` (`help` lists all
   commands, `--json` for parsing, `route:call` for any page or form).
 - **Database**: either let `install.php` create/import it on first run
   (the normal path), or manually: `mysql -u root -p your_db < sql/schema.sql`
   (+ optionally `sql/seed_demo.sql` for sample categories/products), then
-  set the `SHOPREX_DB_*`/`SHOPREX_SITE_URL` env vars or write
-  `config/installed.php` by hand, and insert your own `admin_users` row.
+  set the `SHOPREX_DB_*` env vars or write
+  `config/installed.php` by hand, enter the address in the table `shops`, and insert your
+  own `admin_users` row.
 - **Verifying a change actually works** means clicking through it in a
   browser end-to-end (storefront and/or `/admin`) — the test above does not
   cover layout, JavaScript or the real PayPal/Stripe calls.
@@ -195,8 +197,8 @@ shop and seeds the setting `db_version`. Later changes additionally ship as
 Database update, or `bin/shoprex db:update`). While one is waiting,
 `Maintenance::guard()` closes the storefront, `index.php` lets only
 signing in and the update page through, and the command line runs only
-commands marked `standalone`. Databases from before 4.00 have no
-`db_version` and are refused: such a site needs a fresh install; see CONTRIBUTING.md, "Versioning".
+commands marked `standalone`. Databases from before 5.00 have no
+table `shops` and are refused: such a site needs a fresh install; see CONTRIBUTING.md, "Versioning".
 
 **i18n** (`Services\I18n::boot()`/`::t()`/`::current()`, backed by
 `lang/{en,de,fr,es,nl,pl}.php`): each lang file returns a flat
@@ -417,6 +419,30 @@ same class/table pattern as login throttling). `Models\LegalDocument`
 content-sniffed, same posture as product image uploads — see
 `docs/SECURITY_AUDIT.md` finding #6) or one generated from typed text via
 `Services\PdfDocumentGenerator` (with `SimplePdf`), downloadable at `/legal/{type}`.
+
+## Several shops
+
+One installation serves any number of shops (table `shops`), each with its own address.
+
+- `Core\Shop` finds the shop from domain and folder, once, in `src/bootstrap.php`:
+  `Shop::id()`, `Shop::url()`, `Shop::name()`. `Shop::during($id, fn)` does something
+  for another shop, e.g. sends an email about its order; jobs for all shops loop over
+  `Shop::all()` with it. Never cache something per request without `Shop::id()` in the key.
+- **Its own** (column `shop_id`): customers, carts, orders, quotes, reviews, messages, pages,
+  menus, email templates, shipping methods, coupons, newsletters, legal documents, terms and
+  most settings. **Shared**: products, categories, stock, tax rates, customer groups,
+  countries, currencies, number ranges and the settings in `SettingsRepository::COMMON`.
+- `product_shops` and `category_shops` say what is offered where. In the shop use
+  `Product::inShopSql()`, and for an order number from the address `Order::inShop()`.
+- **Back office**: only at the address of the main shop. `Core\Auth\AdminShops` knows the
+  shop chosen at the top and what an account may see (`admin_user_shops`). Lists use
+  `AdminShops::sql()` or `productSql()`. Opening a record checks the permission and makes
+  its shop the current one: a new section with `{id}` needs a line in `AdminShops::RECORDS`,
+  a page about one shop only a place in `SINGLE`.
+- Something all shops share may only be changed by accounts with `AdminShops::seesAll()`.
+- Every shop has a session of its own, and so has the back office. In the storefront
+  there are no staff.
+- `tests/shops.php` covers all of this. On the command line `--shop=` chooses the shop.
 
 ## Several people at the same time
 

@@ -11,7 +11,7 @@
  * @var string $statusFilter Which status is currently filtered to ('' = all).
  * @var string $pageTitle Title of the page, also read by the header
  */
-$base = rtrim(SITE_URL, '/') . '/admin/withdrawals';
+$base = adminUrl() . '/admin/withdrawals';
 // Maps a request status to which badge color to use - grouped by meaning
 // (both "approved" and "refunded" read as a successful outcome, both
 // "rejected" and "cancelled" as a negative one) rather than one CSS class
@@ -42,7 +42,7 @@ $badgeClass = static fn (string $status): string => match ($status) {
     <?php foreach ($requests as $r): ?>
       <tr>
         <td><?= e($r['withdrawal_number']) ?></td>
-        <td><?= e($r['order_number']) ?></td>
+        <td><?= e($r['order_number']) ?> <?= shopTags($r['shop_id']) ?></td>
         <td><?= e($r['customer_email'] ?? '') ?></td>
         <td><span class="badge badge-<?= $badgeClass($r['status']) ?>"><?= e(codeLabel($r['status'])) ?></span></td>
         <td><?= $r['deadline_at'] ? e(formatLocalDate($r['deadline_at'])) : '–' ?></td>

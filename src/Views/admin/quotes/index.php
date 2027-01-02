@@ -13,7 +13,7 @@ use ShopRex\Services\Quotes;
   <tbody>
   <?php foreach ($quotes as $quote): ?>
     <tr>
-      <td><a href="<?= rtrim(SITE_URL, '/') ?>/admin/quotes/<?= (int)$quote['id'] ?>"><?= e(Quotes::number((int)$quote['id'])) ?></a></td>
+      <td><a href="<?= adminUrl() ?>/admin/quotes/<?= (int)$quote['id'] ?>"><?= e(Quotes::number((int)$quote['id'])) ?></a> <?= shopTags($quote['shop_id']) ?></td>
       <td><?= e(formatLocalDate($quote['created_at'])) ?></td>
       <td><?= e($quote['company'] ?: $quote['first_name'] . ' ' . $quote['last_name']) ?></td>
       <td><?= formatPrice((float)$quote['net_total'], '') ?></td>

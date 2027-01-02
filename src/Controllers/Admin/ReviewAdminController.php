@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Auth\AdminShops;
 use ShopRex\Core\AdminController;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -24,7 +25,7 @@ final class ReviewAdminController extends AdminController
         $status = (string)$request->get('status', '');
         $status = in_array($status, self::STATUSES, true) ? $status : '';
         $stmt = $this->container->make(\PDO::class)->prepare('SELECT r.*, p.name AS product_name, p.slug FROM product_reviews r JOIN products p ON p.id = r.product_id'
-            . ($status !== '' ? ' WHERE r.status = ?' : '') . " ORDER BY r.status = 'pending' DESC, r.created_at DESC, r.id DESC LIMIT 500");
+            . ' WHERE ' . AdminShops::sql('r.shop_id') . ($status !== '' ? ' AND r.status = ?' : '') . " ORDER BY r.status = 'pending' DESC, r.created_at DESC, r.id DESC LIMIT 500");
         $stmt->execute($status !== '' ? [$status] : []);
         return $this->render('reviews/index', ['reviews' => $stmt->fetchAll(), 'statuses' => self::STATUSES, 'statusFilter' => $status, 'enabled' => $this->container->make(Reviews::class)->enabled(), 'pageTitle' => __('admin.reviews')]);
     }

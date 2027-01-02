@@ -2,6 +2,8 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Shop;
+
 /**
  * Keeps a back-office form that was open for a while from undoing what
  * somebody else (or a customer) changed in the meantime. The form carries a
@@ -39,8 +41,8 @@ final class FormState
         'tax_rate' => ['SELECT * FROM tax_rates WHERE id = ?', 'SELECT language, name FROM tax_rate_translations WHERE tax_rate_id = ? ORDER BY language'],
         'page' => ['SELECT * FROM pages WHERE id = ?'],
         'admin' => ['SELECT id, username, email, role, status FROM admin_users WHERE id = ?'],
-        'email_template' => ['SELECT subject, body_html FROM email_templates WHERE template_key = ? AND language = ?'],
-        'legal_document' => ['SELECT * FROM legal_documents WHERE type = ? AND language = ?'],
+        'email_template' => ['SELECT subject, body_html FROM email_templates WHERE shop_id = {shop} AND template_key = ? AND language = ?'],
+        'legal_document' => ['SELECT * FROM legal_documents WHERE shop_id = {shop} AND type = ? AND language = ?'],
         'order_items' => ['SELECT status, shipping_method_id FROM orders WHERE id = ?', 'SELECT id, product_id, option_value_ids, quantity FROM order_items WHERE order_id = ? ORDER BY id'],
     ];
 
@@ -101,7 +103,7 @@ final class FormState
     {
         $all = [];
         foreach (self::QUERIES[$what] as $i => $sql) {
-            $stmt = $this->pdo->prepare($sql);
+            $stmt = $this->pdo->prepare(str_replace('{shop}', (string)Shop::id(), $sql));
             $stmt->execute($key);
             foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $row) {
                 // Translations and the like are written anew with every save; only order lines are known by their id

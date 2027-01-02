@@ -2,6 +2,7 @@
 
 namespace ShopRex\Cli\Commands;
 
+use ShopRex\Core\Shop;
 use ShopRex\Cli\CliError;
 use ShopRex\Cli\Command;
 use ShopRex\Cli\Input;
@@ -41,13 +42,13 @@ final class SettingCommands
         return [
             // Settings of the shop, and maintenance mode
             new Command('setting:list', 'List all settings', [], ['show-secrets' => 'Also print the PayPal, Stripe and email passwords'], function (Input $in, Kernel $k) {
-                $rows = [['key' => 'site_url', 'value' => SITE_URL]];
+                $rows = [];
                 foreach (self::current($k) as $key => $value) {
                     $rows[] = ['key' => $key, 'value' => in_array($key, self::SECRET, true) && $value !== '' && !$in->get('show-secrets') ? '********' : $value];
                 }
                 return $rows;
             }),
-            new Command('setting:get', 'Print one setting', ['key'], [], fn (Input $in, Kernel $k) => $in->arg('key') === 'site_url' ? SITE_URL : (self::current($k)[$in->arg('key')] ?? throw new CliError('Unknown setting. See: bin/shoprex setting:list'))),
+            new Command('setting:get', 'Print one setting', ['key'], [], fn (Input $in, Kernel $k) => self::current($k)[$in->arg('key')] ?? throw new CliError('Unknown setting. See: bin/shoprex setting:list')),
             new Command('setting:set', 'Change one setting', ['key', 'value'], [], self::set(...), help: "Keys: bin/shoprex setting:list. Use - as the value to read it from standard input.\nLanguages: setting:set enabled_languages de,en"),
             new Command('setting:favicon', 'Set the icon of the shop (.ico or .png)', ['file'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/settings/favicon', [], ['favicon' => Kernel::file($in->arg('file'))])->report()),
 
@@ -125,9 +126,9 @@ final class SettingCommands
      */
     private static function current(Kernel $k): array
     {
-        return array_map(fn ($v) => (string)$v, array_column($k->rows('SELECT setting_key, setting_value FROM settings ORDER BY setting_key'), 'setting_value', 'setting_key'))
+        return array_map(fn ($v) => (string)$v, array_column($k->rows('SELECT setting_key, setting_value FROM settings WHERE shop_id IN (0, ?) ORDER BY setting_key', [Shop::id()]), 'setting_value', 'setting_key'))
             // Settings that only get a row once they are saved for the first time
-            + ['enabled_languages' => implode(',', array_keys(I18n::enabledLanguages())), 'site_theme_package' => 'default', 'paypal_mode' => 'sandbox', 'smtp_port' => '587', 'smtp_encryption' => 'tls']
+            + ['enabled_languages' => implode(',', array_keys(I18n::shopLanguages())), 'start_language' => '', 'site_theme_package' => 'default', 'paypal_mode' => 'sandbox', 'smtp_port' => '587', 'smtp_encryption' => 'tls']
             + array_fill_keys(['paypal_client_id', 'stripe_publishable_key', 'smtp_host', 'smtp_user', ...self::SECRET], '');
     }
 
@@ -147,10 +148,6 @@ final class SettingCommands
         $key = (string)$in->arg('key');
         $value = (string)$in->arg('value');
         $value = $value === '-' ? rtrim((string)stream_get_contents(STDIN), "\r\n") : trim($value);
-        // These have pages or commands of their own.
-        if ($key === 'site_url') {
-            return $k->submit('/admin/settings/site-url', ['site_url' => $value])->report();
-        }
         $current = self::current($k);
         if (!isset($current[$key])) {
             throw new CliError("Unknown setting \"$key\". See: bin/shoprex setting:list");
@@ -168,14 +165,14 @@ final class SettingCommands
         $choices = [
             'site_theme' => array_keys($form['colorThemes']), 'site_theme_package' => array_keys($form['availableThemePackages']),
             'items_per_page_default' => PerPageResolver::OPTIONS, 'paypal_mode' => ['sandbox', 'live'], 'smtp_encryption' => ['tls', 'ssl', 'none'],
-            'default_language' => explode(',', $current['enabled_languages']), ...array_fill_keys(self::switches(), ['0', '1']),
+            'default_language' => array_keys(I18n::enabledLanguages()), 'start_language' => ['', ...explode(',', $current['enabled_languages'])], ...array_fill_keys(self::switches(), ['0', '1']),
         ][$key] ?? null;
         if ($key === 'enabled_languages') {
             $codes = array_values(array_unique(array_filter(array_map('trim', explode(',', $value)))));
             if (!$codes || array_diff($codes, $languages)) {
                 throw CliError::usage('Languages, separated by commas: ' . implode(', ', $languages));
             }
-            if (!in_array($current['default_language'], $codes, true)) {
+            if (!Shop::several() && !in_array($current['default_language'], $codes, true)) {
                 throw CliError::usage("The default language ({$current['default_language']}) must stay enabled - change default_language first.");
             }
             $value = implode(',', $codes);

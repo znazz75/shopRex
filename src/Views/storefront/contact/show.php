@@ -40,7 +40,7 @@
       <?php // One alert box per validation/anti-spam error returned by the
             // controller (e.g. "message required", or rate-limited). ?>
       <?= errorList($errors, 'alert alert-danger') ?>
-      <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/contact">
+      <form method="post" action="<?= siteUrl() ?>/contact">
         <?= csrfField() . onceField() ?>
         <!-- Honeypot - hidden from real visitors via CSS, left blank; a
              bot filling every field blind trips it (see ContactController). -->

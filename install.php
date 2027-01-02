@@ -23,7 +23,9 @@
  * app already being installed).
  */
 require_once __DIR__ . '/config/config.php';
+require_once __DIR__ . '/src/Core/Shop.php'; // checks the address
 require_once __DIR__ . '/src/Services/Installer.php';
+startSession('install');
 require_once __DIR__ . '/src/Services/DefaultLanguage.php'; // the installer uses it
 require_once __DIR__ . '/src/error-list.php';
 

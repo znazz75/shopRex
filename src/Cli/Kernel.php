@@ -3,6 +3,7 @@
 namespace ShopRex\Cli;
 
 use ShopRex\Core\Auth\AdminAuth;
+use ShopRex\Core\Auth\AdminShops;
 use ShopRex\Core\Auth\CustomerAuth;
 use ShopRex\Core\Container;
 use ShopRex\Core\FlashBag;
@@ -10,6 +11,7 @@ use ShopRex\Core\Renderer;
 use ShopRex\Core\Request;
 use ShopRex\Core\Router;
 use ShopRex\Core\Session;
+use ShopRex\Core\Shop;
 use ShopRex\Core\ThemeManager;
 use ShopRex\Services\I18n;
 use ShopRex\Services\SettingsRepository;
@@ -26,6 +28,9 @@ final class Kernel
     private readonly \Closure $makeContainer;
     /** @var Container */
     private Container $container;
+
+    /** Id of the shop pages for customers are opened in, null for the main shop. @var int|null */
+    private ?int $shopId = null;
 
     /**
      * Prepares the shop for the command line. Whoever may run programs on the server may also do
@@ -111,6 +116,47 @@ final class Kernel
     }
 
     /**
+     * Works for one shop from now on, like choosing it at the top of the back office (--shop).
+     *
+     * @param string $value Its id, name or address
+     * @return void
+     */
+    public function useShop(string $value): void
+    {
+        $id = (int)$this->shop($value)['id'];
+        $_SESSION['admin_shop'] = $id;
+        $this->visitIn($id);
+    }
+
+    /**
+     * Finds a shop.
+     *
+     * @param string $value Its id, name or address
+     * @return array<string, mixed> Row from the table shops
+     */
+    public function shop(string $value): array
+    {
+        foreach (Shop::all() as $id => $shop) {
+            if ($value === (string)$id || mb_strtolower($value) === mb_strtolower($shop['name']) || rtrim($value, '/') === $shop['url']) {
+                return $shop;
+            }
+        }
+        throw new CliError("There is no shop \"$value\". See: bin/shoprex shop:list");
+    }
+
+    /**
+     * Sets in which shop pages for customers are opened.
+     *
+     * @param int $shopId Id of the shop
+     * @return void
+     */
+    private function visitIn(int $shopId): void
+    {
+        $this->shopId = $shopId;
+        Shop::useForRequest(Shop::all()[$shopId]);
+    }
+
+    /**
      * Acts as this customer in the storefront (null = as a guest).
      *
      * @param int|null $customerId Id of the customer
@@ -121,7 +167,9 @@ final class Kernel
         unset($_SESSION['cart']);
         CustomerAuth::logout();
         if ($customerId !== null) {
-            CustomerAuth::login($this->rows('SELECT id, password_hash FROM customers WHERE id = ?', [$customerId])[0]);
+            $customer = $this->rows('SELECT id, shop_id, password_hash FROM customers WHERE id = ?', [$customerId])[0];
+            $this->visitIn((int)$customer['shop_id']); // customers belong to one shop
+            CustomerAuth::login($customer);
         }
     }
 
@@ -161,9 +209,11 @@ final class Kernel
         //    it is created if needed and added to the fields below.
         $_SESSION['csrf_token'] ??= bin2hex(random_bytes(32));
         $_SERVER['REQUEST_METHOD'] = $method;
+        // The back office has the address of the main shop.
+        Shop::useForRequest($isAdmin ? Shop::main() : Shop::all()[$this->shopId ?? Shop::main()['id']]);
         // The shop may be in a subfolder (https://example.com/shop), and the router
         // expects the full path including that folder.
-        $_SERVER['REQUEST_URI'] = rtrim((string)parse_url(SITE_URL, PHP_URL_PATH), '/') . $path;
+        $_SERVER['REQUEST_URI'] = rtrim((string)parse_url(Shop::url(), PHP_URL_PATH), '/') . $path;
         $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
         // With GET, $input belongs to the address; with POST, it is the form.
         // "+" joins two arrays; if both have the same key, the left one wins.
@@ -177,6 +227,9 @@ final class Kernel
         // 3. Build the shop's objects. Each call gets a new container (it creates
         //    and keeps the services), so nothing is left over from the call before.
         $container = $this->container = ($this->makeContainer)($isAdmin);
+        if ($isAdmin) {
+            AdminShops::start();
+        }
         // Pages are not turned into HTML here: the DataRenderer takes the place of
         // the normal Renderer and only keeps the data the page would have shown.
         $view = new DataRenderer('', $container->make(ThemeManager::class));
@@ -277,8 +330,15 @@ final class Kernel
                 return $rows[0];
             }
         }
+        // Names are unique within a shop only. Pages and the like are looked for in one shop, customers
+        // and orders in all of them, unless --shop was given.
+        $scope = match (true) {
+            in_array($table, ['shipping_methods', 'coupons', 'pages', 'menu_items'], true) => 'shop_id = ' . Shop::id(),
+            in_array($table, ['customers', 'orders'], true) => AdminShops::sql(),
+            default => '',
+        };
         foreach ($columns as $column) {
-            $rows = $this->rows("SELECT * FROM $table WHERE $column = ? ORDER BY id", [$value]);
+            $rows = $this->rows("SELECT * FROM $table WHERE $column = ?" . ($scope ? " AND $scope" : '') . ' ORDER BY id', [$value]);
             if (count($rows) > 1) {
                 throw new CliError("\"$value\" is not unique in $table - use one of these ids: " . implode(', ', array_column($rows, 'id')));
             }

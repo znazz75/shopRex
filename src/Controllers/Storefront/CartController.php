@@ -83,7 +83,7 @@ final class CartController extends Controller
         // "Continue shopping" links back to whichever product page the
         // visitor was on last (set by ProductController::show()), falling
         // back to the storefront home page if they came straight to the cart.
-        $continueShoppingUrl = $request->session()->get('last_product_url', rtrim(SITE_URL, '/') . '/');
+        $continueShoppingUrl = $request->session()->get('last_product_url', siteUrl() . '/');
         $pageTitle = __('cart.title');
 
         return $this->render('cart/index', compact(
@@ -338,7 +338,7 @@ final class CartController extends Controller
         }
         // The number is part of the address, and anybody could type another one. So only the
         // customer's own orders count.
-        $order = Order::findByNumber((string)$request->routeParam('orderNumber', ''));
+        $order = Order::inShop((string)$request->routeParam('orderNumber', ''));
         if (!$order || $order->customerId !== (int)CustomerAuth::current()['id']) {
             return Response::error(__('order.not_found_text'), 404);
         }
@@ -378,6 +378,6 @@ final class CartController extends Controller
     {
         // The browser reports this address; only pages of this shop count.
         $referer = (string)$request->referer();
-        return str_starts_with($referer, rtrim(SITE_URL, '/') . '/') ? Response::redirect($referer) : $this->redirect('/');
+        return str_starts_with($referer, siteUrl() . '/') ? Response::redirect($referer) : $this->redirect('/');
     }
 }

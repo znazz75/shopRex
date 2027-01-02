@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -117,7 +118,7 @@ final class EmailTemplateAdminController extends AdminCrudController
 
         $current = null;
         if ($editKey) {
-            $stmt = $this->pdo->prepare('SELECT * FROM email_templates WHERE template_key = ? AND language = ?');
+            $stmt = $this->pdo->prepare('SELECT * FROM email_templates WHERE template_key = ? AND language = ? AND shop_id = ' . Shop::id());
             $stmt->execute([$editKey, $lang]);
             // If no row exists yet, this key/language combo has never been
             // customized - fall back to an empty shell so the edit form still
@@ -145,7 +146,7 @@ final class EmailTemplateAdminController extends AdminCrudController
         $templateKeys = $this->templateKeysMeta();
         // [template_key][language] => whether somebody changed it
         $existing = [];
-        foreach ($this->pdo->query('SELECT template_key, language, is_customized FROM email_templates')->fetchAll() as $row) {
+        foreach ($this->pdo->query('SELECT template_key, language, is_customized FROM email_templates WHERE shop_id = ' . Shop::id())->fetchAll() as $row) {
             $existing[$row['template_key']][$row['language']] = (bool)$row['is_customized'];
         }
 
@@ -199,7 +200,7 @@ final class EmailTemplateAdminController extends AdminCrudController
         // (template_key, language) presumably being a unique constraint in
         // the schema.
         $stmt = $this->pdo->prepare(
-            'INSERT INTO email_templates (template_key, language, subject, body_html, is_customized) VALUES (?, ?, ?, ?, 1)
+            'INSERT INTO email_templates (shop_id, template_key, language, subject, body_html, is_customized) VALUES (' . Shop::id() . ', ?, ?, ?, ?, 1)
              ON DUPLICATE KEY UPDATE is_customized = is_customized OR NOT (BINARY subject <=> BINARY VALUES(subject) AND BINARY body_html <=> BINARY VALUES(body_html)), subject = VALUES(subject), body_html = VALUES(body_html)'
         );
         $stmt->execute([$key, $postLang, $subject, $body]);
@@ -208,6 +209,6 @@ final class EmailTemplateAdminController extends AdminCrudController
         // Redirects back to the list with the just-edited language pre-selected
         // (?lang=...) so the admin lands back where they were instead of
         // resetting to the default language.
-        return Response::redirect(rtrim(SITE_URL, '/') . '/admin/email-templates?lang=' . urlencode($postLang));
+        return Response::redirect(adminUrl() . '/admin/email-templates?lang=' . urlencode($postLang));
     }
 }

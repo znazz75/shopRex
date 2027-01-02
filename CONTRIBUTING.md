@@ -103,7 +103,7 @@ same keys as `en.php`, no code changes required. These are always welcome.
 
 shopRex counts in steps of `0.01` instead of using semantic versioning:
 **every release raises the version by `0.01`** (`3.18` → `3.19`), a
-whole-number jump (2.00, 3.00, 4.00) marks a new architecture. Single changes
+whole-number jump (3.00, 4.00, 5.00) marks a new architecture. Single changes
 and pull requests don't raise it: they are collected under the next version in
 the [changelog](CHANGELOG.md) until that version is published.
 
@@ -114,14 +114,14 @@ heading of the changelog, and the badge at the top of all six READMEs.
 To publish a release:
 
 1. Set the version in those places and date the changelog entry.
-2. All six tests pass on your computer. On GitHub they only run if you start them
+2. All seven tests pass on your computer. On GitHub they only run if you start them
    (Actions → Tests), e.g. to try the oldest PHP version and MariaDB.
 3. Tag the commit `vX.XX` and push the tag, then create a
    [release](../../releases) from it with the notes.
 
-**Databases:** from 4.00 on, a release that changes the tables ships
+**Databases:** from 5.00 on, a release that changes the tables ships
 `sql/upgrade-X.XX.sql`, applied under Admin → Database update, and is otherwise
-additive. Shops from before 4.00 can't be updated; neither their database nor
+additive. Shops from before 5.00 can't be updated; neither their database nor
 their folder structure is supported.
 
 ## Reporting security issues

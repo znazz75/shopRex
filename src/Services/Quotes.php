@@ -2,6 +2,9 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Auth\AdminShops;
+use ShopRex\Core\Shop;
+
 /**
  * Offers on request: a customer asks for a price for what is in the cart, the
  * shop names one, and the customer orders at that price. All prices here are
@@ -64,7 +67,7 @@ final class Quotes
         // 1. The quote and its lines, with the usual prices of today. Options are kept as ids, so that
         //    the same combination can be ordered later.
         $this->pdo->beginTransaction();
-        $this->pdo->prepare('INSERT INTO quotes (customer_id, message) VALUES (?, ?)')->execute([$customer['id'], $message ?: null]);
+        $this->pdo->prepare('INSERT INTO quotes (shop_id, customer_id, message) VALUES (?, ?, ?)')->execute([$customer['shop_id'], $customer['id'], $message ?: null]);
         $id = (int)$this->pdo->lastInsertId();
         $stmt = $this->pdo->prepare('INSERT INTO quote_items (quote_id, product_id, option_value_ids, product_name, sku, option_summary, quantity, listed_price) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
         foreach ($items as $item) {
@@ -78,7 +81,7 @@ final class Quotes
         try {
             Mailer::notifyShop('quote_request_notify_shop', [
                 'quote_number' => self::number($id), 'customer_name' => e($customer['company'] ?: $customer['first_name'] . ' ' . $customer['last_name']),
-                'message' => nl2br(e($message)), 'admin_url' => e(rtrim(SITE_URL, '/') . "/admin/quotes/$id"),
+                'message' => nl2br(e($message)), 'admin_url' => e(adminUrl() . "/admin/quotes/$id"),
             ], $customer['email']);
         } catch (\Throwable $e) {
             \ShopRex\Support\ErrorLog::write('quote request not reported', $e);
@@ -115,7 +118,7 @@ final class Quotes
         $stmt = $this->pdo->prepare(
             "SELECT q.*, c.company, c.first_name, c.last_name, o.order_number, COALESCE(q.valid_until < CURDATE(), 0) AS is_expired,
                     (SELECT SUM(quantity * COALESCE(price, listed_price)) FROM quote_items WHERE quote_id = q.id) AS net_total
-             FROM quotes q JOIN customers c ON c.id = q.customer_id LEFT JOIN orders o ON o.id = q.order_id WHERE ? IS NULL OR q.customer_id = ? ORDER BY q.id DESC LIMIT 500"
+             FROM quotes q JOIN customers c ON c.id = q.customer_id LEFT JOIN orders o ON o.id = q.order_id WHERE (? IS NULL OR q.customer_id = ?) AND " . ($customerId ? 'q.shop_id = ' . Shop::id() : AdminShops::sql('q.shop_id')) . " ORDER BY q.id DESC LIMIT 500"
         );
         $stmt->execute([$customerId, $customerId]);
         return $stmt->fetchAll();
@@ -236,7 +239,7 @@ final class Quotes
     {
         $language = (string)($quote['language'] ?? 'en');
         Mailer::sendToCustomer($template, $quote, [
-            'quote_number' => self::number((int)$quote['id']), 'answer' => nl2br(e($answer)), 'quote_url' => e(rtrim(SITE_URL, '/') . '/account/quotes/' . $quote['id']),
+            'quote_number' => self::number((int)$quote['id']), 'answer' => nl2br(e($answer)), 'quote_url' => e(siteUrl() . '/account/quotes/' . $quote['id']),
             'valid_until' => $validUntil ? e(I18n::t('quote.valid_until', ['date' => I18n::formatLocalDate($validUntil, false, $language)], $language)) : '',
         ]);
     }

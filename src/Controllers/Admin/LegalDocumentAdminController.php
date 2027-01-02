@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -79,12 +80,12 @@ final class LegalDocumentAdminController extends AdminCrudController
             $lang = 'en';
         }
 
-        $documents = $this->pdo->query('SELECT * FROM legal_documents ORDER BY type, language')->fetchAll();
+        $documents = $this->pdo->query('SELECT * FROM legal_documents WHERE shop_id = ' . Shop::id() . ' ORDER BY type, language')->fetchAll();
 
         $editType = $request->get('type');
         $current = null;
         if ($editType) {
-            $stmt = $this->pdo->prepare('SELECT * FROM legal_documents WHERE type = ? AND language = ?');
+            $stmt = $this->pdo->prepare('SELECT * FROM legal_documents WHERE type = ? AND language = ? AND shop_id = ' . Shop::id());
             $stmt->execute([$editType, $lang]);
             // If no row exists yet for this type/language, hand the view a
             // blank "generated" template instead of null - lets the same
@@ -168,7 +169,7 @@ final class LegalDocumentAdminController extends AdminCrudController
             $hasNewFile = !empty($file['name']) && ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK;
 
             $existing = null;
-            $existingStmt = $this->pdo->prepare('SELECT * FROM legal_documents WHERE type = ? AND language = ?');
+            $existingStmt = $this->pdo->prepare('SELECT * FROM legal_documents WHERE type = ? AND language = ? AND shop_id = ' . Shop::id());
             $existingStmt->execute([$type, $lang]);
             $existing = $existingStmt->fetch();
 
@@ -212,7 +213,7 @@ final class LegalDocumentAdminController extends AdminCrudController
         }
 
         if ($errors) {
-            $documents = $this->pdo->query('SELECT * FROM legal_documents ORDER BY type, language')->fetchAll();
+            $documents = $this->pdo->query('SELECT * FROM legal_documents WHERE shop_id = ' . Shop::id() . ' ORDER BY type, language')->fetchAll();
             $current = ['type' => $type, 'language' => $lang, 'title' => $title, 'source_mode' => 'generated', 'generated_text' => (string)$request->post('generated_text', '')];
             return $this->render('legal_documents/index', [
                 'documents' => $documents, 'suggestedTypes' => self::SUGGESTED_TYPES,
@@ -223,7 +224,7 @@ final class LegalDocumentAdminController extends AdminCrudController
 
         // Old physical file (of whichever mode this type/language previously
         // used) is cleaned up only after the new one is safely in place.
-        $oldStmt = $this->pdo->prepare('SELECT file_path, generated_pdf_path FROM legal_documents WHERE type = ? AND language = ?');
+        $oldStmt = $this->pdo->prepare('SELECT file_path, generated_pdf_path FROM legal_documents WHERE type = ? AND language = ? AND shop_id = ' . Shop::id());
         $oldStmt->execute([$type, $lang]);
         if ($old = $oldStmt->fetch()) {
             foreach (array_filter([$old['file_path'], $old['generated_pdf_path']]) as $oldFile) {
@@ -251,7 +252,7 @@ final class LegalDocumentAdminController extends AdminCrudController
             return $csrfFailure;
         }
         $id = (int)$request->post('delete_id', 0);
-        $stmt = $this->pdo->prepare('SELECT * FROM legal_documents WHERE id = ?');
+        $stmt = $this->pdo->prepare('SELECT * FROM legal_documents WHERE id = ? AND shop_id = ' . Shop::id());
         $stmt->execute([$id]);
         if ($doc = $stmt->fetch()) {
             // array_filter() drops whichever of the two path columns is
@@ -268,7 +269,7 @@ final class LegalDocumentAdminController extends AdminCrudController
                     @unlink($path);
                 }
             }
-            $this->pdo->prepare('DELETE FROM legal_documents WHERE id = ?')->execute([$id]);
+            $this->pdo->prepare('DELETE FROM legal_documents WHERE id = ? AND shop_id = ' . Shop::id())->execute([$id]);
             $this->flash('success', __('admin.legal_documents.flash_deleted'));
         }
         return $this->redirect('/admin/legal-documents');

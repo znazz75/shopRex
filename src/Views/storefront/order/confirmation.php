@@ -50,7 +50,7 @@
 <?php if ($order->canPayOnline()): ?>
   <div class="alert alert-warning">
     <p><?= e(__($paymentCancelled ? 'order.payment_cancelled' : 'order.payment_open', ['amount' => formatPrice($order->total, $order->currency)])) ?></p>
-    <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order->orderNumber) ?>/pay">
+    <form method="post" action="<?= siteUrl() ?>/order/<?= urlencode($order->orderNumber) ?>/pay">
       <?= csrfField() ?>
       <button class="btn btn-primary btn-sm" type="submit"><?= e(__('order.pay_now')) ?></button>
     </form>
@@ -131,24 +131,24 @@
       // re-checks ownership/admin access again independently when this
       // link is followed, so nothing here needs to be trusted for security. ?>
 <?php if ($invoiceExists): ?>
-  <p class="mt-4"><a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order->orderNumber) ?>/invoice"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i><?= e(__('order.invoice_download')) ?></a>
-    <?php if ($hasXml): ?><a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order->orderNumber) ?>/invoice.xml"><?= e(__('order.invoice_xml')) ?></a><?php endif; ?></p>
+  <p class="mt-4"><a class="btn btn-outline-secondary btn-sm" href="<?= siteUrl() ?>/order/<?= urlencode($order->orderNumber) ?>/invoice"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i><?= e(__('order.invoice_download')) ?></a>
+    <?php if ($hasXml): ?><a class="btn btn-outline-secondary btn-sm" href="<?= siteUrl() ?>/order/<?= urlencode($order->orderNumber) ?>/invoice.xml"><?= e(__('order.invoice_xml')) ?></a><?php endif; ?></p>
 <?php endif; ?>
 <?php if ($tracking = \ShopRex\Models\Order::trackingHtml($order->trackingCarrier, $order->trackingNumber)): ?>
   <p><i class="bi bi-truck me-1" aria-hidden="true"></i><?= e(withColon(__('order.tracking'))) ?> <?= $tracking // escaped there ?></p>
 <?php endif; ?>
 <?php $viewer = currentCustomer(); $own = $viewer && $order->customerId === (int)$viewer['id']; ?>
 <?php if ($own && maintenanceMode() === 'off'): ?>
-  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order->orderNumber) ?>/again" class="mb-3"><?= csrfField() ?><button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i><?= e(__('order.again')) ?></button></form>
+  <form method="post" action="<?= siteUrl() ?>/order/<?= urlencode($order->orderNumber) ?>/again" class="mb-3"><?= csrfField() ?><button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i><?= e(__('order.again')) ?></button></form>
 <?php endif; ?>
-<?php if ($order->status !== 'cancelled' && ($own || ($order->customerId === null && !currentAdmin()))): ?>
+<?php if ($order->status !== 'cancelled' && ($own || $order->customerId === null)): ?>
   <p class="d-flex gap-2 flex-wrap">
-    <a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/withdrawal/<?= urlencode($order->orderNumber) ?>"><?= e(__('withdrawal.link')) ?></a>
+    <a class="btn btn-outline-secondary btn-sm" href="<?= siteUrl() ?>/withdrawal/<?= urlencode($order->orderNumber) ?>"><?= e(__('withdrawal.link')) ?></a>
     <?php if ($own): // warranty claims need an account ?>
-    <a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/orders/<?= urlencode($order->orderNumber) ?>/rma"><?= e(__('rma.title')) ?></a>
+    <a class="btn btn-outline-secondary btn-sm" href="<?= siteUrl() ?>/account/orders/<?= urlencode($order->orderNumber) ?>/rma"><?= e(__('rma.title')) ?></a>
     <?php endif; ?>
   </p>
 <?php endif; ?>
 <?php if (maintenanceMode() === 'off'): ?>
-<p><a href="<?= rtrim(SITE_URL, '/') ?>/"><?= e(__('common.continue_shopping')) ?></a></p>
+<p><a href="<?= siteUrl() ?>/"><?= e(__('common.continue_shopping')) ?></a></p>
 <?php endif; ?>

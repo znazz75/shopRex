@@ -2,6 +2,7 @@
 
 namespace ShopRex\Models;
 
+use ShopRex\Core\Shop;
 use ShopRex\Core\Model;
 use ShopRex\Payment\PaymentMethods;
 
@@ -42,6 +43,12 @@ class Order extends Model
             : e($number);
     }
 
+    /**
+     * The shop it was placed in.
+     *
+     * @var int
+     */
+    public int $shopId = 0;
     /**
      * Human-facing, hard-to-guess order identifier (e.g. "SR20260815-A1B2C3")
      * - see Services\CheckoutService::generateOrderNumber(). This, not the
@@ -255,6 +262,18 @@ class Order extends Model
     public ?string $customerEmail = null;
 
     /**
+     * The same for visitors: an order of another shop doesn't exist for them.
+     *
+     * @param string $orderNumber Number of the order
+     * @return self|null
+     */
+    public static function inShop(string $orderNumber): ?self
+    {
+        $order = self::findByNumber($orderNumber);
+        return $order && $order->shopId === Shop::id() ? $order : null;
+    }
+
+    /**
      * Looks up an order by its human-facing order number (not the numeric id) - this is how every
      * URL/email/confirmation page finds "the order", since the order number is the only order
      * identifier ever exposed outside the database.
@@ -302,28 +321,27 @@ class Order extends Model
     }
 
     /**
-     * Who may see an order: its customer, any active admin, or the session that
-     * just placed it (guest checkout). Order numbers alone are not a secret worth trusting (only
+     * Who may see an order in the shop: its customer, or the session that
+     * just placed it (guest checkout). Staff use the back office. Order numbers alone are not a secret worth trusting (only
      * ~24 bits of randomness with a predictable date prefix) - see
      * docs/SECURITY_AUDIT.md finding #4.
      *
      * @param array<string, mixed>|null $customer                Row from the customers table
-     * @param bool                      $isAdmin                 Whether an active admin is signed in
      * @param bool                      $isJustPlacedThisSession Whether this visitor placed it a moment ago
      * @return bool
      */
-    public function isAccessibleBy(?array $customer, bool $isAdmin, bool $isJustPlacedThisSession): bool
+    public function isAccessibleBy(?array $customer, bool $isJustPlacedThisSession): bool
     {
         // "Owns" this order only if BOTH a customer is logged in AND this
         // order actually has a customer_id (not a guest order) AND the two
         // ids match - a logged-in customer viewing someone else's order
         // number, or anyone viewing a guest order they don't own, fails this.
         $isOwner = $customer && $this->customerId !== null && (int)$this->customerId === (int)$customer['id'];
-        // Any ONE of the three is enough: the actual owner, an admin, or -
+        // Either one is enough: the actual owner, or -
         // the guest-checkout case - the same browser session that placed
         // this exact order moments ago (see class docblock: order numbers
         // alone aren't secret enough to trust as the only gate).
-        return (bool)$isOwner || $isAdmin || $isJustPlacedThisSession;
+        return (bool)$isOwner || $isJustPlacedThisSession;
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Admin;
 
+use ShopRex\Core\Auth\AdminShops;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -67,17 +68,19 @@ final class FinanceAdminController extends AdminCrudController
         // Only orders that actually got paid, and never a test order -
         // COALESCE(...,0) turns "no matching rows" (SUM() would return
         // NULL) into a clean 0.00 instead of null arithmetic downstream.
-        $totalRevenue = (float)$this->pdo->query("SELECT COALESCE(SUM(total / exchange_rate),0) FROM orders WHERE payment_status = 'paid' AND is_test_order = 0")->fetchColumn();
+        $shops = AdminShops::sql();
+        $ofOrder = AdminShops::sql('o.shop_id');
+        $totalRevenue = (float)$this->pdo->query("SELECT COALESCE(SUM(total / exchange_rate),0) FROM orders WHERE {$shops} AND payment_status = 'paid' AND is_test_order = 0")->fetchColumn();
         // Refund amounts in `transactions` are stored negative (see
         // OrderAdminController::save()), so SUM(-amount) flips the sign
         // back to a positive "total refunded" figure for display.
-        $totalRefunded = (float)$this->pdo->query("SELECT COALESCE(SUM(-t.amount / COALESCE(o.exchange_rate, 1)),0) FROM transactions t LEFT JOIN orders o ON o.id = t.order_id WHERE t.type = 'refund'")->fetchColumn();
-        $pendingPayments = (float)$this->pdo->query("SELECT COALESCE(SUM(total / exchange_rate),0) FROM orders WHERE payment_status = 'pending' AND status NOT IN ('cancelled', 'refunded') AND is_test_order = 0")->fetchColumn();
-        $avgOrderValue = (float)$this->pdo->query("SELECT COALESCE(AVG(total / exchange_rate),0) FROM orders WHERE payment_status = 'paid' AND is_test_order = 0")->fetchColumn();
+        $totalRefunded = (float)$this->pdo->query("SELECT COALESCE(SUM(-t.amount / COALESCE(o.exchange_rate, 1)),0) FROM transactions t LEFT JOIN orders o ON o.id = t.order_id WHERE $ofOrder AND t.type = 'refund'")->fetchColumn();
+        $pendingPayments = (float)$this->pdo->query("SELECT COALESCE(SUM(total / exchange_rate),0) FROM orders WHERE {$shops} AND payment_status = 'pending' AND status NOT IN ('cancelled', 'refunded') AND is_test_order = 0")->fetchColumn();
+        $avgOrderValue = (float)$this->pdo->query("SELECT COALESCE(AVG(total / exchange_rate),0) FROM orders WHERE {$shops} AND payment_status = 'paid' AND is_test_order = 0")->fetchColumn();
         // Shown separately (not folded into the real-money figures above)
         // just so an admin can see how much test traffic exists, without
         // it affecting any dollar amount.
-        $testOrderCount = (int)$this->pdo->query("SELECT COUNT(*) FROM orders WHERE is_test_order = 1")->fetchColumn();
+        $testOrderCount = (int)$this->pdo->query("SELECT COUNT(*) FROM orders WHERE {$shops} AND is_test_order = 1")->fetchColumn();
 
         // Revenue/order-count grouped by calendar month - DATE_FORMAT(...,
         // '%Y-%m') collapses every order's timestamp down to just its
@@ -85,7 +88,7 @@ final class FinanceAdminController extends AdminCrudController
         // months only (LIMIT 6 after ORDER BY ym DESC).
         $monthly = $this->pdo->query(
             "SELECT DATE_FORMAT(created_at, '%Y-%m') AS ym, SUM(total / exchange_rate) AS revenue, COUNT(*) AS orders
-             FROM orders WHERE payment_status = 'paid' AND is_test_order = 0
+             FROM orders WHERE {$shops} AND payment_status = 'paid' AND is_test_order = 0
              GROUP BY ym ORDER BY ym DESC LIMIT 6"
         )->fetchAll();
 
@@ -98,12 +101,12 @@ final class FinanceAdminController extends AdminCrudController
              FROM transactions t
              LEFT JOIN orders o ON o.id = t.order_id
              LEFT JOIN admin_users a ON a.id = t.created_by
-             ORDER BY t.created_at DESC LIMIT 30"
+             WHERE $ofOrder ORDER BY t.created_at DESC LIMIT 30"
         )->fetchAll();
 
         $paymentMethodBreakdown = $this->pdo->query(
             "SELECT payment_method, COUNT(*) AS cnt, COALESCE(SUM(total / exchange_rate),0) AS revenue
-             FROM orders WHERE payment_status = 'paid' AND is_test_order = 0 GROUP BY payment_method"
+             FROM orders WHERE {$shops} AND payment_status = 'paid' AND is_test_order = 0 GROUP BY payment_method"
         )->fetchAll();
 
         // Sales of this year by country and tax rate, in the shop's currency: what a tax return for
@@ -112,7 +115,7 @@ final class FinanceAdminController extends AdminCrudController
             "SELECT COALESCE(o.shipping_country_code, '') AS country, o.tax_treatment, oi.tax_rate_percent AS rate,
                     SUM((oi.total_price - oi.discount_amount) / o.exchange_rate) AS gross, SUM(oi.tax_amount / o.exchange_rate) AS tax, COUNT(DISTINCT o.id) AS orders
              FROM orders o JOIN order_items oi ON oi.order_id = o.id
-             WHERE o.payment_status = 'paid' AND o.is_test_order = 0 AND o.created_at >= DATE_FORMAT(CURDATE(), '%Y-01-01')
+             WHERE $ofOrder AND o.payment_status = 'paid' AND o.is_test_order = 0 AND o.created_at >= DATE_FORMAT(CURDATE(), '%Y-01-01')
              GROUP BY country, o.tax_treatment, rate ORDER BY country, rate DESC"
         )->fetchAll();
 
@@ -120,7 +123,7 @@ final class FinanceAdminController extends AdminCrudController
         // the Annual Report card's year picker. Newest first.
         $reportYears = array_column(
             $this->pdo->query(
-                "SELECT DISTINCT YEAR(created_at) AS y FROM orders WHERE payment_status = 'paid' AND is_test_order = 0 ORDER BY y DESC"
+                "SELECT DISTINCT YEAR(created_at) AS y FROM orders WHERE {$shops} AND payment_status = 'paid' AND is_test_order = 0 ORDER BY y DESC"
             )->fetchAll(),
             'y'
         );
@@ -137,7 +140,7 @@ final class FinanceAdminController extends AdminCrudController
             "SELECT o.id, o.order_number, o.created_at, o.total, o.currency, o.payment_method, o.payment_reminder_sent_at,
                     COALESCE(c.email, o.guest_email) AS customer_email
              FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
-             WHERE o.payment_status = 'pending'
+             WHERE $ofOrder AND o.payment_status = 'pending'
                AND o.status NOT IN ('cancelled', 'refunded')
                AND o.payment_method IN ('" . implode("', '", PaymentMethods::REMINDABLE) . "')
                AND o.is_test_order = 0
@@ -164,12 +167,13 @@ final class FinanceAdminController extends AdminCrudController
     public function export(Request $request): Response
     {
         // The period from the address; without one, from January 1 until today.
+        $ofOrder = AdminShops::sql('o.shop_id');
         $day = fn (string $key, string $default) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$request->get($key, '')) ? (string)$request->get($key) : $default;
         $stmt = $this->pdo->prepare(
             "SELECT t.*, o.order_number, o.currency, o.exchange_rate, o.tax_treatment, COALESCE(o.shipping_country_code, o.shipping_country) AS country, o.vat_id, o.payment_method, o.total, o.shipping_cost - o.shipping_tax AS shipping_net, o.tax_total, o.shipping_name, i.invoice_number,
                     (SELECT GROUP_CONCAT(DISTINCT TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM oi.tax_rate_percent)) ORDER BY oi.tax_rate_percent SEPARATOR ' + ') FROM order_items oi WHERE oi.order_id = o.id) AS rates
              FROM transactions t LEFT JOIN orders o ON o.id = t.order_id LEFT JOIN invoices i ON i.order_id = o.id
-             WHERE t.created_at >= ? AND t.created_at < ? + INTERVAL 1 DAY ORDER BY t.created_at, t.id"
+             WHERE $ofOrder AND t.created_at >= ? AND t.created_at < ? + INTERVAL 1 DAY ORDER BY t.created_at, t.id"
         );
         $stmt->execute([$day('from', date('Y-01-01')), $day('to', date('Y-m-d'))]);
         $rows = [];
@@ -205,12 +209,13 @@ final class FinanceAdminController extends AdminCrudController
             $year = (int)date('Y');
         }
 
+        $ofOrder = AdminShops::sql('o.shop_id');
         $orders = $this->pdo->prepare(
             "SELECT o.order_number, o.created_at, COALESCE(c.email, o.guest_email) AS customer_email,
                     ROUND((o.subtotal - o.discount_total) / o.exchange_rate, 2) AS subtotal, ROUND(o.shipping_cost / o.exchange_rate, 2) AS shipping_cost,
                     ROUND(o.tax_total / o.exchange_rate, 2) AS tax_total, ROUND(o.total / o.exchange_rate, 2) AS total
              FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
-             WHERE o.payment_status = 'paid' AND o.is_test_order = 0 AND o.created_at >= ? AND o.created_at < ?
+             WHERE $ofOrder AND o.payment_status = 'paid' AND o.is_test_order = 0 AND o.created_at >= ? AND o.created_at < ?
              ORDER BY o.created_at ASC"
         );
         $orders->execute(["$year-01-01", ($year + 1) . '-01-01']);

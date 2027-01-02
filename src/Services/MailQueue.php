@@ -2,6 +2,7 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Core\Shop;
 use ShopRex\Support\DbLock;
 
 /**
@@ -13,7 +14,7 @@ use ShopRex\Support\DbLock;
 final class MailQueue
 {
     /** Newsletters wait while the shop has switched them off. */
-    private const MAY_GO = "(kind <> 'newsletter' OR (SELECT setting_value FROM settings WHERE setting_key = 'newsletter_enabled') = '1')";
+    private const MAY_GO = "(kind <> 'newsletter' OR EXISTS (SELECT 1 FROM newsletters n JOIN settings s ON s.shop_id = n.shop_id AND s.setting_key = 'newsletter_enabled' AND s.setting_value = '1' WHERE n.id = mail_queue.ref_id))";
 
     /** How many emails one run sends if nothing else is asked for. */
     public const PORTION = 200;
@@ -55,8 +56,8 @@ final class MailQueue
      */
     public function addSubscribers(int $newsletterId, ?string $language): int
     {
-        $stmt = $this->pdo->prepare("INSERT IGNORE INTO mail_queue (kind, ref_id, subscriber_id) SELECT 'newsletter', ?, id FROM newsletter_subscribers WHERE confirmed_at IS NOT NULL AND (? IS NULL OR language = ?)");
-        $stmt->execute([$newsletterId, $language, $language]);
+        $stmt = $this->pdo->prepare("INSERT IGNORE INTO mail_queue (kind, ref_id, subscriber_id) SELECT 'newsletter', ?, id FROM newsletter_subscribers WHERE shop_id = (SELECT shop_id FROM newsletters WHERE id = ?) AND confirmed_at IS NOT NULL AND (? IS NULL OR language = ?)");
+        $stmt->execute([$newsletterId, $newsletterId, $language, $language]);
         return $stmt->rowCount();
     }
 
@@ -122,7 +123,7 @@ final class MailQueue
             $stmt = $this->pdo->prepare('SELECT s.email, s.language AS reads_in, s.token, n.* FROM newsletter_subscribers s JOIN newsletters n ON n.id = ? WHERE s.id = ?');
             $stmt->execute([$row['ref_id'], $row['subscriber_id']]);
             $newsletter = $stmt->fetch();
-            return $newsletter && Mailer::sendNewsletter($newsletter['email'], $newsletter, $newsletter['reads_in'], Newsletter::url($newsletter['token']));
+            return $newsletter && Shop::during((int)$newsletter['shop_id'], fn () => Mailer::sendNewsletter($newsletter['email'], $newsletter, $newsletter['reads_in'], Newsletter::url($newsletter['token'])));
         }
         $stmt = $this->pdo->prepare('SELECT * FROM customers WHERE id = ?');
         $stmt->execute([$row['customer_id']]);
@@ -130,7 +131,7 @@ final class MailQueue
         if ($row['kind'] === 'terms') {
             $stmt = $this->pdo->prepare('SELECT must_accept FROM terms_versions WHERE id = ?');
             $stmt->execute([$row['ref_id']]);
-            return $customer && Mailer::sendTermsChanged($customer, (bool)$stmt->fetchColumn());
+            return $customer && Shop::during((int)$customer['shop_id'], fn () => Mailer::sendTermsChanged($customer, (bool)$stmt->fetchColumn()));
         }
         return false;
     }

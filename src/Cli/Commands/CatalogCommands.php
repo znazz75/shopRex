@@ -52,6 +52,7 @@ final class CatalogCommands
             'price-mode=net|gross' => 'Whether --price is without (net) or with VAT (gross)',
             'tax-rate=' => 'Tax rate id or name ("" = none)',
             'status=active|draft|archived' => 'Only active products are visible in the shop (default: draft)',
+            'shops=' => 'Shops that sell it, separated by commas (default: all, or the one of --shop)',
             'stock=' => 'Stock (products without options)',
             'low-stock=' => 'Report low stock from this number',
             'max-per-order=' => 'Maximum quantity per order ("" = unlimited)',
@@ -394,6 +395,7 @@ final class CatalogCommands
         }
         $fields = self::applyOptions($in, $fields, $lang, $default);
         $fields = self::applyBusiness($in, $k, $fields, $product);
+        $fields = self::applyShops($in, $k, $fields);
 
         // Send the finished form to the page for editing or creating products. It checks everything
         // once more.
@@ -729,8 +731,28 @@ final class CatalogCommands
             'parent=' => 'Parent category, id or slug ("" = top level)', 'lang=' => 'Language of name and intro (default: the shop\'s)',
             'sort=' => 'Order among its neighbours, the smallest number first (default 0, then by name)',
             'hidden' => 'Hide it and everything below it in the shop', 'visible' => 'Show it again',
+            'shops=' => 'Shops that show it, separated by commas (default: all, or the one of --shop)',
             'image=' => 'Image file ("" = none)',
         ];
+    }
+
+    /**
+     * Adds the shops in --shops to the fields of a form. Without the option the form says nothing
+     * about them and they stay as they are; something new is then offered in every shop, or in the one
+     * of --shop.
+     *
+     * @param Input                $in     Arguments and options of the command
+     * @param Kernel               $k      Runs requests against the shop, see Cli\Kernel
+     * @param array<string, mixed> $fields Form fields with their values
+     * @return array<string, mixed>
+     */
+    public static function applyShops(Input $in, Kernel $k, array $fields): array
+    {
+        if ($in->has('shops')) {
+            $names = array_filter(array_map('trim', explode(',', (string)$in->get('shops'))), fn ($name) => $name !== '');
+            $fields = ['shops_sent' => '1', 'shops' => array_map(fn ($name) => $k->shop($name)['id'], $names)] + $fields;
+        }
+        return $fields;
     }
 
     /**
@@ -768,6 +790,7 @@ final class CatalogCommands
         if ($in->has('image') && $image === '') {
             $fields['remove_image'] = '1';
         }
+        $fields = self::applyShops($in, $k, $fields);
         $result = $k->submit('/admin/categories', $fields, $image !== '' ? ['image' => Kernel::file($image)] : []);
         return $result->report(['id' => (int)($category['id'] ?? $k->lastId('categories'))]);
     }
