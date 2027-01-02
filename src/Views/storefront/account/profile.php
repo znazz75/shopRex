@@ -2,9 +2,9 @@
 /**
  * /account/profile - see Controllers\Storefront\ProfileController.
  *
- * @var array    $customer  The signed-in customer's row.
- * @var array[]  $addresses Saved addresses, the default one first.
- * @var string[] $errors    Validation errors of the submitted form.
+ * @var array<string, mixed> $customer The signed-in customer's row.
+ * @var array<int, array<string, mixed>> $addresses Saved addresses, the default one first.
+ * @var string[] $errors Validation errors of the submitted form.
  */
 $base = rtrim(SITE_URL, '/') . '/account';
 ?>

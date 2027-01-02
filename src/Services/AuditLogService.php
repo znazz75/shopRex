@@ -37,6 +37,10 @@ final class AuditLogService
         'tax-rates' => ['tax_rates', 'name'], 'admins' => ['admin_users', 'username'], 'orders' => ['orders', 'order_number'],
     ];
 
+    /**
+     * @param \PDO               $pdo      Connection to the database
+     * @param SettingsRepository $settings The shop's settings
+     */
     public function __construct(private readonly \PDO $pdo, private readonly SettingsRepository $settings)
     {
     }
@@ -45,6 +49,10 @@ final class AuditLogService
      * What the request is about. The words come from the route, never from the
      * address, which could contain anything. Asked before the request runs,
      * since afterwards a deleted record has no name any more.
+     *
+     * @param Request $request The request being answered
+     * @param string  $pattern Pattern of the route, e.g. "/admin/orders/{id}"
+     * @return array{section: string, action: string, id: int, subject: string|null}
      */
     public function prepare(Request $request, string $pattern): array
     {
@@ -75,7 +83,14 @@ final class AuditLogService
         return ['section' => $section, 'action' => mb_substr($action, 0, 40), 'id' => $id, 'subject' => $id ? $this->subject($section, $id) : null];
     }
 
-    /** Does nothing when nobody is signed in. $entry comes from prepare(). */
+    /**
+     * Does nothing when nobody is signed in. $entry comes from prepare().
+     *
+     * @param array{section: string, action: string, id: int, subject: string|null} $entry Entry from prepare()
+     * @param string $result "ok", "failed" or "denied"
+     * @param string|null $location Page the answer leads to, null for none
+     * @return void
+     */
     public function record(array $entry, string $result, ?string $location = null): void
     {
         $admin = AdminAuth::current();
@@ -93,19 +108,32 @@ final class AuditLogService
         $this->purge();
     }
 
-    /** How many days entries are kept: the setting, but never less than one day or more than the maximum. */
+    /**
+     * How many days entries are kept: the setting, but never less than one day or more than the maximum.
+     *
+     * @return int
+     */
     public function days(): int
     {
         return min(self::MAX_DAYS, max(1, (int)$this->settings->get('audit_log_days', (string)self::DEFAULT_DAYS)));
     }
 
-    /** Deletes what is older than allowed. @return int Number of entries deleted */
+    /**
+     * Deletes what is older than allowed.
+     *
+     * @return int Number of entries deleted
+     */
     public function purge(): int
     {
         return (int)$this->pdo->exec('DELETE FROM admin_action_log WHERE created_at < NOW() - INTERVAL ' . $this->days() . ' DAY');
     }
 
-    /** In words: "Bestellungen SR20270101-AB12CD: storniert". */
+    /**
+     * In words: "Bestellungen SR20270101-AB12CD: storniert".
+     *
+     * @param array<string, mixed> $entry Row from the admin_action_log table
+     * @return string
+     */
     public static function describe(array $entry): string
     {
         $action = self::word($entry['action']);
@@ -116,7 +144,12 @@ final class AuditLogService
         return I18n::withColon(self::sectionLabel($entry['section']) . ($name !== null ? ' ' . $name : '')) . ' ' . $action;
     }
 
-    /** The name of a section of the back office in the reader's language, taken from the menu. */
+    /**
+     * The name of a section of the back office in the reader's language, taken from the menu.
+     *
+     * @param string $section First part of the address below /admin, e.g. "orders"
+     * @return string
+     */
     public static function sectionLabel(string $section): string
     {
         $key = 'admin.' . (['' => 'dashboard', 'admins' => 'admin_accounts', 'images' => 'products'][$section] ?? str_replace('-', '_', $section));
@@ -124,7 +157,12 @@ final class AuditLogService
         return $label === $key ? $section : $label;
     }
 
-    /** Page of the record, if it has one. */
+    /**
+     * Page of the record, if it has one.
+     *
+     * @param array<string, mixed> $entry Row from the admin_action_log table
+     * @return string|null
+     */
     public static function link(array $entry): ?string
     {
         $page = ['orders' => '/admin/orders/%d', 'products' => '/admin/products/%d/edit', 'customers' => '/admin/customers/%d', 'withdrawals' => '/admin/withdrawals/%d', 'rma-tickets' => '/admin/rma-tickets/%d', 'contact-messages' => '/admin/contact-messages/%d'][$entry['section']] ?? null;
@@ -135,6 +173,9 @@ final class AuditLogService
     /**
      * What was done, as a word in the reader's language. __() returns the key
      * itself if there is no text for it.
+     *
+     * @param string $action Internal name of what was done
+     * @return string
      */
     private static function word(string $action): string
     {
@@ -143,7 +184,13 @@ final class AuditLogService
         return $text === $key ? $action : $text;
     }
 
-    /** What the change was about, e.g. the number of an order. Null if it doesn't exist (any more). */
+    /**
+     * What the change was about, e.g. the number of an order. Null if it doesn't exist (any more).
+     *
+     * @param string $section First part of the address below /admin, e.g. "orders"
+     * @param int    $id      Id of the record
+     * @return string|null
+     */
     private function subject(string $section, int $id): ?string
     {
         if (!isset(self::SUBJECTS[$section])) {

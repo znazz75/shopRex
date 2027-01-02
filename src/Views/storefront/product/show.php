@@ -14,51 +14,54 @@
  * same as a bad slug) - by the time this file runs, $product is guaranteed
  * to be a real, currently-available product.
  *
- * @var \ShopRex\Models\Product $product     The product being shown - already
+ * @var \ShopRex\Models\Product $product The product being shown - already
  * translation-overlaid for the
  * current language (name/
  * shortDescription/description
  * reflect that, not necessarily
  * the DB's default-language row).
- * @var array<int, int> $slides             Id of an image => its place in the gallery
- * @var array $images                        This product's photos, in
+ * @var array<int, int> $slides Id of an image => its place in the gallery
+ * @var array<int, array<string, mixed>> $images This product's photos, in
  * display order (admin-chosen
  *                                             "primary" image first).
- * @var array $options                       Option groups (e.g. "Size",
+ * @var array<int, array<string, mixed>> $options Option groups (e.g. "Size",
  *                                             "Color"), each with a
  *                                             'values' sub-array of
  * selectable option_value rows
  *                                             (id/value/price_modifier).
  * Empty for a product with no
  * variants.
- * @var array $variants                     What changes with the chosen
+ * @var array<string, array<string, mixed>> $variants What changes with the chosen
  *                                             combination, see
  *                                             ProductController::variants().
- * @var array|null $discount                 The product's currently-active
+ * @var array{type: string, value: float, label: string, starts_at: string|null, ends_at: string|null}|null $discount The product's currently-active
  * discount record (percent/
  * fixed, within its date
  * window), or null if none applies.
- * @var array $categoryPath                  Breadcrumb trail from the
+ * @var array<int, array<string, mixed>> $categoryPath Breadcrumb trail from the
  * product's category up to the
  * root; empty if the product
  * has no category.
- * @var float $taxRatePct                    This product's VAT percentage
- *                                             (0 if VAT is off or no rate
- * assigned) - used here only to
- * compute the struck-through
- *                                             "was" price next to a discount.
- * @var float $grossCurrent                  The actual price to charge now,
+ * @var float $grossCurrent The actual price to charge now,
  * tax included, discount already
  * applied.
- * @var string $batteryPageUrl              The page about returning batteries;
+ * @var string $batteryPageUrl The page about returning batteries;
  * '' if the shop has none.
- * @var bool $vatEnabled                     Whether the shop displays VAT-
+ * @var bool $vatEnabled Whether the shop displays VAT-
  * inclusive pricing at all
  *                                             (Admin -> Settings) - controls
  * the "prices incl. VAT" note.
  *
  * see
  * Controllers\Storefront\ProductController::show() for the data prep.
+ * @var array<int, array<string, mixed>> $downloadFiles Files the customer can download, see Services\Downloads
+ * @var string $downloadTerms Explanation about downloads, "" for none
+ * @var float $grossRegular Price including tax without the discount
+ * @var bool $mayReview Whether this customer may write a review
+ * @var bool $onWishlist Whether the product is on the customer's wishlist
+ * @var array<string, mixed>|null $ownReview The review this customer wrote, null if there is none
+ * @var array<int, array<string, mixed>> $reviews Approved reviews, newest first
+ * @var bool $reviewsEnabled Whether the shop uses reviews
  */
 ?>
 

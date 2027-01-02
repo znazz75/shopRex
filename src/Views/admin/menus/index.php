@@ -12,17 +12,17 @@
  * saved via a background AJAX POST to /admin/menus/reorder rather than a
  * form submit - see the `$('.menu-sortable').sortable(...)` block below.
  *
- * @var array       $errors         Validation error messages to show above the form.
- * @var array       $availableLangs Enabled languages as [code => label], for the label language tabs.
- * @var string      $lang           Which language's label is currently being edited/shown (a query-string driven tab, not the admin UI language).
- * @var string      $defaultLang    The shop's default language - the Label field is required and drives menu_items.label only on this tab; any other tab's label is an optional translation.
- * @var array|null  $editItem       The menu item being edited, or null when the form is in "create new" mode.
- * @var string      $labelForLang   The Label field's value for $lang specifically - menu_items.label on the default-language tab, that language's (possibly blank) translation otherwise.
+ * @var array<string, string> $errors Validation error messages to show above the form.
+ * @var array<string, string> $availableLangs Enabled languages as [code => label], for the label language tabs.
+ * @var string      $lang Which language's label is currently being edited/shown (a query-string driven tab, not the admin UI language).
+ * @var string      $defaultLang The shop's default language - the Label field is required and drives menu_items.label only on this tab; any other tab's label is an optional translation.
+ * @var array<string, mixed>|null $editItem The menu item being edited, or null when the form is in "create new" mode.
+ * @var string      $labelForLang The Label field's value for $lang specifically - menu_items.label on the default-language tab, that language's (possibly blank) translation otherwise.
  * @var string      $activeLocation Which menu is currently being managed: 'main' or 'footer'.
- * @var array       $categories     Every category, flattened with a 'depth' key, for the "link to a category" dropdown.
- * @var array       $pages          Every CMS page (slug + title), for the "link to a page" dropdown.
- * @var array       $menuTree       $activeLocation's menu items as a nested parent/child tree, for the drag-and-drop list rendered by Support\MenuAdminTreeRenderer::render() below.
- * @var array       $menuTreeFlat   The same items as $menuTree but flattened with a 'depth' key, for the "parent item" dropdown in the edit form (a flat list is what a <select> needs; the nested tree is only useful for the sortable list UI).
+ * @var array<int, array<string, mixed>> $categories Every category, flattened with a 'depth' key, for the "link to a category" dropdown.
+ * @var array<int, array{slug: string, title: string}> $pages Every CMS page (slug + title), for the "link to a page" dropdown.
+ * @var array<int, array<string, mixed>> $menuTree $activeLocation's menu items as a nested parent/child tree, for the drag-and-drop list rendered by Support\MenuAdminTreeRenderer::render() below.
+ * @var array<int, array<string, mixed>> $menuTreeFlat The same items as $menuTree but flattened with a 'depth' key, for the "parent item" dropdown in the edit form (a flat list is what a <select> needs; the nested tree is only useful for the sortable list UI).
  */
 ?>
 <div class="page-header"><h1><?= e(__('admin.menus')) ?></h1></div>

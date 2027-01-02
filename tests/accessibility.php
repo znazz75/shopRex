@@ -14,7 +14,13 @@
 require __DIR__ . '/http.php';
 
 // ------------------------------------------------- what every page must have
-/** The name a screen reader announces, roughly as the browser works it out. */
+/**
+ * The name a screen reader announces, roughly as the browser works it out.
+ *
+ * @param DOMElement $node  The element
+ * @param DOMXPath   $xpath Searches the page
+ * @return string
+ */
 function accessibleName(DOMElement $node, DOMXPath $xpath): string
 {
     if ($node->getAttribute('aria-labelledby') !== '') {
@@ -41,7 +47,12 @@ function accessibleName(DOMElement $node, DOMXPath $xpath): string
     return trim(textOf($node)) ?: trim($node->getAttribute('title'));
 }
 
-/** Text without what is hidden from screen readers, with the descriptions of images. */
+/**
+ * Text without what is hidden from screen readers, with the descriptions of images.
+ *
+ * @param DOMNode $node The element
+ * @return string
+ */
 function textOf(DOMNode $node): string
 {
     if ($node instanceof DOMText) {
@@ -59,7 +70,10 @@ function textOf(DOMNode $node): string
     return $text;
 }
 
-/** @return string[] What is wrong with a page. */
+/**
+ * @param string $html The whole page
+ * @return string[] What is wrong with a page.
+ */
 function problemsOf(string $html): array
 {
     $document = new DOMDocument();
@@ -158,7 +172,12 @@ function problemsOf(string $html): array
     return array_values(array_unique($problems));
 }
 
-/** A text of the page's language, without starting the shop. */
+/**
+ * A text of the page's language, without starting the shop.
+ *
+ * @param string $key Key of the text
+ * @return string
+ */
 function __(string $key): string
 {
     global $source, $language;
@@ -271,7 +290,13 @@ foreach (['en', 'fr'] as $language) {
 check('enough pages were looked at', $pagesSeen > 70, $pagesSeen);
 
 // ------------------------------------------------------------------ colors
-/** Contrast of two colors like #1d4ed8, from 1 to 21. */
+/**
+ * Contrast of two colors like #1d4ed8, from 1 to 21.
+ *
+ * @param string $one One color, e.g. "#1d4ed8"
+ * @param string $two The other color
+ * @return float
+ */
 function contrast(string $one, string $two): float
 {
     $light = array_map(function (string $color): float {

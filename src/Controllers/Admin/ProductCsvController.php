@@ -14,13 +14,23 @@ final class ProductCsvController extends AdminController
 {
     private const MAX_BYTES = 5_000_000;
 
-    /** Downloads all products as a CSV file, which any spreadsheet program can open. */
+    /**
+     * Downloads all products as a CSV file, which any spreadsheet program can open.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function export(Request $request): Response
     {
         return Csv::download($this->container->make(ProductCsv::class)->export(), 'products');
     }
 
-    /** The page to upload a CSV file. */
+    /**
+     * The page to upload a CSV file.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function form(Request $request): Response
     {
         return $this->page();
@@ -30,6 +40,10 @@ final class ProductCsvController extends AdminController
      * First shows what the file would change, and only carries it out after a
      * second click. Meanwhile the file waits in the server's temporary folder, and
      * the session remembers where.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     * @throws \RuntimeException
      */
     public function import(Request $request): Response
     {
@@ -77,7 +91,14 @@ final class ProductCsvController extends AdminController
         }
     }
 
-    /** Shows the upload form, with a preview or an error if there is one. */
+    /**
+     * Shows the upload form, with a preview or an error if there is one.
+     *
+     * @param array{rows: array<int, array<string, mixed>>, new: int, changed: int, same: int, errors: int}|null $preview
+     *     Result of ProductCsv::preview(), null before a file was sent
+     * @param string|null $error What went wrong, null if nothing did
+     * @return Response
+     */
     private function page(?array $preview = null, ?string $error = null): Response
     {
         return $this->render('products/import', ['preview' => $preview, 'error' => $error, 'columns' => array_keys(ProductCsv::COLUMNS), 'pageTitle' => __('admin.import.title')]);

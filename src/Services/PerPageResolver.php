@@ -11,11 +11,18 @@ final class PerPageResolver
     // against raw $_GET/$_SESSION values below.
     public const OPTIONS = ['20', '50', '200', 'all'];
 
+    /**
+     * @param SettingsRepository $settings The shop's settings
+     */
     public function __construct(private readonly SettingsRepository $settings)
     {
     }
 
-    /** Works out the current "items per page" choice for this visitor and remembers it in their session for next time. */
+    /**
+     * Works out the current "items per page" choice for this visitor and remembers it in their session for next time.
+     *
+     * @return string
+     */
     public function current(): string
     {
         // A ?per_page= link (e.g. from a list page's page-size picker) updates
@@ -32,7 +39,11 @@ final class PerPageResolver
         return in_array($value, self::OPTIONS, true) ? $value : '20';
     }
 
-    /** Same as current() but as an int, or null for "all" (no LIMIT). */
+    /**
+     * Same as current() but as an int, or null for "all" (no LIMIT).
+     *
+     * @return int|null
+     */
     public function currentInt(): ?int
     {
         $value = $this->current();

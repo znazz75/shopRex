@@ -19,6 +19,12 @@ final class InvoiceGenerator
      * Generate the PDF, save it, and record it in the invoices table.
      * Safe to call more than once for the same order (e.g. a retry) -
      * replaces the previous file/row rather than accumulating duplicates.
+     *
+     * @param array<string, mixed>             $order     Row from the orders table
+     * @param array<int, array<string, mixed>> $items     Rows from the order_items table
+     * @param NumberSequenceService            $sequences Hands out consecutive numbers
+     * @return array{invoice_number: string, pdf_path: string}
+     * @throws \RuntimeException
      */
     public static function generateForOrder(array $order, array $items, NumberSequenceService $sequences): array
     {
@@ -47,6 +53,13 @@ final class InvoiceGenerator
     /**
      * Creates the PDF. An order keeps its invoice number for good, so generating
      * it again uses the same one.
+     *
+     * @param array<string, mixed>             $order     Row from the orders table
+     * @param array<int, array<string, mixed>> $items     Rows from the order_items table
+     * @param NumberSequenceService            $sequences Hands out consecutive numbers
+     * @param string                           $language  Language code, e.g. "de"
+     * @return array{invoice_number: string, pdf_path: string}
+     * @throws \RuntimeException
      */
     private static function generate(array $order, array $items, NumberSequenceService $sequences, string $language): array
     {
@@ -86,7 +99,12 @@ final class InvoiceGenerator
         return ['invoice_number' => $invoiceNumber, 'pdf_path' => basename($filePath)];
     }
 
-    /** Path of the PDF of a row from the invoices table, or null if it's missing. */
+    /**
+     * Path of the PDF of a row from the invoices table, or null if it's missing.
+     *
+     * @param array<string, mixed> $invoice Row from the invoices table
+     * @return string|null
+     */
     public static function file(array $invoice): ?string
     {
         $path = INVOICE_DIR . basename($invoice['pdf_path']);

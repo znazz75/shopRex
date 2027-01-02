@@ -4,10 +4,11 @@
  * "recent orders" and from Finance's test-orders banner too, both via the
  * ?status=/?type= query params this page's own filter form also writes).
  *
- * @var array  $orders       The (already filtered) order rows to display - customer_email, status, payment_status, total, is_test_order, etc.
- * @var array  $statuses     Every possible order status value (e.g. 'pending', 'processing', 'completed'), for the status filter dropdown - looked up via 'admin.orders.status_'.$s translation keys.
+ * @var array<int, array<string, mixed>> $orders The (already filtered) order rows to display - customer_email, status, payment_status, total, is_test_order, etc.
+ * @var string[] $statuses Every possible order status value (e.g. 'pending', 'processing', 'completed'), for the status filter dropdown - looked up via 'admin.orders.status_'.$s translation keys.
  * @var string $statusFilter Which status is currently filtered to ('' = all statuses).
- * @var string $typeFilter   Which order "type" is currently filtered to: 'all', 'real' (excludes test orders), or 'test' (test orders only) - see claude_architecture.md's "Test accounts" section for what a test order is.
+ * @var string $typeFilter Which order "type" is currently filtered to: 'all', 'real' (excludes test orders), or 'test' (test orders only) - see claude_architecture.md's "Test accounts" section for what a test order is.
+ * @var string $pageTitle Title of the page, also read by the header
  */
 ?>
 <div class="page-header">

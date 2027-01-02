@@ -12,7 +12,12 @@ use ShopRex\Services\TranslationOverlay;
 /** The signed-in customer's wishlist. */
 final class WishlistController extends Controller
 {
-    /** The signed-in customer's wishlist, newest entry first. */
+    /**
+     * The signed-in customer's wishlist, newest entry first.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         if ($guard = $this->requireCustomerLogin()) {
@@ -29,7 +34,12 @@ final class WishlistController extends Controller
         return $this->render('account/wishlist', ['products' => array_map(fn ($product) => $translations->applyToProduct($product), $products), 'pageTitle' => __('wishlist.title')]);
     }
 
-    /** POST product_id, and remove=1 to take it off the list. Goes back to the product or the list. */
+    /**
+     * POST product_id, and remove=1 to take it off the list. Goes back to the product or the list.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function save(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {

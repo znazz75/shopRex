@@ -4,9 +4,11 @@
  * product without options, or one combination of a product with options),
  * and the latest changes.
  *
- * @var array  $items     Rows of InventoryAdminController::SELECT
- * @var array  $filter    q, stock, page: kept when a stock is changed
- * @var array  $recentLog The latest rows of inventory_log
+ * @var array<int, array<string, mixed>> $items Rows of InventoryAdminController::SELECT
+ * @var array{q: string, stock: string, page: int} $filter q, stock, page: kept when a stock is changed
+ * @var array<int, array<string, mixed>> $recentLog The latest rows of inventory_log
+ * @var int $pages Number of pages
+ * @var int $total Number of entries found
  */
 $url = rtrim(SITE_URL, '/') . '/admin/inventory';
 ?>

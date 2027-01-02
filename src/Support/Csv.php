@@ -10,7 +10,11 @@ use ShopRex\Services\I18n;
  */
 final class Csv
 {
-    /** @param iterable<array> $rows Floats become numbers, everything else text. */
+    /**
+     * @param string[]                         $header The column names
+     * @param iterable<int, array<int, mixed>> $rows   Floats become numbers, everything else text.
+     * @return string
+     */
     public static function write(array $header, iterable $rows): string
     {
         $comma = I18n::current() !== 'en';
@@ -30,14 +34,21 @@ final class Csv
         return (string)stream_get_contents($file);
     }
 
-    /** A cell beginning with = + - @ would be run as a formula; the apostrophe marks it as text. */
+    /**
+     * A cell beginning with = + - @ would be run as a formula; the apostrophe marks it as text.
+     *
+     * @param string $text Content of the cell
+     * @return string
+     */
     private static function guard(string $text): string
     {
         return preg_match('/^[=+\-@\t\r]/', $text) ? "'" . $text : $text;
     }
 
     /**
-     * @return array{0: string[], 1: array[]} Column names and the rows, each with these names as keys
+     * @param string $content The whole content
+     * @return array{0: string[], 1: array<int, array<string, string>>} Column names and the rows, each with these
+     *     names as keys
      * @throws \RuntimeException if this is no readable table
      */
     public static function read(string $content): array
@@ -66,7 +77,12 @@ final class Csv
         return [$header, $rows];
     }
 
-    /** "1.234,50", "1,234.50" and "1234.5" are all the same number; null if it is none. */
+    /**
+     * "1.234,50", "1,234.50" and "1234.5" are all the same number; null if it is none.
+     *
+     * @param string $text Content of the cell
+     * @return float|null
+     */
     public static function number(string $text): ?float
     {
         $text = str_replace([' ', "\u{A0}", "\u{202F}", "'"], '', $text);
@@ -77,7 +93,13 @@ final class Csv
         return is_numeric($text) ? (float)$text : null;
     }
 
-    /** An answer that the browser saves as a file. "no-store" keeps the content out of its cache. */
+    /**
+     * An answer that the browser saves as a file. "no-store" keeps the content out of its cache.
+     *
+     * @param string $content The whole content
+     * @param string $name    File name for saving it
+     * @return \ShopRex\Core\Response
+     */
     public static function download(string $content, string $name): \ShopRex\Core\Response
     {
         return \ShopRex\Core\Response::html($content)->withHeader('Content-Type', 'text/csv; charset=UTF-8')

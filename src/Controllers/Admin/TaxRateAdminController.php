@@ -18,9 +18,15 @@ use ShopRex\Services\TranslationOverlay;
  */
 final class TaxRateAdminController extends AdminCrudController
 {
+    /** @var \PDO */
     private readonly \PDO $pdo;
+    /** @var TranslationOverlay */
     private readonly TranslationOverlay $translations;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -28,7 +34,13 @@ final class TaxRateAdminController extends AdminCrudController
         $this->translations = $container->make(TranslationOverlay::class);
     }
 
-    /** GET /admin/tax-rates - lists every tax rate (with how many products use each) and, if ?edit=id is set, loads that rate into the edit form. */
+    /**
+     * GET /admin/tax-rates - lists every tax rate (with how many products use each) and, if ?edit=id
+     * is set, loads that rate into the edit form.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         $errors = [];
@@ -47,7 +59,14 @@ final class TaxRateAdminController extends AdminCrudController
         return $this->form($errors, $editRate, $editRate ? $this->translations->namesOf('tax_rates', $editId) : []);
     }
 
-    /** Shows the tax rates together with the form to add or change one. */
+    /**
+     * Shows the tax rates together with the form to add or change one.
+     *
+     * @param string[]                  $errors           Messages to show
+     * @param array<string, mixed>|null $editRate         The tax rate being edited, null for a new one
+     * @param array<string, string>     $nameTranslations Names in the other languages, by language code
+     * @return Response
+     */
     private function form(array $errors, ?array $editRate, array $nameTranslations): Response
     {
         return $this->render('tax_rates/index', compact('errors', 'editRate', 'nameTranslations') + [
@@ -57,7 +76,14 @@ final class TaxRateAdminController extends AdminCrudController
         ]);
     }
 
-    /** Handles delete plus create/update for a tax rate, all posted to the same route - also enforces "at least one rate must always exist" and "exactly one rate is the default" (see the inline comments below). */
+    /**
+     * Handles delete plus create/update for a tax rate, all posted to the same route - also enforces
+     * "at least one rate must always exist" and "exactly one rate is the default" (see the inline
+     * comments below).
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function save(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -137,7 +163,12 @@ final class TaxRateAdminController extends AdminCrudController
         return $this->form($errors, $editRate, $nameTranslations);
     }
 
-    /** Every tax rate, highest percentage first, with a subquery count of how many products use each rate - shown in the list so an admin can see at a glance whether a rate is "safe" to delete. */
+    /**
+     * Every tax rate, highest percentage first, with a subquery count of how many products use each
+     * rate - shown in the list so an admin can see at a glance whether a rate is "safe" to delete.
+     *
+     * @return array<int, array<string, mixed>>
+     */
     private function allRates(): array
     {
         return $this->pdo->query('

@@ -10,7 +10,9 @@ use ShopRex\Cli\Kernel;
 /** Pages, menus, legal documents and email templates. */
 final class ContentCommands
 {
-    /** @return Command[] */
+    /**
+     * @return Command[]
+     */
     public static function all(): array
     {
         $page = ['title=' => 'Title', 'content=' => 'HTML text, e.g. --content=@page.html', 'slug=' => 'Address of the page (default: from the title)'];
@@ -101,7 +103,14 @@ final class ContentCommands
         ];
     }
 
-    /** The page with this id, or with this slug in the language of --lang. */
+    /**
+     * The page with this id, or with this slug in the language of --lang.
+     *
+     * @param Input  $in Arguments and options of the command
+     * @param Kernel $k  Runs requests against the shop, see Cli\Kernel
+     * @return array<string, mixed>
+     * @throws CliError
+     */
     private static function page(Input $in, Kernel $k): array
     {
         $value = (string)$in->arg('page');
@@ -113,7 +122,15 @@ final class ContentCommands
             ?? throw new CliError("There is no page \"$value\" in language \"$lang\".");
     }
 
-    /** Fills in and submits the form of a menu item; $item is null for a new one. */
+    /**
+     * Fills in and submits the form of a menu item; $item is null for a new one.
+     *
+     * @param Input                     $in   Arguments and options of the command
+     * @param Kernel                    $k    Runs requests against the shop, see Cli\Kernel
+     * @param array<string, mixed>|null $item Row from the menu_items table, null for a new one
+     * @return array{messages: string[], id: int}
+     * @throws CliError
+     */
     private static function saveMenu(Input $in, Kernel $k, ?array $item): array
     {
         $default = $k->defaultLanguage();

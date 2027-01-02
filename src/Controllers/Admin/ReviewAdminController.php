@@ -15,6 +15,9 @@ final class ReviewAdminController extends AdminController
     /**
      * Lists the reviews. Those waiting for a decision come first: a comparison in
      * ORDER BY counts as 1 (true) or 0.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function index(Request $request): Response
     {
@@ -26,7 +29,12 @@ final class ReviewAdminController extends AdminController
         return $this->render('reviews/index', ['reviews' => $stmt->fetchAll(), 'statuses' => self::STATUSES, 'statusFilter' => $status, 'enabled' => $this->container->make(Reviews::class)->enabled(), 'pageTitle' => __('admin.reviews')]);
     }
 
-    /** Publishes, rejects or deletes a review. */
+    /**
+     * Publishes, rejects or deletes a review.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function decide(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {

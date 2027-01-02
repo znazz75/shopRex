@@ -26,13 +26,25 @@ use ShopRex\Services\TwoFactor;
  */
 final class AdminAuthController extends Controller
 {
-    // Shared PDO connection, used directly here (not via a Model) to look up
-    // and update the admin_users row by hand during login.
+    /**
+     * Shared PDO connection, used directly here (not via a Model) to look up
+     * and update the admin_users row by hand during login.
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
-    // Shared brute-force guard - counts failed attempts per identifier and
-    // temporarily blocks further tries once a threshold is hit.
+    /**
+     * Shared brute-force guard - counts failed attempts per identifier and
+     * temporarily blocks further tries once a threshold is hit.
+     *
+     * @var RateLimiter
+     */
     private readonly RateLimiter $rateLimiter;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -40,7 +52,13 @@ final class AdminAuthController extends Controller
         $this->rateLimiter = $container->make(RateLimiter::class);
     }
 
-    /** Shows the admin login form, or bounces an already-logged-in admin straight to the dashboard instead of showing them a login page they don't need. */
+    /**
+     * Shows the admin login form, or bounces an already-logged-in admin straight to the dashboard
+     * instead of showing them a login page they don't need.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function showLogin(Request $request): Response
     {
         if (AdminAuth::current()) {
@@ -49,7 +67,13 @@ final class AdminAuthController extends Controller
         return $this->renderStandalone('auth/login', ['error' => null, 'pageTitle' => __('admin.sign_in')]);
     }
 
-    /** Validates the submitted username/password, applying rate limiting and CSRF protection, and starts a fresh authenticated session on success. */
+    /**
+     * Validates the submitted username/password, applying rate limiting and CSRF protection, and
+     * starts a fresh authenticated session on success.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function login(Request $request): Response
     {
         if (AdminAuth::current()) {
@@ -114,14 +138,23 @@ final class AdminAuthController extends Controller
         return $this->renderStandalone('auth/login', ['error' => $error, 'pageTitle' => __('admin.sign_in')]);
     }
 
-    /** Password (and code, if needed) were right: signs the person in and notes the time. */
+    /**
+     * Password (and code, if needed) were right: signs the person in and notes the time.
+     *
+     * @param array<string, mixed> $admin Row from the admin_users table
+     * @return void
+     */
     private function finishLogin(array $admin): void
     {
         AdminAuth::login($admin);
         $this->pdo->prepare('UPDATE admin_users SET last_login = NOW() WHERE id = ?')->execute([$admin['id']]);
     }
 
-    /** Whoever entered the right password a moment ago; the password must not have changed since. */
+    /**
+     * Whoever entered the right password a moment ago; the password must not have changed since.
+     *
+     * @return array<string, mixed>|null
+     */
     private function waitingForCode(): ?array
     {
         $waiting = $this->request->session()->get('admin_two_factor');
@@ -134,13 +167,23 @@ final class AdminAuthController extends Controller
         return $admin && hash_equals($admin['password_hash'], $waiting['key']) ? $admin : null;
     }
 
-    /** GET /admin/login/code - second step: the code of the authenticator app. */
+    /**
+     * GET /admin/login/code - second step: the code of the authenticator app.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function showCode(Request $request): Response
     {
         return $this->waitingForCode() ? $this->codeForm(null) : $this->redirect('/admin/login');
     }
 
-    /** The second step of signing in: checks the code from the authenticator app. */
+    /**
+     * The second step of signing in: checks the code from the authenticator app.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function code(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -166,13 +209,23 @@ final class AdminAuthController extends Controller
         return $this->redirect('/admin');
     }
 
-    /** The form that asks for the email address to send a reset link to. */
+    /**
+     * The form that asks for the email address to send a reset link to.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function showForgot(Request $request): Response
     {
         return $this->step(__('auth.forgot_password'), __('admin.forgot_hint'), '/admin/forgot-password', ['email' => __('common.email')], __('common.continue'));
     }
 
-    /** Sends a link valid for one hour. The answer is the same whether or not the account exists. */
+    /**
+     * Sends a link valid for one hour. The answer is the same whether or not the account exists.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function forgot(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -195,14 +248,24 @@ final class AdminAuthController extends Controller
         return $this->step(__('auth.forgot_password'), __('auth.reset_email_sent'));
     }
 
-    /** Opened through the link in the email: the form for a new password, if the link is still valid. */
+    /**
+     * Opened through the link in the email: the form for a new password, if the link is still valid.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function showReset(Request $request): Response
     {
         $token = (string)$request->get('token', '');
         return $this->byResetToken($token) ? $this->resetForm($token, null) : $this->step(__('auth.reset_password'), '', error: __('auth.reset_link_invalid'));
     }
 
-    /** Sets the new password. Two-factor sign-in stays on: the link alone must not get anyone in. */
+    /**
+     * Sets the new password. Two-factor sign-in stays on: the link alone must not get anyone in.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function reset(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -226,6 +289,9 @@ final class AdminAuthController extends Controller
     /**
      * The account this reset link belongs to. The database only holds a hash of
      * the token, so someone who can read the database still can't use the links.
+     *
+     * @param string $token The one-time code from the link
+     * @return array<string, mixed>|null
      */
     private function byResetToken(string $token): ?array
     {
@@ -234,25 +300,52 @@ final class AdminAuthController extends Controller
         return $stmt->fetch() ?: null;
     }
 
-    /** The form for the six-digit code. */
+    /**
+     * The form for the six-digit code.
+     *
+     * @param string|null $error What went wrong, null if nothing did
+     * @return Response
+     */
     private function codeForm(?string $error): Response
     {
         return $this->step(__('admin.two_factor'), __('admin.two_factor.login_hint'), '/admin/login/code', ['code' => __('admin.two_factor.code')], __('admin.sign_in'), $error);
     }
 
-    /** The form for the new password. The token travels along in a hidden field. */
+    /**
+     * The form for the new password. The token travels along in a hidden field.
+     *
+     * @param string      $token The one-time code from the link
+     * @param string|null $error What went wrong, null if nothing did
+     * @return Response
+     */
     private function resetForm(string $token, ?string $error): Response
     {
         return $this->step(__('auth.reset_password'), '', '/admin/reset-password', ['password' => __('profile.new_password'), 'password_confirm' => __('profile.repeat_password')], __('common.save'), $error, $token);
     }
 
-    /** A small page like the sign-in form. Without an action it only shows a text. */
+    /**
+     * A small page like the sign-in form. Without an action it only shows a text.
+     *
+     * @param string                $pageTitle Title of the page
+     * @param string                $text      Explanation above the form
+     * @param string                $action    Address the form is sent to
+     * @param array<string, string> $fields    Fields to fill in: name => label
+     * @param string                $button    Label of the button
+     * @param string|null           $error     What went wrong, null if nothing did
+     * @param string                $token     The one-time code from the link
+     * @return Response
+     */
     private function step(string $pageTitle, string $text, string $action = '', array $fields = [], string $button = '', ?string $error = null, string $token = ''): Response
     {
         return $this->renderStandalone('auth/step', compact('pageTitle', 'text', 'action', 'fields', 'button', 'error', 'token'));
     }
 
-    /** Ends the admin's session and sends them back to the login page. */
+    /**
+     * Ends the admin's session and sends them back to the login page.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function logout(Request $request): Response
     {
         // A link on somebody else's website must not sign admins out.

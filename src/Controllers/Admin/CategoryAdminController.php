@@ -21,10 +21,17 @@ use ShopRex\Support\Slugger;
  */
 final class CategoryAdminController extends AdminCrudController
 {
+    /** @var \PDO */
     private readonly \PDO $pdo;
+    /** @var CategoryTreeService */
     private readonly CategoryTreeService $categories;
+    /** @var string */
     private readonly string $defaultLang;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -33,7 +40,12 @@ final class CategoryAdminController extends AdminCrudController
         $this->defaultLang = $container->make(SettingsRepository::class)->get('default_language', 'en');
     }
 
-    /** GET /admin/categories - the tree, and the form: empty, or with the category from ?edit=id. */
+    /**
+     * GET /admin/categories - the tree, and the form: empty, or with the category from ?edit=id.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         $lang = $this->language($request->get('lang', ''));
@@ -51,7 +63,12 @@ final class CategoryAdminController extends AdminCrudController
         return $this->form($lang, $category, (string)$name, (string)($translation['intro_text'] ?? ''));
     }
 
-    /** Saves the form in one language, or deletes the category in delete_id. */
+    /**
+     * Saves the form in one language, or deletes the category in delete_id.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function save(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -134,7 +151,12 @@ final class CategoryAdminController extends AdminCrudController
         return $this->redirect('/admin/categories?lang=' . urlencode($lang));
     }
 
-    /** Its subcategories move up one level. */
+    /**
+     * Its subcategories move up one level.
+     *
+     * @param int $id Id of the category
+     * @return Response
+     */
     private function delete(int $id): Response
     {
         $category = $this->find($id);
@@ -150,7 +172,16 @@ final class CategoryAdminController extends AdminCrudController
         return $this->redirect('/admin/categories');
     }
 
-    /** Shows the list of categories together with the form to add or change one. */
+    /**
+     * Shows the list of categories together with the form to add or change one.
+     *
+     * @param string                    $lang         Language code, e.g. "de"
+     * @param array<string, mixed>|null $editCategory The category being edited, null for a new one
+     * @param string                    $nameForLang  Its name in the chosen language
+     * @param string                    $introText    Its text in the chosen language
+     * @param string[]                  $errors       Messages to show
+     * @return Response
+     */
     private function form(string $lang, ?array $editCategory, string $nameForLang, string $introText, array $errors = []): Response
     {
         return $this->render('categories/index', compact('lang', 'editCategory', 'nameForLang', 'introText', 'errors') + [
@@ -162,7 +193,12 @@ final class CategoryAdminController extends AdminCrudController
         ]);
     }
 
-    /** One category, or null if there is none with this id. */
+    /**
+     * One category, or null if there is none with this id.
+     *
+     * @param int $id Id of the category
+     * @return array<string, mixed>|null
+     */
     private function find(int $id): ?array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM categories WHERE id = ?');
@@ -170,13 +206,25 @@ final class CategoryAdminController extends AdminCrudController
         return $stmt->fetch() ?: null;
     }
 
-    /** The chosen language, or the shop's own one if the address names a language that isn't enabled. */
+    /**
+     * The chosen language, or the shop's own one if the address names a language that isn't enabled.
+     *
+     * @param string $code Language code from the address
+     * @return string
+     */
     private function language(string $code): string
     {
         return isset(I18n::enabledLanguages()[$code]) ? $code : $this->defaultLang;
     }
 
-    /** The same name is fine in two places ("Women > Shoes", "Men > Shoes"), but not twice in one. */
+    /**
+     * The same name is fine in two places ("Women > Shoes", "Men > Shoes"), but not twice in one.
+     *
+     * @param string   $name     Name of the category
+     * @param int|null $parentId Id of the category above, null at the top
+     * @param int|null $ownId    Id of the record being edited, which may keep its own; null for a new one
+     * @return bool
+     */
     private function isTaken(string $name, ?int $parentId, ?int $ownId): bool
     {
         $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM categories WHERE name = ? AND parent_id <=> ? AND NOT (id <=> ?)');
@@ -184,7 +232,14 @@ final class CategoryAdminController extends AdminCrudController
         return (bool)$stmt->fetchColumn();
     }
 
-    /** "shoes", else "men-shoes", else "men-shoes-2". */
+    /**
+     * "shoes", else "men-shoes", else "men-shoes-2".
+     *
+     * @param string   $name     Name of the category
+     * @param int|null $parentId Id of the category above, null at the top
+     * @param int|null $ownId    Id of the record being edited, which may keep its own; null for a new one
+     * @return string
+     */
     private function freeSlug(string $name, ?int $parentId, ?int $ownId): string
     {
         $base = mb_substr(Slugger::slug($name), 0, 120);

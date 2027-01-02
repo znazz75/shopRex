@@ -6,9 +6,11 @@ namespace ShopRex\Payment;
 final class HttpClient
 {
     /**
-     * @param string[] $headers
-     * @param ?string $basicAuth "user:password"
-     * @param ?string $body null sends a GET request, anything else a POST
+     * @param string      $url       Address to open
+     * @param string[]    $headers   Lines of the HTTP header
+     * @param string|null $basicAuth "user:password"
+     * @param string|null $body      null sends a GET request, anything else a POST
+     * @return array<string, mixed>|null
      */
     public static function json(string $url, array $headers = [], ?string $basicAuth = null, ?string $body = null): ?array
     {
@@ -16,7 +18,14 @@ final class HttpClient
         return $status >= 200 && $status < 400 ? $data : null;
     }
 
-    /** @return array{0: int, 1: ?array} HTTP status (0 = no answer) and the decoded answer, also of a refused request. */
+    /**
+     * @param string      $url       Address to open
+     * @param string[]    $headers   Lines of the HTTP header
+     * @param string|null $basicAuth "user:password", null for none
+     * @param string|null $body      Data to send, null for a GET request
+     * @return array{0: int, 1: array<string, mixed>|null} HTTP status (0 = no answer) and the decoded answer, also
+     *     of a refused request.
+     */
     public static function request(string $url, array $headers = [], ?string $basicAuth = null, ?string $body = null): array
     {
         $ch = curl_init($url);

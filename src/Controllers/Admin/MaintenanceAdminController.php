@@ -15,15 +15,25 @@ use ShopRex\Services\Maintenance;
  */
 final class MaintenanceAdminController extends AdminCrudController
 {
+    /** @var Maintenance */
     private readonly Maintenance $maintenance;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
         $this->maintenance = $container->make(Maintenance::class);
     }
 
-    /** Shows whether the shop is open, and the texts visitors get while it isn't. */
+    /**
+     * Shows whether the shop is open, and the texts visitors get while it isn't.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         $texts = [];
@@ -37,7 +47,12 @@ final class MaintenanceAdminController extends AdminCrudController
         return $this->form($this->maintenance->mode(), $texts, []);
     }
 
-    /** Opens or closes the shop and saves the texts. */
+    /**
+     * Opens or closes the shop and saves the texts.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function save(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -78,7 +93,14 @@ final class MaintenanceAdminController extends AdminCrudController
         return $this->redirect('/admin/maintenance');
     }
 
-    /** Shows the form, either with what is saved or with what was entered when something was wrong. */
+    /**
+     * Shows the form, either with what is saved or with what was entered when something was wrong.
+     *
+     * @param string $mode Kind of maintenance, see the constants
+     * @param array<string, array<string, array{title: string, text: string}>> $texts Texts by mode, language and field
+     * @param string[] $errors Messages to show
+     * @return Response
+     */
     private function form(string $mode, array $texts, array $errors): Response
     {
         return $this->render('maintenance/index', [

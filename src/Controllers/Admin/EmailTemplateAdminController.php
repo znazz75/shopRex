@@ -18,9 +18,17 @@ use ShopRex\Services\I18n;
  */
 final class EmailTemplateAdminController extends AdminCrudController
 {
-    // Shared PDO connection used for the raw email_templates queries below.
+    /**
+     * Shared PDO connection used for the raw email_templates queries below.
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -30,6 +38,8 @@ final class EmailTemplateAdminController extends AdminCrudController
     /**
      * Template keys the UI knows about, with a human label and the tokens
      * each one's body/subject can use (shown as a hint while editing).
+     *
+     * @return array<string, array{label: string, tokens: string[], has_subject: bool}>
      */
     private function templateKeysMeta(): array
     {
@@ -60,7 +70,13 @@ final class EmailTemplateAdminController extends AdminCrudController
         ];
     }
 
-    /** Shows the template list, and - if a specific template key was requested via ?key= - loads that template/language's current saved override (or blank defaults) into the edit form. */
+    /**
+     * Shows the template list, and - if a specific template key was requested via ?key= - loads that
+     * template/language's current saved override (or blank defaults) into the edit form.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         // Only languages the shop currently has enabled are offered here (see
@@ -98,7 +114,15 @@ final class EmailTemplateAdminController extends AdminCrudController
         return $this->page($lang, $editKey, $current);
     }
 
-    /** Shows the list of templates and, if one is chosen, the form to edit it. */
+    /**
+     * Shows the list of templates and, if one is chosen, the form to edit it.
+     *
+     * @param string                    $lang    Language code, e.g. "de"
+     * @param string|null               $editKey Key of the template being edited, null if none is
+     * @param array<string, mixed>|null $current The template being edited, null if none is
+     * @param string[]                  $errors  Messages to show
+     * @return Response
+     */
     private function page(string $lang, ?string $editKey, ?array $current, array $errors = []): Response
     {
         $availableLangs = I18n::enabledLanguages();
@@ -121,7 +145,12 @@ final class EmailTemplateAdminController extends AdminCrudController
         ]);
     }
 
-    /** Saves (inserts or overwrites) one template's subject/body for a specific language. */
+    /**
+     * Saves (inserts or overwrites) one template's subject/body for a specific language.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function save(Request $request): Response
     {
         // Blocks a forged template-edit submission (CSRF) - see Controller::requireCsrf().

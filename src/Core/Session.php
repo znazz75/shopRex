@@ -17,31 +17,59 @@ namespace ShopRex\Core;
  */
 final class Session
 {
-    /** Reads a value out of the session by key, or returns $default if that key was never set. */
+    /**
+     * Reads a value out of the session by key, or returns $default if that key was never set.
+     *
+     * @param string $key     Name of the value
+     * @param mixed  $default Used if there is no such value
+     * @return mixed
+     */
     public function get(string $key, mixed $default = null): mixed
     {
         return $_SESSION[$key] ?? $default;
     }
 
-    /** Stores a value in the session under $key, overwriting whatever was there before. */
+    /**
+     * Stores a value in the session under $key, overwriting whatever was there before.
+     *
+     * @param string $key   Name of the value
+     * @param mixed  $value The value to keep
+     * @return void
+     */
     public function set(string $key, mixed $value): void
     {
         $_SESSION[$key] = $value;
     }
 
-    /** True if $key currently exists in the session (regardless of its value). */
+    /**
+     * True if $key currently exists in the session (regardless of its value).
+     *
+     * @param string $key Name of the value
+     * @return bool
+     */
     public function has(string $key): bool
     {
         return isset($_SESSION[$key]);
     }
 
-    /** Deletes $key from the session, if present. */
+    /**
+     * Deletes $key from the session, if present.
+     *
+     * @param string $key Name of the value
+     * @return void
+     */
     public function remove(string $key): void
     {
         unset($_SESSION[$key]);
     }
 
-    /** Read and clear in one step - used for flash-style one-shot reads. */
+    /**
+     * Read and clear in one step - used for flash-style one-shot reads.
+     *
+     * @param string $key     Name of the value
+     * @param mixed  $default Used if there is no such value
+     * @return mixed
+     */
     public function pull(string $key, mixed $default = null): mixed
     {
         $value = $_SESSION[$key] ?? $default;
@@ -58,6 +86,8 @@ final class Session
      * privilege changes) so an attacker who somehow obtained the pre-login
      * session ID (session fixation) can't ride along into the now-authenticated
      * session - the old ID stops being valid the moment this runs.
+     *
+     * @return void
      */
     public function regenerate(): void
     {

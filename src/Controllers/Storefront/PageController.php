@@ -19,7 +19,14 @@ use ShopRex\Services\SettingsRepository;
  */
 final class PageController extends Controller
 {
-    /** Looks up and renders the page matching the URL's slug, in the visitor's current language (with a language fallback baked into Page::findForSlugAndLanguage() - see that method). Shows a 404 page if no matching slug exists in any language. */
+    /**
+     * Looks up and renders the page matching the URL's slug, in the visitor's current language (with a
+     * language fallback baked into Page::findForSlugAndLanguage() - see that method). Shows a 404 page
+     * if no matching slug exists in any language.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function show(Request $request): Response
     {
         $slug = (string)$request->routeParam('slug', '');

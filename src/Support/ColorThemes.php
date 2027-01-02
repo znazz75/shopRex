@@ -18,13 +18,21 @@ final class ColorThemes
         'ocean'   => ['label' => ['en' => 'Ocean (teal)', 'de' => 'Ozean (blaugrün)', 'fr' => 'Océan (bleu-vert)'], 'bs_theme' => 'light', 'accent' => '#0f766e', 'navbar_bg' => '#0f766e'],
     ];
 
-    /** The chosen scheme; the default one if that no longer exists. */
+    /**
+     * The chosen scheme; the default one if that no longer exists.
+     *
+     * @param string $key Name of the color scheme
+     * @return array{label: array<string, string>, bs_theme: string, accent: string, navbar_bg: string}
+     */
     public static function get(string $key): array
     {
         return self::ALL[$key] ?? self::ALL['default'];
     }
 
-    /** @return array<string, array> All of them, 'label' in the language of the reader */
+    /**
+     * @return array<string, array{label: string, bs_theme: string, accent: string, navbar_bg: string}> All of
+     *     them, 'label' in the language of the reader
+     */
     public static function named(): array
     {
         return array_map(fn ($theme) => ['label' => $theme['label'][I18n::current()] ?? $theme['label']['en']] + $theme, self::ALL);

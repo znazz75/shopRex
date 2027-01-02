@@ -22,6 +22,9 @@ final class LegalDocumentController extends Controller
      * public download at /legal/{type} - no login required, since these
      * are meant to be publicly readable disclosures, not customer-specific
      * documents.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function download(Request $request): Response
     {

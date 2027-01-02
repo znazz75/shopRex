@@ -31,18 +31,44 @@ use ShopRex\Services\SettingsRepository;
  */
 final class ThemeManager
 {
-    /** Folder that holds each package's web-servable theme.json + style.css (themes/<key>/) - trailing slash always present, normalized in the constructor. */
+    /**
+     * Folder that holds each package's web-servable theme.json + style.css (themes/<key>/) - trailing
+     * slash always present, normalized in the constructor.
+     *
+     * @var string
+     */
     private readonly string $manifestDir;
 
-    /** Folder that holds each package's PHP templates (src/Views/storefront/theme/<key>/, blocked from direct web access) - trailing slash always present. */
+    /**
+     * Folder that holds each package's PHP templates (src/Views/storefront/theme/<key>/, blocked from
+     * direct web access) - trailing slash always present.
+     *
+     * @var string
+     */
     private readonly string $templatesDir;
 
-    /** Folder holding the default/fallback templates used whenever the active package doesn't provide its own version of a slot. */
+    /**
+     * Folder holding the default/fallback templates used whenever the active package doesn't provide
+     * its own version of a slot.
+     *
+     * @var string
+     */
     private readonly string $coreSlotDir;
 
-    /** Memoized result of availablePackages() so the themes/ directory only gets glob()'d once per request, not once per call. */
+    /**
+     * Memoized result of availablePackages() so the themes/ directory only gets glob()'d once per
+     * request, not once per call.
+     *
+     * @var array<string, array{name: string, description: string}>|null
+     */
     private ?array $packagesCache = null;
 
+    /**
+     * @param SettingsRepository $settings     The shop's settings
+     * @param string             $manifestDir  Folder with the descriptions of the designs
+     * @param string             $templatesDir Folder with the views of the designs
+     * @param string             $coreSlotDir  Folder with the standard parts
+     */
     public function __construct(
         private readonly SettingsRepository $settings,
         string $manifestDir,
@@ -66,6 +92,7 @@ final class ThemeManager
      * reader's language if the manifest has 'translations'. Always
      * includes at least a 'default' entry even if no theme.json files
      * exist at all, so callers never have to handle an empty list.
+     *
      * @return array<string, array{name: string, description: string}>
      */
     public function availablePackages(): array
@@ -98,14 +125,25 @@ final class ThemeManager
         return $this->packagesCache = $packages;
     }
 
-    /** Returns the currently active theme package's key (the admin-configured 'site_theme_package' setting), falling back to 'default' if the configured key no longer refers to an installed package (e.g. it was deleted from disk). */
+    /**
+     * Returns the currently active theme package's key (the admin-configured 'site_theme_package'
+     * setting), falling back to 'default' if the configured key no longer refers to an installed
+     * package (e.g. it was deleted from disk).
+     *
+     * @return string
+     */
     public function activePackageKey(): string
     {
         $key = $this->settings->get('site_theme_package', 'default');
         return array_key_exists($key, $this->availablePackages()) ? $key : 'default';
     }
 
-    /** Resolve one themeable slot ('header.php'/'footer.php'/'home.php') to a real file path. */
+    /**
+     * Resolve one themeable slot ('header.php'/'footer.php'/'home.php') to a real file path.
+     *
+     * @param string $template File name of the part, e.g. "header.php"
+     * @return string
+     */
     public function resolve(string $template): string
     {
         $packagePath = $this->templatesDir . $this->activePackageKey() . '/' . $template;
@@ -116,7 +154,12 @@ final class ThemeManager
         return is_file($packagePath) ? $packagePath : $this->coreSlotDir . '/' . $template;
     }
 
-    /** Builds the <link> tag for the active theme package's style.css, or an empty string if that package doesn't ship one - safe to echo directly into a page's <head>. */
+    /**
+     * Builds the <link> tag for the active theme package's style.css, or an empty string if that
+     * package doesn't ship one - safe to echo directly into a page's <head>.
+     *
+     * @return string
+     */
     public function stylesheetTag(): string
     {
         $key = $this->activePackageKey();

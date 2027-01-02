@@ -7,7 +7,10 @@ use ShopRex\Services\I18n;
 /** Who runs the shop, from Admin -> Settings -> Company / Legal. For invoices and below every email to customers. */
 final class ShopDetails
 {
-    /** @return string[] One line each; fields nobody filled in are left out. */
+    /**
+     * @param string $lang Language code, e.g. "de"
+     * @return string[] One line each; fields nobody filled in are left out.
+     */
     public static function lines(string $lang): array
     {
         $setting = fn (string $key): string => trim((string)getSetting($key, ''));

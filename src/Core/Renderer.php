@@ -31,6 +31,10 @@ namespace ShopRex\Core;
  */
 class Renderer
 {
+    /**
+     * @param string       $viewsDir Folder with the views
+     * @param ThemeManager $theme    Finds the files of the chosen design
+     */
     public function __construct(
         // Base folder that plain (non-themeable) view files and partials
         // live under (src/Views/storefront or src/Views/admin) - views are
@@ -42,7 +46,12 @@ class Renderer
     ) {
     }
 
-    /** Exposes the underlying ThemeManager - used e.g. by the admin settings screen to list/switch installed theme packages. */
+    /**
+     * Exposes the underlying ThemeManager - used e.g. by the admin settings screen to list/switch
+     * installed theme packages.
+     *
+     * @return ThemeManager
+     */
     public function theme(): ThemeManager
     {
         return $this->theme;
@@ -52,6 +61,10 @@ class Renderer
      * Renders a full page: the active theme's header, then the given view
      * file's own markup, then the active theme's footer - this is what a
      * normal controller's $this->render(...) call ultimately calls.
+     *
+     * @param string               $view Path of the view within its folder, without ".php", e.g. "cart/index"
+     * @param array<string, mixed> $data Values for the view, by variable name
+     * @return string
      */
     public function render(string $view, array $data = []): string
     {
@@ -77,13 +90,22 @@ class Renderer
      * What a page gets back after the header ran. Header and page share one
      * scope, so a header variable of the same name (the signed-in
      * $customer, say) would otherwise replace the page's own.
+     *
+     * @param array<string, mixed> $data Values for the view, by variable name
+     * @return array<string, mixed>
      */
     private static function pageData(array $data): array
     {
         return array_diff_key($data, ['this' => 1, 'data' => 1, 'view' => 1, 'slot' => 1]);
     }
 
-    /** Render a themeable slot on its own, with no surrounding header/footer. */
+    /**
+     * Render a themeable slot on its own, with no surrounding header/footer.
+     *
+     * @param string               $slot Name of the part a theme may replace, e.g. "home"
+     * @param array<string, mixed> $data Values for the view, by variable name
+     * @return string
+     */
     public function slot(string $slot, array $data = []): string
     {
         ob_start();
@@ -92,7 +114,13 @@ class Renderer
         return (string)ob_get_clean();
     }
 
-    /** Render header + a themeable slot + footer in one call (index.php's common case). */
+    /**
+     * Render header + a themeable slot + footer in one call (index.php's common case).
+     *
+     * @param string               $slot Name of the part a theme may replace, e.g. "home"
+     * @param array<string, mixed> $data Values for the view, by variable name
+     * @return string
+     */
     public function renderSlot(string $slot, array $data = []): string
     {
         ob_start();
@@ -104,7 +132,13 @@ class Renderer
         return (string)ob_get_clean();
     }
 
-    /** Reusable fragment with its own scope, not part of the theme package system. */
+    /**
+     * Reusable fragment with its own scope, not part of the theme package system.
+     *
+     * @param string               $name Name of the file in the folder partials/, without ".php"
+     * @param array<string, mixed> $data Values for the view, by variable name
+     * @return string
+     */
     public function partial(string $name, array $data = []): string
     {
         ob_start();
@@ -119,6 +153,10 @@ class Renderer
      * the normal chrome (Admin -> Login: it must render before an admin
      * session exists at all, so src/Views/admin/layout/header.php's
      * sidebar - which assumes a logged-in admin - can't wrap it).
+     *
+     * @param string               $view Path of the view within its folder, without ".php", e.g. "cart/index"
+     * @param array<string, mixed> $data Values for the view, by variable name
+     * @return string
      */
     public function renderStandalone(string $view, array $data = []): string
     {
@@ -128,7 +166,13 @@ class Renderer
         return (string)ob_get_clean();
     }
 
-    /** Builds the full filesystem path to a plain (non-themeable) view file from its dotless name, e.g. 'product/show' -> '.../product/show.php'. */
+    /**
+     * Builds the full filesystem path to a plain (non-themeable) view file from its dotless name, e.g.
+     * 'product/show' -> '.../product/show.php'.
+     *
+     * @param string $view Path of the view within its folder, without ".php", e.g. "cart/index"
+     * @return string
+     */
     private function viewPath(string $view): string
     {
         return $this->viewsDir . '/' . $view . '.php';

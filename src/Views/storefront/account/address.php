@@ -2,9 +2,9 @@
 /**
  * Adds or changes one saved address.
  *
- * @var int|null $id      Null for a new address.
- * @var array    $address Services\AddressBook::FIELDS and is_default.
- * @var string[] $errors  Validation errors.
+ * @var int|null $id Null for a new address.
+ * @var array<string, mixed> $address Services\AddressBook::FIELDS and is_default.
+ * @var string[] $errors Validation errors.
  */
 $labels = ['full_name' => 'checkout.full_name', 'address_line1' => 'checkout.address1', 'address_line2' => 'checkout.address2', 'postal_code' => 'checkout.postal_code', 'city' => 'checkout.city', 'country' => 'checkout.country'];
 $purpose = ['full_name' => 'name', 'address_line1' => 'address-line1', 'address_line2' => 'address-line2', 'postal_code' => 'postal-code', 'city' => 'address-level2', 'country' => 'country-name'];

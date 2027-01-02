@@ -2,13 +2,14 @@
 /**
  * Admin -> Audit Log - see Controllers\Admin\AuditLogAdminController.
  *
- * @var array    $entries        Rows of admin_action_log, newest first.
- * @var array    $filters        Active filters: admin, section, result, from, to.
+ * @var array<int, array<string, mixed>> $entries Rows of admin_action_log, newest first.
+ * @var array<string, string> $filters Active filters: admin, section, result, from, to.
  * @var string[] $adminUsernames
- * @var array    $sections       section => label
- * @var int      $days           How long entries are kept.
+ * @var array<string, string> $sections section => label
+ * @var int      $days How long entries are kept.
  * @var int      $page
  * @var int      $totalPages
+ * @var string $pageTitle Title of the page, also read by the header
  */
 use ShopRex\Services\AuditLogService;
 

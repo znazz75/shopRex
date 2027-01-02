@@ -21,9 +21,15 @@ use ShopRex\Services\RateLimiter;
  */
 final class ContactController extends Controller
 {
+    /** @var \PDO */
     private readonly \PDO $pdo; // Raw DB handle, passed through to ContactMessage::submit() for the insert.
+    /** @var RateLimiter */
     private readonly RateLimiter $rateLimiter; // A dedicated instance (see the 'RateLimiter.contact' binding below) so contact-form throttling is tracked separately from login throttling.
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -34,7 +40,12 @@ final class ContactController extends Controller
         $this->rateLimiter = $container->make('RateLimiter.contact');
     }
 
-    /** Shows the empty contact form, pre-filling name/email for a logged-in customer as a convenience. */
+    /**
+     * Shows the empty contact form, pre-filling name/email for a logged-in customer as a convenience.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function show(Request $request): Response
     {
         $customer = CustomerAuth::current();
@@ -52,6 +63,9 @@ final class ContactController extends Controller
      * layers guard against abuse before anything is stored - honeypot,
      * rate limiting, then normal field validation - see the inline
      * comments below for why each exists.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function submit(Request $request): Response
     {

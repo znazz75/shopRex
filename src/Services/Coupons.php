@@ -12,11 +12,19 @@ final class Coupons
 {
     public const TYPES = ['percent', 'fixed', 'shipping'];
 
+    /**
+     * @param \PDO $pdo Connection to the database
+     */
     public function __construct(private readonly \PDO $pdo)
     {
     }
 
-    /** Codes count the same in upper and lower case, and with spaces around them. */
+    /**
+     * Codes count the same in upper and lower case, and with spaces around them.
+     *
+     * @param string $code Code of the coupon
+     * @return string
+     */
     public static function clean(string $code): string
     {
         return mb_strtoupper(trim($code));
@@ -26,6 +34,10 @@ final class Coupons
      * The coupon with this code. With $lock nobody else can use it until the
      * transaction ends (FOR UPDATE), or a coupon for one use could be used twice
      * at the same moment.
+     *
+     * @param string $code Code of the coupon
+     * @param bool   $lock Whether nobody else may use it until the transaction ends
+     * @return array<string, mixed>|null
      */
     public function find(string $code, bool $lock = false): ?array
     {
@@ -34,7 +46,16 @@ final class Coupons
         return $stmt->fetch() ?: null;
     }
 
-    /** Why this coupon can't be used now (for the customer), or null if it can. $goods = value of the goods including tax. */
+    /**
+     * Why this coupon can't be used now (for the customer), or null if it can. $goods = value of the
+     * goods including tax.
+     *
+     * @param array<string, mixed>|null $coupon     Row from the coupons table
+     * @param float                     $goods      Value of the goods
+     * @param int|null                  $customerId Id of the customer, null for a guest
+     * @param string|null               $email      Email address of the customer
+     * @return string|null
+     */
     public function problem(?array $coupon, float $goods, ?int $customerId, ?string $email): ?string
     {
         $today = date('Y-m-d');
@@ -53,7 +74,14 @@ final class Coupons
         return null;
     }
 
-    /** Orders with this code that still stand. */
+    /**
+     * Orders with this code that still stand.
+     *
+     * @param string      $code       Code of the coupon
+     * @param int|null    $customerId Id of the customer, null for a guest
+     * @param string|null $email      Email address of the customer
+     * @return int
+     */
     public function uses(string $code, ?int $customerId = null, ?string $email = null): int
     {
         $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.coupon_code = ? AND o.status <> 'cancelled' AND o.is_test_order = 0"
@@ -65,7 +93,10 @@ final class Coupons
     /**
      * Sets discount_amount and the reduced tax_amount of each line.
      *
-     * @param array[] $lines With line_total (including tax), tax_rate and tax_amount before the discount
+     * @param array<int, array<string, mixed>> $lines With line_total (including tax), tax_rate and tax_amount
+     *                                                before the discount
+     * @param string|null                      $type  "percent", "fixed" or "shipping"; null for none
+     * @param float                            $value Percentage or amount, depending on $type
      * @return float The whole discount
      */
     public static function apply(array &$lines, ?string $type, float $value): float
@@ -95,7 +126,12 @@ final class Coupons
         return round($total, 2);
     }
 
-    /** "10 %", "5,00 €" or "free shipping". */
+    /**
+     * "10 %", "5,00 €" or "free shipping".
+     *
+     * @param array<string, mixed> $coupon Row from the coupons table
+     * @return string
+     */
     public static function describe(array $coupon): string
     {
         return match ($coupon['type']) {

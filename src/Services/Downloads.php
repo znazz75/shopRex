@@ -19,13 +19,20 @@ final class Downloads
     /** For files too big to upload in the browser: put them here by FTP, then choose them in the back office. */
     private const INCOMING = __DIR__ . '/../../storage/incoming/';
 
+    /**
+     * @param \PDO               $pdo      Connection to the database
+     * @param SettingsRepository $settings The shop's settings
+     */
     public function __construct(private readonly \PDO $pdo, private readonly SettingsRepository $settings)
     {
     }
 
     // --------------------------------------------------------- files of a product
 
-    /** @return array[] */
+    /**
+     * @param int $productId Id of the product
+     * @return array<int, array<string, mixed>>
+     */
     public function files(int $productId): array
     {
         $stmt = $this->pdo->prepare('SELECT f.*, (SELECT COALESCE(SUM(download_count), 0) FROM order_downloads d WHERE d.product_file_id = f.id) AS downloads FROM product_files f WHERE f.product_id = ? ORDER BY f.id');
@@ -33,7 +40,9 @@ final class Downloads
         return $stmt->fetchAll();
     }
 
-    /** @return string[] Names of the files waiting in storage/incoming/ */
+    /**
+     * @return string[] Names of the files waiting in storage/incoming/
+     */
     public function incoming(): array
     {
         $names = array_filter(scandir(self::INCOMING) ?: [], fn ($name) => $name[0] !== '.' && is_file(self::INCOMING . $name) && !is_link(self::INCOMING . $name));
@@ -44,7 +53,10 @@ final class Downloads
      * Adds a file to a product, or puts it in the place of an earlier one
      * ($replaceId), which customers then get instead.
      *
-     * @param array|string $file An entry of $_FILES, or a name from incoming()
+     * @param int                         $productId Id of the product
+     * @param array<string, mixed>|string $file      An entry of $_FILES, or a name from incoming()
+     * @param int|null                    $replaceId Id of the file it replaces, null for an additional one
+     * @return void
      * @throws \RuntimeException with a message for the admin
      */
     public function save(int $productId, array|string $file, ?int $replaceId = null): void
@@ -79,7 +91,13 @@ final class Downloads
         }
     }
 
-    /** Deletes a file of a product, from the database and from the disk. */
+    /**
+     * Deletes a file of a product, from the database and from the disk.
+     *
+     * @param int $productId Id of the product
+     * @param int $fileId    Id of the file
+     * @return void
+     */
     public function delete(int $productId, int $fileId): void
     {
         $file = $this->file($fileId, $productId);
@@ -87,7 +105,12 @@ final class Downloads
         @unlink(self::DIR . $file['stored_name']);
     }
 
-    /** Before a product is deleted: its rows go by themselves, the files don't. */
+    /**
+     * Before a product is deleted: its rows go by themselves, the files don't.
+     *
+     * @param int $productId Id of the product
+     * @return void
+     */
     public function deleteAll(int $productId): void
     {
         foreach ($this->files($productId) as $file) {
@@ -95,21 +118,34 @@ final class Downloads
         }
     }
 
-    /** @return string[] Files the database knows but which are gone (for bin/shoprex doctor) */
+    /**
+     * @return string[] Files the database knows but which are gone (for bin/shoprex doctor)
+     */
     public function missing(): array
     {
         $rows = $this->pdo->query('SELECT file_name, stored_name FROM product_files')->fetchAll();
         return array_column(array_filter($rows, fn ($row) => !is_file(self::DIR . $row['stored_name'])), 'file_name');
     }
 
-    /** What PHP accepts in one upload, in bytes. */
+    /**
+     * What PHP accepts in one upload, in bytes.
+     *
+     * @return int
+     */
     public static function uploadLimit(): int
     {
         $limits = array_filter([iniBytes('upload_max_filesize'), iniBytes('post_max_size')]);
         return $limits ? min($limits) : PHP_INT_MAX;
     }
 
-    /** One file, if it belongs to this product. */
+    /**
+     * One file, if it belongs to this product.
+     *
+     * @param int $fileId    Id of the file
+     * @param int $productId Id of the product
+     * @return array<string, mixed>
+     * @throws \RuntimeException
+     */
     private function file(int $fileId, int $productId): array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM product_files WHERE id = ? AND product_id = ?');
@@ -120,6 +156,9 @@ final class Downloads
     /**
      * A name that every operating system accepts: characters with a special
      * meaning become "-", and it isn't too long.
+     *
+     * @param string $name Name of the file as it came
+     * @return string
      */
     private static function cleanName(string $name): string
     {
@@ -135,6 +174,9 @@ final class Downloads
      * has digital products and has been paid (or sent/completed by hand, e.g.
      * for a customer who pays on invoice). Call it after every change that
      * may lead to that, outside of a transaction.
+     *
+     * @param string $orderNumber Number of the order
+     * @return void
      */
     public function release(string $orderNumber): void
     {
@@ -161,7 +203,12 @@ final class Downloads
         }
     }
 
-    /** Emails the download link (again). False if there is nothing to download or the email failed. */
+    /**
+     * Emails the download link (again). False if there is nothing to download or the email failed.
+     *
+     * @param string $orderNumber Number of the order
+     * @return bool
+     */
     public function send(string $orderNumber): bool
     {
         $order = Order::findByNumber($orderNumber);
@@ -176,7 +223,12 @@ final class Downloads
         }
     }
 
-    /** A new period, new counters and a new address; the old link stops working. */
+    /**
+     * A new period, new counters and a new address; the old link stops working.
+     *
+     * @param Order $order The order
+     * @return void
+     */
     public function renew(Order $order): void
     {
         $days = $this->days();
@@ -185,7 +237,12 @@ final class Downloads
         $this->pdo->prepare('DELETE d FROM order_downloads d JOIN order_items i ON i.id = d.order_item_id WHERE i.order_id = ?')->execute([$order->id]);
     }
 
-    /** '' (no digital products), 'waiting' (for the payment), 'open', 'expired' or 'closed' (cancelled or refunded). */
+    /**
+     * '' (no digital products), 'waiting' (for the payment), 'open', 'expired' or 'closed' (cancelled or refunded).
+     *
+     * @param Order $order The order
+     * @return string
+     */
     public function state(Order $order): string
     {
         $stmt = $this->pdo->prepare('SELECT 1 FROM order_items WHERE order_id = ? AND is_digital = 1 LIMIT 1');
@@ -199,7 +256,11 @@ final class Downloads
         };
     }
 
-    /** @return array[] Every file of every digital item, with download_count and left (null = no limit) */
+    /**
+     * @param Order $order The order
+     * @return array<int, array<string, mixed>> Every file of every digital item, with download_count and left
+     *     (null = no limit)
+     */
     public function forOrder(Order $order): array
     {
         $stmt = $this->pdo->prepare(
@@ -214,7 +275,12 @@ final class Downloads
         return array_map(fn ($row) => $row + ['left' => $limit ? max(0, $limit * (int)$row['quantity'] - (int)$row['download_count']) : null], $stmt->fetchAll());
     }
 
-    /** The order a download link belongs to. The pattern check saves asking the database about nonsense. */
+    /**
+     * The order a download link belongs to. The pattern check saves asking the database about nonsense.
+     *
+     * @param string $token The code from the link in the email
+     * @return Order|null
+     */
     public static function findOrder(string $token): ?Order
     {
         if (!preg_match('/^[0-9a-f]{32}$/', $token)) {
@@ -230,7 +296,11 @@ final class Downloads
      * The file for one download, which is counted, or null if it may not be
      * downloaded (any more).
      *
-     * @return ?array{path: string, name: string}
+     * @param Order $order  The order
+     * @param int   $itemId Id of the order item
+     * @param int   $fileId Id of the file
+     * @param bool  $count  Whether this download counts towards the limit
+     * @return array{path: string, name: string}|null
      */
     public function take(Order $order, int $itemId, int $fileId, bool $count = true): ?array
     {
@@ -259,7 +329,11 @@ final class Downloads
         return ['path' => $path, 'name' => $row['file_name']];
     }
 
-    /** "up to 10 downloads per file · for 365 days after payment", or '' without limits. */
+    /**
+     * "up to 10 downloads per file · for 365 days after payment", or '' without limits.
+     *
+     * @return string
+     */
     public function terms(): string
     {
         return implode(' · ', array_filter([
@@ -268,19 +342,34 @@ final class Downloads
         ]));
     }
 
-    /** May the customer download by now? Only if the order is paid, or staff sent it anyway. */
+    /**
+     * May the customer download by now? Only if the order is paid, or staff sent it anyway.
+     *
+     * @param Order $order The order
+     * @return bool
+     */
     private static function entitled(Order $order): bool
     {
         return !self::endedByRefund($order) && ($order->paymentStatus === 'paid' || in_array($order->status, ['shipped', 'completed'], true));
     }
 
-    /** Was the order cancelled or the money sent back? Then the downloads are over. */
+    /**
+     * Was the order cancelled or the money sent back? Then the downloads are over.
+     *
+     * @param Order $order The order
+     * @return bool
+     */
     private static function endedByRefund(Order $order): bool
     {
         return in_array($order->status, ['cancelled', 'refunded'], true) || $order->paymentStatus === 'refunded';
     }
 
-    /** Is this point in time still to come? */
+    /**
+     * Is this point in time still to come?
+     *
+     * @param string $time Date and time, e.g. "2027-01-31 12:00"
+     * @return bool
+     */
     private function inFuture(string $time): bool
     {
         $stmt = $this->pdo->prepare('SELECT ? > NOW()'); // the database wrote it, so its clock decides
@@ -288,19 +377,31 @@ final class Downloads
         return (bool)$stmt->fetchColumn();
     }
 
-    /** Downloads per file and piece bought; 0 = any number */
+    /**
+     * Downloads per file and piece bought; 0 = any number
+     *
+     * @return int
+     */
     private function limit(): int
     {
         return max(0, (int)$this->settings->get('download_limit', '10'));
     }
 
-    /** 0 = for ever */
+    /**
+     * 0 = for ever
+     *
+     * @return int
+     */
     private function days(): int
     {
         return min(36500, max(0, (int)$this->settings->get('download_days', '365')));
     }
 
-    /** 32 random characters for a link that nobody can guess. random_bytes() is made for secrets. */
+    /**
+     * 32 random characters for a link that nobody can guess. random_bytes() is made for secrets.
+     *
+     * @return string
+     */
     private static function newToken(): string
     {
         return bin2hex(random_bytes(16));

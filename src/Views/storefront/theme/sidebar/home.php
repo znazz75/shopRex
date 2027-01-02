@@ -14,13 +14,15 @@
  * those three cases (this file follows exactly the same rules; the
  * only structural difference is the sidebar in place of the breadcrumb).
  *
- * @var array    $categoryPath     Breadcrumb/ancestor chain for the current
+ * @var array<int, array<string, mixed>> $categoryPath Breadcrumb/ancestor chain for the current
  *                                  category (used here just to know which
  *                                  sidebar tree nodes to mark "active"), empty
  *                                  on the home page or a search.
- * @var int|null $categoryId       The category being viewed, or null.
+ * @var int|null $categoryId The category being viewed, or null.
  * The list itself, with sorting and filters, is product/list.php; its
  * variables come from Services\ProductListing.
+ * @var string $pageTitle Title of the page, also read by the header
+ * @var string $search What was searched for, "" for nothing
  */
 
 use ShopRex\Support\StorefrontMenuRenderer;

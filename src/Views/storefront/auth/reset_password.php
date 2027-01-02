@@ -14,16 +14,16 @@
  * $customer (null = invalid/expired token) rather than trusting the token
  * itself for anything.
  *
- * @var bool       $success  True once the password has actually been
+ * @var bool       $success True once the password has actually been
  *                            changed - shows a success message + sign-in
  *                            link instead of the form.
- * @var array|null $customer The customer the token resolved to, or null if
+ * @var array<string, mixed>|null $customer The customer the token resolved to, or null if
  *                            the token is missing/invalid/expired (shown as
  *                            an error with a link back to request a new one).
- * @var array      $errors   Validation errors (password too short,
+ * @var string[] $errors Validation errors (password too short,
  *                            confirmation mismatch) when re-showing the form
  *                            after a failed POST.
- * @var string     $token    The reset token from the URL/form, echoed back
+ * @var string     $token The reset token from the URL/form, echoed back
  *                            into a hidden field so it survives the POST
  *                            round-trip.
  */

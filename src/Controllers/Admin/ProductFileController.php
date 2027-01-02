@@ -10,7 +10,12 @@ use ShopRex\Services\Downloads;
 /** The files customers get when they buy a digital product. */
 final class ProductFileController extends AdminCrudController
 {
-    /** GET /admin/products/{id}/files */
+    /**
+     * GET /admin/products/{id}/files
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         if (!$product = Product::find((int)$request->routeParam('id', 0))) {
@@ -23,7 +28,12 @@ final class ProductFileController extends AdminCrudController
         ]);
     }
 
-    /** POST /admin/products/{id}/files - action=upload (file_id: replace that one) or delete */
+    /**
+     * POST /admin/products/{id}/files - action=upload (file_id: replace that one) or delete
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function action(Request $request): Response
     {
         $path = '/admin/products/' . (int)$request->routeParam('id', 0) . '/files';
@@ -58,7 +68,11 @@ final class ProductFileController extends AdminCrudController
         return $this->redirect($path);
     }
 
-    /** The product was deleted meanwhile, or the address is wrong: back to the list. */
+    /**
+     * The product was deleted meanwhile, or the address is wrong: back to the list.
+     *
+     * @return Response
+     */
     private function unknownProduct(): Response
     {
         $this->flash('error', __('admin.product_edit.not_found'));

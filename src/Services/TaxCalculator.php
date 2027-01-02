@@ -8,10 +8,19 @@ namespace ShopRex\Services;
  */
 final class TaxCalculator
 {
-    // Memoizes allRates() for the rest of the request so repeated calls (e.g.
-    // once per product row on a listing page) don't each hit the database.
+    /**
+     * Memoizes allRates() for the rest of the request so repeated calls (e.g.
+     * once per product row on a listing page) don't each hit the database.
+     *
+     * @var array<int, array<string, mixed>>|null
+     */
     private ?array $ratesCache = null;
 
+    /**
+     * @param \PDO               $pdo       Connection to the database
+     * @param SettingsRepository $settings  The shop's settings
+     * @param DiscountCalculator $discounts Calculates discounts
+     */
     public function __construct(
         private readonly \PDO $pdo,
         private readonly SettingsRepository $settings,
@@ -19,13 +28,22 @@ final class TaxCalculator
     ) {
     }
 
-    /** Whether VAT/tax should be applied and shown at all - a shop-wide admin toggle for stores that don't need to charge tax. */
+    /**
+     * Whether VAT/tax should be applied and shown at all - a shop-wide admin toggle for stores that
+     * don't need to charge tax.
+     *
+     * @return bool
+     */
     public function vatEnabled(): bool
     {
         return $this->settings->get('vat_enabled', '1') === '1';
     }
 
-    /** All configured tax rates, highest first. */
+    /**
+     * All configured tax rates, highest first.
+     *
+     * @return array<int, array<string, mixed>>
+     */
     public function allRates(): array
     {
         if ($this->ratesCache === null) {
@@ -37,7 +55,12 @@ final class TaxCalculator
         return $this->ratesCache;
     }
 
-    /** Expects a tax_rate_percent column on $product (see index.php's subquery pattern). */
+    /**
+     * Expects a tax_rate_percent column on $product (see index.php's subquery pattern).
+     *
+     * @param array<string, mixed> $product Row from the products table
+     * @return float
+     */
     public function percentFor(array $product): float
     {
         // VAT disabled shop-wide overrides any per-product rate - always 0%.
@@ -47,19 +70,35 @@ final class TaxCalculator
         return isset($product['tax_rate_percent']) ? (float)$product['tax_rate_percent'] : 0.0;
     }
 
-    /** The regular price including tax, before any discount. */
+    /**
+     * The regular price including tax, before any discount.
+     *
+     * @param array<string, mixed> $product Row from the products table
+     * @return float
+     */
     public function regularPrice(array $product): float
     {
         return round((float)$product['price'] * (1 + $this->percentFor($product) / 100), 2);
     }
 
-    /** The price including tax after any discount - what the customer pays. */
+    /**
+     * The price including tax after any discount - what the customer pays.
+     *
+     * @param array<string, mixed> $product Row from the products table
+     * @return float
+     */
     public function grossPrice(array $product): float
     {
         return $this->discounts->apply($product, $this->regularPrice($product));
     }
 
-    /** The tax contained in an amount that includes it. */
+    /**
+     * The tax contained in an amount that includes it.
+     *
+     * @param float $gross Amount including tax
+     * @param float $rate  Tax rate in percent
+     * @return float
+     */
     public static function contained(float $gross, float $rate): float
     {
         return round($gross * $rate / (100 + $rate), 2);
@@ -70,7 +109,9 @@ final class TaxCalculator
      * it follows the goods, in proportion to their value (Abschnitt 3.10
      * UStAE). If the goods cost nothing, their highest rate counts.
      *
-     * @param array[] $lines With gross (after any discount), rate and tax
+     * @param array<int, array{gross: float, rate: float|string, tax: float}> $lines With gross (after any
+     *     discount), rate and tax
+     * @param float $shipping Cost of shipping
      * @return array{total: float, shipping: float, rates: array<int|string, array{gross: float, tax: float}>}
      */
     public static function breakdown(array $lines, float $shipping): array
@@ -99,7 +140,13 @@ final class TaxCalculator
         return ['total' => round(array_sum(array_column($rates, 'tax')), 2), 'shipping' => round($shippingTax, 2), 'rates' => $rates];
     }
 
-    /** breakdown() of a stored order. */
+    /**
+     * breakdown() of a stored order.
+     *
+     * @param array<string, mixed>             $order Row from the orders table
+     * @param array<int, array<string, mixed>> $items Rows from the order_items table
+     * @return array{total: float, shipping: float, rates: array<int|string, array{gross: float, tax: float}>}
+     */
     public static function ofOrder(array $order, array $items): array
     {
         return self::breakdown(array_map(fn ($item) => [
@@ -107,7 +154,12 @@ final class TaxCalculator
         ], $items), (float)$order['shipping_cost']);
     }
 
-    /** Formats a tax rate for display without trailing zeros, e.g. 19.00 -> "19", 7.50 -> "7.5". */
+    /**
+     * Formats a tax rate for display without trailing zeros, e.g. 19.00 -> "19", 7.50 -> "7.5".
+     *
+     * @param float $rate Tax rate in percent
+     * @return string
+     */
     public static function formatRateNumber(float $rate): string
     {
         // As few decimals as it needs: 19, but 5,5

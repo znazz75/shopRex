@@ -12,13 +12,28 @@ namespace ShopRex\Services;
  */
 final class Installer
 {
-    /** True after setUpDatabase() refused a database because a shop is in it. */
+    /**
+     * True after setUpDatabase() refused a database because a shop is in it.
+     *
+     * @var bool
+     */
     public static bool $foundShop = false;
 
-    /** Language of every message here. install.php sets it to the visitor's; the command line stays English. */
+    /**
+     * Language of every message here. install.php sets it to the visitor's; the command line stays
+     * English.
+     *
+     * @var string
+     */
     public static string $language = 'en';
 
-    /** A text from lang/, without Services\I18n, which needs the settings in the database. */
+    /**
+     * A text from lang/, without Services\I18n, which needs the settings in the database.
+     *
+     * @param string                $key  Key of the text, e.g. "title"
+     * @param array<string, string> $vars Values for the placeholders in the text, by name
+     * @return string
+     */
     public static function text(string $key, array $vars = []): string
     {
         static $strings = [];
@@ -29,7 +44,9 @@ final class Installer
         return strtr($text, array_combine(array_map(fn ($name) => '{' . $name . '}', array_keys($vars)), array_map(strval(...), $vars)));
     }
 
-    /** @return array<string, string> The languages in lang/: code => name */
+    /**
+     * @return array<string, string> The languages in lang/: code => name
+     */
     public static function languages(): array
     {
         $languages = [];
@@ -40,7 +57,9 @@ final class Installer
         return $languages;
     }
 
-    /** @return array<int, array{label: string, ok: bool, detail: string, optional?: bool}> */
+    /**
+     * @return array<int, array{label: string, ok: bool, detail: string, optional?: bool}>
+     */
     public static function requirements(): array
     {
         $extension = fn (string $name, string $text): array => ['label' => self::text("req_$text"), 'ok' => extension_loaded($name), 'detail' => self::text(extension_loaded($name) ? 'req_enabled' : "req_{$text}_missing")];
@@ -65,7 +84,16 @@ final class Installer
      * installation that was interrupted before its admin account existed can
      * simply be repeated. $language becomes the shop's default language.
      *
-     * @return string[] Error messages; empty on success.
+     * @param string $host     Name or address of the database server
+     * @param string $port     Port of the database server
+     * @param string $name     Name of the database
+     * @param string $user     Name of the database user
+     * @param string $pass     Password of the database user
+     * @param string $siteUrl  Address of the shop, without a slash at the end
+     * @param bool   $demo     Whether to add example products
+     * @param bool   $keepData Whether to keep the data of an earlier installation
+     * @param string $language Language code, e.g. "de"
+     * @return array<int|string, string> Error messages; empty on success.
      */
     public static function setUpDatabase(string $host, string $port, string $name, string $user, string $pass, string $siteUrl, bool $demo, bool $keepData = false, string $language = 'en'): array
     {
@@ -134,7 +162,15 @@ final class Installer
         return self::writeConfig($host, $port, $name, $user, $pass, $siteUrl);
     }
 
-    /** @return string[] Error messages; empty on success. */
+    /**
+     * @param string $host    Name or address of the database server
+     * @param string $port    Port of the database server
+     * @param string $name    Name of the database
+     * @param string $user    Name of the database user
+     * @param string $pass    Password of the database user
+     * @param string $siteUrl Address of the shop, without a slash at the end
+     * @return string[] Error messages; empty on success.
+     */
     private static function writeConfig(string $host, string $port, string $name, string $user, string $pass, string $siteUrl): array
     {
         return self::writeInstalledConfigFile($host, $port, $name, $user, $pass, $siteUrl)
@@ -142,7 +178,13 @@ final class Installer
             : [self::text('err_config')];
     }
 
-    /** Whether the table exists and holds anything. $table is never user input. */
+    /**
+     * Whether the table exists and holds anything. $table is never user input.
+     *
+     * @param \PDO   $pdo   Connection to the database
+     * @param string $table Name of the table
+     * @return bool
+     */
     private static function hasRows(\PDO $pdo, string $table): bool
     {
         return $pdo->query("SHOW TABLES LIKE '$table'")->fetchColumn() !== false
@@ -152,6 +194,10 @@ final class Installer
     /**
      * Creates the first Super Admin and uses their address as the shop's.
      *
+     * @param \PDO   $pdo      Connection to the database
+     * @param string $username Name to sign in with
+     * @param string $email    Email address
+     * @param string $password The password as typed in
      * @return string[] Error messages; empty on success.
      */
     public static function createFirstAdmin(\PDO $pdo, string $username, string $email, string $password): array
@@ -178,6 +224,14 @@ final class Installer
      * (Re)writes config/installed.php - the DB credentials + Site URL that
      * make up an installed site. Shared by install.php, Admin -> Settings and
      * the command line.
+     *
+     * @param string $host    Name or address of the database server
+     * @param string $port    Port of the database server
+     * @param string $name    Name of the database
+     * @param string $user    Name of the database user
+     * @param string $pass    Password of the database user
+     * @param string $siteUrl Address of the shop, without a slash at the end
+     * @return bool
      */
     public static function writeInstalledConfigFile(string $host, string $port, string $name, string $user, string $pass, string $siteUrl): bool
     {
@@ -211,6 +265,9 @@ final class Installer
      * style="color:#fff;padding:4px;" - never gets mistaken for a statement
      * terminator. A naive explode(';', ...) would silently corrupt exactly
      * that kind of content.
+     *
+     * @param string $sql Content of a .sql file
+     * @return string[]
      */
     private static function splitSqlStatements(string $sql): array
     {
@@ -267,6 +324,10 @@ final class Installer
      * into demo content). Returns an array of error messages for any statement
      * that failed for a reason other than "already exists" (see below), so the
      * caller can decide whether the overall import actually succeeded.
+     *
+     * @param \PDO   $pdo  Connection to the database
+     * @param string $path Path of the .sql file
+     * @return string[]
      */
     public static function runSqlFile(\PDO $pdo, string $path): array
     {

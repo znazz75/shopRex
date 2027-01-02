@@ -9,11 +9,20 @@ namespace ShopRex\Services;
  */
 final class MenuTreeService
 {
-    // Memoizes tree() per location ('main'/'footer') for the rest of the
-    // request, since header/footer templates and admin menu screens can each
-    // ask for the same location's tree more than once per request.
+    /**
+     * Memoizes tree() per location ('main'/'footer') for the rest of the
+     * request, since header/footer templates and admin menu screens can each
+     * ask for the same location's tree more than once per request.
+     *
+     * @var array<string, array<int, array<string, mixed>>>
+     */
     private array $treeCache = [];
 
+    /**
+     * @param \PDO                $pdo        Connection to the database
+     * @param CategoryTreeService $categories Knows the categories and their addresses
+     * @param SettingsRepository  $settings   The shop's settings
+     */
     public function __construct(
         private readonly \PDO $pdo,
         private readonly CategoryTreeService $categories,
@@ -21,7 +30,16 @@ final class MenuTreeService
     ) {
     }
 
-    /** Turns a flat list of menu-item rows (each with a parent_id) into a nested tree, attaching each row's direct children under a 'children' key - same shape/logic as CategoryTreeService::buildTree(), kept separate because menu items and categories are different tables/entities. */
+    /**
+     * Turns a flat list of menu-item rows (each with a parent_id) into a nested tree, attaching each
+     * row's direct children under a 'children' key - same shape/logic as
+     * CategoryTreeService::buildTree(), kept separate because menu items and categories are different
+     * tables/entities.
+     *
+     * @param array<int, array<string, mixed>> $rows     Rows from the menu_items table
+     * @param int|null                         $parentId Id of the entry above, null at the top
+     * @return array<int, array<string, mixed>>
+     */
     public function buildTree(array $rows, ?int $parentId = null): array
     {
         $branch = [];
@@ -47,6 +65,10 @@ final class MenuTreeService
      *
      * The editor passes $includeInactive - a hidden item that disappeared
      * from there too could never be made visible again.
+     *
+     * @param string $location        Which menu: "main" or "footer"
+     * @param bool   $includeInactive Whether to include hidden entries
+     * @return array<int, array<string, mixed>>
      */
     public function tree(string $location, bool $includeInactive = false): array
     {
@@ -67,6 +89,10 @@ final class MenuTreeService
      * nav templates). Does not touch tree()'s own cache - this is a
      * translated copy built fresh from it each call. Mirrors
      * Services\CategoryTreeService::translatedTree() exactly.
+     *
+     * @param string      $location Which menu: "main" or "footer"
+     * @param string|null $lang     Language code, e.g. "de"
+     * @return array<int, array<string, mixed>>
      */
     public function translatedTree(string $location, ?string $lang = null): array
     {
@@ -84,7 +110,15 @@ final class MenuTreeService
         return $this->buildTree($flat);
     }
 
-    /** Collapses a nested tree back into a flat, depth-first list with a 'depth' field added to each row - same shape as CategoryTreeService::flatten(), used here only by translatedTree()'s overlay-then-rebuild step. */
+    /**
+     * Collapses a nested tree back into a flat, depth-first list with a 'depth' field added to each
+     * row - same shape as CategoryTreeService::flatten(), used here only by translatedTree()'s
+     * overlay-then-rebuild step.
+     *
+     * @param array<int, array<string, mixed>> $tree  Nested entries, each with its "children"
+     * @param int                              $depth How deep the current level is
+     * @return array<int, array<string, mixed>>
+     */
     public function flatten(array $tree, int $depth = 0): array
     {
         $flat = [];
@@ -100,7 +134,13 @@ final class MenuTreeService
         return $flat;
     }
 
-    /** Every menu-item ID in $itemId's subtree, including itself - e.g. used to stop an admin from re-parenting a menu item underneath its own descendant (see isOrDescendant()). */
+    /**
+     * Every menu-item ID in $itemId's subtree, including itself - e.g. used to stop an admin from
+     * re-parenting a menu item underneath its own descendant (see isOrDescendant()).
+     *
+     * @param int $itemId Id of the menu item
+     * @return int[]
+     */
     public function descendantIds(int $itemId): array
     {
         $rows = $this->pdo->query('SELECT id, parent_id FROM menu_items')->fetchAll();
@@ -122,13 +162,27 @@ final class MenuTreeService
         return $ids;
     }
 
-    /** True if $candidateParentId is $itemId itself or somewhere in its subtree - guards the admin "move menu item" UI against creating a parent/child cycle. */
+    /**
+     * True if $candidateParentId is $itemId itself or somewhere in its subtree - guards the admin
+     * "move menu item" UI against creating a parent/child cycle.
+     *
+     * @param int $itemId            Id of the menu item
+     * @param int $candidateParentId Id of the entry that might contain it
+     * @return bool
+     */
     public function isOrDescendant(int $itemId, int $candidateParentId): bool
     {
         return in_array($candidateParentId, $this->descendantIds($itemId), true);
     }
 
-    /** Works out the actual URL a menu item should link to, based on its link_type - this is the single place that keeps menu links in sync with the app's clean-URL scheme (see claude_architecture.md: no .php or ?query links anywhere). */
+    /**
+     * Works out the actual URL a menu item should link to, based on its link_type - this is the single
+     * place that keeps menu links in sync with the app's clean-URL scheme (see claude_architecture.md:
+     * no .php or ?query links anywhere).
+     *
+     * @param array<string, mixed> $item Row from the menu_items table
+     * @return string
+     */
     public function resolveUrl(array $item): string
     {
         $base = rtrim(SITE_URL, '/');
@@ -160,7 +214,10 @@ final class MenuTreeService
      * shop's own default language - the default language's label already
      * lives on the row itself, there's nothing to overlay.
      *
-     * @param array $rows Flat list of menu-item rows, each needing an 'id' key - modified by reference.
+     * @param array<int, array<string, mixed>> $rows Flat list of menu-item rows, each needing an 'id' key -
+     *                                               modified by reference.
+     * @param string                           $lang Language code, e.g. "de"
+     * @return void
      */
     public function overlayLabels(array &$rows, string $lang): void
     {
@@ -184,7 +241,13 @@ final class MenuTreeService
         unset($row);
     }
 
-    /** Every language's label row for $itemId, keyed by language - for the admin edit form's per-language tabs. Mirrors Services\CategoryTreeService::translationsForCategory(). */
+    /**
+     * Every language's label row for $itemId, keyed by language - for the admin edit form's
+     * per-language tabs. Mirrors Services\CategoryTreeService::translationsForCategory().
+     *
+     * @param int $itemId Id of the menu item
+     * @return array<string, array<string, string>>
+     */
     public function translationsForMenuItem(int $itemId): array
     {
         $stmt = $this->pdo->prepare('SELECT language, label FROM menu_item_translations WHERE menu_item_id = ?');

@@ -29,19 +29,35 @@ require_once __DIR__ . '/src/error-list.php';
 
 use ShopRex\Services\Installer;
 
-/** HTML-escapes $value for safe output in this file's inline template (prevents XSS from any value that ultimately came from user input) - null-safe, so `e($maybeNullValue)` never warns. */
+/**
+ * HTML-escapes $value for safe output in this file's inline template (prevents XSS from any value
+ * that ultimately came from user input) - null-safe, so `e($maybeNullValue)` never warns.
+ *
+ * @param string|null $value Text that may contain anything
+ * @return string
+ */
 function e(?string $value): string
 {
     return htmlspecialchars($value ?? '', ENT_QUOTES, 'UTF-8');
 }
 
-/** A text of this wizard in the visitor's language: `code` and **bold** become HTML, everything else is escaped. */
+/**
+ * A text of this wizard in the visitor's language: `code` and **bold** become HTML, everything else is escaped.
+ *
+ * @param string $key Key of the text, e.g. "title"
+ * @return string
+ */
 function text(string $key): string
 {
     return preg_replace(['/`(.+?)`/', '/\*\*(.+?)\*\*/'], ['<code>$1</code>', '<strong>$1</strong>'], e(Installer::text($key)));
 }
 
-/** Used by this file only - every other page redirects via Core\Response::redirect(). */
+/**
+ * Used by this file only - every other page redirects via Core\Response::redirect().
+ *
+ * @param string $path Address to go to
+ * @return void
+ */
 function redirect(string $path): void
 {
     header('Location: ' . $path);
@@ -55,7 +71,12 @@ function redirect(string $path): void
 // against the other during the brief window this installer can still run).
 // ---------------------------------------------------------------
 
-/** Returns the current session's CSRF token, generating and storing a fresh cryptographically-random one the first time it's needed. */
+/**
+ * Returns the current session's CSRF token, generating and storing a fresh
+ * cryptographically-random one the first time it's needed.
+ *
+ * @return string
+ */
 function csrfToken(): string
 {
     if (empty($_SESSION['csrf_token'])) {
@@ -64,13 +85,23 @@ function csrfToken(): string
     return $_SESSION['csrf_token'];
 }
 
-/** Renders the hidden form field this file's <form>s embed so their POST submission carries the CSRF token back for verifyCsrf()/requireCsrf() to check. */
+/**
+ * Renders the hidden form field this file's <form>s embed so their POST submission carries the
+ * CSRF token back for verifyCsrf()/requireCsrf() to check.
+ *
+ * @return string
+ */
 function csrfField(): string
 {
     return '<input type="hidden" name="csrf_token" value="' . e(csrfToken()) . '">';
 }
 
-/** True if the current POST request's csrf_token field matches this session's expected token - this file's guard against cross-site request forgery on its setup forms. */
+/**
+ * True if the current POST request's csrf_token field matches this session's expected token - this
+ * file's guard against cross-site request forgery on its setup forms.
+ *
+ * @return bool
+ */
 function verifyCsrf(): bool
 {
     $token = $_POST['csrf_token'] ?? '';
@@ -84,7 +115,12 @@ function verifyCsrf(): bool
     return is_string($token) && $token !== '' && $sessionToken !== '' && hash_equals($sessionToken, $token);
 }
 
-/** Enforces verifyCsrf(), immediately halting the request with a 403 response if the check fails - call this at the top of any POST handler below. */
+/**
+ * Enforces verifyCsrf(), immediately halting the request with a 403 response if the check fails -
+ * call this at the top of any POST handler below.
+ *
+ * @return void
+ */
 function requireCsrf(): void
 {
     if (!verifyCsrf()) {
@@ -97,6 +133,8 @@ function requireCsrf(): void
 /**
  * True once config/installed.php exists AND at least one admin account
  * has been created - i.e. setup fully completed.
+ *
+ * @return bool
  */
 function installationIsComplete(): bool
 {

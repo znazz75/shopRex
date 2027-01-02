@@ -28,10 +28,17 @@ final class RmaController extends Controller
     private const ALLOWED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp']; // Whitelist of file extensions accepted for attachments - checked alongside the content-sniff below, not instead of it.
     private const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB per-photo upload size limit.
 
+    /** @var \PDO */
     private readonly \PDO $pdo; // Raw DB handle for the item/eligibility and existing-tickets queries below.
+    /** @var SettingsRepository */
     private readonly SettingsRepository $settings; // Used here only to look up the shop's notification email address.
+    /** @var NumberSequenceService */
     private readonly NumberSequenceService $sequences; // Issues each new ticket's rma_number (Admin -> Numbering).
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -40,7 +47,13 @@ final class RmaController extends Controller
         $this->sequences = $container->make(NumberSequenceService::class);
     }
 
-    /** Shows the RMA form for one order: every item, whether each is currently eligible for a statutory and/or manufacturer warranty claim, and any tickets already filed against it. */
+    /**
+     * Shows the RMA form for one order: every item, whether each is currently eligible for a statutory
+     * and/or manufacturer warranty claim, and any tickets already filed against it.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function show(Request $request): Response
     {
         if ($guard = $this->requireCustomerLogin()) {
@@ -66,6 +79,9 @@ final class RmaController extends Controller
      * the customer (confirmation) and the shop (notification). Eligibility
      * is re-derived server-side (see the SECURITY comment below) rather
      * than trusted from which claim type the form happened to submit.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function submit(Request $request): Response
     {
@@ -195,7 +211,8 @@ final class RmaController extends Controller
      * [order, null] to proceed or [null, errorResponse] for the caller to
      * return immediately.
      *
-     * @return array{0: ?Order, 1: ?Response}
+     * @param Request $request The request being answered
+     * @return array{0: Order|null, 1: Response|null}
      */
     private function loadOwnedOrder(Request $request): array
     {
@@ -220,6 +237,9 @@ final class RmaController extends Controller
      * and/or manufacturer RMA claim. Explicit column list rather than
      * `oi.*, p.*` - both tables have an `id` column and PDO would silently
      * resolve that collision by column order, which is fragile to rely on.
+     *
+     * @param Order $order The order
+     * @return array<int, array<string, mixed>>
      */
     private function itemsWithEligibility(Order $order): array
     {
@@ -264,8 +284,10 @@ final class RmaController extends Controller
     /**
      * Groups every RMA ticket already filed against this order by which
      * order item it's for, so the view can show "already filed" status
-     * next to each item instead of a flat list. @return array<int,
-     * array<int, \ShopRex\Models\RmaTicket>> order_item_id => tickets
+     * next to each item instead of a flat list.
+     *
+     * @param Order $order The order
+     * @return array<int, RmaTicket[]> order_item_id => tickets
      */
     private function existingTicketsByItem(Order $order): array
     {

@@ -26,6 +26,11 @@ final class DefaultLanguage
     /**
      * Makes another language the shop's own. The texts in the main tables change
      * places with their translations.
+     *
+     * @param \PDO   $pdo  Connection to the database
+     * @param string $from Language so far
+     * @param string $to   New language
+     * @return void
      */
     public static function change(\PDO $pdo, string $from, string $to): void
     {

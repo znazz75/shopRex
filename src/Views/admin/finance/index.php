@@ -9,17 +9,17 @@
  * are deliberately excluded everywhere here, with just a small
  * informational banner noting how many were left out.
  *
- * @var float $totalRevenue           Sum of all completed/paid real orders.
- * @var float $totalRefunded          Sum of all refund amounts issued against real orders.
- * @var float $pendingPayments        Sum of real orders still awaiting payment.
- * @var float $avgOrderValue          Average order total across real orders.
- * @var int   $testOrderCount         How many test orders exist (shown only as an informational banner - never included in the figures above).
- * @var array $monthly                Revenue/order-count grouped by calendar month ('ym', 'orders', 'revenue'), for the "Revenue by Month" table.
- * @var array $transactions           The raw payment/refund ledger rows (one row per money-moving event), for the "Transaction Ledger" table at the bottom.
- * @var array $paymentMethodBreakdown Revenue/order-count grouped by payment method ('payment_method', 'cnt', 'revenue'), for the "Revenue by Payment Method" table.
- * @var array $reportYears            Every year with at least one paid, non-test order (newest first), for the Annual Report card's year picker.
- * @var array $overdueUnpaidOrders    Orders past the payment-reminder days threshold, still unpaid, bank_transfer/invoice only (id, order_number, created_at, total, payment_method, payment_reminder_sent_at, customer_email) - visibility only, the actual "send" action lives on each order's own detail page.
- * @var int   $reminderDays           The configured payment-reminder days threshold (Admin -> Settings -> Payment Reminders), shown in this card's heading/hint.
+ * @var float $totalRevenue Sum of all completed/paid real orders.
+ * @var float $totalRefunded Sum of all refund amounts issued against real orders.
+ * @var float $pendingPayments Sum of real orders still awaiting payment.
+ * @var float $avgOrderValue Average order total across real orders.
+ * @var int   $testOrderCount How many test orders exist (shown only as an informational banner - never included in the figures above).
+ * @var array<int, array<string, mixed>> $monthly Revenue/order-count grouped by calendar month ('ym', 'orders', 'revenue'), for the "Revenue by Month" table.
+ * @var array<int, array<string, mixed>> $transactions The raw payment/refund ledger rows (one row per money-moving event), for the "Transaction Ledger" table at the bottom.
+ * @var array<int, array<string, mixed>> $paymentMethodBreakdown Revenue/order-count grouped by payment method ('payment_method', 'cnt', 'revenue'), for the "Revenue by Payment Method" table.
+ * @var int[] $reportYears Every year with at least one paid, non-test order (newest first), for the Annual Report card's year picker.
+ * @var array<int, array<string, mixed>> $overdueUnpaidOrders Orders past the payment-reminder days threshold, still unpaid, bank_transfer/invoice only (id, order_number, created_at, total, payment_method, payment_reminder_sent_at, customer_email) - visibility only, the actual "send" action lives on each order's own detail page.
+ * @var int   $reminderDays The configured payment-reminder days threshold (Admin -> Settings -> Payment Reminders), shown in this card's heading/hint.
  */
 ?>
 <div class="page-header"><h1><?= e(__('admin.finance')) ?></h1></div>

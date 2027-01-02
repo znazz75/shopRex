@@ -4,9 +4,10 @@
  * (see Models\ContactMessage - rate-limited on the storefront side via
  * Services\RateLimiter, same pattern as login throttling).
  *
- * @var array  $messages     The (already status-filtered) contact message rows - name, email, subject, status, created_at.
- * @var array  $statuses     Every possible message status (e.g. 'new', 'read', 'closed'), for the filter dropdown.
+ * @var array<int, array<string, mixed>> $messages The (already status-filtered) contact message rows - name, email, subject, status, created_at.
+ * @var string[] $statuses Every possible message status (e.g. 'new', 'read', 'closed'), for the filter dropdown.
  * @var string $statusFilter Which status is currently filtered to ('' = all).
+ * @var string $pageTitle Title of the page, also read by the header
  */
 $base = rtrim(SITE_URL, '/') . '/admin/contact-messages';
 ?>

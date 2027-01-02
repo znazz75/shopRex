@@ -13,9 +13,18 @@ use ShopRex\Services\ProductListing;
  */
 final class InventoryAdminController extends AdminCrudController
 {
-    /** Raw database handle for this controller's queries against `products`/`product_variants`/`inventory_log`. */
+    /**
+     * Raw database handle for this controller's queries against
+     * `products`/`product_variants`/`inventory_log`.
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -34,7 +43,13 @@ final class InventoryAdminController extends AdminCrudController
                 WHERE pvv.product_variant_id = pv.id), pv.stock_quantity, p.stock_threshold
             FROM product_variants pv JOIN products p ON p.id = pv.product_id WHERE p.is_digital = 0";
 
-    /** GET /admin/inventory - what is in stock, the least first, and the latest changes. ?q= searches, ?stock=low|out filters, ?per_page=all shows everything. */
+    /**
+     * GET /admin/inventory - what is in stock, the least first, and the latest changes. ?q= searches,
+     * ?stock=low|out filters, ?per_page=all shows everything.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         $filter = self::filter($request->get(...));
@@ -80,6 +95,9 @@ final class InventoryAdminController extends AdminCrudController
      * actual sale/order that stock levels change. GREATEST(0, ...) in the
      * UPDATEs stops a large negative adjustment from ever driving stock
      * below zero.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function adjust(Request $request): Response
     {
@@ -131,7 +149,10 @@ final class InventoryAdminController extends AdminCrudController
         return $this->redirect('/admin/inventory' . ($filter ? '?' . http_build_query($filter) : ''));
     }
 
-    /** @return array{q: string, stock: string, page: int} */
+    /**
+     * @param callable(string): string $value Reads one parameter: gets its name, returns its value
+     * @return array{q: string, stock: string, page: int}
+     */
     private static function filter(callable $value): array
     {
         $stock = (string)$value('stock', '');

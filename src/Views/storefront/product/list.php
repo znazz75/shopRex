@@ -4,9 +4,20 @@
  * on the search page. Everything but $columns comes from
  * Services\ProductListing::load().
  *
- * @var string      $columns  Bootstrap classes for the number of columns
+ * @var string      $columns Bootstrap classes for the number of columns
  * @var bool        $ownField Whether the page has a search field of its own
  * @var string|null $corrected The words used instead, if nothing was found for $search
+ * @var array<string, mixed> $filters The chosen filters, see Services\ProductListing::filters()
+ * @var array<string, array{label: string, values: array<string, string>}> $optionFilters Options to filter by, each with its label and values
+ * @var int $page Number of the page being shown
+ * @var array<string, mixed> $paginationParams Parameters of the address to keep in the links
+ * @var int $perPage Number of products per page
+ * @var array<int, array<string, mixed>> $products The products to show
+ * @var string $search What was searched for, "" for nothing
+ * @var string $sort How the list is sorted
+ * @var string[] $sorts Names of the orders to sort by
+ * @var int $totalPages Number of pages
+ * @var int $totalProducts Number of products found
  */
 $hidden = $ownField ? array_intersect_key($paginationParams, ['q' => 1]) : [];
 $resetUrl = '?' . http_build_query(array_intersect_key($paginationParams, ['q' => 1, 'sort' => 1]));

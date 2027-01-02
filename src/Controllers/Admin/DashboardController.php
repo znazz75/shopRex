@@ -19,18 +19,32 @@ use ShopRex\Core\Response;
  */
 final class DashboardController extends AdminCrudController
 {
-    // Shared PDO connection, pulled from the container - used directly here
-    // (rather than through a Model) because this page is just read-only
-    // aggregate counts, not entity CRUD.
+    /**
+     * Shared PDO connection, pulled from the container - used directly here
+     * (rather than through a Model) because this page is just read-only
+     * aggregate counts, not entity CRUD.
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
         $this->pdo = $container->make(\PDO::class);
     }
 
-    /** Gathers the stats shown on the dashboard and renders the page - product/stock counts for everyone, revenue and order figures only for Super Admins. */
+    /**
+     * Gathers the stats shown on the dashboard and renders the page - product/stock counts for
+     * everyone, revenue and order figures only for Super Admins.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         // 'finance' capability is Super Admin-only (see AdminAuth::CAPABILITIES) -

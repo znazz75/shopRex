@@ -21,24 +21,44 @@ final class Response
     /** @var array<string, string> */
     private array $headers = [];
 
-    /** Constructor is private - callers must use one of the named factory methods below (html(), json(), redirect(), ...) so it's always clear what kind of response is being built. */
+    /**
+     * Constructor is private - callers must use one of the named factory methods below (html(),
+     * json(), redirect(), ...) so it's always clear what kind of response is being built.
+     *
+     * @param string $body   The content
+     * @param int    $status HTTP status, e.g. 200 or 404
+     */
     private function __construct(
         private string $body,
+        /** @var int */
         private int $status = 200,
     ) {
     }
 
+    /** @var bool */
     private bool $isError = false;
 
-    /** A page that shows what was wrong with the form, see Controller::render(). */
+    /**
+     * A page that shows what was wrong with the form, see Controller::render().
+     *
+     * @var bool
+     */
     public bool $hasErrors = false;
 
-    /** Sent instead of $body, piece by piece: a download may be bigger than the memory. */
+    /**
+     * Sent instead of $body, piece by piece: a download may be bigger than the memory.
+     *
+     * @var string|null
+     */
     private ?string $file = null;
 
     /**
      * An answer that sends a file from the disk. It is not read into memory here,
      * so it may be of any size.
+     *
+     * @param string $path Path of the file
+     * @param string $name Name the visitor sees for the file
+     * @return self
      */
     public static function download(string $path, string $name): self
     {
@@ -52,7 +72,14 @@ final class Response
         return $response;
     }
 
-    /** A short message instead of a page; App turns it into a readable page (ErrorPage), the command line prints it as it is. */
+    /**
+     * A short message instead of a page; App turns it into a readable page (ErrorPage), the command
+     * line prints it as it is.
+     *
+     * @param string $message Text for the visitor
+     * @param int    $status  HTTP status, e.g. 200 or 404
+     * @return self
+     */
     public static function error(string $message, int $status): self
     {
         $response = self::html($message, $status);
@@ -60,13 +87,23 @@ final class Response
         return $response;
     }
 
-    /** True if this stands for an error that Core\ErrorPage still has to turn into a page. */
+    /**
+     * True if this stands for an error that Core\ErrorPage still has to turn into a page.
+     *
+     * @return bool
+     */
     public function isError(): bool
     {
         return $this->isError;
     }
 
-    /** Builds a normal HTML page response - this is what nearly every storefront/admin page uses. */
+    /**
+     * Builds a normal HTML page response - this is what nearly every storefront/admin page uses.
+     *
+     * @param string $body   The content
+     * @param int    $status HTTP status, e.g. 200 or 404
+     * @return self
+     */
     public static function html(string $body, int $status = 200): self
     {
         $response = new self($body, $status);
@@ -74,7 +111,14 @@ final class Response
         return $response;
     }
 
-    /** Builds a JSON response (used by AJAX/API-style endpoints) - encodes $data to a JSON string and sets the matching Content-Type header. */
+    /**
+     * Builds a JSON response (used by AJAX/API-style endpoints) - encodes $data to a JSON string and
+     * sets the matching Content-Type header.
+     *
+     * @param mixed $data   What to send, usually an array
+     * @param int   $status HTTP status, e.g. 200 or 404
+     * @return self
+     */
     public static function json(mixed $data, int $status = 200): self
     {
         $response = new self((string)json_encode($data), $status);
@@ -82,7 +126,14 @@ final class Response
         return $response;
     }
 
-    /** Builds a "go to a different URL" response with an empty body and a Location header - status 302 (temporary) by default, but callers can pass e.g. 301 for a permanent redirect. */
+    /**
+     * Builds a "go to a different URL" response with an empty body and a Location header - status 302
+     * (temporary) by default, but callers can pass e.g. 301 for a permanent redirect.
+     *
+     * @param string $url    Address to go to
+     * @param int    $status HTTP status, e.g. 200 or 404
+     * @return self
+     */
     public static function redirect(string $url, int $status = 302): self
     {
         $response = new self('', $status);
@@ -90,32 +141,59 @@ final class Response
         return $response;
     }
 
-    /** Shortcut for a 404 "page doesn't exist" HTML response. */
+    /**
+     * Shortcut for a 404 "page doesn't exist" HTML response.
+     *
+     * @param string $body The content
+     * @return self
+     */
     public static function notFound(string $body = '404 Not Found'): self
     {
         return self::error($body, 404);
     }
 
-    /** Shortcut for a 405 response - used when a URL matched a route's path but not its allowed HTTP method (e.g. a GET-only page requested via POST). */
+    /**
+     * Shortcut for a 405 response - used when a URL matched a route's path but not its allowed HTTP
+     * method (e.g. a GET-only page requested via POST).
+     *
+     * @param string $body The content
+     * @return self
+     */
     public static function methodNotAllowed(string $body = '405 Method Not Allowed'): self
     {
         return self::error($body, 405);
     }
 
-    /** Adds/overwrites one header and returns $this, so calls can be chained (e.g. Response::html($body)->withHeader(...)). */
+    /**
+     * Adds/overwrites one header and returns $this, so calls can be chained (e.g.
+     * Response::html($body)->withHeader(...)).
+     *
+     * @param string $name  Name of the header
+     * @param string $value Content of the header
+     * @return self
+     */
     public function withHeader(string $name, string $value): self
     {
         $this->headers[$name] = $value;
         return $this;
     }
 
-    /** The response body - read by the command line (src/Cli), e.g. to save a PDF. */
+    /**
+     * The response body - read by the command line (src/Cli), e.g. to save a PDF.
+     *
+     * @return string
+     */
     public function body(): string
     {
         return $this->file !== null ? (string)file_get_contents($this->file) : $this->body;
     }
 
-    /** One of the headers, or null if it isn't set. */
+    /**
+     * One of the headers, or null if it isn't set.
+     *
+     * @param string $name Name of the header
+     * @return string|null
+     */
     public function header(string $name): ?string
     {
         return $this->headers[$name] ?? null;
@@ -124,13 +202,20 @@ final class Response
     /**
      * The HTTP status code: 200 = fine, 302 = go to another address, 404 = not
      * found, 500 = error on the server.
+     *
+     * @return int
      */
     public function status(): int
     {
         return $this->status;
     }
 
-    /** Actually writes the response to the browser: sets the HTTP status line, emits every header, then echoes the body. Must only be called once, at the very end of the request (see Core\App). */
+    /**
+     * Actually writes the response to the browser: sets the HTTP status line, emits every header, then
+     * echoes the body. Must only be called once, at the very end of the request (see Core\App).
+     *
+     * @return void
+     */
     public function send(): void
     {
         http_response_code($this->status);

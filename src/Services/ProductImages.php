@@ -12,11 +12,19 @@ final class ProductImages
     public const MAX_SIZE = 8 * 1024 * 1024;
     private const TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
 
+    /**
+     * @param \PDO $pdo Connection to the database
+     */
     public function __construct(private readonly \PDO $pdo)
     {
     }
 
-    /** One entry per file of a field like name="images[]"; a field left empty gives none. */
+    /**
+     * One entry per file of a field like name="images[]"; a field left empty gives none.
+     *
+     * @param array<string, mixed>|null $field Entry of $_FILES, null if nothing was sent
+     * @return array<int, array<string, mixed>>
+     */
     public static function uploads(?array $field): array
     {
         if (!$field || !is_array($field['name'] ?? null)) {
@@ -31,7 +39,11 @@ final class ProductImages
         return $files;
     }
 
-    /** What one image may have at most, in bytes. */
+    /**
+     * What one image may have at most, in bytes.
+     *
+     * @return int
+     */
     public static function limit(): int
     {
         return min(self::MAX_SIZE, Downloads::uploadLimit());
@@ -43,6 +55,9 @@ final class ProductImages
      * The type comes from the file's content, not from its name: a script
      * named photo.jpg must not get in (docs/SECURITY_AUDIT.md finding #6).
      *
+     * @param array<string, mixed> $file   Entry of $_FILES
+     * @param string               $prefix Beginning of the file name
+     * @return string
      * @throws \RuntimeException saying what is wrong with it
      */
     public function store(array $file, string $prefix): string
@@ -65,7 +80,15 @@ final class ProductImages
         return $stored;
     }
 
-    /** Adds images to a product; the first one it ever gets is its main image. @return string[] What went wrong */
+    /**
+     * Adds images to a product; the first one it ever gets is its main image.
+     *
+     * @param int                              $productId   Id of the product
+     * @param array<int, array<string, mixed>> $files       Entries of $_FILES
+     * @param string                           $description Text for people who can't see the image
+     * @param array<int, int>                  $ids         Receives the ids of the new images
+     * @return string[] What went wrong
+     */
     public function add(int $productId, array $files, string $description = '', array &$ids = []): array
     {
         $errors = [];
@@ -86,7 +109,13 @@ final class ProductImages
         return $errors;
     }
 
-    /** Copies of a product's images for another product. @return array<int, int> old id => new id */
+    /**
+     * Copies of a product's images for another product.
+     *
+     * @param int $fromId Id of the product to copy from
+     * @param int $toId   Id of the product that gets the copies
+     * @return array<int, int> old id => new id
+     */
     public function copyAll(int $fromId, int $toId): array
     {
         $images = $this->pdo->prepare('SELECT * FROM product_images WHERE product_id = ? ORDER BY sort_order, id');
@@ -111,7 +140,12 @@ final class ProductImages
         return $ids;
     }
 
-    /** Deletes stored files together with their smaller copies. */
+    /**
+     * Deletes stored files together with their smaller copies.
+     *
+     * @param string|null ...$files The file names, null is skipped
+     * @return void
+     */
     public static function remove(?string ...$files): void
     {
         foreach (array_filter($files) as $file) {

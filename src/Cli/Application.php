@@ -16,6 +16,9 @@ final class Application
     /** @var array<string, Command> */
     private array $commands = [];
 
+    /**
+     * @param Kernel|null $kernel Runs requests against the shop, null for commands that work without one
+     */
     public function __construct(private readonly ?Kernel $kernel)
     {
         foreach ([
@@ -29,7 +32,10 @@ final class Application
         ksort($this->commands);
     }
 
-    /** @param string[] $argv Without the script name. */
+    /**
+     * @param string[] $argv Without the script name.
+     * @return int
+     */
     public function run(array $argv): int
     {
         $output = new Output(in_array('--json', $argv, true));
@@ -76,6 +82,9 @@ final class Application
     /**
      * Finds a command by its name, or stops with suggestions: levenshtein() counts
      * how many letters differ, so "product:lst" still finds "product:list".
+     *
+     * @param string $name Name of the command, e.g. "product:list"
+     * @return Command
      */
     private function command(string $name): Command
     {
@@ -89,6 +98,10 @@ final class Application
     /**
      * Asks a yes/no question before something that can't be undone. Without a
      * keyboard (a cron job, a pipe) nobody can answer, so --yes is needed there.
+     *
+     * @param string $question The question
+     * @return void
+     * @throws CliError
      */
     private function confirm(string $question): void
     {
@@ -101,7 +114,11 @@ final class Application
         }
     }
 
-    /** The text of "bin/shoprex help": all commands, grouped by what stands in front of the colon. */
+    /**
+     * The text of "bin/shoprex help": all commands, grouped by what stands in front of the colon.
+     *
+     * @return string
+     */
     private function overview(): string
     {
         $text = 'shopRex ' . SHOPREX_VERSION . " command line\n\nUsage: bin/shoprex <command> [arguments] [options]\n       bin/shoprex help <command>\n";
@@ -119,7 +136,12 @@ final class Application
             . "\nA value of @file is read from that file, - from standard input.\n";
     }
 
-    /** The text of "bin/shoprex help <command>": description, usage and options of one command. */
+    /**
+     * The text of "bin/shoprex help <command>": description, usage and options of one command.
+     *
+     * @param Command $command The command
+     * @return string
+     */
     private function commandHelp(Command $command): string
     {
         return $command->description . "\n\nUsage: " . $command->usage() . "\n"
@@ -128,7 +150,10 @@ final class Application
             . "\nEvery command:\n" . self::optionList(self::GLOBAL);
     }
 
-    /** @param array<string, string> $options */
+    /**
+     * @param array<string, string> $options Notation (see Input) => description
+     * @return string
+     */
     private static function optionList(array $options): string
     {
         $rows = [];

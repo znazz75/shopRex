@@ -121,9 +121,17 @@ called **dependency injection**. The parts are put together in
 [src/container.php](../src/container.php); a controller asks for a service with
 `$this->container->make(ProductListing::class)`.
 
-Comments that start with `/**` are read by editors too. `@param` and `@return`
-describe what goes in and comes out, where the types alone don't say enough:
-`array<int, string>` is an array with numbers as keys and texts as values.
+Comments that start with `/**` are called **PHPDoc** and are read by editors
+too. `@param` describes what goes in, `@return` what comes out, `@throws` which
+errors can occur and `@var` what a variable holds. For arrays they say more than
+PHP itself can:
+
+| You see | It means |
+|---|---|
+| `string[]` | a list of texts |
+| `array<string, int>` | texts as keys, whole numbers as values |
+| `array<string, mixed>` | texts as keys, different kinds of values; usually a row of a table |
+| `array{name: string, price?: float}` | exactly these keys, `price` may be missing |
 
 ## MySQL
 

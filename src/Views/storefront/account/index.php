@@ -6,13 +6,13 @@
  * the body; Core\Renderer::render() wraps it with the theme's
  * header.php/footer.php.
  *
- * @var array $customer         The logged-in customer's row (first_name/
+ * @var array<string, mixed> $customer The logged-in customer's row (first_name/
  *                                last_name/email at minimum - see
  *                                Core\Auth\CustomerAuth::current()).
- * @var array $orders           This customer's past orders, newest first,
+ * @var array<int, array<string, mixed>> $orders This customer's past orders, newest first,
  *                                each with order_number/created_at/status/
  *                                total/id.
- * @var array $invoicesByOrder  A lookup set, NOT a map of real data - keys
+ * @var array<int, int> $invoicesByOrder A lookup set, NOT a map of real data - keys
  *                                are order IDs that have a generated PDF
  *                                invoice, values are meaningless (it's built
  *                                via array_flip() in the controller purely

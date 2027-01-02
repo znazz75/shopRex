@@ -42,6 +42,9 @@ final class FormState
     /** Changes without anybody editing the record, or is checked on its own (stock). */
     private const VOLATILE = ['stock_quantity' => 1, 'rating_average' => 1, 'rating_count' => 1, 'surcharge_from' => 1, 'surcharge_to' => 1, 'created_at' => 1, 'updated_at' => 1];
 
+    /**
+     * @param \PDO $pdo Connection to the database
+     */
     public function __construct(private readonly \PDO $pdo)
     {
     }
@@ -49,13 +52,24 @@ final class FormState
     /**
      * A short fingerprint of the record. It goes into the form; if it is different
      * when the form comes back, somebody else has changed the record.
+     *
+     * @param string     $what   Kind of record, see the class description
+     * @param int|string ...$key Id of the record
+     * @return string
      */
     public function of(string $what, int|string ...$key): string
     {
         return $this->read($what, $key)[0];
     }
 
-    /** Was the record changed or deleted since the form with this "seen" was opened? */
+    /**
+     * Was the record changed or deleted since the form with this "seen" was opened?
+     *
+     * @param string     $what   Kind of record, see the class description
+     * @param mixed      $seen   Fingerprints the form was opened with, see Services\FormState
+     * @param int|string ...$key Id of the record
+     * @return bool
+     */
     public function outdated(string $what, mixed $seen, int|string ...$key): bool
     {
         if (!is_string($seen) || $seen === '') {
@@ -65,7 +79,11 @@ final class FormState
         return !hash_equals($now, $seen) || (!$exists && is_int($key[0]));
     }
 
-    /** @return array{0: string, 1: bool} Fingerprint and whether there is such a record */
+    /**
+     * @param string                 $what Kind of record, see the class description
+     * @param array<int, int|string> $key  The values of its key columns
+     * @return array{0: string, 1: bool} Fingerprint and whether there is such a record
+     */
     private function read(string $what, array $key): array
     {
         $all = [];
@@ -80,7 +98,10 @@ final class FormState
         return [self::hash((string)json_encode($all)), isset($all[0])];
     }
 
-    /** @param array<string, mixed> $values @return array<string, string> Fingerprint of each field */
+    /**
+     * @param array<string, mixed> $values The values, by field
+     * @return array<string, string> Fingerprint of each field
+     */
     public static function fields(array $values): array
     {
         return array_map(self::hash(...), $values);
@@ -90,8 +111,11 @@ final class FormState
      * For each posted field: its value if it was edited in the form, else the
      * current one.
      *
-     * @return array{0: array<string, mixed>, 1: string[]} The values to save and the fields that were
-     *         changed here and elsewhere, to different values (they keep the current one)
+     * @param mixed                $seen    Fingerprints the form was opened with, see Services\FormState
+     * @param array<string, mixed> $posted  The values sent, by field
+     * @param array<string, mixed> $current The saved values, by field
+     * @return array{0: array<string, mixed>, 1: string[]} The values to save and the fields that were changed here
+     *     and elsewhere, to different values (they keep the current one)
      */
     public static function merge(mixed $seen, array $posted, array $current): array
     {
@@ -109,7 +133,12 @@ final class FormState
         return [$posted, $conflicts];
     }
 
-    /** The fingerprint itself: the same text always gives the same 20 characters, any change gives others. */
+    /**
+     * The fingerprint itself: the same text always gives the same 20 characters, any change gives others.
+     *
+     * @param mixed $value Anything that can become JSON
+     * @return string
+     */
     private static function hash(mixed $value): string
     {
         // Browsers send line breaks as \r\n, and the shop trims what it saves

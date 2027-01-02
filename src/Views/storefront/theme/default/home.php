@@ -16,17 +16,19 @@
  * on a search, $search is '' outside of a search. The markup below reads
  * those combinations rather than being told outright "which mode" it's in.
  *
- * @var array  $categoryPath     Breadcrumb trail (root-to-current) when
+ * @var array<int, array<string, mixed>> $categoryPath Breadcrumb trail (root-to-current) when
  *                                viewing a category; empty on the home
  *                                page or a search.
- * @var int|null $categoryId     The category being viewed, or null on the
+ * @var int|null $categoryId The category being viewed, or null on the
  *                                home page/a search.
- * @var array  $subcategories    Direct child categories of $categoryId (for
+ * @var array<int, array<string, mixed>> $subcategories Direct child categories of $categoryId (for
  *                                the row of category "chip" links); empty
  *                                when not on a category page, or the
  *                                category has no children.
  * The list itself, with sorting and filters, is product/list.php; its
  * variables come from Services\ProductListing.
+ * @var string $pageTitle Title of the page, also read by the header
+ * @var string $search What was searched for, "" for nothing
  */
 ?>
 <?php // Breadcrumb trail is only shown when browsing into a category - the

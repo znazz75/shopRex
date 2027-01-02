@@ -16,36 +16,33 @@
  * total when the shopper changes shipping method is purely cosmetic for
  * the same reason - it can't affect what's actually charged.
  *
- * @var array      $items                    Cart line items being ordered
+ * @var array<int, array<string, mixed>> $items Cart line items being ordered
  *                                             (name/option_label/quantity/
  * line_total) - same shape as
  * cart/index.php's $items.
- * @var float      $subtotal                  Sum of every line item, before
+ * @var float      $subtotal Sum of every line item, before
  * shipping/tax.
- * @var float      $shipping                  Cost of $selectedShippingMethodId
+ * @var float      $shipping Cost of $selectedShippingMethodId
  * specifically (not necessarily
  * the cheapest, unlike the cart
  * page's summary).
- * @var float      $tax                       Total tax across all items.
- * @var array      $taxBreakdown              Map of tax rate percent => tax
- * amount at that rate.
- * @var float      $total                     subtotal + shipping + tax.
- * @var array      $shippingMethods           Every currently-active shipping
+ * @var float      $total subtotal + shipping + tax.
+ * @var array<int, array<string, mixed>> $shippingMethods Every currently-active shipping
  * method, each with its cost
  * already computed for this
  * cart's weight/subtotal/quantity.
- * @var int        $selectedShippingMethodId  Which method is pre-selected -
+ * @var int        $selectedShippingMethodId Which method is pre-selected -
  * whatever was posted back when
  * the shopper changed it (this
  * page re-submits itself on
  * method change), or the first
  * available method otherwise.
- * @var array|null $customer                  Logged-in customer's row, used
+ * @var array<string, mixed>|null $customer Logged-in customer's row, used
  * only to pre-fill the email/name
  * fields - null for a guest
  * checkout (guest checkout is
  * allowed, this isn't a login gate).
- * @var array      $availablePaymentMethods   Which payment method keys
+ * @var string[] $availablePaymentMethods Which payment method keys
  *                                             ('bank_transfer'/'paypal'/
  *                                             'credit_card'/'invoice') are
  * actually offered right now -
@@ -54,11 +51,16 @@
  * additionally requires this
  * specific customer to have
  * invoice-payment permission.
- * @var bool       $cancelled                 True when redirected back here
+ * @var bool       $cancelled True when redirected back here
  * after backing out of an
  * external payment gateway
  *                                             (PayPal/Stripe) - shows a
  *                                             "checkout was cancelled" notice.
+ * @var array<int, array<string, mixed>> $addresses The customer's saved addresses
+ * @var array<string, mixed>|null $coupon The coupon that was entered, null if there is none
+ * @var float $discount What the coupon takes off
+ * @var array<string, string> $legalLinks Links for the consent text: type of document => address
+ * @var array<int|string, array{gross: float, tax: float}> $taxes Tax contained in the total, by rate
  */
 ?>
 

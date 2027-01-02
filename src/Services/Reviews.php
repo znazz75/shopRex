@@ -7,17 +7,28 @@ final class Reviews
 {
     public const MAX_LENGTH = 2000;
 
+    /**
+     * @param \PDO               $pdo      Connection to the database
+     * @param SettingsRepository $settings The shop's settings
+     */
     public function __construct(private readonly \PDO $pdo, private readonly SettingsRepository $settings)
     {
     }
 
-    /** Are reviews switched on (Admin -> Settings)? */
+    /**
+     * Are reviews switched on (Admin -> Settings)?
+     *
+     * @return bool
+     */
     public function enabled(): bool
     {
         return $this->settings->get('reviews_enabled', '1') === '1';
     }
 
-    /** @return array[] Newest first */
+    /**
+     * @param int $productId Id of the product
+     * @return array<int, array<string, mixed>> Newest first
+     */
     public function approved(int $productId): array
     {
         $stmt = $this->pdo->prepare("SELECT author_name, rating, review_text, created_at FROM product_reviews WHERE product_id = ? AND status = 'approved' ORDER BY created_at DESC, id DESC LIMIT 50");
@@ -25,7 +36,13 @@ final class Reviews
         return $stmt->fetchAll();
     }
 
-    /** The review this customer wrote about the product, or null. */
+    /**
+     * The review this customer wrote about the product, or null.
+     *
+     * @param int $productId  Id of the product
+     * @param int $customerId Id of the customer
+     * @return array<string, mixed>|null
+     */
     public function own(int $productId, int $customerId): ?array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM product_reviews WHERE product_id = ? AND customer_id = ?');
@@ -33,7 +50,13 @@ final class Reviews
         return $stmt->fetch() ?: null;
     }
 
-    /** Only customers whose order with this product was sent may review it. */
+    /**
+     * Only customers whose order with this product was sent may review it.
+     *
+     * @param int $productId  Id of the product
+     * @param int $customerId Id of the customer
+     * @return bool
+     */
     public function mayWrite(int $productId, int $customerId): bool
     {
         if (!$this->enabled()) {
@@ -44,7 +67,15 @@ final class Reviews
         return (bool)$stmt->fetchColumn();
     }
 
-    /** Saves the customer's review; a changed one has to be approved again. */
+    /**
+     * Saves the customer's review; a changed one has to be approved again.
+     *
+     * @param int                  $productId Id of the product
+     * @param array<string, mixed> $customer  Row from the customers table
+     * @param int                  $rating    Number of stars
+     * @param string               $text      Text of the review
+     * @return void
+     */
     public function save(int $productId, array $customer, int $rating, string $text): void
     {
         $name = trim($customer['first_name'] . ' ' . ($customer['last_name'] !== '' ? mb_substr($customer['last_name'], 0, 1) . '.' : ''));
@@ -54,7 +85,13 @@ final class Reviews
         $this->recount($productId);
     }
 
-    /** $status: approved, rejected, or null to delete. False if there is no such review. */
+    /**
+     * $status: approved, rejected, or null to delete. False if there is no such review.
+     *
+     * @param int         $id     Id of the review
+     * @param string|null $status "approved", "rejected" or null to delete it
+     * @return bool
+     */
     public function decide(int $id, ?string $status): bool
     {
         $stmt = $this->pdo->prepare('SELECT product_id FROM product_reviews WHERE id = ?');
@@ -75,6 +112,9 @@ final class Reviews
     /**
      * Calculates number and average of a product's reviews. They are stored with
      * the product, so lists don't have to count each time.
+     *
+     * @param int $productId Id of the product
+     * @return void
      */
     public function recount(int $productId): void
     {

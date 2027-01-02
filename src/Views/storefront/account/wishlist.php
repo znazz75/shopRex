@@ -1,5 +1,5 @@
 <?php
-/** @var array[] $products Product rows as the card (product/card.php) needs them. */
+/** @var array<int, array<string, mixed>> $products Product rows as the card (product/card.php) needs them. */
 ?>
 <h1 class="h3 mb-3"><?= e(__('wishlist.title')) ?></h1>
 <?php if (!$products): ?><p class="text-secondary"><?= e(__('wishlist.empty')) ?></p><?php endif; ?>

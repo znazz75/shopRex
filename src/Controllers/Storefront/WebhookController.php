@@ -16,7 +16,12 @@ use ShopRex\Services\CheckoutService;
  */
 final class WebhookController extends Controller
 {
-    /** POST /webhooks/stripe: Stripe says that something happened to a payment. */
+    /**
+     * POST /webhooks/stripe: Stripe says that something happened to a payment.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function stripe(Request $request): Response
     {
         $object = self::message()['data']['object'] ?? [];
@@ -26,6 +31,9 @@ final class WebhookController extends Controller
     /**
      * POST /webhooks/paypal: the same for PayPal, which puts the number in
      * different places depending on the event.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function paypal(Request $request): Response
     {
@@ -36,6 +44,8 @@ final class WebhookController extends Controller
     /**
      * The JSON text that was sent. php://input is the raw content of the request;
      * it isn't a form, so $_POST is empty.
+     *
+     * @return array<string, mixed>
      */
     private static function message(): array
     {
@@ -46,6 +56,10 @@ final class WebhookController extends Controller
     /**
      * Asks the provider itself what became of the payment. The message alone
      * proves nothing, since anyone could send one.
+     *
+     * @param string $method     Payment method, e.g. "paypal"
+     * @param mixed  $identifier The id named in the message
+     * @return Response
      */
     private function check(string $method, mixed $identifier): Response
     {

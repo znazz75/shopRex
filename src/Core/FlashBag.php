@@ -17,11 +17,20 @@ final class FlashBag
     /** @var string[] Types of the messages added during this request */
     private array $added = [];
 
+    /**
+     * @param Session $session The visitor's session
+     */
     public function __construct(private readonly Session $session)
     {
     }
 
-    /** Queues a new flash message of a given $type (e.g. 'success', 'error') to be shown on the next page render. */
+    /**
+     * Queues a new flash message of a given $type (e.g. 'success', 'error') to be shown on the next page render.
+     *
+     * @param string $type    "success" or "error"
+     * @param string $message Text to show, already translated
+     * @return void
+     */
     public function add(string $type, string $message): void
     {
         // Read the existing queue (defaulting to empty), append the new
@@ -34,7 +43,11 @@ final class FlashBag
         $this->added[] = $type;
     }
 
-    /** Whether this request reported an error and no success - an error next to a success is only a note. */
+    /**
+     * Whether this request reported an error and no success - an error next to a success is only a note.
+     *
+     * @return bool
+     */
     public function reportedFailure(): bool
     {
         return in_array('error', $this->added, true) && !in_array('success', $this->added, true);
@@ -45,6 +58,7 @@ final class FlashBag
      * step (via Session::pull()), so the templates that call this to render
      * the messages automatically consume them - a page refresh afterwards
      * won't show them again.
+     *
      * @return array<int, array{type: string, message: string}>
      */
     public function pull(): array

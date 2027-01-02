@@ -37,31 +37,58 @@ final class Maintenance
     /** Everyone, always. */
     public const OPEN_ALWAYS = 'always';
 
+    /**
+     * @param SettingsRepository $settings The shop's settings
+     * @param Migrator           $migrator Knows which database updates are still to be run
+     */
     public function __construct(private readonly SettingsRepository $settings, private readonly Migrator $migrator)
     {
     }
 
-    /** Is the shop open, closed, or only open for existing customers? Anything unknown counts as open. */
+    /**
+     * Is the shop open, closed, or only open for existing customers? Anything unknown counts as open.
+     *
+     * @return string
+     */
     public function mode(): string
     {
         $mode = (string)$this->settings->get('maintenance_mode', self::OFF);
         return in_array($mode, self::MODES, true) ? $mode : self::OFF;
     }
 
-    /** @param string $field title|text */
+    /**
+     * @param string $mode  Kind of maintenance, see the constants
+     * @param string $field title|text
+     * @param string $lang  Language code, e.g. "de"
+     * @return string
+     */
     public static function textKey(string $mode, string $field, string $lang): string
     {
         return "maintenance_{$mode}_{$field}_$lang";
     }
 
-    /** The standard text for visitors, in English if the language has none. */
+    /**
+     * The standard text for visitors, in English if the language has none.
+     *
+     * @param string $mode  Kind of maintenance, see the constants
+     * @param string $field "title" or "text"
+     * @param string $lang  Language code, e.g. "de"
+     * @return string
+     */
     public static function defaultText(string $mode, string $field, string $lang): string
     {
         $key = "maintenance.{$mode}_$field";
         return I18n::loadStrings($lang)[$key] ?? I18n::loadStrings('en')[$key] ?? '';
     }
 
-    /** What visitors read: the shop's own text, or the built-in one while there is none. */
+    /**
+     * What visitors read: the shop's own text, or the built-in one while there is none.
+     *
+     * @param string      $mode  Kind of maintenance, see the constants
+     * @param string      $field "title" or "text"
+     * @param string|null $lang  Language code, e.g. "de"
+     * @return string
+     */
     public function text(string $mode, string $field, ?string $lang = null): string
     {
         $lang ??= I18n::current();
@@ -69,20 +96,38 @@ final class Maintenance
         return $own !== '' ? $own : self::defaultText($mode, $field, $lang);
     }
 
-    /** An empty text, or one equal to the built-in text, goes back to the built-in one. */
+    /**
+     * An empty text, or one equal to the built-in text, goes back to the built-in one.
+     *
+     * @param string $mode  Kind of maintenance, see the constants
+     * @param string $field "title" or "text"
+     * @param string $lang  Language code, e.g. "de"
+     * @param string $value The text
+     * @return void
+     */
     public function saveText(string $mode, string $field, string $lang, string $value): void
     {
         $value = self::clean($value);
         $this->settings->upsert(self::textKey($mode, $field, $lang), $value === self::defaultText($mode, $field, $lang) ? '' : $value);
     }
 
-    /** Brings line breaks into one form: Windows sends \r\n, others \n. */
+    /**
+     * Brings line breaks into one form: Windows sends \r\n, others \n.
+     *
+     * @param string $value The text
+     * @return string
+     */
     public static function clean(string $value): string
     {
         return trim(str_replace(["\r\n", "\r"], "\n", $value));
     }
 
-    /** Opens or closes the shop. */
+    /**
+     * Opens or closes the shop.
+     *
+     * @param string $mode Kind of maintenance, see the constants
+     * @return void
+     */
     public function saveMode(string $mode): void
     {
         $this->settings->upsert('maintenance_mode', $mode);
@@ -92,6 +137,8 @@ final class Maintenance
      * Asked by the Router before a storefront page runs; null for $route
      * means the address doesn't exist.
      *
+     * @param Route|null $route The route, null if there is none for the address
+     * @param Renderer   $view  Renders the page
      * @return Response|null the maintenance page, or null if the request may go on
      */
     public function guard(?Route $route, Renderer $view): ?Response

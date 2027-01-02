@@ -59,7 +59,7 @@ jobs:
           exit 1
 
       - name: Command line
-        run: php tests/cli.php
+        run: php tests/phpdoc.php && php tests/cli.php
 
       - name: Website and emails
         if: always()

@@ -29,21 +29,36 @@ final class NumberingAdminController extends AdminCrudController
     // exist, never an arbitrary POSTed type string.
     private const TYPES = ['customer', 'invoice', 'rma_ticket', 'withdrawal_request'];
 
+    /** @var \PDO */
     private readonly \PDO $pdo;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
         $this->pdo = $container->make(\PDO::class);
     }
 
-    /** GET /admin/numbering - shows the current configuration of all 4 sequence types. */
+    /**
+     * GET /admin/numbering - shows the current configuration of all 4 sequence types.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         return $this->render('numbering/index', $this->viewData([]));
     }
 
-    /** POST /admin/numbering - validates and saves every sequence type's row in one submit. */
+    /**
+     * POST /admin/numbering - validates and saves every sequence type's row in one submit.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function save(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -141,6 +156,10 @@ final class NumberingAdminController extends AdminCrudController
      * Builds the view payload shared by index() and a failed save() -
      * $overrideRows lets a failed submit re-show what was just typed
      * instead of re-querying the (unsaved) database state.
+     *
+     * @param string[] $errors Messages to show
+     * @param array<string, array<string, mixed>> $overrideRows Values to show instead of the saved ones, by type
+     * @return array<string, mixed>
      */
     private function viewData(array $errors, array $overrideRows = []): array
     {

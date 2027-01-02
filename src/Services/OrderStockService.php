@@ -24,6 +24,10 @@ final class OrderStockService
      * key), and two orders for the same product would then wait for each
      * other when they change its stock - MySQL ends that deadlock by failing
      * one of the two orders.
+     *
+     * @param array<int, array<string, mixed>> $items Priced lines, from the cart or an order
+     * @param \PDO                             $pdo   Connection to the database
+     * @return void
      */
     public function lock(array $items, \PDO $pdo): void
     {
@@ -48,6 +52,12 @@ final class OrderStockService
      * an inventory_log row is still written either way so a trial run
      * stays visible/auditable.
      *
+     * @param array<int, array<string, mixed>> $items       Priced lines, from the cart or an order
+     * @param string                           $orderNumber Number of the order
+     * @param bool                             $isTestOrder Whether it is a test order, which leaves the stock alone
+     * @param \PDO                             $pdo         Connection to the database
+     * @param string                           $reason      Kind of stock movement for the log, e.g. "sale"
+     * @return void
      * @throws \RuntimeException if a line has just sold out from under a
      *         concurrent caller (rowCount() === 0 on the guarded UPDATE) -
      *         the caller is expected to catch this and roll back, exactly
@@ -108,6 +118,13 @@ final class OrderStockService
      * $reason must be one of inventory_log.reason's existing ENUM values
      * (see sql/schema.sql) - 'cancellation' for a full order cancel,
      * 'adjustment' for a partial edit-triggered restock.
+     *
+     * @param array<int, array<string, mixed>> $items       Priced lines, from the cart or an order
+     * @param string                           $orderNumber Number of the order
+     * @param bool                             $isTestOrder Whether it is a test order, which leaves the stock alone
+     * @param \PDO                             $pdo         Connection to the database
+     * @param string                           $reason      Kind of stock movement for the log, e.g. "sale"
+     * @return void
      */
     public function restockForItems(array $items, string $orderNumber, bool $isTestOrder, \PDO $pdo, string $reason): void
     {

@@ -13,16 +13,28 @@ namespace ShopRex\Core\Auth;
  */
 final class CustomerAuth
 {
-    /** Memoized result of the currently-logged-in customer's DB row lookup (see $lookedUp) - null both before the lookup has run and when nobody is logged in. */
+    /**
+     * Memoized result of the currently-logged-in customer's DB row lookup (see $lookedUp) - null both
+     * before the lookup has run and when nobody is logged in.
+     *
+     * @var array<string, mixed>|null
+     */
     private static ?array $cachedCustomer = null;
 
-    /** Whether current() has already queried the database this request - avoids re-querying the customers table on every call within the same request. */
+    /**
+     * Whether current() has already queried the database this request - avoids re-querying the
+     * customers table on every call within the same request.
+     *
+     * @var bool
+     */
     private static bool $lookedUp = false;
 
     /**
      * Returns the logged-in customer's full DB row (as an array), or null if
      * nobody is logged in. Memoized per request just like
      * AdminAuth::current() - see that method's comment for why.
+     *
+     * @return array<string, mixed>|null
      */
     public static function current(): ?array
     {
@@ -43,7 +55,12 @@ final class CustomerAuth
         return self::$cachedCustomer;
     }
 
-    /** Signs a customer in (row from the customers table) - the only place that writes these session values. */
+    /**
+     * Signs a customer in (row from the customers table) - the only place that writes these session values.
+     *
+     * @param array<string, mixed> $customer Row from the customers table
+     * @return void
+     */
     public static function login(array $customer): void
     {
         $_SESSION['customer_id'] = (int)$customer['id'];
@@ -51,26 +68,44 @@ final class CustomerAuth
         self::forget();
     }
 
-    /** Signs the customer out. Only these keys are removed, the cart in the session stays. */
+    /**
+     * Signs the customer out. Only these keys are removed, the cart in the session stays.
+     *
+     * @return void
+     */
     public static function logout(): void
     {
         unset($_SESSION['customer_id'], $_SESSION['customer_key']);
         self::forget();
     }
 
-    /** Changes with the password, so a new password signs out every other device. */
+    /**
+     * Changes with the password, so a new password signs out every other device.
+     *
+     * @param array<string, mixed> $customer Row from the customers table
+     * @return string
+     */
     private static function fingerprint(array $customer): string
     {
         return hash('sha256', 'customer|' . $customer['id'] . '|' . $customer['password_hash']);
     }
 
-    /** Convenience boolean form of current() for places that only need to know "is someone logged in", not who. */
+    /**
+     * Convenience boolean form of current() for places that only need to know "is someone logged in", not who.
+     *
+     * @return bool
+     */
     public static function check(): bool
     {
         return self::current() !== null;
     }
 
-    /** Reset the per-request memoized lookup - call right after login/logout so a later current() call in the same request re-queries instead of returning a stale result. */
+    /**
+     * Reset the per-request memoized lookup - call right after login/logout so a later current() call
+     * in the same request re-queries instead of returning a stale result.
+     *
+     * @return void
+     */
     public static function forget(): void
     {
         self::$cachedCustomer = null;

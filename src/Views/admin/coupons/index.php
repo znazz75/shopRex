@@ -1,8 +1,9 @@
 <?php
 /**
  * @var string[]   $errors
- * @var array|null $edit    Coupon being changed, null for a new one.
- * @var array[]    $coupons Rows of coupons plus uses.
+ * @var array<string, mixed>|null $edit Coupon being changed, null for a new one.
+ * @var array<int, array<string, mixed>> $coupons Rows of coupons plus uses.
+ * @var string $pageTitle Title of the page, also read by the header
  */
 use ShopRex\Services\Coupons;
 

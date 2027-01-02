@@ -23,11 +23,23 @@ use ShopRex\Support\Slugger;
  */
 final class PageAdminController extends AdminCrudController
 {
-    // Shared PDO connection - pages are read/written directly via hand-written SQL.
+    /**
+     * Shared PDO connection - pages are read/written directly via hand-written SQL.
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
-    // Used here just to look up the shop's configured default language.
+    /**
+     * Used here just to look up the shop's configured default language.
+     *
+     * @var SettingsRepository
+     */
     private readonly SettingsRepository $settings;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -35,7 +47,14 @@ final class PageAdminController extends AdminCrudController
         $this->settings = $container->make(SettingsRepository::class);
     }
 
-    /** Lists pages in one language at a time, and loads a specific page into the edit form via ?edit={id} - or, via ?slug=..., pre-fills a "create" form for a known system-page slug that doesn't have a row yet. */
+    /**
+     * Lists pages in one language at a time, and loads a specific page into the edit form via
+     * ?edit={id} - or, via ?slug=..., pre-fills a "create" form for a known system-page slug that
+     * doesn't have a row yet.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         $errors = [];
@@ -82,7 +101,13 @@ final class PageAdminController extends AdminCrudController
         return $this->render('pages/index', [...compact('errors', 'availableLangs', 'lang', 'editPage', 'pages', 'missingTranslations'), 'pageTitle' => __('admin.pages')]);
     }
 
-    /** Handles create, update, and delete for a page, all from the same form/route - which action runs depends on which fields were submitted. */
+    /**
+     * Handles create, update, and delete for a page, all from the same form/route - which action runs
+     * depends on which fields were submitted.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function save(Request $request): Response
     {
         // Blocks a forged page-edit submission (CSRF) - especially important
@@ -194,7 +219,15 @@ final class PageAdminController extends AdminCrudController
         return $this->render('pages/index', [...compact('errors', 'availableLangs', 'lang', 'editPage', 'pages', 'missingTranslations'), 'pageTitle' => __('admin.pages')]);
     }
 
-    /** Loads every page in one language plus, separately, which of the known system-page slugs (gathered across all languages) have no row yet in this language - so the view can prompt "translate this page" for the gaps. */
+    /**
+     * Loads every page in one language plus, separately, which of the known system-page slugs
+     * (gathered across all languages) have no row yet in this language - so the view can prompt
+     * "translate this page" for the gaps.
+     *
+     * @param string                $lang           Language code, e.g. "de"
+     * @param array<string, string> $availableLangs The shop's languages: code => name
+     * @return array{0: array<int, array<string, mixed>>, 1: string[]}
+     */
     private function listAndMissing(string $lang, array $availableLangs): array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM pages WHERE language = ? ORDER BY is_system DESC, title');

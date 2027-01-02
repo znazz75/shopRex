@@ -39,18 +39,35 @@ final class OrderAdminController extends AdminCrudController
     /** Payment statuses of an order that can still be paid. */
     private const OPEN = ['pending', 'failed'];
 
-    /** Raw database handle for this controller's queries against `orders` and its related tables (`order_items`, `payments`, `invoices`, `transactions`). */
+    /**
+     * Raw database handle for this controller's queries against `orders` and its related tables
+     * (`order_items`, `payments`, `invoices`, `transactions`).
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
     // The actual create/edit-items/cancel logic (Cart::priceLine()-based
     // server-side pricing, stock deltas, ledger reconciliation, invoice
     // regeneration) - see its class docblock. Kept out of this controller
     // so those rules live in one place a non-admin caller could reuse too.
+    /** @var RefundService */
     private readonly RefundService $refunds;
+    /** @var OrderEditingService */
     private readonly OrderEditingService $orderEditing;
-    /** Sends a "your order is still unpaid" reminder for one order (see sendPaymentReminderNow() below) - the same service the daily cron job (bin/shoprex cron:reminders) uses for automatic sends. */
+    /**
+     * Sends a "your order is still unpaid" reminder for one order (see sendPaymentReminderNow() below)
+     * - the same service the daily cron job (bin/shoprex cron:reminders) uses for automatic sends.
+     *
+     * @var Downloads
+     */
     private readonly Downloads $downloads;
+    /** @var PaymentReminderService */
     private readonly PaymentReminderService $paymentReminders;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -61,7 +78,12 @@ final class OrderAdminController extends AdminCrudController
         $this->paymentReminders = $container->make(PaymentReminderService::class);
     }
 
-    /** GET /admin/orders - lists orders, optionally filtered by status and/or real-vs-test-order. */
+    /**
+     * GET /admin/orders - lists orders, optionally filtered by status and/or real-vs-test-order.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         [$orders, $statusFilter, $typeFilter] = $this->filtered($request);
@@ -70,7 +92,11 @@ final class OrderAdminController extends AdminCrudController
         return $this->render('orders/index', compact('orders', 'statuses', 'statusFilter', 'typeFilter') + ['pageTitle' => __('admin.orders')]);
     }
 
-    /** @return array{0: array[], 1: string, 2: string} The orders matching the page's filters, and these filters. */
+    /**
+     * @param Request $request The request being answered
+     * @return array{0: array<int, array<string, mixed>>, 1: string, 2: string} The orders matching the page's
+     *     filters, and these filters.
+     */
     private function filtered(Request $request): array
     {
         $statusFilter = (string)$request->get('status', '');
@@ -112,7 +138,13 @@ final class OrderAdminController extends AdminCrudController
         return [$orders, $statusFilter, $typeFilter];
     }
 
-    /** GET /admin/orders/{id} - the single-order detail page: line items, payments, generated invoice (if any), and the status-change form. */
+    /**
+     * GET /admin/orders/{id} - the single-order detail page: line items, payments, generated invoice
+     * (if any), and the status-change form.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function show(Request $request): Response
     {
         $id = (int)$request->routeParam('id', 0);
@@ -169,6 +201,9 @@ final class OrderAdminController extends AdminCrudController
      * that Admin -> Finance reads from - a status change here is the only
      * way those side effects get triggered, since nothing else writes to
      * `transactions` for a manually-marked-paid/refunded order.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function save(Request $request): Response
     {
@@ -214,10 +249,14 @@ final class OrderAdminController extends AdminCrudController
     /**
      * Writes a status change with everything that belongs to it.
      *
-     * @param array $order  A row from fetchOrder()
-     * @param array $wanted The new values of some or all of ORDER_FIELDS
-     * @param mixed $seen   Fingerprints of what the page showed (Services\FormState): a payment that arrived or
-     *                      a colleague's change since then is kept, unless the same field was edited here too
+     * @param array<string, mixed> $order  A row from fetchOrder()
+     * @param array<string, mixed> $wanted The new values of some or all of ORDER_FIELDS
+     * @param mixed                $seen   Fingerprints of what the page showed (Services\FormState): a payment
+     *                                     that arrived or a colleague's change since then is kept, unless the same
+     *                                     field was edited here too
+     * @param bool                 $notify Whether the customer gets an email
+     * @return void
+     * @throws \RuntimeException
      */
     private function change(array $order, array $wanted, mixed $seen, bool $notify): void
     {
@@ -286,13 +325,23 @@ final class OrderAdminController extends AdminCrudController
         }
     }
 
-    /** Nobody shall pay at PayPal/Stripe any more, for what they started earlier. */
+    /**
+     * Nobody shall pay at PayPal/Stripe any more, for what they started earlier.
+     *
+     * @param int $orderId Id of the order
+     * @return void
+     */
     private function closePayments(int $orderId): void
     {
         $this->container->make(CheckoutService::class)->closePayments(Order::find($orderId));
     }
 
-    /** POST /admin/orders/bulk - one action for all ticked orders: a new status, delivery notes or a packing list. */
+    /**
+     * POST /admin/orders/bulk - one action for all ticked orders: a new status, delivery notes or a packing list.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function bulk(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -340,7 +389,12 @@ final class OrderAdminController extends AdminCrudController
         return $this->redirect($back);
     }
 
-    /** GET /admin/orders/export - the list as shown, one line per article. */
+    /**
+     * GET /admin/orders/export - the list as shown, one line per article.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function export(Request $request): Response
     {
         $rows = [];
@@ -362,19 +416,37 @@ final class OrderAdminController extends AdminCrudController
         ], $rows), 'orders');
     }
 
-    /** Sends a PDF. "inline" lets the browser show it instead of saving it. */
+    /**
+     * Sends a PDF. "inline" lets the browser show it instead of saving it.
+     *
+     * @param string $content The PDF file itself
+     * @param string $name    File name for saving it
+     * @return Response
+     */
     private static function pdf(string $content, string $name): Response
     {
         return Response::html($content)->withHeader('Content-Type', 'application/pdf')->withHeader('Content-Disposition', 'inline; filename="' . $name . '.pdf"')->withHeader('Cache-Control', 'no-store');
     }
 
-    /** GET /admin/orders/create - the manual order-entry form (e.g. a phone order). Available to managers and Super Admin (the 'orders' capability - see AdminAuth::CAPABILITIES). */
+    /**
+     * GET /admin/orders/create - the manual order-entry form (e.g. a phone order). Available to
+     * managers and Super Admin (the 'orders' capability - see AdminAuth::CAPABILITIES).
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function create(Request $request): Response
     {
         return $this->render('orders/create', $this->createFormData([]));
     }
 
-    /** POST /admin/orders/create - validates and creates a manually-entered order via Services\OrderEditingService::createManualOrder(). */
+    /**
+     * POST /admin/orders/create - validates and creates a manually-entered order via
+     * Services\OrderEditingService::createManualOrder().
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function store(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -400,7 +472,13 @@ final class OrderAdminController extends AdminCrudController
         return $this->redirect('/admin/orders/' . $order->id);
     }
 
-    /** POST /admin/orders/{id}/items - applies a line-item add/remove/quantity change to an existing order via Services\OrderEditingService::applyLineItemChanges(). */
+    /**
+     * POST /admin/orders/{id}/items - applies a line-item add/remove/quantity change to an existing
+     * order via Services\OrderEditingService::applyLineItemChanges().
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function saveItems(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -434,6 +512,9 @@ final class OrderAdminController extends AdminCrudController
      * create/edit) - unlike cancel, sending an email has no financial or
      * stock effect. Only ever shown/reachable when the order actually has
      * an invoice yet (same guard the "Download Invoice" link already uses).
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function resendInvoice(Request $request): Response
     {
@@ -473,6 +554,9 @@ final class OrderAdminController extends AdminCrudController
      * financial/stock effect. Available whenever the order is still
      * unpaid, even if a reminder was already sent before (a manager may
      * reasonably want to send a second one).
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function sendPaymentReminderNow(Request $request): Response
     {
@@ -506,6 +590,9 @@ final class OrderAdminController extends AdminCrudController
      * separately from the rest of this controller
      * (->capability('orders_delete') in src/routes/admin.php) - Super
      * Admin only, the one irreversible action in this feature.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function cancel(Request $request): Response
     {
@@ -533,7 +620,12 @@ final class OrderAdminController extends AdminCrudController
         return $this->redirect('/admin/orders/' . $id);
     }
 
-    /** POST /admin/orders/{id}/refund - sends money back through PayPal/Stripe. */
+    /**
+     * POST /admin/orders/{id}/refund - sends money back through PayPal/Stripe.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function refund(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -549,7 +641,12 @@ final class OrderAdminController extends AdminCrudController
         return $this->redirect('/admin/orders/' . $id);
     }
 
-    /** POST /admin/orders/{id}/refund/{refundId} - settles a refund the provider gave no clear answer to. */
+    /**
+     * POST /admin/orders/{id}/refund/{refundId} - settles a refund the provider gave no clear answer to.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function settleRefund(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -563,7 +660,12 @@ final class OrderAdminController extends AdminCrudController
         return $this->redirect('/admin/orders/' . $id);
     }
 
-    /** POST /admin/orders/{id}/downloads - action=send (the same link again) or renew (new period, counters and link) */
+    /**
+     * POST /admin/orders/{id}/downloads - action=send (the same link again) or renew (new period, counters and link)
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function downloads(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -593,6 +695,10 @@ final class OrderAdminController extends AdminCrudController
      * Runs $send, which asks the payment provider for a refund, and tells the
      * person how it went; $expected is another status that counts as good news.
      * Returns true only if the money is on its way.
+     *
+     * @param callable(): string $send     Asks the payment provider for the refund and returns the result
+     * @param string             $expected Status to report as a success
+     * @return bool
      */
     private function sendRefund(callable $send, string $expected = 'completed'): bool
     {
@@ -606,7 +712,14 @@ final class OrderAdminController extends AdminCrudController
         return $status === 'completed';
     }
 
-    /** Shared view-data builder for create()/a failed store() - every active product/shipping method/customer the form's dropdowns need, plus whatever validation errors (if any) should be shown above it. */
+    /**
+     * Shared view-data builder for create()/a failed store() - every active product/shipping
+     * method/customer the form's dropdowns need, plus whatever validation errors (if any) should be
+     * shown above it.
+     *
+     * @param string[] $errors Messages to show
+     * @return array<string, mixed>
+     */
     private function createFormData(array $errors): array
     {
         $products = $this->pdo->query('SELECT p.*, t.rate AS tax_rate_percent FROM products p LEFT JOIN tax_rates t ON t.id = p.tax_rate_id WHERE p.status = "active" ORDER BY p.name')->fetchAll();
@@ -615,7 +728,13 @@ final class OrderAdminController extends AdminCrudController
         return compact('errors', 'products', 'shippingMethods', 'customers') + ['pageTitle' => __('admin.orders.create.title')];
     }
 
-    /** Looks up one order by numeric ID, joined with its customer/guest email - shared by show() and save() so both always see the exact same shape of order row. */
+    /**
+     * Looks up one order by numeric ID, joined with its customer/guest email - shared by show() and
+     * save() so both always see the exact same shape of order row.
+     *
+     * @param int $id Id of the order
+     * @return array<string, mixed>|null
+     */
     private function fetchOrder(int $id): ?array
     {
         $stmt = $this->pdo->prepare(
@@ -627,7 +746,14 @@ final class OrderAdminController extends AdminCrudController
         return $stmt->fetch() ?: null;
     }
 
-    /** Small prepare+execute+fetchAll shortcut - used for the order's line items and payments, both simple "everything for this order_id" queries. */
+    /**
+     * Small prepare+execute+fetchAll shortcut - used for the order's line items and payments, both
+     * simple "everything for this order_id" queries.
+     *
+     * @param string                      $sql    SQL with ? in place of the values
+     * @param array<int, int|string|null> $params Values for the ? in $sql, in the same order
+     * @return array<int, array<string, mixed>>
+     */
     private function fetchAll(string $sql, array $params): array
     {
         $stmt = $this->pdo->prepare($sql);

@@ -40,6 +40,16 @@ final class Mailer
      * Never throws: an email that can't be sent must not undo or hide what
      * it is about (an order, a registration, a warranty ticket). Callers
      * get false, and the reason is in email_log.
+     *
+     * @param string|null $to             Address of the recipient
+     * @param string      $subject        Subject of the email
+     * @param string      $htmlBody       The content as HTML
+     * @param string      $template       Key of the template, for the log
+     * @param int|null    $orderId        Id of the order it belongs to, null for none
+     * @param string|null $attachmentPath Path of the file to attach, null for none
+     * @param string|null $attachmentName Name the recipient sees for the attached file
+     * @param string|null $replyTo        Address that answers go to, null for the sender's
+     * @return bool
      */
     public static function send(?string $to, string $subject, string $htmlBody, string $template, ?int $orderId = null, ?string $attachmentPath = null, ?string $attachmentName = null, ?string $replyTo = null): bool
     {
@@ -100,6 +110,8 @@ final class Mailer
      * Who the emails come from. MAIL_FROM wins if it was configured (config
      * or environment); otherwise the address from Admin -> Settings is used
      * instead of the example address nobody can reply to.
+     *
+     * @return string
      */
     private static function sender(): string
     {
@@ -114,6 +126,15 @@ final class Mailer
      *
      * Every message has a plain-text and an HTML version (spam filters and
      * text-only mail programs expect both).
+     *
+     * @param string      $to             Address of the recipient
+     * @param string      $subject        Subject of the email
+     * @param string      $htmlBody       The content as HTML
+     * @param string|null $attachmentPath Path of the file to attach, null for none
+     * @param string|null $attachmentName Name the recipient sees for the attached file
+     * @param string|null $replyTo        Address that answers go to, null for the sender's
+     * @param string      $errorLanguage  Language for error messages
+     * @return array{0: bool, 1: string|null}
      */
     private static function deliver(string $to, string $subject, string $htmlBody, ?string $attachmentPath, ?string $attachmentName, ?string $replyTo, string $errorLanguage): array
     {
@@ -170,6 +191,9 @@ final class Mailer
      * The mail server: Admin -> Settings first, then SMTP_* in the
      * configuration. All values come from the same place, so a password never
      * goes to a server it wasn't entered for.
+     *
+     * @param PHPMailer $mail The email being built
+     * @return void
      */
     private static function useServer(PHPMailer $mail): void
     {
@@ -193,13 +217,21 @@ final class Mailer
         $mail->getSMTPInstance()->Timelimit = 20;
     }
 
-    /** PHPMailer with its error messages in this language. Problems are thrown, send() logs them. */
+    /**
+     * PHPMailer with its error messages in this language. Problems are thrown, send() logs them.
+     *
+     * @param string $language Language code, e.g. "de"
+     * @return PHPMailer
+     */
     private static function mailer(string $language): PHPMailer
     {
         $mail = new class (true) extends PHPMailer {
             /**
              * Puts PHPMailer's error messages into the reader's language. $text is
              * a function that returns the text for a key.
+             *
+             * @param callable(string): string $text Gets the key of a message, returns its text
+             * @return void
              */
             public static function translate(callable $text): void
             {
@@ -214,13 +246,23 @@ final class Mailer
         return $mail;
     }
 
-    /** A complete HTML document around a short text that has no template. */
+    /**
+     * A complete HTML document around a short text that has no template.
+     *
+     * @param string $html The HTML
+     * @return string
+     */
     public static function page(string $html): string
     {
         return '<!doctype html><html lang="' . I18n::current() . '"><head><meta charset="utf-8"></head><body style="font-family: Arial, sans-serif;">' . $html . '</body></html>';
     }
 
-    /** The plain-text version of an HTML email: same words, links written out, table rows on lines of their own. */
+    /**
+     * The plain-text version of an HTML email: same words, links written out, table rows on lines of their own.
+     *
+     * @param string $html The HTML
+     * @return string
+     */
     public static function plainText(string $html): string
     {
         $language = preg_match('~<html\b[^>]*\blang="([a-z]+)~i', $html, $m) ? $m[1] : null;
@@ -243,6 +285,10 @@ final class Mailer
      * Fetch a template row for $key, preferring $language and falling back
      * to English, then to an empty stand-in so a missing template never
      * fatals - it just sends a mostly-blank (still logged) email.
+     *
+     * @param string $key      Key of the template, e.g. "order_confirmation"
+     * @param string $language Language code, e.g. "de"
+     * @return array<string, mixed>
      */
     private static function getTemplate(string $key, string $language): array
     {
@@ -273,6 +319,10 @@ final class Mailer
      * $vars; one that nobody filled (e.g. an admin's typo) is removed. All
      * in a single pass, so a value that happens to contain "{{...}}" - a
      * customer may write that in the contact form - is left as it is.
+     *
+     * @param string               $text Text with {{placeholders}}
+     * @param array<string, mixed> $vars Values for the placeholders in the text, by name
+     * @return string
      */
     private static function applyTokens(string $text, array $vars): string
     {
@@ -283,6 +333,11 @@ final class Mailer
      * Render $key in $language: header + body (with tokens applied to both
      * subject and body) + footer. Any {{token}} left over after $vars is
      * applied (e.g. an admin typo) is simply removed rather than shown raw.
+     *
+     * @param string               $key      Key of the template, e.g. "order_confirmation"
+     * @param string               $language Language code, e.g. "de"
+     * @param array<string, mixed> $vars     Values for the placeholders in the text, by name
+     * @return array{subject: string, html: string}
      */
     public static function render(string $key, string $language, array $vars = []): array
     {
@@ -333,6 +388,10 @@ final class Mailer
      * customer sees on-screen right after checkout matches what lands in
      * their inbox a moment later. __() renders in the current language, so
      * callers wrap this in I18n::withLanguage() with the order's own.
+     *
+     * @param array<string, mixed>             $order Row from the orders table
+     * @param array<int, array<string, mixed>> $items Rows from the order_items table
+     * @return string
      */
     private static function renderOrderItemsTable(array $order, array $items): string
     {
@@ -374,6 +433,10 @@ final class Mailer
      * order. Bank-transfer/invoice payment methods get their payment
      * instructions inlined into the email since there's no external
      * payment page to send the customer to.
+     *
+     * @param array<string, mixed>             $order Row from the orders table
+     * @param array<int, array<string, mixed>> $items Rows from the order_items table
+     * @return bool
      */
     public static function sendOrderConfirmation(array $order, array $items): bool
     {
@@ -384,6 +447,11 @@ final class Mailer
     /**
      * Sends the confirmation of an order, with payment details where the customer
      * has to transfer the money.
+     *
+     * @param array<string, mixed>             $order Row from the orders table
+     * @param array<int, array<string, mixed>> $items Rows from the order_items table
+     * @param string                           $lang  Language code, e.g. "de"
+     * @return bool
      */
     private static function orderConfirmation(array $order, array $items, string $lang): bool
     {
@@ -440,6 +508,10 @@ final class Mailer
      * an explicit admin action (Admin -> Orders -> [order] -> "Resend
      * Invoice Email"), distinct from the automatic copy
      * sendOrderConfirmation() attaches right after checkout.
+     *
+     * @param array<string, mixed> $order   Row from the orders table
+     * @param array<string, mixed> $invoice Row from the invoices table
+     * @return bool
      */
     public static function sendInvoiceEmail(array $order, array $invoice): bool
     {
@@ -467,6 +539,10 @@ final class Mailer
      * "Send Reminder Now" admin action go through it, never this method
      * directly), which is also what stamps orders.payment_reminder_sent_at
      * afterwards.
+     *
+     * @param array<string, mixed> $order          Row from the orders table
+     * @param int                  $daysSinceOrder Days since the order was placed
+     * @return bool
      */
     public static function sendPaymentReminder(array $order, int $daysSinceOrder): bool
     {
@@ -481,7 +557,13 @@ final class Mailer
         return self::send($order['customer_email'], $rendered['subject'], $rendered['html'], 'payment_reminder', (int)$order['id']);
     }
 
-    /** Notifies a customer that their order's status changed (e.g. "shipped") - includes any admin-written note verbatim, HTML-escaped with line breaks preserved. */
+    /**
+     * Notifies a customer that their order's status changed (e.g. "shipped") - includes any
+     * admin-written note verbatim, HTML-escaped with line breaks preserved.
+     *
+     * @param array<string, mixed> $order Row from the orders table
+     * @return bool
+     */
     public static function sendOrderStatusUpdate(array $order): bool
     {
         $lang = $order['language'] ?? 'en';
@@ -499,7 +581,13 @@ final class Mailer
         return self::send($order['customer_email'], $rendered['subject'], $rendered['html'], 'order_status_update', (int)$order['id']);
     }
 
-    /** Sends the "welcome, here's your account" email right after a new customer registers. Returns false without sending if the customer id doesn't exist. */
+    /**
+     * Sends the "welcome, here's your account" email right after a new customer registers. Returns
+     * false without sending if the customer id doesn't exist.
+     *
+     * @param int $customerId Id of the customer
+     * @return bool
+     */
     public static function sendRegistrationWelcome(int $customerId): bool
     {
         $stmt = db()->prepare('SELECT * FROM customers WHERE id = ?');
@@ -516,7 +604,15 @@ final class Mailer
         return self::send($customer['email'], $rendered['subject'], $rendered['html'], 'registration_welcome');
     }
 
-    /** Sends a "click here to reset your password" email containing a one-time reset link built from $token (already generated/stored by the caller). */
+    /**
+     * Sends a "click here to reset your password" email containing a one-time reset link built from
+     * $token (already generated/stored by the caller).
+     *
+     * @param array<string, mixed> $customer Row from the customers table
+     * @param string               $token    The one-time code from the link
+     * @param string               $page     Path of the page the link opens
+     * @return bool
+     */
     public static function sendPasswordReset(array $customer, string $token, string $page = '/reset-password'): bool
     {
         // urlencode() so a token containing URL-unsafe characters can't
@@ -529,7 +625,14 @@ final class Mailer
         return self::send($customer['email'], $rendered['subject'], $rendered['html'], 'password_reset');
     }
 
-    /** Link to the new address that makes it the account's address. */
+    /**
+     * Link to the new address that makes it the account's address.
+     *
+     * @param array<string, mixed> $customer Row from the customers table
+     * @param string               $newEmail The new email address
+     * @param string               $token    The one-time code from the link
+     * @return bool
+     */
     public static function sendEmailChange(array $customer, string $newEmail, string $token): bool
     {
         $rendered = self::render('email_change_confirm', $customer['language'] ?? 'en', [
@@ -539,7 +642,12 @@ final class Mailer
         return self::send($newEmail, $rendered['subject'], $rendered['html'], 'email_change_confirm');
     }
 
-    /** Tells the previous address, in case somebody else did it. $customer is the row from before the change. */
+    /**
+     * Tells the previous address, in case somebody else did it. $customer is the row from before the change.
+     *
+     * @param array<string, mixed> $customer Row from the customers table
+     * @return bool
+     */
     public static function sendEmailChanged(array $customer): bool
     {
         $rendered = self::render('email_changed', $customer['language'] ?? 'en', [
@@ -549,7 +657,15 @@ final class Mailer
         return self::send($customer['email'], $rendered['subject'], $rendered['html'], 'email_changed');
     }
 
-    /** Sends the GDPR inactivity-deletion warning email (see Services\GdprService::runInactivityCleanup()) telling a customer their account will be erased on $deletionDate unless they log back in. */
+    /**
+     * Sends the GDPR inactivity-deletion warning email (see
+     * Services\GdprService::runInactivityCleanup()) telling a customer their account will be erased on
+     * $deletionDate unless they log back in.
+     *
+     * @param array<string, mixed> $customer     Row from the customers table
+     * @param string               $deletionDate Day on which the account is deleted
+     * @return bool
+     */
     public static function sendAccountDeletionWarning(array $customer, string $deletionDate): bool
     {
         $rendered = self::render('account_deletion_warning', $customer['language'] ?? 'en', [
@@ -560,14 +676,24 @@ final class Mailer
         return self::send($customer['email'], $rendered['subject'], $rendered['html'], 'account_deletion_warning');
     }
 
-    /** The law wants the customer's consent confirmed in writing (§ 312f Abs. 3 BGB, Art. 8(7) of Directive 2011/83/EU). */
+    /**
+     * The law wants the customer's consent confirmed in writing (§ 312f Abs. 3 BGB, Art. 8(7) of
+     * Directive 2011/83/EU).
+     *
+     * @param array<string, mixed> $order Row from the orders table
+     * @return string
+     */
     private static function downloadConsent(array $order): string
     {
         return empty($order['download_consent_at']) ? ''
             : '<p style="color:#555;font-size:13px;margin-top:24px;">' . e(__('download.consent_given', ['date' => I18n::formatLocalDate((string)$order['download_consent_at'], true)])) . '</p>';
     }
 
-    /** @param array[] $files Services\Downloads::forOrder() */
+    /**
+     * @param \ShopRex\Models\Order            $order Row from the orders table
+     * @param array<int, array<string, mixed>> $files Services\Downloads::forOrder()
+     * @return bool
+     */
     public static function sendDownloads(\ShopRex\Models\Order $order, array $files): bool
     {
         $list = '<ul>' . implode('', array_map(fn ($f) => '<li>' . e(withColon($f['product_name'] . ($f['option_summary'] ? ' (' . $f['option_summary'] . ')' : ''))) . ' ' . e($f['file_name']) . ' (' . e(formatFileSize((int)$f['file_size'])) . ')</li>', $files)) . '</ul>';
@@ -581,7 +707,12 @@ final class Mailer
         return self::send((string)$order->customerEmail, $rendered['subject'], $rendered['html'], 'download_ready', (int)$order->id);
     }
 
-    /** Terms and right of withdrawal in full: the customer has to get them in a form they can keep. */
+    /**
+     * Terms and right of withdrawal in full: the customer has to get them in a form they can keep.
+     *
+     * @param string $lang Language code, e.g. "de"
+     * @return string
+     */
     private static function legalInfo(string $lang): string
     {
         $html = '';
@@ -594,7 +725,13 @@ final class Mailer
         return $html;
     }
 
-    /** Tells the shop about a new order, in its own language. "Reply" goes to the customer. */
+    /**
+     * Tells the shop about a new order, in its own language. "Reply" goes to the customer.
+     *
+     * @param array<string, mixed>             $order Row from the orders table
+     * @param array<int, array<string, mixed>> $items Rows from the order_items table
+     * @return bool
+     */
     public static function sendNewOrderNotice(array $order, array $items): bool
     {
         return I18n::withLanguage(self::shopLanguage(), fn () => self::notifyShop('order_notify_shop', [
@@ -612,14 +749,27 @@ final class Mailer
         ], $order['customer_email'], (int)$order['id']));
     }
 
-    /** Notifies the shop itself (new contact message, withdrawal, warranty ticket) - in the shop's language, not in the one the customer happens to browse in. "Reply" goes to the customer. */
+    /**
+     * Notifies the shop itself (new contact message, withdrawal, warranty ticket) - in the shop's
+     * language, not in the one the customer happens to browse in. "Reply" goes to the customer.
+     *
+     * @param string                $template Key of the template
+     * @param array<string, string> $vars     Values for the placeholders in the text, by name
+     * @param string|null           $replyTo  Address that answers go to, null for the sender's
+     * @param int|null              $orderId  Id of the order it belongs to, null for none
+     * @return bool
+     */
     public static function notifyShop(string $template, array $vars, ?string $replyTo, ?int $orderId = null): bool
     {
         $rendered = self::render($template, self::shopLanguage(), $vars);
         return self::send((string)getSetting('shop_email', ADMIN_EMAIL), $rendered['subject'], $rendered['html'], $template, $orderId, replyTo: $replyTo);
     }
 
-    /** The shop's own language, for emails to people whose language isn't known. */
+    /**
+     * The shop's own language, for emails to people whose language isn't known.
+     *
+     * @return string
+     */
     public static function shopLanguage(): string
     {
         return (string)getSetting('default_language', 'en');

@@ -11,10 +11,15 @@ final class ShippingPapers
     private const BOTTOM = 60;
     private const GREY = [0.35, 0.35, 0.35];
 
+    /** @var SimplePdf */
     private SimplePdf $pdf;
+    /** @var float */
     private float $y;
 
-    /** @param Order[] $orders */
+    /**
+     * @param Order[] $orders The orders to print
+     * @return string
+     */
     public function deliveryNotes(array $orders): string
     {
         $this->pdf = new SimplePdf();
@@ -25,7 +30,12 @@ final class ShippingPapers
         return $this->pdf->output();
     }
 
-    /** One order: the address and what belongs into the parcel, without prices. */
+    /**
+     * One order: the address and what belongs into the parcel, without prices.
+     *
+     * @param Order $order The order
+     * @return void
+     */
     private function deliveryNote(Order $order): void
     {
         $this->top((string)getSetting('shop_name', SITE_NAME), __('papers.delivery_note') . ' ' . $order->orderNumber);
@@ -45,7 +55,12 @@ final class ShippingPapers
         }
     }
 
-    /** Everything to fetch from the shelves for these orders, each article once. @param Order[] $orders */
+    /**
+     * Everything to fetch from the shelves for these orders, each article once.
+     *
+     * @param Order[] $orders The orders to print
+     * @return string
+     */
     public function packingList(array $orders): string
     {
         $this->pdf = new SimplePdf();
@@ -65,13 +80,24 @@ final class ShippingPapers
         return $this->pdf->output();
     }
 
-    /** Downloads don't belong in a parcel. */
+    /**
+     * Downloads don't belong in a parcel.
+     *
+     * @param Order $order The order
+     * @return array<int, array<string, mixed>>
+     */
     private static function toSend(Order $order): array
     {
         return array_values(array_filter($order->items(), fn ($item) => !$item['is_digital']));
     }
 
-    /** Shop name and title at the top of a page. */
+    /**
+     * Shop name and title at the top of a page.
+     *
+     * @param string $shop  Name of the shop
+     * @param string $title The heading
+     * @return void
+     */
     private function top(string $shop, string $title): void
     {
         $this->y = $this->pdf->pageHeight() - self::MARGIN;
@@ -80,7 +106,14 @@ final class ShippingPapers
         $this->lines([$title], 13, true);
     }
 
-    /** Writes lines of text below each other and moves $y down. */
+    /**
+     * Writes lines of text below each other and moves $y down.
+     *
+     * @param string[] $texts The texts
+     * @param float    $size  Font size in points
+     * @param bool     $bold  Whether to write in bold
+     * @return void
+     */
     private function lines(array $texts, float $size, bool $bold = false): void
     {
         foreach ($texts as $text) {
@@ -92,7 +125,10 @@ final class ShippingPapers
         }
     }
 
-    /** @param array[] $rows Quantity, article number, name, options */
+    /**
+     * @param array<int, array{0: int, 1: string, 2: string, 3: string}> $rows Quantity, article number, name, options
+     * @return void
+     */
     private function table(array $rows): void
     {
         $x = [self::MARGIN, self::MARGIN + 45, self::MARGIN + 165];
@@ -129,7 +165,11 @@ final class ShippingPapers
         }
     }
 
-    /** Starts a new page if this one is full. */
+    /**
+     * Starts a new page if this one is full.
+     *
+     * @return void
+     */
     private function room(): void
     {
         if ($this->y < self::BOTTOM) {

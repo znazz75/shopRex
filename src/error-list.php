@@ -6,7 +6,10 @@
  * a screen reader starts here. An error whose key is the id of a field links
  * to that field; assets/js/accessibility.js marks the field as well.
  *
- * @param array<int|string, string>|string|null $errors
+ * @param array<int|string, string>|string|null $errors The messages; where the key is the id of a field, the
+ *                                                      message links to it
+ * @param string $class Further CSS classes
+ * @return string
  */
 function errorList(array|string|null $errors, string $class = 'flash flash-error'): string
 {

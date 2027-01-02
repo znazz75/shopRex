@@ -15,14 +15,26 @@ final class Thumbnails
 
     private const TYPES = ['image/jpeg' => ['imagecreatefromjpeg', 'imagejpeg', 82], 'image/png' => ['imagecreatefrompng', 'imagepng', 6], 'image/webp' => ['imagecreatefromwebp', 'imagewebp', 82]];
 
-    /** src, srcset and sizes attributes for a file in uploads/products/. */
+    /**
+     * src, srcset and sizes attributes for a file in uploads/products/.
+     *
+     * @param string $file  File name below uploads/products/
+     * @param string $sizes Value of the sizes attribute: how wide the image is shown
+     * @return string
+     */
     public static function attributes(string $file, string $sizes): string
     {
         $url = fn (int $width) => UPLOAD_URL . 'thumbs/' . $width . '/' . rawurlencode($file);
         return 'src="' . e($url(400)) . '" srcset="' . e(implode(', ', array_map(fn ($width) => $url($width) . ' ' . $width . 'w', self::WIDTHS))) . '" sizes="' . e($sizes) . '"';
     }
 
-    /** Path of the copy, made now if need be; null if this image can't be reduced (the original has to do then). */
+    /**
+     * Path of the copy, made now if need be; null if this image can't be reduced (the original has to do then).
+     *
+     * @param string $file  File name below uploads/products/
+     * @param int    $width Width in pixels
+     * @return string|null
+     */
     public static function make(string $file, int $width): ?string
     {
         $source = UPLOAD_DIR . $file;
@@ -61,7 +73,12 @@ final class Thumbnails
         return $target;
     }
 
-    /** When an image is deleted or replaced. */
+    /**
+     * When an image is deleted or replaced.
+     *
+     * @param string $file File name below uploads/products/
+     * @return void
+     */
     public static function forget(string $file): void
     {
         foreach (self::WIDTHS as $width) {

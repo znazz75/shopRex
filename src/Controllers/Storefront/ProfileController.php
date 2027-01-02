@@ -19,10 +19,17 @@ use ShopRex\Services\RateLimiter;
  */
 final class ProfileController extends Controller
 {
+    /** @var \PDO */
     private readonly \PDO $pdo;
+    /** @var AddressBook */
     private readonly AddressBook $addresses;
+    /** @var RateLimiter */
     private readonly RateLimiter $rateLimiter;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -34,13 +41,21 @@ final class ProfileController extends Controller
     /**
      * GET /account/profile. "a() ?? b()" reads: the answer of the login check if
      * it has one (a redirect), else the page.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function show(Request $request): Response
     {
         return $this->requireCustomerLogin() ?? $this->page([]);
     }
 
-    /** Saves name and phone number. */
+    /**
+     * Saves name and phone number.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function save(Request $request): Response
     {
         if ($stop = $this->requireCustomerLogin() ?? $this->requireCsrf()) {
@@ -59,7 +74,12 @@ final class ProfileController extends Controller
         return $this->done(__('profile.saved'));
     }
 
-    /** Changes the password, after checking the present one. */
+    /**
+     * Changes the password, after checking the present one.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function password(Request $request): Response
     {
         if ($stop = $this->requireCustomerLogin() ?? $this->requireCsrf()) {
@@ -86,6 +106,9 @@ final class ProfileController extends Controller
     /**
      * First step to a new email address: a link goes to the new address. Until it
      * is opened, the old one stays valid.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function requestEmail(Request $request): Response
     {
@@ -118,14 +141,24 @@ final class ProfileController extends Controller
         return $this->done(__('profile.email_sent', ['email' => $email]));
     }
 
-    /** The link only opens a page with a button, because mail scanners open links too. */
+    /**
+     * The link only opens a page with a button, because mail scanners open links too.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function confirmEmail(Request $request): Response
     {
         $token = (string)$request->get('token', '');
         return $this->render('account/confirm_email', ['token' => $token, 'customer' => $this->byEmailToken($token), 'pageTitle' => __('profile.confirm_title')]);
     }
 
-    /** Second step: the link was opened and confirmed, so the new address takes effect. */
+    /**
+     * Second step: the link was opened and confirmed, so the new address takes effect.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function changeEmail(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -141,7 +174,12 @@ final class ProfileController extends Controller
         return $this->redirect(CustomerAuth::check() ? '/account/profile' : '/login');
     }
 
-    /** The form for a new address, or for a saved one with ?id=5. */
+    /**
+     * The form for a new address, or for a saved one with ?id=5.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function address(Request $request): Response
     {
         if ($stop = $this->requireCustomerLogin()) {
@@ -159,6 +197,9 @@ final class ProfileController extends Controller
     /**
      * Saves an address after checking that it belongs to this customer. Never
      * trust an id from a form: anyone can change it.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function saveAddress(Request $request): Response
     {
@@ -178,7 +219,12 @@ final class ProfileController extends Controller
         return $this->done(__('profile.address_saved'));
     }
 
-    /** Deletes a saved address. */
+    /**
+     * Deletes a saved address.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function deleteAddress(Request $request): Response
     {
         if ($stop = $this->requireCustomerLogin() ?? $this->requireCsrf()) {
@@ -188,13 +234,22 @@ final class ProfileController extends Controller
         return $this->done(__('profile.address_deleted'));
     }
 
-    /** The id of the signed-in customer. */
+    /**
+     * The id of the signed-in customer.
+     *
+     * @return int
+     */
     private function customerId(): int
     {
         return (int)CustomerAuth::current()['id'];
     }
 
-    /** Checks the current password; guessing it is limited like a login. */
+    /**
+     * Checks the current password; guessing it is limited like a login.
+     *
+     * @param Request $request The request being answered
+     * @return string|null
+     */
     private function passwordError(Request $request): ?string
     {
         $limit = $this->rateLimiter->identifierFor('profile ' . $this->customerId());
@@ -209,7 +264,12 @@ final class ProfileController extends Controller
         return __('account.delete_wrong_password');
     }
 
-    /** Does another account already use this address? */
+    /**
+     * Does another account already use this address?
+     *
+     * @param string $email Email address
+     * @return bool
+     */
     private function emailTaken(string $email): bool
     {
         $stmt = $this->pdo->prepare('SELECT 1 FROM customers WHERE email = ?');
@@ -220,6 +280,9 @@ final class ProfileController extends Controller
     /**
      * The account a confirmation link belongs to. Only a hash of the token is
      * stored, like with passwords.
+     *
+     * @param string $token The one-time code from the link
+     * @return array<string, mixed>|null
      */
     private function byEmailToken(string $token): ?array
     {
@@ -231,6 +294,9 @@ final class ProfileController extends Controller
     /**
      * Reports success and goes back to the profile. The redirect after a POST
      * keeps a reload from sending the form again.
+     *
+     * @param string $message Text to show, already translated
+     * @return Response
      */
     private function done(string $message): Response
     {
@@ -238,7 +304,12 @@ final class ProfileController extends Controller
         return $this->redirect('/account/profile');
     }
 
-    /** Shows the profile, with errors if there are any. */
+    /**
+     * Shows the profile, with errors if there are any.
+     *
+     * @param string[] $errors Messages to show
+     * @return Response
+     */
     private function page(array $errors): Response
     {
         return $this->render('account/profile', [
@@ -250,6 +321,11 @@ final class ProfileController extends Controller
     /**
      * Shows the form of an address. compact('id', ...) builds an array from the
      * variables with these names.
+     *
+     * @param int|null              $id      Id of the address, null for a new one
+     * @param array<string, mixed>  $address The address, by field
+     * @param array<string, string> $errors  Messages to show
+     * @return Response
      */
     private function addressForm(?int $id, array $address, array $errors): Response
     {

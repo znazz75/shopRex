@@ -8,11 +8,11 @@
  * Models\RmaTicket object (property access, e.g. $ticket->status), not a
  * plain array - see claude_architecture.md's Core\Model section.
  *
- * @var \ShopRex\Models\RmaTicket $ticket      The ticket being viewed - id, status, warrantyClaimType, defectDescription, resolutionNotes, adminNotes.
- * @var array|null                $order       The order the claimed item was purchased on (customer_email, order_number, id), or null if it couldn't be loaded.
- * @var array|null                $item        The specific order line item being claimed against (product_name), or null if it couldn't be loaded.
- * @var array                     $attachments Customer-submitted photo evidence for this claim (up to 5, per claude_architecture.md) - file_path relative to /uploads/.
- * @var array                     $statuses    Every possible ticket status, for the status dropdown.
+ * @var \ShopRex\Models\RmaTicket $ticket The ticket being viewed - id, status, warrantyClaimType, defectDescription, resolutionNotes, adminNotes.
+ * @var array<string, mixed>|null $order The order the claimed item was purchased on (customer_email, order_number, id), or null if it couldn't be loaded.
+ * @var array<string, mixed>|null $item The specific order line item being claimed against (product_name), or null if it couldn't be loaded.
+ * @var array<int, array<string, mixed>> $attachments Customer-submitted photo evidence for this claim (up to 5, per claude_architecture.md) - file_path relative to /uploads/.
+ * @var string[] $statuses Every possible ticket status, for the status dropdown.
  */
 $base = rtrim(SITE_URL, '/') . '/admin/rma-tickets/' . (int)$ticket->id;
 ?>

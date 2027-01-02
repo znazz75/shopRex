@@ -22,6 +22,8 @@ if (IS_INSTALLED) {
 /**
  * Did the visitor come over HTTPS? Behind a proxy the connection to PHP itself can
  * be plain HTTP; the proxy then says so in the second header.
+ *
+ * @return bool
  */
 function isHttpsRequest(): bool
 {
@@ -39,6 +41,8 @@ function isHttpsRequest(): bool
  * value normally comes from config/installed.php (SITE_URL), set once at
  * install time and editable later from Admin -> Settings, since a live
  * per-request guess isn't available at all in a CLI/cron context.
+ *
+ * @return string
  */
 function detectSiteUrl(): string
 {

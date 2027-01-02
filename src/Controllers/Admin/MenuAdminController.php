@@ -23,15 +23,37 @@ use ShopRex\Services\SettingsRepository;
  */
 final class MenuAdminController extends AdminCrudController
 {
-    /** Raw database handle for this controller's queries against `menu_items`. */
+    /**
+     * Raw database handle for this controller's queries against `menu_items`.
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
-    /** Builds/queries the menu item tree (parent/child nesting) for one location ("main" or "footer"). */
+    /**
+     * Builds/queries the menu item tree (parent/child nesting) for one location ("main" or "footer").
+     *
+     * @var MenuTreeService
+     */
     private readonly MenuTreeService $menus;
-    /** The category tree service - reused here for its generic flatten() helper (see index()) and to populate the "link to category" picker. */
+    /**
+     * The category tree service - reused here for its generic flatten() helper (see index()) and to
+     * populate the "link to category" picker.
+     *
+     * @var CategoryTreeService
+     */
     private readonly CategoryTreeService $categories;
-    /** Used here just to read the shop's default language, as the initial language tab to show when no ?lang= is given. */
+    /**
+     * Used here just to read the shop's default language, as the initial language tab to show when no
+     * ?lang= is given.
+     *
+     * @var SettingsRepository
+     */
     private readonly SettingsRepository $settings;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -41,7 +63,13 @@ final class MenuAdminController extends AdminCrudController
         $this->settings = $container->make(SettingsRepository::class);
     }
 
-    /** GET /admin/menus - lists one location's ("main"/"footer") menu tree and, if ?edit=id is set, pre-fills the edit form for that item (label in whichever language tab is active). */
+    /**
+     * GET /admin/menus - lists one location's ("main"/"footer") menu tree and, if ?edit=id is set,
+     * pre-fills the edit form for that item (label in whichever language tab is active).
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         $errors = [];
@@ -92,7 +120,13 @@ final class MenuAdminController extends AdminCrudController
         return $this->render('menus/index', [...compact('errors', 'availableLangs', 'lang', 'defaultLang', 'editItem', 'labelForLang', 'activeLocation', 'categories', 'pages', 'menuTree', 'menuTreeFlat'), 'pageTitle' => __('admin.menus')]);
     }
 
-    /** Handles both the delete button and the create/update form for a single menu item, all posted to the same route (distinguished by whether delete_id is present). */
+    /**
+     * Handles both the delete button and the create/update form for a single menu item, all posted to
+     * the same route (distinguished by whether delete_id is present).
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function save(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -217,6 +251,9 @@ final class MenuAdminController extends AdminCrudController
     /**
      * AJAX endpoint for the sortable lists. Answers JSON (403 instead of a redirect); this route is deliberately NOT capability-gated at the
      * router level, see src/routes/admin.php.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function reorder(Request $request): Response
     {

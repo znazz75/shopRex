@@ -14,24 +14,24 @@
  * POST handler for the form) re-derives the deadline and the eligible item
  * IDs again independently, so nothing rendered here needs to be trusted.
  *
- * @var \ShopRex\Models\Order $order                        The order being withdrawn from.
- * @var array $items                       One row per order_item, each with
+ * @var \ShopRex\Models\Order $order The order being withdrawn from.
+ * @var array<int, array<string, mixed>> $items One row per order_item, each with
  *                                          product_name, option_summary,
  *                                          id, and excluded (a
  *                                          product flagged as hygiene-
  *                                          sensitive, e.g. underwear/
  *                                          earrings, is legally excluded
  *                                          from the right of withdrawal).
- * @var \ShopRex\Models\WithdrawalRequest|null $existing     A withdrawal
+ * @var \ShopRex\Models\WithdrawalRequest|null $existing A withdrawal
  *                                          request already filed for this
  *                                          order, if any - null means none
  *                                          filed yet.
- * @var \DateTimeImmutable $deadline       The last moment a withdrawal can
+ * @var \DateTimeImmutable $deadline The last moment a withdrawal can
  *                                          still be filed for this order
  *                                          (WithdrawalRequest::calculateDeadline()
  *                                          - a fixed window from delivery/
  *                                          order date per statute/setting).
- * @var bool $pastDeadline                 True if "now" is already after
+ * @var bool $pastDeadline True if "now" is already after
  *                                          $deadline - shown as a warning
  *                                          instead of the selection form.
  */

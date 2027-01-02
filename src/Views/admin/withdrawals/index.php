@@ -6,9 +6,10 @@
  * legal/compliance domain" section; the sibling item-level RMA/warranty
  * flow lives under Admin -> RMA Tickets instead).
  *
- * @var array  $requests     The (already status-filtered) withdrawal request rows - order_number, customer_email, status, deadline_at, requested_at.
- * @var array  $statuses     Every possible request status (e.g. 'pending', 'approved', 'rejected', 'cancelled', 'refunded'), for the filter dropdown.
+ * @var array<int, array<string, mixed>> $requests The (already status-filtered) withdrawal request rows - order_number, customer_email, status, deadline_at, requested_at.
+ * @var string[] $statuses Every possible request status (e.g. 'pending', 'approved', 'rejected', 'cancelled', 'refunded'), for the filter dropdown.
  * @var string $statusFilter Which status is currently filtered to ('' = all).
+ * @var string $pageTitle Title of the page, also read by the header
  */
 $base = rtrim(SITE_URL, '/') . '/admin/withdrawals';
 // Maps a request status to which badge color to use - grouped by meaning

@@ -20,6 +20,9 @@ final class Slugger
      * isn't a letter/digit with a hyphen, lowercases everything, and falls
      * back to "n-a" if the result would otherwise be empty (e.g. the input
      * was only punctuation/emoji) so callers never end up with a blank slug.
+     *
+     * @param string $text Any text
+     * @return string
      */
     public static function slug(string $text): string
     {

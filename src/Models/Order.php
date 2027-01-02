@@ -9,6 +9,7 @@ use ShopRex\Core\Model;
  */
 class Order extends Model
 {
+    /** @var string */
     protected static string $table = 'orders';
 
     /** Carriers to choose from: name and address of their tracking page. */
@@ -22,7 +23,13 @@ class Order extends Model
         'post'   => ['La Poste', 'https://www.laposte.fr/outils/suivre-vos-envois?code=%s'],
     ];
 
-    /** Parcel number with a link to the carrier, as HTML; '' without a number. */
+    /**
+     * Parcel number with a link to the carrier, as HTML; '' without a number.
+     *
+     * @param string|null $carrier Name of the parcel service
+     * @param string|null $number  Number of the parcel
+     * @return string
+     */
     public static function trackingHtml(?string $carrier, ?string $number): string
     {
         if (!$number) {
@@ -34,90 +41,182 @@ class Order extends Model
             : e($number);
     }
 
-    // Human-facing, hard-to-guess order identifier (e.g. "SR20260815-A1B2C3")
-    // - see Services\CheckoutService::generateOrderNumber(). This, not the
-    // numeric id, is what's used in URLs/emails.
+    /**
+     * Human-facing, hard-to-guess order identifier (e.g. "SR20260815-A1B2C3")
+     * - see Services\CheckoutService::generateOrderNumber(). This, not the
+     * numeric id, is what's used in URLs/emails.
+     *
+     * @var string
+     */
     public string $orderNumber = '';
-    // Set for a logged-in customer's order; null for a guest checkout (see
-    // $guestEmail below for how a guest is still identified).
+    /**
+     * Set for a logged-in customer's order; null for a guest checkout (see
+     * $guestEmail below for how a guest is still identified).
+     *
+     * @var int|null
+     */
     public ?int $customerId = null;
-    // Email address for a guest order (no customer account) - null when
-    // $customerId is set, since a logged-in customer's email comes from
-    // their account instead.
+    /**
+     * Email address for a guest order (no customer account) - null when
+     * $customerId is set, since a logged-in customer's email comes from
+     * their account instead.
+     *
+     * @var string|null
+     */
     public ?string $guestEmail = null;
-    // Fulfillment workflow state (e.g. pending/processing/shipped/...) -
-    // distinct from $paymentStatus below, which tracks money, not shipping.
+    /**
+     * Fulfillment workflow state (e.g. pending/processing/shipped/...) -
+     * distinct from $paymentStatus below, which tracks money, not shipping.
+     *
+     * @var string
+     */
     public string $status = 'pending';
-    // Which payment method was used - paypal/credit_card/bank_transfer/invoice.
+    /**
+     * Which payment method was used - paypal/credit_card/bank_transfer/invoice.
+     *
+     * @var string
+     */
     public string $paymentMethod = '';
-    // Whether payment has actually been received - starts 'pending', flips
-    // to 'paid' via markPaid() once a gateway confirms/captures it.
+    /**
+     * Whether payment has actually been received - starts 'pending', flips
+     * to 'paid' via markPaid() once a gateway confirms/captures it.
+     *
+     * @var string
+     */
     public string $paymentStatus = 'pending';
-    // True for an order placed by an Admin -> Customers -> Test User account
-    // - see claude_architecture.md: never decrements real stock, excluded from finance reports.
+    /**
+     * True for an order placed by an Admin -> Customers -> Test User account
+     * - see claude_architecture.md: never decrements real stock, excluded from finance reports.
+     *
+     * @var bool
+     */
     public bool $isTestOrder = false;
-    // The language the customer was browsing in when they checked out -
-    // used so the invoice/confirmation email are generated in that language
-    // even if the site's default language later changes.
+    /**
+     * The language the customer was browsing in when they checked out -
+     * used so the invoice/confirmation email are generated in that language
+     * even if the site's default language later changes.
+     *
+     * @var string
+     */
     public string $language = 'en';
     // Sum of all line items' totals, before discount and shipping. All amounts of an order include tax.
+    /** @var float */
     public float $subtotal = 0.0;
+    /** @var float */
     public float $shippingCost = 0.0;
+    /** @var int|null */
     public ?int $shippingMethodId = null;
-    // Snapshot of the shipping method's NAME at order time - stored
-    // separately from shippingMethodId so the order still shows a sensible
-    // method name even if that shipping method is later renamed or deleted.
+    /**
+     * Snapshot of the shipping method's NAME at order time - stored
+     * separately from shippingMethodId so the order still shows a sensible
+     * method name even if that shipping method is later renamed or deleted.
+     *
+     * @var string|null
+     */
     public ?string $shippingMethodName = null;
     // The coupon as it was when the order was placed - see Services\Coupons.
+    /** @var string|null */
     public ?string $couponCode = null;
+    /** @var string|null */
     public ?string $couponType = null;
+    /** @var float */
     public float $couponValue = 0.0;
+    /** @var float */
     public float $discountTotal = 0.0; // net
+    /** @var float */
     public float $taxTotal = 0.0;
     // Grand total actually charged: subtotal - discountTotal + shippingCost.
+    /** @var float */
     public float $total = 0.0;
+    /** @var string|null */
     public ?string $shippingName = null;
+    /** @var string|null */
     public ?string $shippingAddress1 = null;
+    /** @var string|null */
     public ?string $shippingAddress2 = null;
+    /** @var string|null */
     public ?string $shippingCity = null;
+    /** @var string|null */
     public ?string $shippingState = null;
+    /** @var string|null */
     public ?string $shippingPostalCode = null;
+    /** @var string|null */
     public ?string $shippingCountry = null;
     // Whether the billing address fields below should be ignored in favor
     // of the shipping address - true is the common case (same address for
     // both); the billing_* fields only matter when this is false.
+    /** @var bool */
     public bool $billingSameAsShipping = true;
+    /** @var string|null */
     public ?string $billingName = null;
+    /** @var string|null */
     public ?string $billingAddress1 = null;
+    /** @var string|null */
     public ?string $billingAddress2 = null;
+    /** @var string|null */
     public ?string $billingCity = null;
+    /** @var string|null */
     public ?string $billingState = null;
+    /** @var string|null */
     public ?string $billingPostalCode = null;
+    /** @var string|null */
     public ?string $billingCountry = null;
-    // Notes the customer left at checkout (e.g. delivery instructions).
+    /**
+     * Notes the customer left at checkout (e.g. delivery instructions).
+     *
+     * @var string|null
+     */
     public ?string $customerNotes = null;
-    // Internal notes an admin can add - never shown to the customer.
+    /**
+     * Internal notes an admin can add - never shown to the customer.
+     *
+     * @var string|null
+     */
     public ?string $adminNotes = null;
-    // Stamped the first time an admin transitions this order to
-    // 'shipped'; used by WithdrawalRequest::calculateDeadline().
+    /**
+     * Stamped the first time an admin transitions this order to
+     * 'shipped'; used by WithdrawalRequest::calculateDeadline().
+     *
+     * @var string|null
+     */
     public ?string $shippedAt = null;
     // Money arrived that doesn't fit the order, and nobody has dealt with it yet - one of PAYMENT_PROBLEMS
+    /** @var string|null */
     public ?string $paymentProblem = null;
+    /** @var string|null */
     public ?string $trackingCarrier = null;
+    /** @var string|null */
     public ?string $trackingNumber = null;
     // Digital products - see Services\Downloads and the comment in sql/schema.sql
+    /** @var string|null */
     public ?string $downloadConsentAt = null;
+    /** @var string|null */
     public ?string $downloadsReleasedAt = null;
+    /** @var string|null */
     public ?string $downloadsUntil = null;
+    /** @var string|null */
     public ?string $downloadToken = null;
+    /** @var string|null */
     public ?string $createdAt = null;
+    /** @var string|null */
     public ?string $updatedAt = null;
 
-    // Not a real column - joined in via COALESCE(c.email, o.guest_email),
-    // same as fetchOrderByNumber()'s original query.
+    /**
+     * Not a real column - joined in via COALESCE(c.email, o.guest_email),
+     * same as fetchOrderByNumber()'s original query.
+     *
+     * @var string|null
+     */
     public ?string $customerEmail = null;
 
-    /** Looks up an order by its human-facing order number (not the numeric id) - this is how every URL/email/confirmation page finds "the order", since the order number is the only order identifier ever exposed outside the database. */
+    /**
+     * Looks up an order by its human-facing order number (not the numeric id) - this is how every
+     * URL/email/confirmation page finds "the order", since the order number is the only order
+     * identifier ever exposed outside the database.
+     *
+     * @param string $orderNumber Number of the order
+     * @return self|null
+     */
     public static function findByNumber(string $orderNumber): ?self
     {
         $stmt = static::pdo()->prepare(
@@ -130,7 +229,11 @@ class Order extends Model
         return $row ? (new self())->fill($row) : null;
     }
 
-    /** @return array<int, array<string, mixed>> Every line item (product, quantity, price snapshot) belonging to this order - fetched fresh from order_items rather than cached on the object, since callers usually only need this once per request. */
+    /**
+     * @return array<int, array<string, mixed>> Every line item (product, quantity, price snapshot) belonging to
+     *     this order - fetched fresh from order_items rather than cached on the object, since callers usually only
+     *     need this once per request.
+     */
     public function items(): array
     {
         $stmt = static::pdo()->prepare('SELECT * FROM order_items WHERE order_id = ?');
@@ -138,7 +241,11 @@ class Order extends Model
         return $stmt->fetchAll();
     }
 
-    /** Whether the customer can (still) pay this order with PayPal or by card. */
+    /**
+     * Whether the customer can (still) pay this order with PayPal or by card.
+     *
+     * @return bool
+     */
     public function canPayOnline(): bool
     {
         return in_array($this->paymentMethod, ['paypal', 'credit_card'], true)
@@ -151,6 +258,11 @@ class Order extends Model
      * just placed it (guest checkout). Order numbers alone are not a secret worth trusting (only
      * ~24 bits of randomness with a predictable date prefix) - see
      * docs/SECURITY_AUDIT.md finding #4.
+     *
+     * @param array<string, mixed>|null $customer                Row from the customers table
+     * @param bool                      $isAdmin                 Whether an active admin is signed in
+     * @param bool                      $isJustPlacedThisSession Whether this visitor placed it a moment ago
+     * @return bool
      */
     public function isAccessibleBy(?array $customer, bool $isAdmin, bool $isJustPlacedThisSession): bool
     {
@@ -166,7 +278,13 @@ class Order extends Model
         return (bool)$isOwner || $isAdmin || $isJustPlacedThisSession;
     }
 
-    /** What the finance ledger currently says this order brought in. */
+    /**
+     * What the finance ledger currently says this order brought in.
+     *
+     * @param int  $orderId Id of the order
+     * @param \PDO $pdo     Connection to the database
+     * @return float
+     */
     public static function booked(int $orderId, \PDO $pdo): float
     {
         $stmt = $pdo->prepare('SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE order_id = ?');
@@ -181,6 +299,11 @@ class Order extends Model
      * retried request), so without this guard every extra hit would
      * insert another "sale" row into the transactions ledger for the same
      * payment, double-counting revenue.
+     *
+     * @param string|null $transactionId   The provider's id of the payment, if there is one
+     * @param string      $gatewayResponse The provider's answer, kept as proof
+     * @param \PDO        $pdo             Connection to the database
+     * @return void
      */
     public function markPaid(?string $transactionId, string $gatewayResponse, \PDO $pdo): void
     {
@@ -226,6 +349,11 @@ class Order extends Model
      * Marks the order as paid and stores the payment. Safe to call twice: PayPal
      * and Stripe report a payment both through the returning customer and through
      * a webhook, often at the same moment.
+     *
+     * @param string|null $transactionId   The provider's id of the payment, if there is one
+     * @param string      $gatewayResponse The provider's answer, kept as proof
+     * @param \PDO        $pdo             Connection to the database
+     * @return void
      */
     private function recordPayment(?string $transactionId, string $gatewayResponse, \PDO $pdo): void
     {

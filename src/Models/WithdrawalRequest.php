@@ -22,20 +22,40 @@ class WithdrawalRequest extends CustomerRequest
     public const EXCLUSION = "CASE WHEN p.is_hygiene_product = 1 THEN 'hygiene'
         WHEN oi.is_digital = 1 AND o.download_consent_at IS NOT NULL AND o.downloads_released_at IS NOT NULL THEN 'digital' END";
 
+    /** @var string */
     protected static string $table = 'withdrawal_requests';
 
-    // Admin-configurable via Admin -> Numbering (see Services\NumberSequenceService);
-    // null for any request submitted before that feature existed.
+    /**
+     * Admin-configurable via Admin -> Numbering (see Services\NumberSequenceService);
+     * null for any request submitted before that feature existed.
+     *
+     * @var string|null
+     */
     public ?string $withdrawalNumber = null;
-    // Free-text reason the customer gave, if any - EU/German withdrawal law
-    // doesn't require a reason to be given at all, so this is optional context only.
+    /**
+     * Free-text reason the customer gave, if any - EU/German withdrawal law
+     * doesn't require a reason to be given at all, so this is optional context only.
+     *
+     * @var string|null
+     */
     public ?string $reason = null;
-    // The computed cutoff date/time after which this order can no longer be
-    // withdrawn from - snapshotted once at creation (see calculateDeadline()'s
-    // docblock) rather than recalculated on every check.
+    /**
+     * The computed cutoff date/time after which this order can no longer be
+     * withdrawn from - snapshotted once at creation (see calculateDeadline()'s
+     * docblock) rather than recalculated on every check.
+     *
+     * @var string|null
+     */
     public ?string $deadlineAt = null;
 
-    /** Finds the (at most one) withdrawal request already filed for a given order - since an order can only have a single withdrawal request in this model, unlike RmaTicket which is per line item and can have several. */
+    /**
+     * Finds the (at most one) withdrawal request already filed for a given order - since an order can
+     * only have a single withdrawal request in this model, unlike RmaTicket which is per line item and
+     * can have several.
+     *
+     * @param int $orderId Id of the order
+     * @return self|null
+     */
     public static function findByOrder(int $orderId): ?self
     {
         $stmt = static::pdo()->prepare('SELECT * FROM withdrawal_requests WHERE order_id = ?');
@@ -47,6 +67,10 @@ class WithdrawalRequest extends CustomerRequest
     /**
      * Last moment to withdraw: the period starts when the goods arrive, so
      * it can't end before they were shipped (null = no end yet).
+     *
+     * @param Order              $order    The order
+     * @param SettingsRepository $settings The shop's settings
+     * @return \DateTimeImmutable|null
      */
     public static function calculateDeadline(Order $order, SettingsRepository $settings): ?\DateTimeImmutable
     {
@@ -57,7 +81,13 @@ class WithdrawalRequest extends CustomerRequest
         return (new \DateTimeImmutable($order->shippedAt))->modify("+$days days");
     }
 
-    /** Whether the withdrawal deadline has already passed - a request with no deadline recorded (shouldn't normally happen once created via createFor()) is treated as NOT past deadline rather than blocking it. */
+    /**
+     * Whether the withdrawal deadline has already passed - a request with no deadline recorded
+     * (shouldn't normally happen once created via createFor()) is treated as NOT past deadline rather
+     * than blocking it.
+     *
+     * @return bool
+     */
     public function isPastDeadline(): bool
     {
         if (!$this->deadlineAt) {
@@ -72,6 +102,15 @@ class WithdrawalRequest extends CustomerRequest
      * (Controllers\Storefront\WithdrawalController) to actually belong to
      * $order and not be hygiene-excluded - this method trusts its input,
      * it doesn't re-derive eligibility itself.
+     *
+     * @param Order                     $order        The order
+     * @param array<string, mixed>|null $customer     Row from the customers table
+     * @param string                    $reason       Why, in the customer's words
+     * @param int[]                     $orderItemIds Ids of the order items
+     * @param \PDO                      $pdo          Connection to the database
+     * @param SettingsRepository        $settings     The shop's settings
+     * @param NumberSequenceService     $sequences    Hands out consecutive numbers
+     * @return self
      */
     public static function createFor(Order $order, ?array $customer, string $reason, array $orderItemIds, \PDO $pdo, SettingsRepository $settings, NumberSequenceService $sequences): self
     {
@@ -117,7 +156,9 @@ class WithdrawalRequest extends CustomerRequest
         return self::find($id);
     }
 
-    /** @return array<int, array<string,mixed>> order_items rows this request covers. */
+    /**
+     * @return array<int, array<string, mixed>> order_items rows this request covers.
+     */
     public function items(): array
     {
         // Joins through the withdrawal_request_items link table to get the

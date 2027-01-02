@@ -4,16 +4,22 @@
  * customer/shipping info, line items, payment history, and a small form
  * to update its status/payment-status/admin notes.
  *
- * @var array      $order           The order row itself - customer_email, shipping_*, subtotal/shipping_cost/tax_total/total, status, payment_status, admin_notes, is_test_order, etc.
- * @var array      $statuses        Every possible order status value, for the "Order Status" dropdown (looked up via 'admin.orders.status_'.$s, same keys as the orders list page's filter).
- * @var array      $paymentStatuses Every possible payment status value, for the "Payment Status" dropdown (looked up via 'admin.order_view.pay_status_'.$s).
- * @var array      $items           This order's line items (product_name, option_summary, quantity, unit_price, total_price).
- * @var array      $payments        This order's payment attempts/records (payment_method, transaction_id, amount, status, created_at) - can be more than one row if a payment was retried.
- * @var array|null $invoice         The generated invoice for this order, or null if none exists yet (e.g. order not yet paid) - only used to decide whether to show the "download invoice" link.
- * @var array      $products        Every active product (id, name, sku, price), for the "Edit Line Items" card's product dropdowns.
- * @var array      $shippingMethods Every active shipping method (id, name), for the "Edit Line Items" card's shipping method dropdown.
- * @var array      $editLog         This order's create/edit/cancel history (Services\OrderEditingService), newest first - action, summary, username, created_at.
- * @var bool       $canDelete       Whether the current admin may cancel this order (AdminAuth::CAPABILITIES['orders_delete'] - Super Admin only) - the Cancel button/form only renders when true.
+ * @var array<string, mixed> $order The order row itself - customer_email, shipping_*, subtotal/shipping_cost/tax_total/total, status, payment_status, admin_notes, is_test_order, etc.
+ * @var string[] $statuses Every possible order status value, for the "Order Status" dropdown (looked up via 'admin.orders.status_'.$s, same keys as the orders list page's filter).
+ * @var string[] $paymentStatuses Every possible payment status value, for the "Payment Status" dropdown (looked up via 'admin.order_view.pay_status_'.$s).
+ * @var array<int, array<string, mixed>> $items This order's line items (product_name, option_summary, quantity, unit_price, total_price).
+ * @var array<int, array<string, mixed>> $payments This order's payment attempts/records (payment_method, transaction_id, amount, status, created_at) - can be more than one row if a payment was retried.
+ * @var array<string, mixed>|null $invoice The generated invoice for this order, or null if none exists yet (e.g. order not yet paid) - only used to decide whether to show the "download invoice" link.
+ * @var array<int, array<string, mixed>> $products Every active product (id, name, sku, price), for the "Edit Line Items" card's product dropdowns.
+ * @var array<int, array<string, mixed>> $shippingMethods Every active shipping method (id, name), for the "Edit Line Items" card's shipping method dropdown.
+ * @var array<int, array<string, mixed>> $editLog This order's create/edit/cancel history (Services\OrderEditingService), newest first - action, summary, username, created_at.
+ * @var bool       $canDelete Whether the current admin may cancel this order (AdminAuth::CAPABILITIES['orders_delete'] - Super Admin only) - the Cancel button/form only renders when true.
+ * @var bool $canEdit Whether the admin may change orders
+ * @var bool $canRefund Whether money can be sent back from here
+ * @var array<int, array<string, mixed>> $downloadFiles Files the customer can download, see Services\Downloads
+ * @var string $downloadState See Services\Downloads::state()
+ * @var float $refundable Amount that can still be sent back
+ * @var array<int, array<string, mixed>> $refunds Refunds so far
  */
 ?>
 <div class="page-header">

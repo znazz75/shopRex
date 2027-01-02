@@ -20,6 +20,16 @@ use ShopRex\Support\DbLock;
  */
 final class CheckoutService
 {
+    /**
+     * @param \PDO                  $pdo       Connection to the database
+     * @param Cart                  $cart      The visitor's cart
+     * @param PaymentGatewayFactory $gateways  Creates the class for a payment method
+     * @param SettingsRepository    $settings  The shop's settings
+     * @param NumberSequenceService $sequences Hands out consecutive numbers
+     * @param OrderStockService     $stock     Books goods in and out
+     * @param Coupons               $coupons   Checks and applies coupons
+     * @param Downloads             $downloads The files of digital products
+     */
     public function __construct(
         private readonly \PDO $pdo,
         private readonly Cart $cart,
@@ -39,6 +49,9 @@ final class CheckoutService
      * contacts the payment provider and sends the confirmation. Keep that
      * order of steps: nothing may be charged for goods that weren't reserved.
      *
+     * @param array<string, mixed>      $post     The submitted form
+     * @param array<string, mixed>|null $customer Row from the customers table, null for a guest
+     * @return PlaceOrderResult
      * @throws CheckoutException with a message for the customer
      */
     public function placeOrder(array $post, ?array $customer): PlaceOrderResult
@@ -68,7 +81,12 @@ final class CheckoutService
         return new PlaceOrderResult($order, $result['redirect_url'] ?? null, !empty($result['failed']));
     }
 
-    /** The cart with current prices, after making sure that all of it may be ordered. */
+    /**
+     * The cart with current prices, after making sure that all of it may be ordered.
+     *
+     * @return array{items: array<int, array<string, mixed>>, subtotal: float, discount: float, coupon: array<string, mixed>|null, coupon_problem: string|null}
+     * @throws CheckoutException
+     */
     private function checkedCart(): array
     {
         // Cart::getItems() re-derives prices/stock from the database on every
@@ -97,7 +115,10 @@ final class CheckoutService
      * Email address, payment and shipping method, delivery address and notes
      * from the form. The shipping method is checked by checkedShipping().
      *
+     * @param array<string, mixed>      $post     The submitted form
+     * @param array<string, mixed>|null $customer Row from the customers table, null for a guest
      * @return array<string, string|int>
+     * @throws CheckoutException
      */
     private function checkedInput(array $post, ?array $customer): array
     {
@@ -148,7 +169,9 @@ final class CheckoutService
     /**
      * The chosen shipping method and what it costs for this cart.
      *
+     * @param int $id Id of the shipping method
      * @return array{id: ?int, name: ?string, cost: float}
+     * @throws CheckoutException
      */
     private function checkedShipping(int $id): array
     {
@@ -183,7 +206,17 @@ final class CheckoutService
         return ['id' => $id, 'name' => $name, 'cost' => $cost];
     }
 
-    /** Stores order, items, stock and payment together or not at all. Returns the order number. */
+    /**
+     * Stores order, items, stock and payment together or not at all. Returns the order number.
+     *
+     * @param array{items: array<int, array<string, mixed>>, subtotal: float, discount: float, coupon: array<string, mixed>|null, coupon_problem: string|null} $cart
+     *     The cart, from Cart::getItems()
+     * @param array<string, mixed> $input The checked form, from checkedInput()
+     * @param array{id: int|null, name: string|null, cost: float} $shipping The shipping method, from checkedShipping()
+     * @param array<string, mixed>|null $customer Row from the customers table, null for a guest
+     * @return string
+     * @throws CheckoutException
+     */
     private function store(array $cart, array $input, array $shipping, ?array $customer): string
     {
         $items = $cart['items'];
@@ -291,6 +324,10 @@ final class CheckoutService
     /**
      * Copies the cart into the order. Names and prices are stored again on
      * purpose: the order has to stay as it was when the product changes later.
+     *
+     * @param int                              $orderId Id of the order
+     * @param array<int, array<string, mixed>> $items   The priced lines of the cart
+     * @return void
      */
     private function insertItems(int $orderId, array $items): void
     {
@@ -316,7 +353,10 @@ final class CheckoutService
         }
     }
 
-    /** @return array{0: Order, 1: array} The order, paid already or not, and the gateway's answer (see PaymentGateway). */
+    /**
+     * @param Order $order The order
+     * @return array{0: Order, 1: array{redirect_url: string|null, transaction_id: string|null, status: string, failed?: bool}} The order, paid already or not, and the gateway's answer (see PaymentGateway).
+     */
     private function startPayment(Order $order): array
     {
         // Order + items are committed. Now kick off the payment gateway (or,
@@ -354,7 +394,12 @@ final class CheckoutService
         return [$order, $result];
     }
 
-    /** Invoice, empty cart and confirmation. Nothing here may fail the order: it exists and may be paid. */
+    /**
+     * Invoice, empty cart and confirmation. Nothing here may fail the order: it exists and may be paid.
+     *
+     * @param Order $order The order
+     * @return void
+     */
     private function finish(Order $order): void
     {
         $orderItems = $order->items();
@@ -385,8 +430,9 @@ final class CheckoutService
      * interrupted or couldn't be started. Asks the provider about the
      * earlier attempt first, so nobody pays twice.
      *
-     * @return ?string Address of the payment page, or null if there is
-     *                 nothing (more) to pay or the provider can't be reached.
+     * @param Order $order The order
+     * @return string|null Address of the payment page, or null if there is nothing (more) to pay or the provider
+     *     can't be reached.
      */
     public function payAgain(Order $order): ?string
     {
@@ -426,6 +472,10 @@ final class CheckoutService
      * ask() trusts, instead of anything a return URL claims (see
      * docs/SECURITY_AUDIT.md finding #2). Earlier ones are kept, because the
      * customer may still have their payment page open.
+     *
+     * @param Order  $order      The order
+     * @param string $identifier The provider's id of the payment
+     * @return void
      */
     private function remember(Order $order, string $identifier): void
     {
@@ -435,7 +485,10 @@ final class CheckoutService
         }
     }
 
-    /** @return string[] Newest first */
+    /**
+     * @param Order $order The order
+     * @return string[] Newest first
+     */
     private function attempts(Order $order): array
     {
         $stmt = $this->pdo->prepare('SELECT transaction_id FROM payment_attempts WHERE order_id = ? ORDER BY id DESC');
@@ -446,6 +499,9 @@ final class CheckoutService
     /**
      * The class that talks to the order's payment provider, or null if nobody has
      * to be asked (bank transfer, invoice, test orders).
+     *
+     * @param Order $order The order
+     * @return CapturableGateway|null
      */
     private function gatewayFor(Order $order): ?CapturableGateway
     {
@@ -453,7 +509,12 @@ final class CheckoutService
         return $gateway instanceof CapturableGateway ? $gateway : null;
     }
 
-    /** The order was cancelled, changed or paid otherwise: nobody shall pay on a page that is still open. */
+    /**
+     * The order was cancelled, changed or paid otherwise: nobody shall pay on a page that is still open.
+     *
+     * @param Order $order The order
+     * @return void
+     */
     public function closePayments(Order $order): void
     {
         if ($gateway = $this->gatewayFor($order)) {
@@ -464,6 +525,9 @@ final class CheckoutService
     /**
      * Asks PayPal/Stripe whether this order's payment has arrived and, if
      * so, records it. Null if the order has no online payment to ask about.
+     *
+     * @param Order $order The order
+     * @return CaptureResult|null
      */
     public function checkPayment(Order $order): ?CaptureResult
     {
@@ -489,6 +553,11 @@ final class CheckoutService
      * arrived. Nothing is collected for an order that is cancelled or paid by
      * now. If money came in nevertheless, or not the right amount, the shop
      * is told (Order::PAYMENT_PROBLEMS).
+     *
+     * @param CapturableGateway $gateway    The payment provider
+     * @param Order             $order      The order
+     * @param string            $identifier The provider's id of the payment
+     * @return CaptureResult
      */
     private function ask(CapturableGateway $gateway, Order $order, string $identifier): CaptureResult
     {
@@ -514,7 +583,13 @@ final class CheckoutService
         return $result;
     }
 
-    /** Shown on the dashboard and the order page until somebody has dealt with it; the email is only sent once. */
+    /**
+     * Shown on the dashboard and the order page until somebody has dealt with it; the email is only sent once.
+     *
+     * @param Order  $order   The order
+     * @param string $problem What happened
+     * @return void
+     */
     private function reportProblem(Order $order, string $problem): void
     {
         $stmt = $this->pdo->prepare('UPDATE orders SET payment_problem = ? WHERE id = ? AND NOT (payment_problem <=> ?)');
@@ -540,6 +615,7 @@ final class CheckoutService
      * after paying never comes back to /checkout/capture, so the shop has to
      * ask by itself.
      *
+     * @param int $days How many days to look back
      * @return array{checked: int, paid: string[], paid_but_cancelled: string[]}
      */
     public function checkOpenPayments(int $days = 7): array
@@ -562,7 +638,13 @@ final class CheckoutService
         return $result;
     }
 
-    /** A webhook named this payment. Returns false if the provider couldn't be asked about it. */
+    /**
+     * A webhook named this payment. Returns false if the provider couldn't be asked about it.
+     *
+     * @param string $method     Payment method, e.g. "paypal"
+     * @param string $identifier The provider's id of the payment
+     * @return bool
+     */
     public function paymentReported(string $method, string $identifier): bool
     {
         $stmt = $this->pdo->prepare('SELECT order_id FROM payment_attempts WHERE transaction_id = ?');
@@ -577,7 +659,11 @@ final class CheckoutService
         return $result->success || $result->needsReview || (array)json_decode($result->rawResponse, true) !== [];
     }
 
-    /** @return array{0: ?string, 1: string} The provider's id of this order's payment and its currency, both as recorded by the shop. */
+    /**
+     * @param Order $order The order
+     * @return array{0: ?string, 1: string} The provider's id of this order's payment and its currency, both as
+     *     recorded by the shop.
+     */
     private function storedPayment(Order $order): array
     {
         $stmt = $this->pdo->prepare('SELECT transaction_id, currency FROM payments WHERE order_id = ? ORDER BY id DESC LIMIT 1');
@@ -592,6 +678,13 @@ final class CheckoutService
      * only says which order and which payment to look at: that payment must be
      * one this shop has started for this very order, and the provider is asked
      * whether the order's total has been paid with it.
+     *
+     * @param string      $gatewayName        Name of the payment method in the address
+     * @param string      $orderNumber        Number of the order
+     * @param string|null $submittedToken     PayPal's id from the address
+     * @param string|null $submittedSessionId Stripe's id from the address
+     * @return Order
+     * @throws \RuntimeException
      */
     public function handleCapture(string $gatewayName, string $orderNumber, ?string $submittedToken, ?string $submittedSessionId): Order
     {
@@ -608,14 +701,29 @@ final class CheckoutService
         return $order;
     }
 
-    /** The total would be higher than the one just shown, so the customer has to see it first. */
+    /**
+     * The total would be higher than the one just shown, so the customer has to see it first.
+     *
+     * @param string $reason Why the coupon no longer applies
+     * @return never
+     * @throws CheckoutException
+     */
     private function dropCoupon(string $reason): never
     {
         $this->cart->setCoupon('');
         throw new CheckoutException(__('coupon.dropped', ['reason' => $reason]));
     }
 
-    /** Generates the human-facing order number shown to customers/admins (e.g. "SR20260815-A1B2C3") - a date prefix plus 3 random bytes hex-encoded, not a sequential ID, so order numbers can't be easily guessed/enumerated in sequence. Public+static (pure, stateless) so Services\OrderEditingService's admin-created-order path can reuse the exact same scheme rather than a second implementation - order numbers stay date+random everywhere, deliberately never admin-configurable (see sql/schema.sql's number_sequences comment). */
+    /**
+     * Generates the human-facing order number shown to customers/admins (e.g. "SR20260815-A1B2C3") - a
+     * date prefix plus 3 random bytes hex-encoded, not a sequential ID, so order numbers can't be
+     * easily guessed/enumerated in sequence. Public+static (pure, stateless) so
+     * Services\OrderEditingService's admin-created-order path can reuse the exact same scheme rather
+     * than a second implementation - order numbers stay date+random everywhere, deliberately never
+     * admin-configurable (see sql/schema.sql's number_sequences comment).
+     *
+     * @return string
+     */
     public static function generateOrderNumber(): string
     {
         return 'SR' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));

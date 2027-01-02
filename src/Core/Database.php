@@ -11,12 +11,15 @@ use PDOException;
 
 final class Database
 {
+    /** @var PDO|null */
     private static ?PDO $instance = null;
 
     /**
      * The one connection of this request. It is opened when somebody asks for it
      * the first time and reused from then on ("singleton"), because connecting
      * takes time.
+     *
+     * @return PDO
      */
     public static function getConnection(): PDO
     {

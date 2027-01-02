@@ -2,10 +2,11 @@
 /**
  * The files of a digital product (Controllers\Admin\ProductFileController).
  *
- * @var array    $product
- * @var array[]  $files       product_files rows with "downloads"
- * @var string[] $incoming    Files waiting in storage/incoming/
+ * @var array<string, mixed> $product
+ * @var array<int, array<string, mixed>> $files product_files rows with "downloads"
+ * @var string[] $incoming Files waiting in storage/incoming/
  * @var int      $uploadLimit In bytes
+ * @var string $pageTitle Title of the page, also read by the header
  */
 $base = rtrim(SITE_URL, '/') . '/admin/products/' . (int)$product['id'];
 // Upload field, or a file that is already on the server

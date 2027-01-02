@@ -13,6 +13,9 @@ namespace ShopRex\Payment;
  */
 final class PaymentGatewayFactory
 {
+    /**
+     * @param PaymentSettings $settings The shop's settings
+     */
     public function __construct(private readonly PaymentSettings $settings)
     {
     }
@@ -23,6 +26,10 @@ final class PaymentGatewayFactory
      * method rather than silently picking a default, so a typo'd or
      * tampered-with payment method string fails loudly instead of quietly
      * routing to the wrong gateway.
+     *
+     * @param string $method Payment method, e.g. "paypal"
+     * @return PaymentGateway
+     * @throws \InvalidArgumentException
      */
     public function make(string $method): PaymentGateway
     {

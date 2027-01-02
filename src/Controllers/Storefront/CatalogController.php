@@ -22,21 +22,36 @@ use ShopRex\Support\PageMeta;
  */
 final class CatalogController extends Controller
 {
+    /** @var CategoryTreeService */
     private readonly CategoryTreeService $categories;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
         $this->categories = $container->make(CategoryTreeService::class);
     }
 
-    /** The storefront home page - just the product listing with no category filter. */
+    /**
+     * The storefront home page - just the product listing with no category filter.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function home(Request $request): Response
     {
         return $this->listing($request, null);
     }
 
-    /** /category/{slug} - clean-URL replacement for the old ?category=<id> query param. */
+    /**
+     * /category/{slug} - clean-URL replacement for the old ?category=<id> query param.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function category(Request $request): Response
     {
         $slug = (string)$request->routeParam('slug', '');
@@ -53,7 +68,13 @@ final class CatalogController extends Controller
         return $this->listing($request, (int)$category['id']);
     }
 
-    /** The products of a category and everything below it, or all. */
+    /**
+     * The products of a category and everything below it, or all.
+     *
+     * @param Request  $request    The request being answered
+     * @param int|null $categoryId Id of the category
+     * @return Response
+     */
     private function listing(Request $request, ?int $categoryId): Response
     {
         $list = $this->container->make(ProductListing::class)->load($request, $categoryId ? $this->categories->descendantIds($categoryId) : null);

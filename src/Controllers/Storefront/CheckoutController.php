@@ -27,12 +27,21 @@ use ShopRex\Services\SettingsRepository;
  */
 final class CheckoutController extends Controller
 {
+    /** @var Cart */
     private readonly Cart $cart; // The current visitor's shopping cart - re-read here to compute totals/shipping options and, in process(), to hand off to CheckoutService for order creation.
+    /** @var \PDO */
     private readonly \PDO $pdo; // Raw DB handle (currently unused directly in this controller's own queries, but kept available for the container-provided pattern shared with sibling controllers).
+    /** @var CheckoutService */
     private readonly CheckoutService $checkout; // Where the actual "create the order, charge/redirect to the gateway, verify a capture" logic lives - this controller is a thin HTTP-facing wrapper around it.
+    /** @var SettingsRepository */
     private readonly SettingsRepository $settings; // Used here to check which payment methods are currently enabled for display.
+    /** @var AddressBook */
     private readonly AddressBook $addresses;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -48,6 +57,9 @@ final class CheckoutController extends Controller
      * selected (or default) shipping method, tax breakdown, and which
      * payment methods are actually available to this customer. Redirects
      * back to the cart if it's empty, since there's nothing to check out.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function index(Request $request): Response
     {
@@ -140,6 +152,9 @@ final class CheckoutController extends Controller
      * creation. All of the "is this actually valid/affordable" logic lives
      * in that service, not here - this method's job is purely translating
      * the HTTP request into that call and the result into a redirect.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function process(Request $request): Response
     {
@@ -202,6 +217,9 @@ final class CheckoutController extends Controller
      * asks the gateway "was this really paid, and for the right amount?"
      * before marking anything paid.
      * GET /checkout/capture - gateway return URL.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function capture(Request $request): Response
     {
@@ -232,6 +250,9 @@ final class CheckoutController extends Controller
      * "Pay now" on the order page: continues an online payment that was
      * cancelled or interrupted. Same access rule as the page itself.
      * POST /order/{orderNumber}/pay
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function pay(Request $request): Response
     {

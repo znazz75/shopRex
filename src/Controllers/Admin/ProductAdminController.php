@@ -23,9 +23,17 @@ use ShopRex\Support\Slugger;
  */
 final class ProductAdminController extends AdminCrudController
 {
-    // Shared PDO connection used for the raw list/search/delete queries below.
+    /**
+     * Shared PDO connection used for the raw list/search/delete queries below.
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -35,7 +43,12 @@ final class ProductAdminController extends AdminCrudController
     private const PER_PAGE = 50;
     private const SORTS = ['newest' => 'p.created_at DESC, p.id DESC', 'name' => 'p.name, p.id', 'sku' => 'p.sku', 'price' => 'p.price, p.id', 'stock' => 'available_stock, p.id'];
 
-    /** GET /admin/products - 50 on a page; ?per_page=all shows every product. */
+    /**
+     * GET /admin/products - 50 on a page; ?per_page=all shows every product.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         $filter = ['q' => trim((string)$request->get('q', '')), 'category' => (string)$request->get('category', '')];
@@ -88,6 +101,9 @@ final class ProductAdminController extends AdminCrudController
      * POST /admin/products/{id}/duplicate - a draft with the same texts, options
      * and images. Stock, files for download, reviews and the SKUs of the
      * combinations belong to the original alone.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function duplicate(Request $request): Response
     {
@@ -148,6 +164,9 @@ final class ProductAdminController extends AdminCrudController
     /**
      * Deletes the image files of a product. Its rows in the database go by
      * themselves (ON DELETE CASCADE), files don't.
+     *
+     * @param int $productId Id of the product
+     * @return void
      */
     private function removeImages(int $productId): void
     {
@@ -170,6 +189,9 @@ final class ProductAdminController extends AdminCrudController
      * (product_images rows disappear via cascade, but their files don't),
      * so those are unlinked explicitly first, same as
      * ProductImageController's own single-image delete action does.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function delete(Request $request): Response
     {

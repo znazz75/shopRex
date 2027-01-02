@@ -84,13 +84,27 @@ final class AdminAuth
         'audit_log'        => ['super_admin'],
     ];
 
-    /** Memoized result of the currently-logged-in admin's DB row lookup (see $lookedUp) - null both before the lookup has run and when there simply is no logged-in admin. */
+    /**
+     * Memoized result of the currently-logged-in admin's DB row lookup (see $lookedUp) - null both
+     * before the lookup has run and when there simply is no logged-in admin.
+     *
+     * @var array<string, mixed>|null
+     */
     private static ?array $cachedAdmin = null;
 
-    /** Whether current() has already queried the database this request - prevents re-querying admin_users on every single can()/current() call within the same request. */
+    /**
+     * Whether current() has already queried the database this request - prevents re-querying
+     * admin_users on every single can()/current() call within the same request.
+     *
+     * @var bool
+     */
     private static bool $lookedUp = false;
 
-    /** Stand-in account of the command line, see actAsCli(). Always null in a web request. */
+    /**
+     * Stand-in account of the command line, see actAsCli(). Always null in a web request.
+     *
+     * @var array<string, mixed>|null
+     */
     private static ?array $cliAdmin = null;
 
     /**
@@ -99,6 +113,8 @@ final class AdminAuth
      * active account. The DB lookup only happens once per request thanks to
      * the $lookedUp memoization above - every other call this request just
      * returns the cached result instantly.
+     *
+     * @return array<string, mixed>|null
      */
     public static function current(): ?array
     {
@@ -124,7 +140,12 @@ final class AdminAuth
         return self::$cachedAdmin;
     }
 
-    /** Signs an admin in (row from admin_users) - the only place that writes these session values. */
+    /**
+     * Signs an admin in (row from admin_users) - the only place that writes these session values.
+     *
+     * @param array<string, mixed> $admin Row from the admin_users table
+     * @return void
+     */
     public static function login(array $admin): void
     {
         $_SESSION['admin_id'] = (int)$admin['id'];
@@ -135,6 +156,8 @@ final class AdminAuth
     /**
      * Signs the member of staff out. Only these keys are removed: a customer
      * signed in with the same browser stays signed in.
+     *
+     * @return void
      */
     public static function logout(): void
     {
@@ -142,7 +165,12 @@ final class AdminAuth
         self::forget();
     }
 
-    /** Changes with the password, so a new password signs out every other device. */
+    /**
+     * Changes with the password, so a new password signs out every other device.
+     *
+     * @param array<string, mixed> $admin Row from the admin_users table
+     * @return string
+     */
     private static function fingerprint(array $admin): string
     {
         return hash('sha256', 'admin|' . $admin['id'] . '|' . $admin['password_hash']);
@@ -154,6 +182,9 @@ final class AdminAuth
      * in to. The id is null (every "who did it" column allows that), the
      * name shows up in the audit log as e.g. "cli:alice". Refuses to work
      * in a web request.
+     *
+     * @return void
+     * @throws \LogicException
      */
     public static function actAsCli(): void
     {
@@ -164,7 +195,13 @@ final class AdminAuth
         self::$cliAdmin = ['id' => null, 'username' => 'cli' . ($user !== '' ? ':' . $user : ''), 'email' => '', 'role' => 'super_admin', 'status' => 'active'];
     }
 
-    /** Returns the display label for a role, preferring a translated string (admin.role.<role>) if one exists for the current language, falling back to the plain English label in ROLES. */
+    /**
+     * Returns the display label for a role, preferring a translated string (admin.role.<role>) if one
+     * exists for the current language, falling back to the plain English label in ROLES.
+     *
+     * @param string $role Internal name of the role, e.g. "manager"
+     * @return string
+     */
     public static function roleLabel(string $role): string
     {
         $key = 'admin.role.' . $role;
@@ -180,6 +217,9 @@ final class AdminAuth
      * to use $capability? Returns false outright if nobody is logged in.
      * This is what both Router::dispatch() (before invoking a controller)
      * and AdminController (defense-in-depth) call.
+     *
+     * @param string $capability Name of the permission, see Core\Auth\AdminAuth
+     * @return bool
      */
     public static function can(string $capability): bool
     {
@@ -194,7 +234,12 @@ final class AdminAuth
         return in_array($admin['role'], $allowedRoles, true);
     }
 
-    /** Redirects to the admin login page and halts execution immediately if nobody is logged in - the classic "guard clause" used where no route capability applies. */
+    /**
+     * Redirects to the admin login page and halts execution immediately if nobody is logged in - the
+     * classic "guard clause" used where no route capability applies.
+     *
+     * @return void
+     */
     public static function requireLogin(): void
     {
         if (!self::current()) {
@@ -203,7 +248,11 @@ final class AdminAuth
         }
     }
 
-    /** Redirect used by the Router when a route's capability check fails. */
+    /**
+     * Redirect used by the Router when a route's capability check fails.
+     *
+     * @return Response
+     */
     public static function denyResponse(): Response
     {
         if (!self::current()) {
@@ -217,7 +266,11 @@ final class AdminAuth
         return Response::redirect(rtrim(SITE_URL, '/') . '/admin');
     }
 
-    /** Reset the per-request memoized lookup - only relevant right after login/logout. */
+    /**
+     * Reset the per-request memoized lookup - only relevant right after login/logout.
+     *
+     * @return void
+     */
     public static function forget(): void
     {
         // Called right after a login/logout/impersonation-style change so

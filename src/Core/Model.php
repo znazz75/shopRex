@@ -21,16 +21,35 @@ namespace ShopRex\Core;
  */
 abstract class Model
 {
-    /** The database table this model reads from/writes to - set by each concrete subclass (e.g. 'products'). */
+    /**
+     * The database table this model reads from/writes to - set by each concrete subclass (e.g.
+     * 'products').
+     *
+     * @var string
+     */
     protected static string $table = '';
 
-    /** The name of this table's primary key column - 'id' for almost everything, but overridable per subclass if a table uses something else. */
+    /**
+     * The name of this table's primary key column - 'id' for almost everything, but overridable per
+     * subclass if a table uses something else.
+     *
+     * @var string
+     */
     protected static string $primaryKey = 'id';
 
-    /** The row's primary key value once loaded/saved, or null for a not-yet-saved (new) record. */
+    /**
+     * The row's primary key value once loaded/saved, or null for a not-yet-saved (new) record.
+     *
+     * @var int|null
+     */
     public ?int $id = null;
 
-    /** Fill public properties from a DB row (snake_case columns -> camelCase properties). */
+    /**
+     * Fill public properties from a DB row (snake_case columns -> camelCase properties).
+     *
+     * @param array<string, mixed> $row Row from the table
+     * @return static
+     */
     public function fill(array $row): static
     {
         foreach ($row as $column => $value) {
@@ -51,7 +70,11 @@ abstract class Model
         return $this;
     }
 
-    /** Reverse of fill(): camelCase properties -> snake_case columns, for INSERT/UPDATE. */
+    /**
+     * Reverse of fill(): camelCase properties -> snake_case columns, for INSERT/UPDATE.
+     *
+     * @return array<string, mixed>
+     */
     public function toRow(): array
     {
         $row = [];
@@ -66,7 +89,11 @@ abstract class Model
         return $row;
     }
 
-    /** Shortcut to the shared PDO database connection. */
+    /**
+     * Shortcut to the shared PDO database connection.
+     *
+     * @return \PDO
+     */
     protected static function pdo(): \PDO
     {
         return Database::getConnection();
@@ -78,6 +105,9 @@ abstract class Model
      * equivalent of a per-model findById() - subclasses that need extra
      * WHERE conditions (e.g. "and status = 'active'") write their own finder
      * instead of using this one.
+     *
+     * @param int $id Id of the record
+     * @return static|null
      */
     public static function find(int $id): ?static
     {
@@ -90,7 +120,12 @@ abstract class Model
         return $row ? (new static())->fill($row) : null;
     }
 
-    /** Deletes this row from the database by its primary key. Returns false without querying if the model was never saved (no id) - there's nothing to delete. */
+    /**
+     * Deletes this row from the database by its primary key. Returns false without querying if the
+     * model was never saved (no id) - there's nothing to delete.
+     *
+     * @return bool
+     */
     public function delete(): bool
     {
         if ($this->id === null) {

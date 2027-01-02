@@ -25,13 +25,31 @@ final class LegalDocumentAdminController extends AdminCrudController
     /** Upper size limit for an uploaded document (10 MiB) - prevents an admin (accidentally or otherwise) from filling up disk space with an oversized upload. */
     private const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
-    /** Raw database handle for this controller's queries against `legal_documents`. */
+    /**
+     * Raw database handle for this controller's queries against `legal_documents`.
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
-    /** Renders a typed title + body text into a PDF file on disk - the "generated" alternative to an uploaded PDF. */
+    /**
+     * Renders a typed title + body text into a PDF file on disk - the "generated" alternative to an
+     * uploaded PDF.
+     *
+     * @var PdfDocumentGenerator
+     */
     private readonly PdfDocumentGenerator $pdfGenerator;
-    /** Absolute filesystem path (with trailing slash) where every legal document's PDF - uploaded or generated - is stored. */
+    /**
+     * Absolute filesystem path (with trailing slash) where every legal document's PDF - uploaded or
+     * generated - is stored.
+     *
+     * @var string
+     */
     private readonly string $uploadDir;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -40,7 +58,14 @@ final class LegalDocumentAdminController extends AdminCrudController
         $this->uploadDir = dirname(__DIR__, 3) . '/storage/legal_documents/';
     }
 
-    /** GET /admin/legal-documents - lists every saved document and, if a type/lang is selected via ?type=&lang=, pre-fills the edit form with it (or a blank "generated" template if that type/language combo doesn't exist yet). */
+    /**
+     * GET /admin/legal-documents - lists every saved document and, if a type/lang is selected via
+     * ?type=&lang=, pre-fills the edit form with it (or a blank "generated" template if that
+     * type/language combo doesn't exist yet).
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         $lang = (string)$request->get('lang', I18n::current());
@@ -79,6 +104,9 @@ final class LegalDocumentAdminController extends AdminCrudController
      * type+language together identify the document (see the unique lookup
      * queries below), saving again for the same pair overwrites it rather
      * than creating a duplicate.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function save(Request $request): Response
     {
@@ -208,7 +236,12 @@ final class LegalDocumentAdminController extends AdminCrudController
         return $this->redirect('/admin/legal-documents?type=' . urlencode($type) . '&lang=' . urlencode($lang));
     }
 
-    /** Deletes one document row and its physical PDF file (whichever of uploaded/generated it has) from disk. */
+    /**
+     * Deletes one document row and its physical PDF file (whichever of uploaded/generated it has) from disk.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function delete(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {

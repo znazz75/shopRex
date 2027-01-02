@@ -2,7 +2,7 @@
 /**
  * One product in a grid (home page of both designs, search, wishlist).
  *
- * @var array $product products row with the columns of
+ * @var array<string, mixed> $product products row with the columns of
  *                     Product::listColumnsSql().
  */
 $discount = getActiveDiscount($product);

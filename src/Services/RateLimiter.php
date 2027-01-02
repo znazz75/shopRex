@@ -11,11 +11,19 @@ namespace ShopRex\Services;
  */
 final class RateLimiter
 {
+    /**
+     * @param \PDO   $pdo   Connection to the database
+     * @param string $table Table that holds the attempts
+     */
     public function __construct(
         private readonly \PDO $pdo,
-        // Which table stores attempts for this instance - lets the same class
-        // be reused for both login throttling and the contact-form rate limit
-        // by just pointing it at a different table.
+        /**
+         * Which table stores attempts for this instance - lets the same class
+         * be reused for both login throttling and the contact-form rate limit
+         * by just pointing it at a different table.
+         *
+         * @var string
+         */
         private readonly string $table = 'login_attempts',
     ) {
     }
@@ -24,6 +32,9 @@ final class RateLimiter
      * "ip|lowercased-account" so a limit on one account/IP pair doesn't
      * lock out every other visitor sharing the same IP (e.g. behind NAT/a
      * corporate proxy) from *other* accounts.
+     *
+     * @param string $account Name or email address that was typed in
+     * @return string
      */
     public function identifierFor(string $account): string
     {
@@ -36,13 +47,25 @@ final class RateLimiter
      * accounts, or a form being sent with a new email address every time.
      * Callers use a much higher limit here, since many people can share one
      * address. The command line has no address and no such limit.
+     *
+     * @param string $purpose What is being limited, e.g. "reset"
+     * @return string|null
      */
     public function addressIdentifier(string $purpose): ?string
     {
         return PHP_SAPI === 'cli' ? null : ($_SERVER['REMOTE_ADDR'] ?? 'unknown') . '|#' . $purpose;
     }
 
-    /** True once $identifier has racked up $maxAttempts or more failures within the last $windowMinutes - this is the actual "are you locked out right now" check callers make before letting a login/submission through. */
+    /**
+     * True once $identifier has racked up $maxAttempts or more failures within the last $windowMinutes
+     * - this is the actual "are you locked out right now" check callers make before letting a
+     * login/submission through.
+     *
+     * @param string|null $identifier    Who is trying, from identifierFor() or addressIdentifier()
+     * @param int         $maxAttempts   Number of attempts allowed
+     * @param int         $windowMinutes Length of the period in minutes
+     * @return bool
+     */
     public function tooManyAttempts(?string $identifier, int $maxAttempts = 5, int $windowMinutes = 15): bool
     {
         if ($identifier === null) {
@@ -58,7 +81,13 @@ final class RateLimiter
         return (int)$stmt->fetchColumn() >= $maxAttempts;
     }
 
-    /** Logs one failed attempt for $identifier - called after a bad password/login so it counts toward the tooManyAttempts() threshold. */
+    /**
+     * Logs one failed attempt for $identifier - called after a bad password/login so it counts toward
+     * the tooManyAttempts() threshold.
+     *
+     * @param string|null $identifier Who is trying, from identifierFor() or addressIdentifier()
+     * @return void
+     */
     public function recordFailedAttempt(?string $identifier): void
     {
         if ($identifier === null) {
@@ -72,7 +101,13 @@ final class RateLimiter
         }
     }
 
-    /** Wipes any recorded failures for $identifier - called after a successful login so a legitimate user isn't left partway toward a lockout from earlier typos. */
+    /**
+     * Wipes any recorded failures for $identifier - called after a successful login so a legitimate
+     * user isn't left partway toward a lockout from earlier typos.
+     *
+     * @param string $identifier Who is trying, from identifierFor() or addressIdentifier()
+     * @return void
+     */
     public function clearAttempts(string $identifier): void
     {
         $this->pdo->prepare("DELETE FROM {$this->table} WHERE identifier = ?")->execute([$identifier]);

@@ -12,7 +12,12 @@ namespace ShopRex\Support;
  */
 final class ImageCleaner
 {
-    /** Cleans the file in place. Files it doesn't understand are left alone. */
+    /**
+     * Cleans the file in place. Files it doesn't understand are left alone.
+     *
+     * @param string $path Path of the image
+     * @return void
+     */
     public static function clean(string $path): void
     {
         $data = (string)file_get_contents($path);
@@ -34,7 +39,12 @@ final class ImageCleaner
         }
     }
 
-    /** The segments of a JPEG before the picture: [marker, content][], and where the picture starts. Null if damaged. */
+    /**
+     * The segments of a JPEG before the picture: [marker, content][], and where the picture starts. Null if damaged.
+     *
+     * @param string $data Content of the image file
+     * @return array{0: array<int, array{0: int, 1: string}>, 1: int}|null
+     */
     private static function segments(string $data): ?array
     {
         $segments = [];
@@ -64,6 +74,9 @@ final class ImageCleaner
      * A JPEG without its hidden data. The file is a row of segments, each starting
      * with a marker; only those needed for the picture are kept. Null if the file
      * can't be understood.
+     *
+     * @param string $data Content of the image file
+     * @return string|null
      */
     private static function jpeg(string $data): ?string
     {
@@ -85,7 +98,12 @@ final class ImageCleaner
         return $clean . substr($data, $picture, ($next !== false ? $next : ($end ?: strlen($data) - 2)) + 2 - $picture);
     }
 
-    /** 1 to 8, see the EXIF standard; 1 = upright */
+    /**
+     * 1 to 8, see the EXIF standard; 1 = upright
+     *
+     * @param string $data Content of the image file
+     * @return int
+     */
     private static function orientation(string $data): int
     {
         foreach (self::segments($data)[0] ?? [] as [$marker, $content]) {
@@ -110,6 +128,10 @@ final class ImageCleaner
     /**
      * Turns the picture itself the way its hidden data asked for, since that hint
      * is removed. Returns whether it worked.
+     *
+     * @param string $path        Path of the image
+     * @param int    $orientation 1 to 8, see orientation()
+     * @return bool
      */
     private static function turn(string $path, int $orientation): bool
     {
@@ -132,6 +154,9 @@ final class ImageCleaner
     /**
      * A PNG without its hidden data. The file is a row of blocks: length, type,
      * content, checksum. unpack('N') reads a number of four bytes.
+     *
+     * @param string $data Content of the image file
+     * @return string|null
      */
     private static function png(string $data): ?string
     {
@@ -155,6 +180,9 @@ final class ImageCleaner
     /**
      * A WebP without its hidden data. Blocks like in a PNG, but with the type
      * first, and filled up to an even length.
+     *
+     * @param string $data Content of the image file
+     * @return string|null
      */
     private static function webp(string $data): ?string
     {

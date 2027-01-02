@@ -11,17 +11,31 @@ use ShopRex\Core\Response;
  */
 final class ContactAdminController extends AdminCrudController
 {
-    // Shared PDO connection - this controller talks to the contact_messages
-    // table directly with hand-written SQL rather than through a Model class.
+    /**
+     * Shared PDO connection - this controller talks to the contact_messages
+     * table directly with hand-written SQL rather than through a Model class.
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
         $this->pdo = $container->make(\PDO::class);
     }
 
-    /** Lists submitted contact-form messages, optionally filtered to just one status (new/read/replied/closed), newest first. */
+    /**
+     * Lists submitted contact-form messages, optionally filtered to just one status
+     * (new/read/replied/closed), newest first.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         $statusFilter = (string)$request->get('status', '');
@@ -41,7 +55,12 @@ final class ContactAdminController extends AdminCrudController
         return $this->render('contact_messages/index', compact('messages', 'statuses', 'statusFilter') + ['pageTitle' => __('admin.contact_messages')]);
     }
 
-    /** Shows one contact message in full, auto-marking it as read the first time an admin opens it. */
+    /**
+     * Shows one contact message in full, auto-marking it as read the first time an admin opens it.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function show(Request $request): Response
     {
         $id = (int)$request->routeParam('id', 0);
@@ -64,7 +83,12 @@ final class ContactAdminController extends AdminCrudController
         return $this->render('contact_messages/show', compact('message', 'statuses', 'pageTitle'));
     }
 
-    /** Updates a contact message's status and/or internal admin notes from the review form. */
+    /**
+     * Updates a contact message's status and/or internal admin notes from the review form.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function save(Request $request): Response
     {
         // Blocks a forged status-change submission (CSRF) - see Controller::requireCsrf().
@@ -102,7 +126,13 @@ final class ContactAdminController extends AdminCrudController
         return $this->redirect('/admin/contact-messages/' . $id);
     }
 
-    /** Looks up one contact message by id, or null if it doesn't exist - shared by show() and save() so both agree on what "not found" means. */
+    /**
+     * Looks up one contact message by id, or null if it doesn't exist - shared by show() and save() so
+     * both agree on what "not found" means.
+     *
+     * @param int $id Id of the message
+     * @return array<string, mixed>|null
+     */
     private function fetchMessage(int $id): ?array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM contact_messages WHERE id = ?');

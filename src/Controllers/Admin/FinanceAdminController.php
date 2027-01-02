@@ -20,12 +20,27 @@ use ShopRex\Support\Csv;
  */
 final class FinanceAdminController extends AdminCrudController
 {
-    /** Raw database handle for this controller's read-only aggregate queries against `orders`/`transactions`. */
+    /**
+     * Raw database handle for this controller's read-only aggregate queries against
+     * `orders`/`transactions`.
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
+    /** @var AnnualReportGenerator */
     private readonly AnnualReportGenerator $annualReportGenerator;
-    /** Used here just to read the payment-reminder days threshold, for the "Overdue Unpaid Orders" list below (Services\PaymentReminderService uses the same setting for its own eligibility query). */
+    /**
+     * Used here just to read the payment-reminder days threshold, for the "Overdue Unpaid Orders" list
+     * below (Services\PaymentReminderService uses the same setting for its own eligibility query).
+     *
+     * @var SettingsRepository
+     */
     private readonly SettingsRepository $settings;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -34,7 +49,14 @@ final class FinanceAdminController extends AdminCrudController
         $this->settings = $container->make(SettingsRepository::class);
     }
 
-    /** GET /admin/finance - computes every figure/table on the finance dashboard in one request; every query below excludes `is_test_account`/`is_test_order` data (see claude_architecture.md's "Test accounts" section) so demo/test orders never inflate real revenue figures. */
+    /**
+     * GET /admin/finance - computes every figure/table on the finance dashboard in one request; every
+     * query below excludes `is_test_account`/`is_test_order` data (see claude_architecture.md's "Test
+     * accounts" section) so demo/test orders never inflate real revenue figures.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         // Only orders that actually got paid, and never a test order -
@@ -120,6 +142,9 @@ final class FinanceAdminController extends AdminCrudController
      * GET /admin/finance/export?from=&to= - every booking of the period for
      * the accountant. Net goods, shipping and tax are the order's own, in
      * proportion to the booked amount (a partial refund is a part of each).
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function export(Request $request): Response
     {
@@ -147,6 +172,9 @@ final class FinanceAdminController extends AdminCrudController
      * in that year, inline (same Content-Disposition pattern
      * Controllers\Storefront\OrderController::downloadInvoice() already
      * uses) so it opens straight in the browser, printable immediately.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function annualReport(Request $request): Response
     {

@@ -13,6 +13,9 @@ if ($mailpit === '') {
 }
 
 // ---------------------------------------------------------------- servers
+/**
+ * @return int
+ */
 function freePort(): int
 {
     $socket = stream_socket_server('tcp://127.0.0.1:0');
@@ -21,7 +24,14 @@ function freePort(): int
     return $port;
 }
 
-/** Starts a program in the background and waits until its port answers, 10 seconds at most. */
+/**
+ * Starts a program in the background and waits until its port answers, 10 seconds at most.
+ *
+ * @param string[]              $command The program and its arguments
+ * @param int                   $port    Port to wait for
+ * @param array<string, string> $env     Additional environment variables
+ * @return void
+ */
 function serve(array $command, int $port, array $env = []): void
 {
     global $servers, $tmp;
@@ -127,24 +137,45 @@ $shopServer($shopPort, $sendmail);
 /** One browser: keeps its cookies and the page it saw last. */
 final class Browser
 {
+    /** @var int */
     public int $status = 0;
+    /** @var string */
     public string $body = '';
+    /** @var string */
     public string $headers = '';
+    /** @var CurlHandle */
     private CurlHandle $curl;
 
+    /**
+     * @param string $base    Address of the shop
+     * @param string $address IP address to come from
+     */
     public function __construct(private string $base, private string $address = '')
     {
         $this->curl = curl_init();
         curl_setopt($this->curl, CURLOPT_COOKIEFILE, '');
     }
 
-    /** Opens a page. Returns itself, so that calls can be chained: $b->get('/cart')->has('Total'). */
+    /**
+     * Opens a page. Returns itself, so that calls can be chained: $b->get('/cart')->has('Total').
+     *
+     * @param string            $path    Path of the page, e.g. "/cart"
+     * @param array<int, mixed> $options Options for cURL
+     * @return self
+     */
     public function get(string $path, array $options = []): self
     {
         return $this->request($path, $options + [CURLOPT_NOBODY => false, CURLOPT_HTTPGET => true, CURLOPT_CUSTOMREQUEST => 'GET']);
     }
 
-    /** Sends the token of the page seen last, unless $data brings its own. */
+    /**
+     * Sends the token of the page seen last, unless $data brings its own.
+     *
+     * @param string               $path    Path of the page, e.g. "/cart"
+     * @param array<string, mixed> $data    Form fields with their values
+     * @param array<int, mixed>    $options Options for cURL
+     * @return self
+     */
     public function post(string $path, array $data = [], array $options = []): self
     {
         $data += ['csrf_token' => $this->token()];
@@ -152,13 +183,23 @@ final class Browser
         return $this->request($path, [CURLOPT_NOBODY => false, CURLOPT_POST => true, CURLOPT_CUSTOMREQUEST => 'POST', CURLOPT_POSTFIELDS => $file ? $data : http_build_query($data)] + $options);
     }
 
-    /** Posts a body as it is, without a form token. */
+    /**
+     * Posts a body as it is, without a form token.
+     *
+     * @param string $path Path of the page, e.g. "/cart"
+     * @param string $body Content to send
+     * @return self
+     */
     public function send(string $path, string $body): self
     {
         return $this->request($path, [CURLOPT_NOBODY => false, CURLOPT_POST => true, CURLOPT_CUSTOMREQUEST => 'POST', CURLOPT_POSTFIELDS => $body]);
     }
 
-    /** Follows redirects inside the shop. */
+    /**
+     * Follows redirects inside the shop.
+     *
+     * @return self
+     */
     public function follow(): self
     {
         for ($i = 0; $i < 5 && ($to = $this->location()) !== ''; $i++) {
@@ -167,25 +208,42 @@ final class Browser
         return $this;
     }
 
-    /** Where the last answer redirects to, or "". */
+    /**
+     * Where the last answer redirects to, or "".
+     *
+     * @return string
+     */
     public function location(): string
     {
         return preg_match('/^Location: *(\S+)/mi', $this->headers, $m) ? $m[1] : '';
     }
 
-    /** The CSRF token of the last page, which every form has to send back. */
+    /**
+     * The CSRF token of the last page, which every form has to send back.
+     *
+     * @return string
+     */
     public function token(): string
     {
         return preg_match('/name="csrf_token" value="([^"]+)"/', $this->body, $m) ? $m[1] : '';
     }
 
-    /** Does the last page contain this text? */
+    /**
+     * Does the last page contain this text?
+     *
+     * @param string $text The text to look for
+     * @return bool
+     */
     public function has(string $text): bool
     {
         return str_contains($this->body, $text);
     }
 
-    /** The session cookie, to send more requests as the same person. */
+    /**
+     * The session cookie, to send more requests as the same person.
+     *
+     * @return string
+     */
     public function session(): string
     {
         foreach (curl_getinfo($this->curl, CURLINFO_COOKIELIST) as $cookie) {
@@ -197,20 +255,38 @@ final class Browser
         return '';
     }
 
-    /** Like post(), but only prepared, to send several at the same moment. */
+    /**
+     * Like post(), but only prepared, to send several at the same moment.
+     *
+     * @param string               $path Path of the page, e.g. "/cart"
+     * @param array<string, mixed> $data Form fields with their values
+     * @return CurlHandle
+     */
     public function prepare(string $path, array $data): CurlHandle
     {
         $this->options($path, [CURLOPT_NOBODY => false, CURLOPT_POST => true, CURLOPT_CUSTOMREQUEST => 'POST', CURLOPT_POSTFIELDS => http_build_query($data + ['csrf_token' => $this->token()])]);
         return $this->curl;
     }
 
-    /** Sets what all requests have in common. */
+    /**
+     * Sets what all requests have in common.
+     *
+     * @param string            $path    Path of the page, e.g. "/cart"
+     * @param array<int, mixed> $options Options for cURL
+     * @return void
+     */
     private function options(string $path, array $options): void
     {
         curl_setopt_array($this->curl, $options + [CURLOPT_URL => $this->base . $path, CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_TIMEOUT => 30, CURLOPT_HTTPHEADER => [], CURLOPT_REFERER => '']);
     }
 
-    /** Sends a request and keeps status, headers and content for the checks. */
+    /**
+     * Sends a request and keeps status, headers and content for the checks.
+     *
+     * @param string            $path    Path of the page, e.g. "/cart"
+     * @param array<int, mixed> $options Options for cURL
+     * @return self
+     */
     private function request(string $path, array $options): self
     {
         $this->options($path, $options);
@@ -223,20 +299,35 @@ final class Browser
     }
 }
 
-/** A new visitor with cookies of their own. */
+/**
+ * A new visitor with cookies of their own.
+ *
+ * @return Browser
+ */
 function browser(): Browser
 {
     return new Browser($GLOBALS['base']);
 }
 
-/** Asks Mailpit, the program that catches all emails during the test. */
+/**
+ * Asks Mailpit, the program that catches all emails during the test.
+ *
+ * @param string $path   Path of Mailpit's interface, e.g. "messages"
+ * @param string $method "GET" or "DELETE"
+ * @return array<string, mixed>|null
+ */
 function mailApi(string $path, string $method = 'GET'): ?array
 {
     $answer = file_get_contents("http://127.0.0.1:{$GLOBALS['mailPort']}/api/v1/$path", false, stream_context_create(['http' => ['method' => $method, 'ignore_errors' => true]]));
     return json_decode((string)$answer, true);
 }
 
-/** Emails that arrived in Mailpit since the last call, oldest first; each is checked for what every email must have. */
+/**
+ * Emails that arrived in Mailpit since the last call, oldest first; each is checked for what every
+ * email must have.
+ *
+ * @return array<int, array<string, mixed>>
+ */
 function mails(): array
 {
     static $seen = [];
@@ -273,7 +364,14 @@ function mails(): array
     return $mails;
 }
 
-/** The only email that arrived; checks recipient and subject. */
+/**
+ * The only email that arrived; checks recipient and subject.
+ *
+ * @param string $address Address the email went to
+ * @param string $subject Words its subject contains
+ * @param array<int, array<string, mixed>>|null $mails Emails to search, null for those that arrived meanwhile
+ * @return array<string, mixed>
+ */
 function mailTo(string $address, string $subject, ?array $mails = null): array
 {
     $mails ??= mails();
@@ -284,7 +382,13 @@ function mailTo(string $address, string $subject, ?array $mails = null): array
     return $mail;
 }
 
-/** Reads or changes a payment at the stand-in for PayPal and Stripe. */
+/**
+ * Reads or changes a payment at the stand-in for PayPal and Stripe.
+ *
+ * @param string               $id     The provider's id of the payment
+ * @param array<string, mixed> $change Values to change, none just to read it
+ * @return array<string, mixed>
+ */
 function payment(string $id, array $change = []): array
 {
     global $tmp;
@@ -296,13 +400,22 @@ function payment(string $id, array $change = []): array
     return $all[$id] ?? [];
 }
 
-/** The newest order. */
+/**
+ * The newest order.
+ *
+ * @return array<string, mixed>
+ */
 function lastOrder(): array
 {
     return row('SELECT * FROM orders ORDER BY id DESC LIMIT 1');
 }
 
-/** The present stock of a product. */
+/**
+ * The present stock of a product.
+ *
+ * @param int $product Id of the product
+ * @return int
+ */
 function stock(int $product): int
 {
     return (int)row("SELECT stock_quantity s FROM products WHERE id = $product")['s'];

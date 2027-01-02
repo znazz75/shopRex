@@ -14,10 +14,10 @@
  * needs; an admin creating an order for a product with options can find
  * the right IDs on that product's own edit page.
  *
- * @var array $errors          Validation error messages to show above the form.
- * @var array $products        Every active product (id, name, sku, price), for each line's product dropdown.
- * @var array $shippingMethods Every active shipping method (id, name), for the shipping method dropdown.
- * @var array $customers       Every active customer (id, first_name, last_name, email), for the customer picker.
+ * @var string[] $errors Validation error messages to show above the form.
+ * @var array<int, array<string, mixed>> $products Every active product (id, name, sku, price), for each line's product dropdown.
+ * @var array<int, array<string, mixed>> $shippingMethods Every active shipping method (id, name), for the shipping method dropdown.
+ * @var array<int, array<string, mixed>> $customers Every active customer (id, first_name, last_name, email), for the customer picker.
  */
 $base = rtrim(SITE_URL, '/') . '/admin/orders/create';
 ?>

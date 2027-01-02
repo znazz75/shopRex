@@ -12,9 +12,12 @@ namespace ShopRex\Services;
  */
 final class SimplePdf
 {
+    /** @var \tFPDF */
     private \tFPDF $pdf;
 
-    /** Starts the document with one blank page ready to draw on. */
+    /**
+     * Starts the document with one blank page ready to draw on.
+     */
     public function __construct()
     {
         $this->pdf = new \tFPDF('P', 'pt', 'A4');
@@ -25,25 +28,47 @@ final class SimplePdf
         $this->addPage();
     }
 
-    /** Appends a blank page, which everything is drawn on from now on. */
+    /**
+     * Appends a blank page, which everything is drawn on from now on.
+     *
+     * @return void
+     */
     public function addPage(): void
     {
         $this->pdf->AddPage();
     }
 
-    /** In points, the unit of PDF: 72 points are one inch. */
+    /**
+     * In points, the unit of PDF: 72 points are one inch.
+     *
+     * @return float
+     */
     public function pageWidth(): float
     {
         return $this->pdf->GetPageWidth();
     }
 
-    /** In points. */
+    /**
+     * In points.
+     *
+     * @return float
+     */
     public function pageHeight(): float
     {
         return $this->pdf->GetPageHeight();
     }
 
-    /** One line of text with its baseline at $y. Colors go from 0 to 1. */
+    /**
+     * One line of text with its baseline at $y. Colors go from 0 to 1.
+     *
+     * @param float                 $x    Distance from the left
+     * @param float                 $y    Distance from the bottom of the page
+     * @param string                $text The text
+     * @param float                 $size Font size in points
+     * @param bool                  $bold Whether to write in bold
+     * @param array<int, int|float> $rgb  Color as red, green and blue, each from 0 to 1
+     * @return void
+     */
     public function text(float $x, float $y, string $text, float $size = 10, bool $bold = false, array $rgb = [0, 0, 0]): void
     {
         $this->pdf->SetFont('DejaVu', $bold ? 'B' : '', $size);
@@ -51,14 +76,34 @@ final class SimplePdf
         $this->pdf->Text($x, $this->pageHeight() - $y, self::printable($text));
     }
 
-    /** Like text(), but ending at $right - for columns of numbers. */
+    /**
+     * Like text(), but ending at $right - for columns of numbers.
+     *
+     * @param float                 $right Right edge of the text
+     * @param float                 $y     Distance from the bottom of the page
+     * @param string                $text  The text
+     * @param float                 $size  Font size in points
+     * @param bool                  $bold  Whether to write in bold
+     * @param array<int, int|float> $rgb   Color as red, green and blue, each from 0 to 1
+     * @return void
+     */
     public function textRight(float $right, float $y, string $text, float $size = 10, bool $bold = false, array $rgb = [0, 0, 0]): void
     {
         $this->pdf->SetFont('DejaVu', $bold ? 'B' : '', $size);
         $this->text($right - $this->pdf->GetStringWidth(self::printable($text)), $y, $text, $size, $bold, $rgb);
     }
 
-    /** A straight line from ($x1,$y1) to ($x2,$y2). */
+    /**
+     * A straight line from ($x1,$y1) to ($x2,$y2).
+     *
+     * @param float                 $x1    Start: distance from the left
+     * @param float                 $y1    Start: distance from the bottom
+     * @param float                 $x2    End: distance from the left
+     * @param float                 $y2    End: distance from the bottom
+     * @param float                 $width Thickness of the line
+     * @param array<int, int|float> $rgb   Color as red, green and blue, each from 0 to 1
+     * @return void
+     */
     public function line(float $x1, float $y1, float $x2, float $y2, float $width = 0.5, array $rgb = [0.8, 0.8, 0.8]): void
     {
         $this->pdf->SetLineWidth($width);
@@ -70,6 +115,10 @@ final class SimplePdf
      * Breaks a text between words into lines no wider than $maxWidth. A word
      * that is too long by itself is broken, too.
      *
+     * @param string $text     Text to break into lines
+     * @param float  $maxWidth Greatest width of a line
+     * @param float  $size     Font size in points
+     * @param bool   $bold     Whether to write in bold
      * @return string[] at least one line, which may be empty
      */
     public function wrapText(string $text, float $maxWidth, float $size = 10, bool $bold = false): array
@@ -99,13 +148,22 @@ final class SimplePdf
         return $lines ?: [''];
     }
 
-    /** The finished file. */
+    /**
+     * The finished file.
+     *
+     * @return string
+     */
     public function output(): string
     {
         return $this->pdf->Output('S');
     }
 
-    /** Valid UTF-8 on one line. tFPDF can't handle characters beyond U+FFFF, which are mostly emojis. */
+    /**
+     * Valid UTF-8 on one line. tFPDF can't handle characters beyond U+FFFF, which are mostly emojis.
+     *
+     * @param string $text The text
+     * @return string
+     */
     private static function printable(string $text): string
     {
         return (string)preg_replace(['/[\x{10000}-\x{10FFFF}]/u', '/[\p{Cc}]+/u'], ['?', ' '], mb_scrub($text, 'UTF-8'));

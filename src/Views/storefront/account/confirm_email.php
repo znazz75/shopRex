@@ -2,8 +2,8 @@
 /**
  * Target of the link in the "confirm your new email address" email.
  *
- * @var string     $token    From the link.
- * @var array|null $customer Whose address changes; null if the link is invalid or too old.
+ * @var string     $token From the link.
+ * @var array<string, mixed>|null $customer Whose address changes; null if the link is invalid or too old.
  */
 ?>
 <div class="row justify-content-center">

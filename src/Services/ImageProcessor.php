@@ -26,7 +26,11 @@ final class ImageProcessor
         'image/webp' => 'imagecreatefromwebp',
     ];
 
-    /** Whether the server's PHP build has the gd extension loaded - cropping is impossible without it. */
+    /**
+     * Whether the server's PHP build has the gd extension loaded - cropping is impossible without it.
+     *
+     * @return bool
+     */
     public static function isSupported(): bool
     {
         return extension_loaded('gd');
@@ -38,6 +42,17 @@ final class ImageProcessor
      * directory. Returns the generated filename (including its extension,
      * which is chosen based on the actual encoder used - not necessarily
      * $outputBasename's original extension), or throws RuntimeException.
+     *
+     * @param string $sourcePath     Path of the original
+     * @param int    $x              Distance from the left
+     * @param int    $y              Distance from the top
+     * @param int    $cropWidth      Width of the part to cut out
+     * @param int    $cropHeight     Height of the part to cut out
+     * @param int    $targetWidth    Width of the new image
+     * @param int    $targetHeight   Height of the new image
+     * @param string $outputBasename File name of the new image, without the ending
+     * @return string
+     * @throws \RuntimeException
      */
     public static function cropAndSave(
         string $sourcePath,

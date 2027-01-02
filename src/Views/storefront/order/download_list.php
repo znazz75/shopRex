@@ -4,7 +4,7 @@
  *
  * @var ShopRex\Models\Order $order
  * @var string  $downloadState See Services\Downloads::state()
- * @var array[] $downloadFiles See Services\Downloads::forOrder()
+ * @var array<int, array<string, mixed>> $downloadFiles See Services\Downloads::forOrder()
  */
 ?>
 <?php if ($downloadState !== 'open'): ?>

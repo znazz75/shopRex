@@ -22,8 +22,13 @@ use ShopRex\Services\InvoiceGenerator;
  */
 final class OrderController extends Controller
 {
+    /** @var \PDO */
     private readonly \PDO $pdo; // Raw DB handle for the invoice-existence/invoice-row lookups below.
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -35,6 +40,9 @@ final class OrderController extends Controller
      * gated by isAccessible() below (order owner, an admin, or the guest
      * who just placed it) rather than the order number alone being
      * sufficient - see this class's docblock for why.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function confirmation(Request $request): Response
     {
@@ -80,6 +88,9 @@ final class OrderController extends Controller
     /**
      * Streams the order's invoice PDF. Whoever may see the confirmation page
      * may also use the download link on it.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function downloadInvoice(Request $request): Response
     {
@@ -127,6 +138,10 @@ final class OrderController extends Controller
      * requiring login. Delegates the actual decision to
      * Order::isAccessibleBy() so the rule lives on the model, not duplicated
      * across controllers.
+     *
+     * @param Order   $order   The order
+     * @param Request $request The request being answered
+     * @return bool
      */
     private function isAccessible(Order $order, Request $request): bool
     {

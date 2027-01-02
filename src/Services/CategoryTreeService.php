@@ -9,16 +9,32 @@ namespace ShopRex\Services;
  */
 final class CategoryTreeService
 {
-    // Memoizes tree() for the rest of the request - the category tree is
-    // read repeatedly per request (menus, breadcrumbs, sidebars) but rarely
-    // changes mid-request, so it's cheap to build once and reuse.
+    /**
+     * Memoizes tree() for the rest of the request - the category tree is
+     * read repeatedly per request (menus, breadcrumbs, sidebars) but rarely
+     * changes mid-request, so it's cheap to build once and reuse.
+     *
+     * @var array<int, array<string, mixed>>|null
+     */
     private ?array $treeCache = null;
 
+    /**
+     * @param \PDO               $pdo      Connection to the database
+     * @param SettingsRepository $settings The shop's settings
+     */
     public function __construct(private readonly \PDO $pdo, private readonly SettingsRepository $settings)
     {
     }
 
-    /** Turns a flat list of category rows (each with a parent_id) into a nested tree, attaching each row's direct children under a 'children' key - the recursion walks down one parent_id level at a time. */
+    /**
+     * Turns a flat list of category rows (each with a parent_id) into a nested tree, attaching each
+     * row's direct children under a 'children' key - the recursion walks down one parent_id level at a
+     * time.
+     *
+     * @param array<int, array<string, mixed>> $rows     Rows from the categories table
+     * @param int|null                         $parentId Id of the category above, null at the top
+     * @return array<int, array<string, mixed>>
+     */
     public function buildTree(array $rows, ?int $parentId = null): array
     {
         $branch = [];
@@ -45,6 +61,8 @@ final class CategoryTreeService
      * actively wrong (an admin managing categories shouldn't see names
      * shift depending on their own UI language). Storefront callers that
      * need a translated name should use translatedTree() below instead.
+     *
+     * @return array<int, array<string, mixed>>
      */
     public function tree(): array
     {
@@ -55,7 +73,11 @@ final class CategoryTreeService
         return $this->treeCache;
     }
 
-    /** The tree without hidden categories and everything below them. */
+    /**
+     * The tree without hidden categories and everything below them.
+     *
+     * @return array<int, array<string, mixed>>
+     */
     public function visibleTree(): array
     {
         $visible = function (array $nodes) use (&$visible): array {
@@ -67,7 +89,12 @@ final class CategoryTreeService
         return $visible($this->tree());
     }
 
-    /** What visitors see: visibleTree() with the names in their language, where there is a translation. */
+    /**
+     * What visitors see: visibleTree() with the names in their language, where there is a translation.
+     *
+     * @param string|null $lang Language code, e.g. "de"
+     * @return array<int, array<string, mixed>>
+     */
     public function translatedTree(?string $lang = null): array
     {
         $flat = $this->flatten($this->visibleTree());
@@ -79,7 +106,12 @@ final class CategoryTreeService
         return $this->buildTree($flat);
     }
 
-    /** Visible categories with all these words in their name or intro text, in any order. */
+    /**
+     * Visible categories with all these words in their name or intro text, in any order.
+     *
+     * @param string[] $words The words searched for
+     * @return array<int, array<string, mixed>>
+     */
     public function search(array $words): array
     {
         $sql = $params = [];
@@ -98,7 +130,15 @@ final class CategoryTreeService
         return array_values(array_filter($this->flatten($this->translatedTree()), fn ($category) => in_array($category['id'], $ids)));
     }
 
-    /** Collapses a nested tree back into a flat, depth-first list with a 'depth' field added to each row - used for rendering an indented <select> or admin list where nesting needs to show as indentation rather than actual nesting. */
+    /**
+     * Collapses a nested tree back into a flat, depth-first list with a 'depth' field added to each
+     * row - used for rendering an indented <select> or admin list where nesting needs to show as
+     * indentation rather than actual nesting.
+     *
+     * @param array<int, array<string, mixed>> $tree  Nested entries, each with its "children"
+     * @param int                              $depth How deep the current level is
+     * @return array<int, array<string, mixed>>
+     */
     public function flatten(array $tree, int $depth = 0): array
     {
         $flat = [];
@@ -117,7 +157,13 @@ final class CategoryTreeService
         return $flat;
     }
 
-    /** Every category ID in $categoryId's subtree, including itself - used to make "show products from this category and all its subcategories" filters work. */
+    /**
+     * Every category ID in $categoryId's subtree, including itself - used to make "show products from
+     * this category and all its subcategories" filters work.
+     *
+     * @param int $categoryId Id of the category
+     * @return int[]
+     */
     public function descendantIds(int $categoryId): array
     {
         $rows = $this->pdo->query('SELECT id, parent_id FROM categories')->fetchAll();
@@ -152,6 +198,9 @@ final class CategoryTreeService
      * names are always overlaid with the visitor's current language
      * (falling back to the default-language name where untranslated) -
      * unlike tree(), there's no admin caller here that needs the raw name.
+     *
+     * @param int|null $categoryId Id of the category
+     * @return array<int, array<string, mixed>>
      */
     public function path(?int $categoryId): array
     {
@@ -182,19 +231,38 @@ final class CategoryTreeService
         return $path;
     }
 
-    /** The visible category with this address, its name in the visitor's language. */
+    /**
+     * The visible category with this address, its name in the visitor's language.
+     *
+     * @param string $slug The last part of the page's address
+     * @return array<string, mixed>|null
+     */
     public function findBySlug(string $slug): ?array
     {
         return array_column($this->flatten($this->translatedTree()), null, 'slug')[$slug] ?? null;
     }
 
-    /** Canonical URL for a category - used everywhere a category link is generated (menus, breadcrumbs, subcategory chips). */
+    /**
+     * Canonical URL for a category - used everywhere a category link is generated (menus, breadcrumbs,
+     * subcategory chips).
+     *
+     * @param array<string, mixed> $category Row from the categories table
+     * @return string
+     */
     public function urlFor(array $category): string
     {
         return rtrim(SITE_URL, '/') . '/category/' . urlencode($category['slug']);
     }
 
-    /** Recursively searches a (sub)tree for the node with id $categoryId - used e.g. to resolve a menu item's linked category without a fresh database query, since the tree is already cached in memory. */
+    /**
+     * Recursively searches a (sub)tree for the node with id $categoryId - used e.g. to resolve a menu
+     * item's linked category without a fresh database query, since the tree is already cached in
+     * memory.
+     *
+     * @param array<int, array<string, mixed>> $nodes      The entries of one level, each with its "children"
+     * @param int                              $categoryId Id of the category
+     * @return array<string, mixed>|null
+     */
     public function findNode(array $nodes, int $categoryId): ?array
     {
         foreach ($nodes as $node) {
@@ -211,13 +279,26 @@ final class CategoryTreeService
         return null;
     }
 
-    /** True if $candidateParentId is $categoryId itself or somewhere in its subtree - e.g. used to stop an admin from re-parenting a category underneath its own descendant, which would create a cycle. */
+    /**
+     * True if $candidateParentId is $categoryId itself or somewhere in its subtree - e.g. used to stop
+     * an admin from re-parenting a category underneath its own descendant, which would create a cycle.
+     *
+     * @param int $categoryId        Id of the category
+     * @param int $candidateParentId Id of the entry that might contain it
+     * @return bool
+     */
     public function isOrDescendant(int $categoryId, int $candidateParentId): bool
     {
         return in_array($candidateParentId, $this->descendantIds($categoryId), true);
     }
 
-    /** Per-language category intro text - falls back $lang -> default language -> null. */
+    /**
+     * Per-language category intro text - falls back $lang -> default language -> null.
+     *
+     * @param int    $categoryId Id of the category
+     * @param string $lang       Language code, e.g. "de"
+     * @return string|null
+     */
     public function introText(int $categoryId, string $lang): ?string
     {
         // Fetches both the requested language and the default language in one
@@ -251,7 +332,10 @@ final class CategoryTreeService
      * TranslationOverlay does for products - the default language's name
      * already lives on the row itself, there's nothing to overlay.
      *
-     * @param array $rows Flat list of category rows, each needing an 'id' key - modified by reference.
+     * @param array<int, array<string, mixed>> $rows Flat list of category rows, each needing an 'id' key -
+     *                                               modified by reference.
+     * @param string                           $lang Language code, e.g. "de"
+     * @return void
      */
     public function overlayNames(array &$rows, string $lang): void
     {
@@ -275,7 +359,13 @@ final class CategoryTreeService
         unset($row);
     }
 
-    /** Every language's (name, intro_text) row for $categoryId, keyed by language - for the admin edit form's per-language tabs. Mirrors Services\TranslationOverlay::translationsForProduct(). */
+    /**
+     * Every language's (name, intro_text) row for $categoryId, keyed by language - for the admin edit
+     * form's per-language tabs. Mirrors Services\TranslationOverlay::translationsForProduct().
+     *
+     * @param int $categoryId Id of the category
+     * @return array<string, array<string, string|null>>
+     */
     public function translationsForCategory(int $categoryId): array
     {
         $stmt = $this->pdo->prepare('SELECT language, name, intro_text FROM category_translations WHERE category_id = ?');

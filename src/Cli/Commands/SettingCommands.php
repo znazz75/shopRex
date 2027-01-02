@@ -19,7 +19,9 @@ final class SettingCommands
     /** Smallest value the shop works with - see SettingsAdminController::save() for the first two. */
     private const NUMBERS = ['delivery_days_min' => 0, 'delivery_days_max' => 0, 'download_limit' => 0, 'download_days' => 0, 'gdpr_inactivity_months' => 4, 'audit_log_days' => 1, 'email_log_days' => 7, 'payment_reminder_days' => 1, 'smtp_port' => 1, 'withdrawal_period_days' => 0, 'assumed_delivery_days_after_shipment' => 0];
 
-    /** @return Command[] */
+    /**
+     * @return Command[]
+     */
     public static function all(): array
     {
         $shipping = [
@@ -65,7 +67,10 @@ final class SettingCommands
         ];
     }
 
-    /** @return array<string, string> */
+    /**
+     * @param Kernel $k Runs requests against the shop, see Cli\Kernel
+     * @return array<string, string>
+     */
     private static function current(Kernel $k): array
     {
         return array_map(fn ($v) => (string)$v, array_column($k->rows('SELECT setting_key, setting_value FROM settings ORDER BY setting_key'), 'setting_value', 'setting_key'))
@@ -77,6 +82,11 @@ final class SettingCommands
     /**
      * Changes one setting. The settings form saves all fields at once, so the
      * others are sent along with their present values.
+     *
+     * @param Input  $in Arguments and options of the command
+     * @param Kernel $k  Runs requests against the shop, see Cli\Kernel
+     * @return array<string, string[]>
+     * @throws CliError
      */
     private static function set(Input $in, Kernel $k): array
     {
@@ -135,7 +145,13 @@ final class SettingCommands
         return $k->submit('/admin/settings', $fields)->report();
     }
 
-    /** Opens or closes the shop, and changes the texts visitors see meanwhile. */
+    /**
+     * Opens or closes the shop, and changes the texts visitors see meanwhile.
+     *
+     * @param Input  $in Arguments and options of the command
+     * @param Kernel $k  Runs requests against the shop, see Cli\Kernel
+     * @return array<string, string[]>
+     */
     private static function saveMaintenance(Input $in, Kernel $k): array
     {
         $mode = (string)$in->arg('mode');
@@ -153,7 +169,15 @@ final class SettingCommands
         return $k->submit('/admin/maintenance', ['mode' => $mode, 'texts' => $texts])->report();
     }
 
-    /** The name belongs to the shop's language or, with --lang, to another one. */
+    /**
+     * The name belongs to the shop's language or, with --lang, to another one.
+     *
+     * @param Input                $in     Arguments and options of the command
+     * @param Kernel               $k      Runs requests against the shop, see Cli\Kernel
+     * @param array<string, mixed> $fields Form fields with their values
+     * @param bool                 $exists Whether there is such a record yet
+     * @return array<string, mixed>
+     */
     private static function applyName(Input $in, Kernel $k, array $fields, bool $exists): array
     {
         $lang = $k->checkLanguage((string)$in->get('lang', $k->defaultLanguage()));
@@ -166,7 +190,14 @@ final class SettingCommands
         return $in->has('name') ? ['name_translations' => [$lang => (string)$in->get('name')]] + $fields : $fields;
     }
 
-    /** Fills in and submits the form of a tax rate; $rate is null for a new one. */
+    /**
+     * Fills in and submits the form of a tax rate; $rate is null for a new one.
+     *
+     * @param Input                     $in   Arguments and options of the command
+     * @param Kernel                    $k    Runs requests against the shop, see Cli\Kernel
+     * @param array<string, mixed>|null $rate Row from the tax_rates table, null for a new one
+     * @return array{messages: string[], id: int}
+     */
     private static function saveTax(Input $in, Kernel $k, ?array $rate): array
     {
         if ($in->has('rate')) {
@@ -180,13 +211,26 @@ final class SettingCommands
         return $result->report(['id' => (int)($rate['id'] ?? $k->lastId('tax_rates'))]);
     }
 
-    /** The weight tiers of a shipping method ("up to 5 kg: 4.90"), lightest first. */
+    /**
+     * The weight tiers of a shipping method ("up to 5 kg: 4.90"), lightest first.
+     *
+     * @param Kernel     $k  Runs requests against the shop, see Cli\Kernel
+     * @param int|string $id Id of the shipping method
+     * @return array<int, array{up_to_weight_kg: string, price: string}>
+     */
     private static function tiers(Kernel $k, int|string $id): array
     {
         return $k->rows('SELECT up_to_weight_kg, price FROM shipping_weight_tiers WHERE shipping_method_id = ? ORDER BY up_to_weight_kg', [$id]);
     }
 
-    /** Fills in and submits the form of a shipping method; $method is null for a new one. */
+    /**
+     * Fills in and submits the form of a shipping method; $method is null for a new one.
+     *
+     * @param Input                     $in     Arguments and options of the command
+     * @param Kernel                    $k      Runs requests against the shop, see Cli\Kernel
+     * @param array<string, mixed>|null $method Row from the shipping_methods table, null for a new one
+     * @return array{messages: string[], id: int}
+     */
     private static function saveShipping(Input $in, Kernel $k, ?array $method): array
     {
         foreach (['sort', 'free-from', 'free-quantity', 'extra-kg', 'extra-price'] as $option) {
@@ -220,7 +264,13 @@ final class SettingCommands
         return $result->report(['id' => (int)($method['id'] ?? $k->lastId('shipping_methods'))]);
     }
 
-    /** Changes how invoice, order and other numbers are built. */
+    /**
+     * Changes how invoice, order and other numbers are built.
+     *
+     * @param Input  $in Arguments and options of the command
+     * @param Kernel $k  Runs requests against the shop, see Cli\Kernel
+     * @return array<string, string[]>
+     */
     private static function saveNumbering(Input $in, Kernel $k): array
     {
         $sequences = $k->get('/admin/numbering')['sequences'];

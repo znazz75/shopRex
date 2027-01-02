@@ -15,20 +15,21 @@
  * way any number of combinations arrives (PHP stops reading after 1000
  * fields), and nothing is lost if the page is shown again with an error.
  *
- * @var int|null   $id                       The product's id, or null when creating a new product (nothing to edit-link to yet, e.g. images).
- * @var array|null $product                  The product row being edited (default-language content only - translations live separately, see $productTranslations), or null when creating.
- * @var array      $options                  Options and variants, see Services\ProductOptions.
- * @var array[]    $images                   The product's images, to choose one for a combination.
- * @var array[]    $files                    Files of a digital product, and those waiting on the server:
+ * @var int|null   $id The product's id, or null when creating a new product (nothing to edit-link to yet, e.g. images).
+ * @var array<string, mixed>|null $product The product row being edited (default-language content only - translations live separately, see $productTranslations), or null when creating.
+ * @var array{groups: array<int, array<string, mixed>>, variants: array<int, array<string, mixed>>} $options Options and variants, see Services\ProductOptions.
+ * @var array<int, array<string, mixed>> $images The product's images, to choose one for a combination.
+ * @var array<int, array<string, mixed>> $files Files of a digital product, and those waiting on the server:
  * @var string[]   $incoming
- * @var array      $categories               Every category, flattened with a 'depth' key, for the category dropdown.
- * @var array      $availableLangs           Enabled languages as [code => label], for the per-language tabs.
- * @var string     $defaultLang              The shop's default/primary language - its fields are the real product/product_options columns; every other language is a translation overlay (see claude_architecture.md).
- * @var array      $otherLanguages           $availableLangs minus $defaultLang (kept as a separate variable for convenience, even though most loops below just filter $availableLangs by comparing to $defaultLang directly).
- * @var array      $productTranslations      Existing translated name/short_description/description per language code, for the non-default-language tabs.
- * @var array      $taxRates                 Every configured tax rate, for the tax-rate dropdown (only shown when $vatEnabled).
- * @var bool       $vatEnabled               Whether the shop charges VAT at all - see vatIsEnabled() elsewhere; hides tax-related fields entirely when false.
- * @var array      $errors                   Validation error messages to show above the form.
+ * @var array<int, array<string, mixed>> $categories Every category, flattened with a 'depth' key, for the category dropdown.
+ * @var array<string, string> $availableLangs Enabled languages as [code => label], for the per-language tabs.
+ * @var string     $defaultLang The shop's default/primary language - its fields are the real product/product_options columns; every other language is a translation overlay (see claude_architecture.md).
+ * @var string[] $otherLanguages $availableLangs minus $defaultLang (kept as a separate variable for convenience, even though most loops below just filter $availableLangs by comparing to $defaultLang directly).
+ * @var array<string, array<string, mixed>> $productTranslations Existing translated name/short_description/description per language code, for the non-default-language tabs.
+ * @var array<int, array<string, mixed>> $taxRates Every configured tax rate, for the tax-rate dropdown (only shown when $vatEnabled).
+ * @var bool       $vatEnabled Whether the shop charges VAT at all - see vatIsEnabled() elsewhere; hides tax-related fields entirely when false.
+ * @var array<int|string, string> $errors Validation error messages to show above the form.
+ * @var string $pageTitle Title of the page, also read by the header
  */
 // One form action handles both create and edit - POSTing to .../create vs
 // .../{id}/edit is how the controller tells the two cases apart (there's

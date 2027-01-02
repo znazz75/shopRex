@@ -17,6 +17,11 @@ document.addEventListener('DOMContentLoaded', function () {
   // payment method (checkout) - each detail box tells us which
   // payment_method value it belongs to via data-payment-method.
   var radios = document.querySelectorAll('input[name="payment_method"]');
+  /**
+   * Shows the details of the chosen payment method and hides the others.
+   *
+   * @returns {void}
+   */
   function syncPaymentDetails() {
     var selected = document.querySelector('input[name="payment_method"]:checked');
     document.querySelectorAll('[data-payment-method]').forEach(function (box) {

@@ -14,14 +14,14 @@
  * POST handler for the form below) re-checks eligibility again itself, so
  * nothing here needs to be trusted for security.
  *
- * @var \ShopRex\Models\Order $order         The order these items belong to.
- * @var array $items          One row per order_item, each with:
+ * @var \ShopRex\Models\Order $order The order these items belong to.
+ * @var array<int, array<string, mixed>> $items One row per order_item, each with:
  *                             product_name, option_summary (e.g. "Size: L",
  *                             blank if the product has no options), id,
  *                             statutory_eligible / manufacturer_eligible
  *                             (bools - whether a new claim of that type can
  *                             still be opened for this item today).
- * @var array $ticketsByItem  Map of order_item_id => array of already-
+ * @var array<int, \ShopRex\Models\RmaTicket[]> $ticketsByItem Map of order_item_id => array of already-
  *                             submitted RmaTicket objects for that item
  *                             (each carrying a ->status like "pending" /
  *                             "approved" / "rejected").

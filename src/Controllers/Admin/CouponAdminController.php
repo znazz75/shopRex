@@ -10,7 +10,12 @@ use ShopRex\Support\Csv;
 /** Admin -> Coupons: list and form on one page. */
 final class CouponAdminController extends AdminCrudController
 {
-    /** Lists the coupons; ?edit=5 puts number 5 into the form. */
+    /**
+     * Lists the coupons; ?edit=5 puts number 5 into the form.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         $edit = null;
@@ -25,7 +30,12 @@ final class CouponAdminController extends AdminCrudController
         return $this->page([], $edit);
     }
 
-    /** Creates, changes or deletes a coupon, depending on which field the button sent along. */
+    /**
+     * Creates, changes or deletes a coupon, depending on which field the button sent along.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function save(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -81,14 +91,24 @@ final class CouponAdminController extends AdminCrudController
         return $this->redirect('/admin/coupons');
     }
 
-    /** Shows list and form. After an error $edit holds what was entered, so nothing has to be typed again. */
+    /**
+     * Shows list and form. After an error $edit holds what was entered, so nothing has to be typed again.
+     *
+     * @param array<int|string, string> $errors Messages to show
+     * @param array<string, mixed>|null $edit   Values for the form, null for an empty one
+     * @return Response
+     */
     private function page(array $errors, ?array $edit): Response
     {
         $coupons = $this->pdo()->query("SELECT c.*, (SELECT COUNT(*) FROM orders o WHERE o.coupon_code = c.code AND o.status <> 'cancelled' AND o.is_test_order = 0) AS uses FROM coupons c ORDER BY c.is_active DESC, c.id DESC")->fetchAll();
         return $this->render('coupons/index', ['errors' => $errors, 'edit' => $edit, 'coupons' => $coupons, 'pageTitle' => __('admin.coupons')]);
     }
 
-    /** The database connection. */
+    /**
+     * The database connection.
+     *
+     * @return \PDO
+     */
     private function pdo(): \PDO
     {
         return $this->container->make(\PDO::class);

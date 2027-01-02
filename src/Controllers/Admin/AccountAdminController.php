@@ -15,10 +15,17 @@ use ShopRex\Support\Totp;
 /** /admin/account: every back-office user's own password and two-factor sign-in. */
 final class AccountAdminController extends AdminController
 {
+    /** @var \PDO */
     private readonly \PDO $pdo;
+    /** @var TwoFactor */
     private readonly TwoFactor $twoFactor;
+    /** @var RateLimiter */
     private readonly RateLimiter $rateLimiter;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -27,7 +34,12 @@ final class AccountAdminController extends AdminController
         $this->rateLimiter = $container->make(RateLimiter::class);
     }
 
-    /** GET /admin/account: the signed-in person's own account. */
+    /**
+     * GET /admin/account: the signed-in person's own account.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function show(Request $request): Response
     {
         return $this->page();
@@ -36,6 +48,9 @@ final class AccountAdminController extends AdminController
     /**
      * Changes one's own password. The present one has to be entered as well, in
      * case somebody else sits at the open computer.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function password(Request $request): Response
     {
@@ -59,7 +74,12 @@ final class AccountAdminController extends AdminController
         return $this->redirect('/admin/account');
     }
 
-    /** One form per action: start, confirm, codes (new recovery codes) and disable. */
+    /**
+     * One form per action: start, confirm, codes (new recovery codes) and disable.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function twoFactor(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -105,6 +125,8 @@ final class AccountAdminController extends AdminController
     /**
      * Checks the present password. Returns what is wrong, or null. Wrong attempts
      * are counted, so that nobody can try out thousands of them.
+     *
+     * @return string|null
      */
     private function passwordError(): ?string
     {
@@ -120,7 +142,12 @@ final class AccountAdminController extends AdminController
         return __('account.delete_wrong_password');
     }
 
-    /** @param string[] $codes New recovery codes to show once. @param string $setup Secret to scan. */
+    /**
+     * @param string|null $error What went wrong, null if nothing did
+     * @param string      $setup Secret to scan.
+     * @param string[]    $codes New recovery codes to show once.
+     * @return Response
+     */
     private function page(?string $error = null, string $setup = '', array $codes = []): Response
     {
         AdminAuth::forget();

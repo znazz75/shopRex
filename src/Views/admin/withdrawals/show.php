@@ -12,9 +12,9 @@
  * calculation, approve()/reject()/transitionTo() state transitions).
  *
  * @var \ShopRex\Models\WithdrawalRequest $withdrawal The request being viewed - id, status, deadlineAt, reason, adminNotes, plus behavior like isPastDeadline().
- * @var array|null                        $order      The order this withdrawal is against (customer_email, order_number, id), or null if it couldn't be loaded.
- * @var array                             $items      The specific order line items this withdrawal request covers (not necessarily every item on the order - a withdrawal can be partial, and hygiene items may be excluded per-item, see claude_architecture.md).
- * @var array                             $statuses   Every possible request status, for the status dropdown.
+ * @var array<string, mixed>|null $order The order this withdrawal is against (customer_email, order_number, id), or null if it couldn't be loaded.
+ * @var array<int, array<string, mixed>> $items The specific order line items this withdrawal request covers (not necessarily every item on the order - a withdrawal can be partial, and hygiene items may be excluded per-item, see claude_architecture.md).
+ * @var string[] $statuses Every possible request status, for the status dropdown.
  */
 $base = rtrim(SITE_URL, '/') . '/admin/withdrawals/' . (int)$withdrawal->id;
 ?>

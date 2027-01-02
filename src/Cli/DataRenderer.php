@@ -15,20 +15,38 @@ final class DataRenderer extends Renderer
     /** @var array<string, mixed> */
     public array $data = [];
 
-    /** Remembers the data instead of turning it into HTML. */
+    /**
+     * Remembers the data instead of turning it into HTML.
+     *
+     * @param string               $view Path of the view within its folder, without ".php", e.g. "cart/index"
+     * @param array<string, mixed> $data Values for the view, by variable name
+     * @return string
+     */
     public function render(string $view, array $data = []): string
     {
         $this->data = $data;
         return '';
     }
 
-    /** Same for pages without header and footer. */
+    /**
+     * Same for pages without header and footer.
+     *
+     * @param string               $view Path of the view within its folder, without ".php", e.g. "cart/index"
+     * @param array<string, mixed> $data Values for the view, by variable name
+     * @return string
+     */
     public function renderStandalone(string $view, array $data = []): string
     {
         return $this->render($view, $data);
     }
 
-    /** Same for parts that a theme may replace. */
+    /**
+     * Same for parts that a theme may replace.
+     *
+     * @param string               $slot Name of the part a theme may replace, e.g. "home"
+     * @param array<string, mixed> $data Values for the view, by variable name
+     * @return string
+     */
     public function renderSlot(string $slot, array $data = []): string
     {
         return $this->render($slot, $data);

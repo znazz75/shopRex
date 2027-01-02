@@ -12,21 +12,45 @@ namespace ShopRex\Services;
  */
 final class I18n
 {
-    // Kept as a static so the global __() helper (src/view-helpers.php) can call
-    // I18n::t() from anywhere without a service being threaded through - see
-    // class docblock for why this ambient-singleton pattern is used here.
+    /**
+     * Kept as a static so the global __() helper (src/view-helpers.php) can call
+     * I18n::t() from anywhere without a service being threaded through - see
+     * class docblock for why this ambient-singleton pattern is used here.
+     *
+     * @var SettingsRepository|null
+     */
     private static ?SettingsRepository $settings = null;
-    // Filesystem folder holding one PHP file per language (lang/),
-    // always stored with a trailing slash so callers can just concatenate.
+    /**
+     * Filesystem folder holding one PHP file per language (lang/),
+     * always stored with a trailing slash so callers can just concatenate.
+     *
+     * @var string
+     */
     private static string $langDir = '';
-    // Memoizes availableLanguages() for the rest of the request; null means
-    // "not computed yet" (distinct from an empty-but-computed array).
+    /**
+     * Memoizes availableLanguages() for the rest of the request; null means
+     * "not computed yet" (distinct from an empty-but-computed array).
+     *
+     * @var array<string, string>|null
+     */
     private static ?array $availableCache = null;
-    // Memoizes loadStrings() per language code so re-reading the same
-    // language's strings later in the request doesn't re-include the file.
+    /**
+     * Memoizes loadStrings() per language code so re-reading the same
+     * language's strings later in the request doesn't re-include the file.
+     *
+     * @var array<string, array<string, string>>
+     */
     private static array $stringsCache = [];
 
-    /** Wires this static class up to a real SettingsRepository and the on-disk language folder, and clears any caches left over from a previous boot (relevant in long-running contexts, e.g. tests, where the class isn't freshly loaded each time). */
+    /**
+     * Wires this static class up to a real SettingsRepository and the on-disk language folder, and
+     * clears any caches left over from a previous boot (relevant in long-running contexts, e.g. tests,
+     * where the class isn't freshly loaded each time).
+     *
+     * @param SettingsRepository $settings The shop's settings
+     * @param string             $langDir  Folder with the language files
+     * @return void
+     */
     public static function boot(SettingsRepository $settings, string $langDir): void
     {
         self::$settings = $settings;
@@ -35,7 +59,9 @@ final class I18n
         self::$stringsCache = [];
     }
 
-    /** @return array<string,string> code => display name, from every lang/*.php file on disk. */
+    /**
+     * @return array<string, string> code => display name, from every lang/*.php file on disk.
+     */
     public static function availableLanguages(): array
     {
         if (self::$availableCache !== null) {
@@ -62,7 +88,12 @@ final class I18n
         return self::$availableCache = $languages;
     }
 
-    /** Subset an admin has actually enabled - see availableLanguages() above for the full fallback rationale this builds on. */
+    /**
+     * Subset an admin has actually enabled - see availableLanguages() above for the full fallback
+     * rationale this builds on.
+     *
+     * @return array<string, string>
+     */
     public static function enabledLanguages(): array
     {
         $available = self::availableLanguages();
@@ -95,10 +126,21 @@ final class I18n
         return $available ?: ['en' => 'English'];
     }
 
-    /** Language set by withLanguage(), null otherwise. */
+    /**
+     * Language set by withLanguage(), null otherwise.
+     *
+     * @var string|null
+     */
     private static ?string $forced = null;
 
-    /** Runs $work with another language than the visitor's - e.g. to write an email in the language its order was placed in while an admin with a different one is signed in. */
+    /**
+     * Runs $work with another language than the visitor's - e.g. to write an email in the language its
+     * order was placed in while an admin with a different one is signed in.
+     *
+     * @param string            $lang Language code, e.g. "de"
+     * @param callable(): mixed $work Does the work
+     * @return mixed
+     */
     public static function withLanguage(string $lang, callable $work): mixed
     {
         $before = self::$forced;
@@ -110,7 +152,13 @@ final class I18n
         }
     }
 
-    /** Decides which language this specific request should render in, honoring an explicit ?lang= switch (remembered in the session for later requests) and otherwise falling back through the session's remembered choice, then the site default. */
+    /**
+     * Decides which language this specific request should render in, honoring an explicit ?lang=
+     * switch (remembered in the session for later requests) and otherwise falling back through the
+     * session's remembered choice, then the site default.
+     *
+     * @return string
+     */
     public static function current(): string
     {
         if (self::$forced !== null) {
@@ -131,7 +179,13 @@ final class I18n
         return in_array($lang, $available, true) ? $lang : ($available[0] ?? 'en');
     }
 
-    /** Returns the raw 'namespace.key' => 'string' array for one language file, reading the file only once per request no matter how many times it's requested. */
+    /**
+     * Returns the raw 'namespace.key' => 'string' array for one language file, reading the file only
+     * once per request no matter how many times it's requested.
+     *
+     * @param string $lang Language code, e.g. "de"
+     * @return array<string, string>
+     */
     public static function loadStrings(string $lang): array
     {
         if (!isset(self::$stringsCache[$lang])) {
@@ -141,7 +195,17 @@ final class I18n
         return self::$stringsCache[$lang];
     }
 
-    /** The actual translation lookup behind the global __() helper: finds $key in the current language, falls back to English if missing there too, and finally falls back to the raw key itself so a missing translation is visible/debuggable rather than blank. $vars fills in {token} placeholders inside the string. */
+    /**
+     * The actual translation lookup behind the global __() helper: finds $key in the current language,
+     * falls back to English if missing there too, and finally falls back to the raw key itself so a
+     * missing translation is visible/debuggable rather than blank. $vars fills in {token} placeholders
+     * inside the string.
+     *
+     * @param string               $key  Key of the text, e.g. "cart.title"
+     * @param array<string, mixed> $vars Values for the placeholders in the text, by name
+     * @param string|null          $lang Language code, null for the visitor's
+     * @return string
+     */
     public static function t(string $key, array $vars = [], ?string $lang = null): string
     {
         $lang ??= self::current();
@@ -160,6 +224,10 @@ final class I18n
      * method, ...) in $lang, or the current language if omitted. Emails must
      * pass the order's language, since current() may be the admin's own.
      * Unknown codes are shown as "Some code" rather than failing.
+     *
+     * @param string      $code The internal code, e.g. "shipped"
+     * @param string|null $lang Language code, null for the visitor's
+     * @return string
      */
     public static function label(string $code, ?string $lang = null): string
     {
@@ -169,7 +237,13 @@ final class I18n
             ?? ucfirst(str_replace('_', ' ', $code));
     }
 
-    /** Builds a link that switches the language while keeping every other current query parameter (e.g. staying on the same search/filter page, just in a different language). */
+    /**
+     * Builds a link that switches the language while keeping every other current query parameter (e.g.
+     * staying on the same search/filter page, just in a different language).
+     *
+     * @param string $code Code of the language to switch to
+     * @return string
+     */
     public static function switchUrl(string $code): string
     {
         $params = $_GET;
@@ -177,7 +251,14 @@ final class I18n
         return '?' . http_build_query($params);
     }
 
-    /** 1.234,56 in German, 1,234.56 in English, 1 234,56 in French. */
+    /**
+     * 1.234,56 in German, 1,234.56 in English, 1 234,56 in French.
+     *
+     * @param float       $number   The number
+     * @param int         $decimals Number of digits after the decimal point
+     * @param string|null $lang     Language code, null for the visitor's
+     * @return string
+     */
     public static function formatNumber(float $number, int $decimals = 2, ?string $lang = null): string
     {
         [$point, $thousands] = match ($lang ?? self::current()) {
@@ -188,7 +269,13 @@ final class I18n
         return number_format($number, $decimals, $point, $thousands);
     }
 
-    /** "7,5 %" in German and French, "7.5%" in English. */
+    /**
+     * "7,5 %" in German and French, "7.5%" in English.
+     *
+     * @param float       $percent Percentage, e.g. 19.0
+     * @param string|null $lang    Language code, null for the visitor's
+     * @return string
+     */
     public static function formatPercent(float $percent, ?string $lang = null): string
     {
         $lang ??= self::current();
@@ -196,13 +283,26 @@ final class I18n
         return in_array($lang, ['de', 'fr'], true) ? str_replace('.', ',', $number) . "\u{A0}%" : "$number%";
     }
 
-    /** French puts a space before the colon. */
+    /**
+     * French puts a space before the colon.
+     *
+     * @param string      $label The text in front of the colon
+     * @param string|null $lang  Language code, null for the visitor's
+     * @return string
+     */
     public static function withColon(string $label, ?string $lang = null): string
     {
         return $label . (($lang ?? self::current()) === 'fr' ? "\u{A0}:" : ':');
     }
 
-    /** "1,67 €" in German and French, "€1.67" in English. The space never becomes a line break. */
+    /**
+     * "1,67 €" in German and French, "€1.67" in English. The space never becomes a line break.
+     *
+     * @param float       $amount The amount
+     * @param string      $symbol The sign, e.g. "€"
+     * @param string|null $lang   Language code, null for the visitor's
+     * @return string
+     */
     public static function formatPrice(float $amount, string $symbol, ?string $lang = null): string
     {
         $lang ??= self::current();
@@ -211,7 +311,16 @@ final class I18n
         return (round($amount, 2) < 0 ? '-' : '') . (in_array($lang, ['de', 'fr'], true) ? "$number\u{A0}$symbol" : $symbol . $letters . $number);
     }
 
-    /** Formats a MySQL datetime string the way a human in the given language expects to read it, since PHP's date() has no built-in locale awareness - German uses numeric d.m.Y, French spells the month name out, everything else uses an English-style "M j, Y". */
+    /**
+     * Formats a MySQL datetime string the way a human in the given language expects to read it, since
+     * PHP's date() has no built-in locale awareness - German uses numeric d.m.Y, French spells the
+     * month name out, everything else uses an English-style "M j, Y".
+     *
+     * @param string      $datetime Date and time as MySQL stores them
+     * @param bool        $withTime Whether to add the time of day
+     * @param string|null $lang     Language code, null for the visitor's
+     * @return string
+     */
     public static function formatLocalDate(string $datetime, bool $withTime = false, ?string $lang = null): string
     {
         $ts = strtotime($datetime);

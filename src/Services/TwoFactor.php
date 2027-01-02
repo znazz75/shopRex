@@ -7,11 +7,20 @@ use ShopRex\Support\Totp;
 /** Two-factor sign-in of back-office accounts: app codes and one-time recovery codes. */
 final class TwoFactor
 {
+    /**
+     * @param \PDO $pdo Connection to the database
+     */
     public function __construct(private readonly \PDO $pdo)
     {
     }
 
-    /** Checks an app code or a recovery code and uses it up. */
+    /**
+     * Checks an app code or a recovery code and uses it up.
+     *
+     * @param int    $adminId Id of the admin who does it
+     * @param string $code    The code as typed in
+     * @return bool
+     */
     public function accept(int $adminId, string $code): bool
     {
         $code = strtoupper((string)preg_replace('/[^a-zA-Z0-9]/', '', $code));
@@ -39,14 +48,24 @@ final class TwoFactor
         }
     }
 
-    /** Switches it on. @return string[] Recovery codes, shown only this once. */
+    /**
+     * Switches it on.
+     *
+     * @param int    $adminId  Id of the admin who does it
+     * @param string $secret   The secret shared with the authenticator app
+     * @param int    $usedStep Time step of the code just used, so that it can't be used again
+     * @return string[] Recovery codes, shown only this once.
+     */
     public function enable(int $adminId, string $secret, int $usedStep): array
     {
         $this->pdo->prepare('UPDATE admin_users SET totp_secret = ?, totp_last_step = ? WHERE id = ?')->execute([$secret, $usedStep, $adminId]);
         return $this->newRecoveryCodes($adminId);
     }
 
-    /** @return string[] */
+    /**
+     * @param int $adminId Id of the admin who does it
+     * @return string[]
+     */
     public function newRecoveryCodes(int $adminId): array
     {
         $codes = array_map(fn () => substr(Totp::newSecret(), 0, 10), range(1, 10));
@@ -54,7 +73,12 @@ final class TwoFactor
         return array_map(fn ($c) => substr($c, 0, 5) . '-' . substr($c, 5), $codes);
     }
 
-    /** Switches the second step off and deletes the secret and the recovery codes. */
+    /**
+     * Switches the second step off and deletes the secret and the recovery codes.
+     *
+     * @param int $adminId Id of the admin who does it
+     * @return void
+     */
     public function disable(int $adminId): void
     {
         $this->pdo->prepare('UPDATE admin_users SET totp_secret = NULL, totp_last_step = NULL, totp_recovery = NULL WHERE id = ?')->execute([$adminId]);

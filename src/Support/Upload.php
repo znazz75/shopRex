@@ -14,6 +14,10 @@ final class Upload
      * Stores an uploaded file. move_uploaded_file() refuses files that didn't
      * arrive with this request; on the command line there is no upload, so the
      * file is copied.
+     *
+     * @param string $source Path of the temporary file
+     * @param string $target Path to store it at
+     * @return bool
      */
     public static function move(string $source, string $target): bool
     {

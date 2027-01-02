@@ -12,6 +12,10 @@ final class ErrorPage
     /**
      * Turns a bare error (404, 500, ...) into a page in the visitor's language. It
      * must work even if the database is the thing that failed.
+     *
+     * @param Response       $error     The answer to turn into a page
+     * @param Container|null $container Hands out the services, null if the shop couldn't start
+     * @return Response
      */
     public static function render(Response $error, ?Container $container = null): Response
     {

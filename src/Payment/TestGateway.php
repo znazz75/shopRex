@@ -13,7 +13,14 @@ namespace ShopRex\Payment;
  */
 final class TestGateway implements PaymentGateway
 {
-    /** Immediately reports success with a fake transaction id - random hex, not a real gateway reference - since no real payment ever happens for a test account. */
+    /**
+     * Immediately reports success with a fake transaction id - random hex, not a real gateway
+     * reference - since no real payment ever happens for a test account.
+     *
+     * @param array<string, mixed>             $order The order
+     * @param array<int, array<string, mixed>> $items The items of the order
+     * @return array{redirect_url: string|null, transaction_id: string|null, status: string}
+     */
     public function start(array $order, array $items): array
     {
         // 'TEST-' prefix makes a test transaction id visually unmistakable

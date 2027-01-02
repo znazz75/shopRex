@@ -69,7 +69,15 @@ $passed = 0;
 $failed = [];
 $covered = [];
 
-/** Runs a command; returns [exit code, decoded JSON or text, error output]. */
+/**
+ * Runs a command; returns [exit code, decoded JSON or text, error output].
+ *
+ * @param string[]              $args  Arguments as typed in the terminal
+ * @param string                $stdin What is typed in
+ * @param bool                  $json  Whether to ask for JSON
+ * @param array<string, string> $env   Additional environment variables
+ * @return array{0: int, 1: mixed, 2: string}
+ */
 function run(array $args, string $stdin = '', bool $json = true, array $env = []): array
 {
     global $shop, $tmp, $covered, $sendmail;
@@ -86,7 +94,14 @@ function run(array $args, string $stdin = '', bool $json = true, array $env = []
     return [proc_close($process), $json ? json_decode($out, true) : $out, $err];
 }
 
-/** Counts a check as passed or failed. $detail is shown if it fails. */
+/**
+ * Counts a check as passed or failed. $detail is shown if it fails.
+ *
+ * @param string $what   What is being checked
+ * @param bool   $ok     Whether it is right
+ * @param mixed  $detail Shown if it isn't
+ * @return void
+ */
 function check(string $what, bool $ok, mixed $detail = null): void
 {
     global $passed, $failed, $failures;
@@ -100,7 +115,12 @@ function check(string $what, bool $ok, mixed $detail = null): void
     echo "FAILED: $what$detail\n";
 }
 
-/** The command must succeed; returns its data. */
+/**
+ * The command must succeed; returns its data.
+ *
+ * @param string ...$args The command as typed in the terminal
+ * @return mixed
+ */
 function ok(string ...$args): mixed
 {
     [$code, $data, $err] = run($args);
@@ -108,20 +128,38 @@ function ok(string ...$args): mixed
     return $data;
 }
 
-/** The command must fail with this in its message. */
+/**
+ * The command must fail with this in its message.
+ *
+ * @param string $expected Part of the error message
+ * @param string ...$args  The command as typed in the terminal
+ * @return void
+ */
 function fails(string $expected, string ...$args): void
 {
     [$code, $data, $err] = run($args);
     check(implode(' ', $args) . " -> \"$expected\"", $code !== 0 && str_contains((string)(json_decode($err, true)['error'] ?? ''), $expected), [$code, $err]);
 }
 
-/** Checks that two values are equal, and shows both if they aren't. */
+/**
+ * Checks that two values are equal, and shows both if they aren't.
+ *
+ * @param string $what     What is being checked
+ * @param mixed  $expected What should come out
+ * @param mixed  $actual   What came out
+ * @return void
+ */
 function same(string $what, mixed $expected, mixed $actual): void
 {
     check($what, $expected == $actual, ['expected' => $expected, 'actual' => $actual]);
 }
 
-/** The first row of a query, or an empty array. */
+/**
+ * The first row of a query, or an empty array.
+ *
+ * @param string $sql The query
+ * @return array<string, mixed>
+ */
 function row(string $sql): array
 {
     global $pdo;

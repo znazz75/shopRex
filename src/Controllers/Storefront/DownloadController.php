@@ -11,7 +11,12 @@ use ShopRex\Services\Downloads;
 /** Where the link in the download email leads. The token in the address is the only key, see Services\Downloads. */
 final class DownloadController extends Controller
 {
-    /** GET /download/{token} */
+    /**
+     * GET /download/{token}
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function show(Request $request): Response
     {
         if (!$order = Downloads::findOrder((string)$request->routeParam('token', ''))) {
@@ -24,7 +29,12 @@ final class DownloadController extends Controller
         ])->withHeader('Cache-Control', 'private, no-store');
     }
 
-    /** GET /download/{token}/{item}/{file} */
+    /**
+     * GET /download/{token}/{item}/{file}
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function file(Request $request): Response
     {
         $token = (string)$request->routeParam('token', '');

@@ -12,9 +12,10 @@
  * (rotating the session/CSRF token), and redirects to /account - this view
  * is only ever seen on the initial form or a failed attempt.
  *
- * @var array $errors Validation error messages to show above the form;
+ * @var array<string, string> $errors Validation error messages to show above the form;
  *                     empty array on a fresh GET or a successful submit
  *                     (which redirects away instead of re-rendering this).
+ * @var array<string, string> $old What was entered before, by field
  */
 ?>
 <div class="row justify-content-center">

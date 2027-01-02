@@ -39,6 +39,10 @@ final class Container
      * that, the same object instance is reused (hence "singleton"). Re-registering
      * an $id clears any previously cached instance so the next make() rebuilds
      * from the new factory.
+     *
+     * @param string                     $id      Name of the class
+     * @param \Closure(Container): mixed $factory Builds the object when it is needed for the first time
+     * @return void
      */
     public function singleton(string $id, \Closure $factory): void
     {
@@ -48,7 +52,13 @@ final class Container
         unset($this->instances[$id]);
     }
 
-    /** True if something (a factory or an already-built instance) is registered under this id - lets callers check availability before calling make() and risking an exception. */
+    /**
+     * True if something (a factory or an already-built instance) is registered under this id - lets
+     * callers check availability before calling make() and risking an exception.
+     *
+     * @param string $id Name of the class
+     * @return bool
+     */
     public function has(string $id): bool
     {
         return isset($this->bindings[$id]) || isset($this->instances[$id]);
@@ -59,6 +69,11 @@ final class Container
      * exists, otherwise runs the registered factory once, caches the result,
      * and returns it. This is the only way code should obtain shared services
      * like the database connection or Router.
+     *
+     * @template T of object
+     * @param class-string<T> $id Name of the class
+     * @return T
+     * @throws \RuntimeException
      */
     public function make(string $id): mixed
     {

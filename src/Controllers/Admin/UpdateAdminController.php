@@ -11,15 +11,25 @@ use ShopRex\Services\Migrator;
 /** Admin -> Database update, see Services\Migrator. */
 final class UpdateAdminController extends AdminController
 {
+    /** @var Migrator */
     private readonly Migrator $migrator;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
         $this->migrator = $container->make(Migrator::class);
     }
 
-    /** Shows which version the database has and what is waiting. */
+    /**
+     * Shows which version the database has and what is waiting.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         return $this->page([]);
@@ -28,6 +38,9 @@ final class UpdateAdminController extends AdminController
     /**
      * Carries out the waiting changes. set_time_limit(0) lifts PHP's time limit,
      * since changing a large table can take a while.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function run(Request $request): Response
     {
@@ -43,7 +56,12 @@ final class UpdateAdminController extends AdminController
         return $this->redirect('/admin/update');
     }
 
-    /** Shows the page, with errors if something went wrong. */
+    /**
+     * Shows the page, with errors if something went wrong.
+     *
+     * @param string[] $errors Messages to show
+     * @return Response
+     */
     private function page(array $errors): Response
     {
         return $this->render('update/index', [

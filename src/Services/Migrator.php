@@ -23,32 +23,52 @@ final class Migrator
     /** @var string[]|null Cached per request. */
     private ?array $pending = null;
 
+    /**
+     * @param \PDO               $pdo      Connection to the database
+     * @param SettingsRepository $settings The shop's settings
+     * @param string             $folder   Folder with the upgrade files
+     */
     public function __construct(
         private readonly \PDO $pdo,
         private readonly SettingsRepository $settings,
+        /** @var string */
         private readonly string $folder = __DIR__ . '/../../sql',
     ) {
     }
 
-    /** Version of the database; '' for shops from before 4.00, which can't be updated. */
+    /**
+     * Version of the database; '' for shops from before 4.00, which can't be updated.
+     *
+     * @return string
+     */
     public function current(): string
     {
         return (string)$this->settings->get(self::SETTING, '');
     }
 
-    /** False if this database is too old for these program files. */
+    /**
+     * False if this database is too old for these program files.
+     *
+     * @return bool
+     */
     public function supported(): bool
     {
         return $this->current() !== '';
     }
 
-    /** True if the shop can run: right database, nothing waiting. */
+    /**
+     * True if the shop can run: right database, nothing waiting.
+     *
+     * @return bool
+     */
     public function ready(): bool
     {
         return $this->supported() && !$this->pending();
     }
 
-    /** @return string[] Versions whose upgrade file still has to run, oldest first. */
+    /**
+     * @return string[] Versions whose upgrade file still has to run, oldest first.
+     */
     public function pending(): array
     {
         if ($this->pending === null) {
@@ -58,7 +78,9 @@ final class Migrator
         return $this->pending;
     }
 
-    /** @return string[] */
+    /**
+     * @return string[]
+     */
     public function available(): array
     {
         $versions = array_map(fn (string $file) => substr(basename($file, '.sql'), strlen('upgrade-')), glob($this->folder . '/upgrade-*.sql') ?: []);

@@ -15,27 +15,57 @@ namespace ShopRex\Core;
  */
 final class Route
 {
-    /** The regex built from $pattern by compile() - null until the first match() call, so patterns that are registered but never actually hit during a request are never needlessly compiled. */
+    /**
+     * The regex built from $pattern by compile() - null until the first match() call, so patterns that
+     * are registered but never actually hit during a request are never needlessly compiled.
+     *
+     * @var string|null
+     */
     private ?string $compiled = null;
 
-    /** The placeholder names extracted from $pattern (e.g. ['slug'] for "/product/{slug}"), in the order they appear - used to build the named $params array returned by match(). */
+    /**
+     * The placeholder names extracted from $pattern (e.g. ['slug'] for "/product/{slug}"), in the
+     * order they appear - used to build the named $params array returned by match().
+     *
+     * @var string[]
+     */
     private array $paramNames = [];
 
-    /** Admin capability required to access this route (see Core\Auth\AdminAuth::CAPABILITIES), or null if this route has no capability gate (e.g. any public storefront route). */
+    /**
+     * Admin capability required to access this route (see Core\Auth\AdminAuth::CAPABILITIES), or null
+     * if this route has no capability gate (e.g. any public storefront route).
+     *
+     * @var string|null
+     */
     public ?string $capability = null;
 
-    /** Who may open this storefront page while the shop is in maintenance (Services\Maintenance::OPEN_...), or null: closed. */
+    /**
+     * Who may open this storefront page while the shop is in maintenance
+     * (Services\Maintenance::OPEN_...), or null: closed.
+     *
+     * @var string|null
+     */
     public ?string $maintenance = null;
 
-    /** An admin page that is recorded although it only shows something, see audited(). */
+    /**
+     * An admin page that is recorded although it only shows something, see audited().
+     *
+     * @var bool
+     */
     public bool $audited = false;
 
-    /** Optional human-readable name for this route, set via name() - not currently used for URL generation, just a label. */
+    /**
+     * Optional human-readable name for this route, set via name() - not currently used for URL
+     * generation, just a label.
+     *
+     * @var string|null
+     */
     public ?string $name = null;
 
     /**
-     * @param string[] $methods
-     * @param array|\Closure $handler [ControllerClass::class, 'method'] or a Closure
+     * @param string[] $methods Methods it answers to: "GET", "POST"
+     * @param string $pattern Path with placeholders, e.g. "/product/{slug}"
+     * @param array{0: class-string, 1: string}|\Closure $handler [ControllerClass::class, 'method'] or a Closure
      */
     public function __construct(
         public readonly array $methods,
@@ -44,28 +74,47 @@ final class Route
     ) {
     }
 
-    /** Gate this route behind an admin capability - checked by the Router before invoke(). */
+    /**
+     * Gate this route behind an admin capability - checked by the Router before invoke().
+     *
+     * @param string $capability Name of the permission, see Core\Auth\AdminAuth
+     * @return self
+     */
     public function capability(string $capability): self
     {
         $this->capability = $capability;
         return $this;
     }
 
-    /** Records this GET page in the audit log, e.g. exports. Forms are always recorded. */
+    /**
+     * Records this GET page in the audit log, e.g. exports. Forms are always recorded.
+     *
+     * @return self
+     */
     public function audited(): self
     {
         $this->audited = true;
         return $this;
     }
 
-    /** Keeps this storefront page open during maintenance - see Services\Maintenance. Without this call it is closed. */
+    /**
+     * Keeps this storefront page open during maintenance - see Services\Maintenance. Without this call it is closed.
+     *
+     * @param string $who Who may still open it
+     * @return self
+     */
     public function duringMaintenance(string $who): self
     {
         $this->maintenance = $who;
         return $this;
     }
 
-    /** Attaches an optional label to this route; purely descriptive bookkeeping, doesn't affect matching or dispatch. */
+    /**
+     * Attaches an optional label to this route; purely descriptive bookkeeping, doesn't affect matching or dispatch.
+     *
+     * @param string $name Any name for it
+     * @return self
+     */
     public function name(string $name): self
     {
         $this->name = $name;
@@ -102,6 +151,8 @@ final class Route
      * groups, storing the result in $compiled. Only does real work once per
      * route (guarded by the null check), since compiling a regex on every
      * single request would be wasteful.
+     *
+     * @return void
      */
     private function compile(): void
     {
@@ -148,6 +199,11 @@ final class Route
      * into a Response object - so controller methods are free to just
      * `return 'some html';` or `return $someArray;` for a redirect helper
      * without every single one having to remember to wrap it.
+     *
+     * @param Container             $container Hands out the services, see src/container.php
+     * @param Request               $request   The request being answered
+     * @param array<string, string> $params    Name of the placeholder => value from the address
+     * @return Response
      */
     public function invoke(Container $container, Request $request, array $params): Response
     {

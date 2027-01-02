@@ -17,13 +17,24 @@ use ShopRex\Support\DbLock;
  */
 final class GdprService
 {
+    /**
+     * @param \PDO               $pdo      Connection to the database
+     * @param SettingsRepository $settings The shop's settings
+     */
     public function __construct(
         private readonly \PDO $pdo,
         private readonly SettingsRepository $settings,
     ) {
     }
 
-    /** Builds a "data export" package for one customer (their profile, saved addresses, and full order history with line items) - the customer's self-service "download my data" GDPR right, and also usable by an admin on the customer's behalf. */
+    /**
+     * Builds a "data export" package for one customer (their profile, saved addresses, and full order
+     * history with line items) - the customer's self-service "download my data" GDPR right, and also
+     * usable by an admin on the customer's behalf.
+     *
+     * @param int $customerId Id of the customer
+     * @return array<string, mixed>|null
+     */
     public function exportData(int $customerId): ?array
     {
         $stmt = $this->pdo->prepare('SELECT id, first_name, last_name, email, phone, language, status, created_at FROM customers WHERE id = ?');
@@ -95,7 +106,15 @@ final class GdprService
         ];
     }
 
-    /** Permanently erases a customer's personal data - the GDPR "right to erasure" / "right to be forgotten" path. Deliberately does NOT delete the orders themselves (see class docblock: totals/line items must be kept for accounting/tax law), it only scrubs the personally-identifying fields on them before hard-deleting the customer row itself. */
+    /**
+     * Permanently erases a customer's personal data - the GDPR "right to erasure" / "right to be
+     * forgotten" path. Deliberately does NOT delete the orders themselves (see class docblock:
+     * totals/line items must be kept for accounting/tax law), it only scrubs the
+     * personally-identifying fields on them before hard-deleting the customer row itself.
+     *
+     * @param int $customerId Id of the customer
+     * @return void
+     */
     public function deleteCustomer(int $customerId): void
     {
         // Wrapped in a transaction so a failure partway through (e.g. the
@@ -154,7 +173,13 @@ final class GdprService
         }
     }
 
-    /** All rows of a query, with its values passed separately. */
+    /**
+     * All rows of a query, with its values passed separately.
+     *
+     * @param string                 $sql    SQL with ? in place of the values
+     * @param array<int, int|string> $params Values for the ? in $sql, in the same order
+     * @return array<int, array<string, mixed>>
+     */
     private function rows(string $sql, array $params): array
     {
         $stmt = $this->pdo->prepare($sql);
@@ -166,6 +191,8 @@ final class GdprService
      * Automated inactivity cleanup: customers are warned first and deleted
      * three months later, unless they sign in again. Run from
      * bin/shoprex cron:gdpr or on demand from Admin -> Settings.
+     *
+     * @return array{warned: int, deleted: int, checked_at: string, already_running?: bool}
      */
     public function runInactivityCleanup(): array
     {
@@ -182,6 +209,8 @@ final class GdprService
     /**
      * Warns customers who haven't been here for a long time, and deletes the
      * accounts of those who didn't react. Returns the numbers for the back office.
+     *
+     * @return array{warned: int, deleted: int, checked_at: string}
      */
     private function warnAndDelete(): array
     {

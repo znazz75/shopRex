@@ -32,6 +32,12 @@ docs corrections, and translations don't need this step.
   and function gets a sentence on what it does, and unusual code the reason why.
   New to PHP, MySQL or JavaScript? [docs/CODE_GUIDE.md](docs/CODE_GUIDE.md)
   follows a page through the code and explains the techniques used.
+- **Describe parameters and return values** with `@param` and `@return`
+  (`@var` for properties and the variables of a view, JSDoc in JavaScript), so
+  that editors like PhpStorm can complete code and warn about mistakes. Arrays
+  need their content: `string[]`, `array<string, int>` or
+  `array{name: string, price: float}`. `php tests/phpdoc.php` finds what is
+  missing and needs no database.
 - **Security-sensitive areas** - authentication, file uploads, payment
   handling, admin access control - get extra scrutiny; explain your
   reasoning in the PR description.

@@ -21,6 +21,11 @@ final class Pagination
      * $currentPage out of $totalPages, reusing whatever query-string
      * parameters ($queryParams, e.g. a search term or filter) the current
      * listing page was already using so page links don't lose them.
+     *
+     * @param int                  $currentPage Number of the page being shown, from 1
+     * @param int                  $totalPages  Number of pages
+     * @param array<string, mixed> $queryParams The other parameters of the address, to keep them in the links
+     * @return void
      */
     public static function render(int $currentPage, int $totalPages, array $queryParams): void
     {

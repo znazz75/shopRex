@@ -11,7 +11,14 @@ namespace ShopRex\Payment;
  */
 final class BankTransferGateway implements PaymentGateway
 {
-    /** Always returns the same "no redirect, still pending" result - bank transfer has no online step to kick off, unlike PayPal/Stripe. */
+    /**
+     * Always returns the same "no redirect, still pending" result - bank transfer has no online step
+     * to kick off, unlike PayPal/Stripe.
+     *
+     * @param array<string, mixed>             $order The order
+     * @param array<int, array<string, mixed>> $items The items of the order
+     * @return array{redirect_url: string|null, transaction_id: string|null, status: string}
+     */
     public function start(array $order, array $items): array
     {
         return ['redirect_url' => null, 'transaction_id' => null, 'status' => 'pending'];

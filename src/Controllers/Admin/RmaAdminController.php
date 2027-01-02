@@ -20,17 +20,31 @@ final class RmaAdminController extends AdminCrudController
     // status values and to populate the status dropdown in the views.
     private const STATUSES = ['submitted', 'under_review', 'awaiting_return', 'approved', 'rejected', 'repaired', 'replaced', 'refunded', 'closed'];
 
-    // Shared PDO connection - used for the hand-written list/lookup queries;
-    // the ticket itself is still loaded/mutated through the RmaTicket model.
+    /**
+     * Shared PDO connection - used for the hand-written list/lookup queries;
+     * the ticket itself is still loaded/mutated through the RmaTicket model.
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
         $this->pdo = $container->make(\PDO::class);
     }
 
-    /** Lists RMA (return/warranty) tickets, optionally filtered to one status, each row annotated with its order number, product, and customer email. */
+    /**
+     * Lists RMA (return/warranty) tickets, optionally filtered to one status, each row annotated with
+     * its order number, product, and customer email.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         $statusFilter = (string)$request->get('status', '');
@@ -56,7 +70,13 @@ final class RmaAdminController extends AdminCrudController
         return $this->render('rma_tickets/index', ['tickets' => $tickets, 'statuses' => self::STATUSES, 'statusFilter' => $statusFilter, 'pageTitle' => __('admin.rma_tickets')]);
     }
 
-    /** Shows one RMA ticket's full detail (order, the specific order line it's about, and any photo attachments the customer uploaded) for review. */
+    /**
+     * Shows one RMA ticket's full detail (order, the specific order line it's about, and any photo
+     * attachments the customer uploaded) for review.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function show(Request $request): Response
     {
         $id = (int)$request->routeParam('id', 0);
@@ -79,7 +99,13 @@ final class RmaAdminController extends AdminCrudController
         ]);
     }
 
-    /** Applies a status change and/or resolution notes to a ticket from the review form, optionally emailing the customer about the update. */
+    /**
+     * Applies a status change and/or resolution notes to a ticket from the review form, optionally
+     * emailing the customer about the update.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function save(Request $request): Response
     {
         // Blocks a forged status-change submission (CSRF) - see Controller::requireCsrf().
@@ -137,7 +163,15 @@ final class RmaAdminController extends AdminCrudController
         return $this->redirect('/admin/rma-tickets/' . $id);
     }
 
-    /** Sends the customer an email about their RMA ticket's status update, in the order's own language (not the admin's). */
+    /**
+     * Sends the customer an email about their RMA ticket's status update, in the order's own language
+     * (not the admin's).
+     *
+     * @param RmaTicket $ticket          The complaint
+     * @param string    $status          The new status
+     * @param string    $resolutionNotes Explanation for the customer
+     * @return void
+     */
     private function notifyCustomer(RmaTicket $ticket, string $status, string $resolutionNotes): void
     {
         $order = $this->fetchOrder((int)$ticket->orderId);
@@ -160,7 +194,13 @@ final class RmaAdminController extends AdminCrudController
         Mailer::send($order['customer_email'], $rendered['subject'], $rendered['html'], 'rma_ticket_status_update', (int)$order['id']) || $this->flash('error', __('admin.mail_failed'));
     }
 
-    /** Looks up one order by id, with its customer's (or guest's) email/name attached - shared by show() and notifyCustomer(). */
+    /**
+     * Looks up one order by id, with its customer's (or guest's) email/name attached - shared by
+     * show() and notifyCustomer().
+     *
+     * @param int $id Id of the order
+     * @return array<string, mixed>|null
+     */
     private function fetchOrder(int $id): ?array
     {
         $stmt = $this->pdo->prepare(
@@ -172,7 +212,12 @@ final class RmaAdminController extends AdminCrudController
         return $stmt->fetch() ?: null;
     }
 
-    /** Looks up the single order line item an RMA ticket is about. */
+    /**
+     * Looks up the single order line item an RMA ticket is about.
+     *
+     * @param int $id Id of the order item
+     * @return array<string, mixed>|null
+     */
     private function fetchOrderItem(int $id): ?array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM order_items WHERE id = ?');
@@ -185,6 +230,9 @@ final class RmaAdminController extends AdminCrudController
      * the customer's photos. They may show private things, so storage/rma/
      * itself is closed and this route (behind the admin login) is the only
      * way to them.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function attachment(Request $request): Response
     {

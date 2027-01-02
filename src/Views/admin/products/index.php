@@ -6,9 +6,15 @@
  * gross price, availability window, low-stock flag - so this file is
  * mostly about *when* to show which badge/column, not raw data access.
  *
- * @var array $filter     q, status, category, stock, sort
- * @var array $products   The rows of this page, with Product::listColumnsSql()
- * @var array $categories Flat category tree with 'depth'
+ * @var array<string, string> $filter q, status, category, stock, sort
+ * @var array<int, array<string, mixed>> $products The rows of this page, with Product::listColumnsSql()
+ * @var array<int, array<string, mixed>> $categories Flat category tree with 'depth'
+ * @var int $page Number of the page being shown
+ * @var string $pageTitle Title of the page, also read by the header
+ * @var int $pages Number of pages
+ * @var string[] $sorts Names of the orders to sort by
+ * @var array<int, string> $taxRateNames Id of the tax rate => its name
+ * @var int $total Number of entries found
  */
 ?>
 <div class="page-header">

@@ -5,7 +5,12 @@ namespace ShopRex\Services;
 /** Promotional prices of products: whether one applies now, and what it makes of the price. */
 final class DiscountCalculator
 {
-    /** If $product currently has an active discount, details for rendering it; otherwise null. */
+    /**
+     * If $product currently has an active discount, details for rendering it; otherwise null.
+     *
+     * @param array<string, mixed> $product Row from the products table
+     * @return array{type: string, value: float, label: string, starts_at: string|null, ends_at: string|null}|null
+     */
     public function activeFor(array $product): ?array
     {
         $type = $product['discount_type'] ?? 'none';
@@ -45,6 +50,10 @@ final class DiscountCalculator
      * The price after any active discount. $price includes tax, as that is
      * the price the customer compares: "save 0.50" takes off exactly 0.50.
      * Never below 0, whatever was entered.
+     *
+     * @param array<string, mixed> $product Row from the products table
+     * @param float                $price   Price including tax
+     * @return float
      */
     public function apply(array $product, float $price): float
     {
@@ -56,7 +65,15 @@ final class DiscountCalculator
         };
     }
 
-    /** Turns a discount's start/end dates into a human sentence like "Valid Jan 1 - Jan 31" for display near the discount badge; returns null if the discount has no date restrictions at all (an "always on" discount). */
+    /**
+     * Turns a discount's start/end dates into a human sentence like "Valid Jan 1 - Jan 31" for display
+     * near the discount badge; returns null if the discount has no date restrictions at all (an
+     * "always on" discount).
+     *
+     * @param array{type: string, value: float, label: string, starts_at: string|null, ends_at: string|null} $discount
+     *     The discount, as returned by activeFor()
+     * @return string|null
+     */
     public function dateRangeLabel(array $discount): ?string
     {
         $starts = $discount['starts_at'] ?? null;

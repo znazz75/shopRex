@@ -20,17 +20,30 @@ use ShopRex\Core\Response;
  */
 final class AdminUserAdminController extends AdminCrudController
 {
-    // Shared PDO connection - admin_users rows are read/written directly here
-    // with hand-written SQL rather than through a Model class.
+    /**
+     * Shared PDO connection - admin_users rows are read/written directly here
+     * with hand-written SQL rather than through a Model class.
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
         $this->pdo = $container->make(\PDO::class);
     }
 
-    /** Lists every admin account, and - if ?edit={id} is present - loads that one account's details into the edit form. */
+    /**
+     * Lists every admin account, and - if ?edit={id} is present - loads that one account's details into the edit form.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         // The currently logged-in admin (used by the view to, e.g., disable the
@@ -54,7 +67,13 @@ final class AdminUserAdminController extends AdminCrudController
         return $this->render('admins/index', [...compact('me', 'errors', 'editAdmin', 'admins'), 'pageTitle' => __('admin.admin_accounts')]);
     }
 
-    /** Handles both "delete an admin" and "create/update an admin" submissions from the same form, enforcing that at least one active Super Admin always remains. */
+    /**
+     * Handles both "delete an admin" and "create/update an admin" submissions from the same form,
+     * enforcing that at least one active Super Admin always remains.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function save(Request $request): Response
     {
         // Blocks a forged admin-account-management submission (CSRF) - this is
@@ -193,7 +212,14 @@ final class AdminUserAdminController extends AdminCrudController
         return $this->render('admins/index', [...compact('me', 'errors', 'editAdmin', 'admins'), 'pageTitle' => __('admin.admin_accounts')]);
     }
 
-    /** Counts how many admin accounts are currently super_admin AND active, optionally excluding one account id from the count - the core check behind "never allow the last super admin to be removed/demoted". */
+    /**
+     * Counts how many admin accounts are currently super_admin AND active, optionally excluding one
+     * account id from the count - the core check behind "never allow the last super admin to be
+     * removed/demoted".
+     *
+     * @param int|null $excludingId Id of an account to leave out, null for none
+     * @return int
+     */
     private function countActiveSuperAdmins(?int $excludingId = null): int
     {
         $sql = "SELECT COUNT(*) FROM admin_users WHERE role = 'super_admin' AND status = 'active'";

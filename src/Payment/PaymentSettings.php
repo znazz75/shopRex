@@ -19,17 +19,33 @@ use ShopRex\Services\SettingsRepository;
  */
 final class PaymentSettings
 {
+    /**
+     * @param SettingsRepository $settings The shop's settings
+     */
     public function __construct(private readonly SettingsRepository $settings)
     {
     }
 
-    /** Whether PayPal is configured for real ('live') payments or the sandbox/test environment - defaults to config.php's PAYPAL_MODE constant unless an admin has overridden it in Settings, and treats anything other than the literal string 'live' as sandbox (fail-safe: an unrecognized value never accidentally goes live). */
+    /**
+     * Whether PayPal is configured for real ('live') payments or the sandbox/test environment -
+     * defaults to config.php's PAYPAL_MODE constant unless an admin has overridden it in Settings, and
+     * treats anything other than the literal string 'live' as sandbox (fail-safe: an unrecognized
+     * value never accidentally goes live).
+     *
+     * @return string
+     */
     public function paypalMode(): string
     {
         return $this->settings->get('paypal_mode', PAYPAL_MODE) === 'live' ? 'live' : 'sandbox';
     }
 
-    /** The PayPal REST API host to call - the sandbox and live PayPal environments are entirely separate hosts, so every API call elsewhere in PayPalGateway starts from whichever base this returns. */
+    /**
+     * The PayPal REST API host to call - the sandbox and live PayPal environments are entirely
+     * separate hosts, so every API call elsewhere in PayPalGateway starts from whichever base this
+     * returns.
+     *
+     * @return string
+     */
     public function paypalApiBase(): string
     {
         // Only for automated tests against a local stand-in for PayPal.
@@ -39,25 +55,44 @@ final class PaymentSettings
         return $this->paypalMode() === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com';
     }
 
-    /** The PayPal REST app's client ID - DB setting wins if one is saved (and non-empty), otherwise falls back to the PAYPAL_CLIENT_ID constant from config.php. */
+    /**
+     * The PayPal REST app's client ID - DB setting wins if one is saved (and non-empty), otherwise
+     * falls back to the PAYPAL_CLIENT_ID constant from config.php.
+     *
+     * @return string
+     */
     public function paypalClientId(): string
     {
         return $this->settings->get('paypal_client_id', PAYPAL_CLIENT_ID) ?: PAYPAL_CLIENT_ID;
     }
 
-    /** The PayPal REST app's client secret - same DB-overrides-config fallback pattern as paypalClientId(); this is a genuine credential, never expose it to the storefront/client side. */
+    /**
+     * The PayPal REST app's client secret - same DB-overrides-config fallback pattern as
+     * paypalClientId(); this is a genuine credential, never expose it to the storefront/client side.
+     *
+     * @return string
+     */
     public function paypalClientSecret(): string
     {
         return $this->settings->get('paypal_client_secret', PAYPAL_CLIENT_SECRET) ?: PAYPAL_CLIENT_SECRET;
     }
 
-    /** The address of Stripe's interface. */
+    /**
+     * The address of Stripe's interface.
+     *
+     * @return string
+     */
     public function stripeApiBase(): string
     {
         return getenv('SHOPREX_STRIPE_API_BASE') ?: 'https://api.stripe.com'; // the variable is only for automated tests
     }
 
-    /** Stripe's secret key - a genuine credential used for server-side API calls only (creating/looking up Checkout Sessions); never send this to the browser. */
+    /**
+     * Stripe's secret key - a genuine credential used for server-side API calls only (creating/looking
+     * up Checkout Sessions); never send this to the browser.
+     *
+     * @return string
+     */
     public function stripeSecretKey(): string
     {
         return $this->settings->get('stripe_secret_key', STRIPE_SECRET_KEY) ?: STRIPE_SECRET_KEY;

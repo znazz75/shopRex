@@ -16,9 +16,9 @@
  * none of those apply the controller renders order/not_found instead of
  * this file. This view has no further permission logic of its own.
  *
- * @var \ShopRex\Models\Order $order         The order to display - already
+ * @var \ShopRex\Models\Order $order The order to display - already
  * access-checked (see above).
- * @var array                 $items         This order's line items, each
+ * @var array<int, array<string, mixed>> $items This order's line items, each
  * with product_name/option_summary
  *                                             (e.g. "Size: L", blank if none)/
  * quantity/total_price.
@@ -28,6 +28,10 @@
  * pending bank-transfer order) -
  * controls whether the download
  * link at the bottom is shown.
+ * @var string $downloadState See Services\Downloads::state()
+ * @var bool $justOrdered Whether the order was placed a moment ago
+ * @var string $pageTitle Title of the page, also read by the header
+ * @var bool $paymentCancelled Whether the customer came back without paying
  */
 ?>
 

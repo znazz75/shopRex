@@ -29,21 +29,45 @@ use ShopRex\Support\Slugger;
  */
 final class ProductEditController extends AdminCrudController
 {
-    // Shared PDO connection - used directly (with an explicit transaction
-    // around the whole save) rather than through a Model, since this save
-    // touches half a dozen related tables atomically.
+    /**
+     * Shared PDO connection - used directly (with an explicit transaction
+     * around the whole save) rather than through a Model, since this save
+     * touches half a dozen related tables atomically.
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
-    // Builds the category dropdown's tree/flattened list for the form.
+    /**
+     * Builds the category dropdown's tree/flattened list for the form.
+     *
+     * @var CategoryTreeService
+     */
     private readonly CategoryTreeService $categories;
-    // Loads/overlays this product's (and its options'/values') per-language
-    // translated text - see claude_architecture.md's Product/option translation section.
+    /**
+     * Loads/overlays this product's (and its options'/values') per-language
+     * translated text - see claude_architecture.md's Product/option translation section.
+     *
+     * @var TranslationOverlay
+     */
     private readonly TranslationOverlay $translations;
-    // Supplies the list of tax rates and whether VAT/tax is enabled at all,
-    // used for the price-entry (net vs gross) and tax-rate-dropdown logic.
+    /**
+     * Supplies the list of tax rates and whether VAT/tax is enabled at all,
+     * used for the price-entry (net vs gross) and tax-rate-dropdown logic.
+     *
+     * @var TaxCalculator
+     */
     private readonly TaxCalculator $tax;
-    // Used here just to read shop-wide settings like the default language.
+    /**
+     * Used here just to read shop-wide settings like the default language.
+     *
+     * @var SettingsRepository
+     */
     private readonly SettingsRepository $settings;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -54,13 +78,23 @@ final class ProductEditController extends AdminCrudController
         $this->settings = $container->make(SettingsRepository::class);
     }
 
-    /** Shows a blank "create new product" form. */
+    /**
+     * Shows a blank "create new product" form.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function create(Request $request): Response
     {
         return $this->form(null);
     }
 
-    /** Shows the "edit product" form, pre-filled with one existing product's current data. */
+    /**
+     * Shows the "edit product" form, pre-filled with one existing product's current data.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function edit(Request $request): Response
     {
         $id = (int)$request->routeParam('id', 0);
@@ -68,8 +102,12 @@ final class ProductEditController extends AdminCrudController
     }
 
     /**
-     * @param array|null $posted What was entered, after a save that failed:
-     *        product, options, translations. Nobody should have to type it again.
+     * @param int|null $id Id of the product, null for a new one
+     * @param array<int|string, string> $errors Messages to show
+     * @param array{product: array<string, mixed>, options: array{groups: array<int, array<string, mixed>>, variants: array<int, array<string, mixed>>}, translations: array<string, array<string, string>>}|null $posted
+     *     What was entered, after a save that failed: product, options, translations. Nobody
+     *     should have to type it again.
+     * @return Response
      */
     private function form(?int $id, array $errors = [], ?array $posted = null): Response
     {
@@ -112,7 +150,12 @@ final class ProductEditController extends AdminCrudController
         ));
     }
 
-    /** Saves the whole product form: the product, its translations, options and variants, all or nothing. */
+    /**
+     * Saves the whole product form: the product, its translations, options and variants, all or nothing.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function save(Request $request): Response
     {
         // PHP throws the whole form away if its images exceed post_max_size, the CSRF token included.
@@ -185,7 +228,13 @@ final class ProductEditController extends AdminCrudController
         ]);
     }
 
-    /** The files chosen for a digital product. The product is saved already, so one that fails is only reported. */
+    /**
+     * The files chosen for a digital product. The product is saved already, so one that fails is only reported.
+     *
+     * @param int     $productId Id of the product
+     * @param Request $request   The request being answered
+     * @return void
+     */
     private function addFiles(int $productId, Request $request): void
     {
         $downloads = $this->container->make(Downloads::class);
@@ -206,6 +255,7 @@ final class ProductEditController extends AdminCrudController
      * The form's fields as values for the columns of `products`, and the price
      * as it was typed (net or gross).
      *
+     * @param Request $request The request being answered
      * @return array{0: array<string, mixed>, 1: float}
      */
     private function postedValues(Request $request): array
@@ -277,7 +327,12 @@ final class ProductEditController extends AdminCrudController
         ], $enteredPrice];
     }
 
-    /** @return array<string, string> What keeps the product from being saved: id of the field => message. */
+    /**
+     * @param array<string, mixed> $values       Column => value, from postedValues()
+     * @param float                $enteredPrice Price as typed in, with or without tax
+     * @param int|null             $id           Id of the product, null for a new one
+     * @return array<string, string> What keeps the product from being saved: id of the field => message.
+     */
     private function problems(array $values, float $enteredPrice, ?int $id): array
     {
         $wrongOrder = fn (string $from, string $until): bool => $values[$from] && $values[$until] && $values[$from] > $values[$until];
@@ -301,7 +356,12 @@ final class ProductEditController extends AdminCrudController
         return $errors;
     }
 
-    /** The percentage of a tax rate, 0 without one. */
+    /**
+     * The percentage of a tax rate, 0 without one.
+     *
+     * @param int|null $taxRateId Id of the tax rate, null for none
+     * @return float
+     */
     private function taxPercent(?int $taxRateId): float
     {
         $stmt = $this->pdo->prepare('SELECT rate FROM tax_rates WHERE id = ?');
@@ -309,7 +369,14 @@ final class ProductEditController extends AdminCrudController
         return (float)($stmt->fetchColumn() ?: 0);
     }
 
-    /** @param array<string, mixed> $values column => value, from postedValues() */
+    /**
+     * @param int                  $id             Id of the product
+     * @param array<string, mixed> $values         column => value, from postedValues()
+     * @param string               $stockWas       Stock that the form showed when it was opened
+     * @param ProductOptions       $productOptions Reads and saves the options of products
+     * @return int
+     * @throws \RuntimeException
+     */
     private function updateProduct(int $id, array $values, string $stockWas, ProductOptions $productOptions): int
     {
         $lock = $this->pdo->prepare('SELECT name, slug, stock_quantity FROM products WHERE id = ? FOR UPDATE');
@@ -333,7 +400,11 @@ final class ProductEditController extends AdminCrudController
         return $id;
     }
 
-    /** @param array<string, mixed> $values column => value, from postedValues() */
+    /**
+     * @param array<string, mixed> $values         column => value, from postedValues()
+     * @param ProductOptions       $productOptions Reads and saves the options of products
+     * @return int
+     */
     private function insertProduct(array $values, ProductOptions $productOptions): int
     {
         $values['slug'] = Product::freeSlug(Slugger::slug($values['name']), null, $this->pdo);
@@ -344,7 +415,12 @@ final class ProductEditController extends AdminCrudController
         return $productId;
     }
 
-    /** @param string[] $otherLanguages */
+    /**
+     * @param int      $productId      Id of the product
+     * @param Request  $request        The request being answered
+     * @param string[] $otherLanguages Codes of the languages besides the shop's own
+     * @return void
+     */
     private function saveTranslations(int $productId, Request $request, array $otherLanguages): void
     {
         // Translations for name/short_description/description - one

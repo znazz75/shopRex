@@ -7,10 +7,11 @@
  * never see this nav link at all. Same create-vs-edit-share-one-form
  * pattern as Categories/Tax Rates.
  *
- * @var array      $me        The currently logged-in admin's own row - used to stop an admin from deleting their own account (see the delete-button check below) and to label their own row "(you)" in the table.
- * @var array      $errors    Validation error messages to show above the form.
- * @var array|null $editAdmin The admin account being edited, or null when the form is in "create new" mode.
- * @var array      $admins    Every admin account, for the table below.
+ * @var array<string, mixed> $me The currently logged-in admin's own row - used to stop an admin from deleting their own account (see the delete-button check below) and to label their own row "(you)" in the table.
+ * @var string[] $errors Validation error messages to show above the form.
+ * @var array<string, mixed>|null $editAdmin The admin account being edited, or null when the form is in "create new" mode.
+ * @var array<int, array<string, mixed>> $admins Every admin account, for the table below.
+ * @var string $pageTitle Title of the page, also read by the header
  */
 ?>
 <div class="page-header"><h1><?= e(__('admin.admin_accounts')) ?></h1></div>

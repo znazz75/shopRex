@@ -18,9 +18,15 @@ use ShopRex\Models\Cart;
  */
 final class CartController extends Controller
 {
+    /** @var Cart */
     private readonly Cart $cart; // The current visitor's session-backed shopping cart - see Models\Cart's own docblock for the security-relevant option-value scoping this class relies on.
+    /** @var \PDO */
     private readonly \PDO $pdo; // Raw DB handle used here for the "does this option value actually belong to this product" ownership check in add().
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -28,7 +34,13 @@ final class CartController extends Controller
         $this->pdo = $container->make(\PDO::class);
     }
 
-    /** Shows the cart page: line items, tax, and the cheapest available shipping cost shown as a preview (the shopper picks the actual method at checkout). */
+    /**
+     * Shows the cart page: line items, tax, and the cheapest available shipping cost shown as a
+     * preview (the shopper picks the actual method at checkout).
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         if ($gone = $this->cart->removeUnavailable()) {
@@ -73,6 +85,8 @@ final class CartController extends Controller
      * can post to the same URL. Falls back to just redirecting to the cart
      * page for a GET request or an unrecognized action, rather than erroring.
      *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function handleAction(Request $request): Response
     {
@@ -99,6 +113,9 @@ final class CartController extends Controller
      * stock before the line is actually added. This is the primary
      * defense point for docs/SECURITY_AUDIT.md finding #1 - see the
      * SECURITY comment below for exactly what it stops.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     private function add(Request $request): Response
     {
@@ -199,7 +216,14 @@ final class CartController extends Controller
         return $this->redirect('/cart');
     }
 
-    /** Applies quantity changes from the cart page's "update" form - one $key => $qty pair per line, re-enforcing each product's max_order_quantity the same way add() does. A quantity of 0 or less removes the line (handled inside Cart::updateQuantity()). */
+    /**
+     * Applies quantity changes from the cart page's "update" form - one $key => $qty pair per line,
+     * re-enforcing each product's max_order_quantity the same way add() does. A quantity of 0 or less
+     * removes the line (handled inside Cart::updateQuantity()).
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     private function update(Request $request): Response
     {
         $quantities = $request->post('quantity', []);
@@ -234,7 +258,12 @@ final class CartController extends Controller
         return $this->redirect('/cart');
     }
 
-    /** POST /cart/coupon - sets the coupon code, or removes it with an empty one. */
+    /**
+     * POST /cart/coupon - sets the coupon code, or removes it with an empty one.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function coupon(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -261,7 +290,12 @@ final class CartController extends Controller
         return $this->redirect('/cart');
     }
 
-    /** POST /order/{orderNumber}/again - the customer's own order into the cart once more. */
+    /**
+     * POST /order/{orderNumber}/again - the customer's own order into the cart once more.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function again(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -284,7 +318,12 @@ final class CartController extends Controller
         return $this->redirect('/cart');
     }
 
-    /** Removes one line from the cart by its composite key (see Models\Cart::key()). */
+    /**
+     * Removes one line from the cart by its composite key (see Models\Cart::key()).
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     private function remove(Request $request): Response
     {
         $this->cart->remove((string)$request->post('key', ''));
@@ -292,7 +331,14 @@ final class CartController extends Controller
         return $this->redirect('/cart');
     }
 
-    /** Sends the shopper back to whichever page they came from (e.g. the product page they added from) when a cart action can't proceed, falling back to the storefront home page if there's no usable referer. */
+    /**
+     * Sends the shopper back to whichever page they came from (e.g. the product page they added from)
+     * when a cart action can't proceed, falling back to the storefront home page if there's no usable
+     * referer.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     private function redirectBackOrHome(Request $request): Response
     {
         // The browser reports this address; only pages of this shop count.

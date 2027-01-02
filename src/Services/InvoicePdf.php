@@ -54,19 +54,32 @@ final class InvoicePdf
     private const MARGIN = 50;
     private const PAGE_BOTTOM = 70;
 
+    /** @var SimplePdf */
     private readonly SimplePdf $pdf;
     /** @var array<string, string> */
     private readonly array $labels;
+    /** @var float */
     private readonly float $width;
+    /** @var float */
     private float $y;
 
     // Right edges of the table's columns, measured from the right margin, so
     // that the table ends there whatever the page width.
+    /** @var float */
     private readonly float $colQty;
+    /** @var float */
     private readonly float $colPrice;
+    /** @var float */
     private readonly float $colTax;
+    /** @var float */
     private readonly float $colTotal;
 
+    /**
+     * @param array<string, mixed>             $order    Row from the orders table
+     * @param array<int, array<string, mixed>> $items    Rows from the order_items table
+     * @param string                           $number   Number of the invoice
+     * @param string                           $language Language code, e.g. "de"
+     */
     public function __construct(private readonly array $order, private readonly array $items, private readonly string $number, private readonly string $language)
     {
         $this->labels = self::LABELS[$language];
@@ -80,13 +93,22 @@ final class InvoicePdf
         $this->colTotal = $right;
     }
 
-    /** The order's language, or English if there are no labels for it (any more). */
+    /**
+     * The order's language, or English if there are no labels for it (any more).
+     *
+     * @param array<string, mixed> $order Row from the orders table
+     * @return string
+     */
     public static function languageOf(array $order): string
     {
         return isset(self::LABELS[$order['language'] ?? '']) ? $order['language'] : 'en';
     }
 
-    /** The finished file. */
+    /**
+     * The finished file.
+     *
+     * @return string
+     */
     public function output(): string
     {
         $this->shop();
@@ -98,14 +120,22 @@ final class InvoicePdf
         return $this->pdf->output();
     }
 
-    /** Starts a new page. PDF counts from the bottom: $y starts at the top edge and gets smaller. */
+    /**
+     * Starts a new page. PDF counts from the bottom: $y starts at the top edge and gets smaller.
+     *
+     * @return void
+     */
     private function newPage(): void
     {
         $this->pdf->addPage();
         $this->y = $this->pdf->pageHeight() - self::MARGIN;
     }
 
-    /** The shop's name and address at the top. */
+    /**
+     * The shop's name and address at the top.
+     *
+     * @return void
+     */
     private function shop(): void
     {
         $shopName = getSetting('shop_name', SITE_NAME);
@@ -125,7 +155,11 @@ final class InvoicePdf
         }
     }
 
-    /** The word "Invoice", with number and date. */
+    /**
+     * The word "Invoice", with number and date.
+     *
+     * @return void
+     */
     private function heading(): void
     {
         // Stamp a red "TEST ORDER" warning near the top of test-account
@@ -146,7 +180,11 @@ final class InvoicePdf
         $this->y -= 28;
     }
 
-    /** The address of the customer who pays. */
+    /**
+     * The address of the customer who pays.
+     *
+     * @return void
+     */
     private function address(): void
     {
         $this->pdf->text(self::MARGIN, $this->y, I18n::withColon($this->labels['billing_address'], $this->language), 10, true);
@@ -169,7 +207,11 @@ final class InvoicePdf
         $this->y -= 15;
     }
 
-    /** Needed again on every page the items spill onto. */
+    /**
+     * Needed again on every page the items spill onto.
+     *
+     * @return void
+     */
     private function tableHeader(): void
     {
         $this->pdf->text(self::MARGIN, $this->y, $this->labels['item'], 10, true);
@@ -182,7 +224,11 @@ final class InvoicePdf
         $this->y -= 14;
     }
 
-    /** One line per product. */
+    /**
+     * One line per product.
+     *
+     * @return void
+     */
     private function itemRows(): void
     {
         foreach ($this->items as $item) {
@@ -220,7 +266,11 @@ final class InvoicePdf
         }
     }
 
-    /** Subtotal, discount, shipping, taxes and the total. */
+    /**
+     * Subtotal, discount, shipping, taxes and the total.
+     *
+     * @return void
+     */
     private function totals(): void
     {
         $this->y -= 6;

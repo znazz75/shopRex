@@ -3,8 +3,8 @@
  * Admin -> Contact Messages -> single message detail: full message body
  * plus a small form to change its status and add internal admin notes.
  *
- * @var array $message  The contact message row - name, email, subject, message body, order_number (optional - the customer can optionally tie their message to an order), status, admin_notes, created_at.
- * @var array $statuses Every possible message status, for the status dropdown.
+ * @var array<string, mixed> $message The contact message row - name, email, subject, message body, order_number (optional - the customer can optionally tie their message to an order), status, admin_notes, created_at.
+ * @var string[] $statuses Every possible message status, for the status dropdown.
  */
 $base = rtrim(SITE_URL, '/') . '/admin/contact-messages/' . (int)$message['id'];
 ?>

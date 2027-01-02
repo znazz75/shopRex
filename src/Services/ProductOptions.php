@@ -24,11 +24,19 @@ final class ProductOptions
     public const MAX_GROUPS = 2;
     public const MAX_VARIANTS = 1000;
 
+    /**
+     * @param \PDO $pdo Connection to the database
+     */
     public function __construct(private readonly \PDO $pdo)
     {
     }
 
-    /** What is saved, in the shape described above. */
+    /**
+     * What is saved, in the shape described above.
+     *
+     * @param int $productId Id of the product
+     * @return array{groups: array<int, array<string, mixed>>, variants: array<int, array<string, mixed>>}
+     */
     public function load(int $productId): array
     {
         $groups = $places = [];
@@ -72,7 +80,12 @@ final class ProductOptions
         return ['groups' => $groups, 'variants' => $variants];
     }
 
-    /** Reads what a form sent; whatever doesn't have the expected shape is left out. */
+    /**
+     * Reads what a form sent; whatever doesn't have the expected shape is left out.
+     *
+     * @param string $json The content of the hidden form field options_json
+     * @return array{groups: array<int, array<string, mixed>>, variants: array<int, array<string, mixed>>}
+     */
     public static function read(string $json): array
     {
         $data = json_decode($json, true);
@@ -104,7 +117,13 @@ final class ProductOptions
         return ['groups' => $groups, 'variants' => $variants];
     }
 
-    /** @return string[] What keeps these options from being saved. */
+    /**
+     * @param array{groups: array<int, array<string, mixed>>, variants: array<int, array<string, mixed>>} $options
+     *     Options and combinations, see the class description
+     * @param int|null $productId Id of the product
+     * @param string $productSku Article number of the product itself
+     * @return string[] What keeps these options from being saved.
+     */
     public function problems(array $options, ?int $productId, string $productSku): array
     {
         $errors = $names = [];
@@ -148,7 +167,12 @@ final class ProductOptions
         return array_values(array_unique($errors));
     }
 
-    /** The first text that appears twice ("Red" and "red" would look like a mistake to customers). */
+    /**
+     * The first text that appears twice ("Red" and "red" would look like a mistake to customers).
+     *
+     * @param string[] $texts The texts to compare
+     * @return string|null
+     */
     private static function twice(array $texts): ?string
     {
         $seen = [];
@@ -162,7 +186,15 @@ final class ProductOptions
         return null;
     }
 
-    /** Saves options without problems(). Call it in a transaction. */
+    /**
+     * Saves options without problems(). Call it in a transaction.
+     *
+     * @param int $productId Id of the product
+     * @param array{groups: array<int, array<string, mixed>>, variants: array<int, array<string, mixed>>} $options
+     *     Options and combinations, see the class description
+     * @param int|null $adminId Id of the admin who does it, null for the system itself
+     * @return void
+     */
     public function save(int $productId, array $options, ?int $adminId): void
     {
         $existing = array_column($this->load($productId)['groups'], null, 'id');
@@ -202,8 +234,11 @@ final class ProductOptions
      * Links images uploaded together with the form, which only get their id
      * after the options are saved.
      *
-     * @param array            $options As given to save()
-     * @param array<int, int>  $ids     Number of the file => id of its image
+     * @param int $productId Id of the product
+     * @param array{groups: array<int, array<string, mixed>>, variants: array<int, array<string, mixed>>} $options
+     *     As given to save()
+     * @param array<int, int> $ids Number of the file => id of its image
+     * @return void
      */
     public function withNewImages(int $productId, array $options, array $ids): void
     {
@@ -224,19 +259,35 @@ final class ProductOptions
         }
     }
 
-    /** @return int[] The images of a product */
+    /**
+     * @param int $productId Id of the product
+     * @return int[] The images of a product
+     */
     private function imageIds(int $productId): array
     {
         return array_map('intval', $this->run('SELECT id FROM product_images WHERE product_id = ?', [$productId])->fetchAll(\PDO::FETCH_COLUMN));
     }
 
-    /** The image's id, or null if it isn't one of these. */
+    /**
+     * The image's id, or null if it isn't one of these.
+     *
+     * @param int|string|null $image  Id of an image, as sent
+     * @param int[]           $images Ids of the product's images
+     * @return int|null
+     */
     private static function known(int|string|null $image, array $images): ?int
     {
         return is_numeric($image) && in_array((int)$image, $images, true) ? (int)$image : null;
     }
 
-    /** Gives each row the id of the saved row it stands for: the one it names, else the one with the same text. */
+    /**
+     * Gives each row the id of the saved row it stands for: the one it names, else the one with the same text.
+     *
+     * @param array<int, array<string, mixed>> $rows     The rows that were sent
+     * @param array<int, array<string, mixed>> $existing The rows that are saved
+     * @param string                           $text     Name of the field with the text: "name" or "value"
+     * @return array<int, array<string, mixed>>
+     */
     private static function matched(array $rows, array $existing, string $text): array
     {
         foreach ($rows as &$row) {
@@ -256,7 +307,12 @@ final class ProductOptions
         return $rows;
     }
 
-    /** @return int[] Their ids, in the given order */
+    /**
+     * @param int                              $optionId Id of the option
+     * @param array<int, array<string, mixed>> $values   The values of the option
+     * @param array<int, array<string, mixed>> $existing The values that are saved
+     * @return int[] Their ids, in the given order
+     */
     private function saveValues(int $optionId, array $values, array $existing): array
     {
         $ids = [];
@@ -277,6 +333,12 @@ final class ProductOptions
     /**
      * Replaces all translations of an option or value. $table and $column come
      * from the code, the texts from the form.
+     *
+     * @param string                $table  Name of the table
+     * @param string                $column Name of the column
+     * @param int                   $id     Id of the option or value
+     * @param array<string, string> $texts  The texts, by language code
+     * @return void
      */
     private function saveTranslations(string $table, string $column, int $id, array $texts): void
     {
@@ -289,6 +351,10 @@ final class ProductOptions
     /**
      * The saved combinations; value_ids lists the ids of their values, e.g. "3,7".
      * $lock is "FOR UPDATE" when they are about to be changed.
+     *
+     * @param int    $productId Id of the product
+     * @param string $lock      "FOR UPDATE" to keep others from changing them, or ""
+     * @return array<int, array<string, mixed>>
      */
     private function variantRows(int $productId, string $lock = ''): array
     {
@@ -300,7 +366,13 @@ final class ProductOptions
         )->fetchAll();
     }
 
-    /** @param array<int, int[]> $valueIds Ids of the values per group */
+    /**
+     * @param int                              $productId Id of the product
+     * @param array<int, int[]>                $valueIds  Ids of the values per group
+     * @param array<int, array<string, mixed>> $variants  The combinations with stock and article number
+     * @param int|null                         $adminId   Id of the admin who does it, null for the system itself
+     * @return void
+     */
     private function saveVariants(int $productId, array $valueIds, array $variants, ?int $adminId): void
     {
         $rows = $this->variantRows($productId, 'FOR UPDATE');
@@ -358,13 +430,26 @@ final class ProductOptions
      * What to add to the current stock. A sale since the form was opened
      * ($was: the number it showed) is not undone; without $was, the entered
      * number counts. Stock never drops below zero.
+     *
+     * @param int      $entered Number typed in
+     * @param int|null $was     Number the form showed when it was opened, null for a new combination
+     * @param int      $current What is saved at the moment
+     * @return int
      */
     public static function stockChange(int $entered, ?int $was, int $current): int
     {
         return max(-$current, $entered - ($was ?? $current));
     }
 
-    /** Every change of stock leaves a trace in Admin -> Inventory, also one made in the product form. */
+    /**
+     * Every change of stock leaves a trace in Admin -> Inventory, also one made in the product form.
+     *
+     * @param int      $productId Id of the product
+     * @param int|null $variantId Id of the combination, null for the product itself
+     * @param int      $change    How many more or, with a minus, fewer
+     * @param int|null $adminId   Id of the admin who does it, null for the system itself
+     * @return void
+     */
     public function logStock(int $productId, ?int $variantId, int $change, ?int $adminId): void
     {
         if ($change !== 0) {
@@ -378,6 +463,10 @@ final class ProductOptions
     /**
      * Prepares and runs a query. The values are sent separately, so none of them
      * can change what the SQL means (SQL injection).
+     *
+     * @param string            $sql    SQL with ? in place of the values
+     * @param array<int, mixed> $params Values for the ? in $sql, in the same order
+     * @return \PDOStatement
      */
     private function run(string $sql, array $params): \PDOStatement
     {

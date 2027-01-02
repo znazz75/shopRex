@@ -6,9 +6,10 @@
  * Admin -> Settings. Order numbers are intentionally not configurable
  * here - see sql/schema.sql's comment on the number_sequences table.
  *
- * @var array $errors    Validation error messages to show above the form.
- * @var array $sequences Every sequence type's current (or just-submitted, on a failed save) row, keyed by type.
- * @var array $types     NumberingAdminController::TYPES, in display order.
+ * @var string[] $errors Validation error messages to show above the form.
+ * @var array<string, array<string, mixed>> $sequences Every sequence type's current (or just-submitted, on a failed save) row, keyed by type.
+ * @var string[] $types NumberingAdminController::TYPES, in display order.
+ * @var array<string, array<string, mixed>> $saved The saved formats by type, unlike $sequences also after an error
  */
 $base = rtrim(SITE_URL, '/') . '/admin/numbering';
 ?>

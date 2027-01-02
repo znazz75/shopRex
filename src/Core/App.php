@@ -14,6 +14,9 @@ namespace ShopRex\Core;
  */
 final class App
 {
+    /**
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(private readonly Container $container)
     {
     }
@@ -23,6 +26,9 @@ final class App
      * Router to find and run the matching route, and sends the resulting
      * Response back to the browser. This is the single line index.php
      * calls to handle everything.
+     *
+     * @param Router $router The router
+     * @return void
      */
     public function run(Router $router): void
     {

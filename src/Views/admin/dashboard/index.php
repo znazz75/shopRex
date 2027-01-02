@@ -8,23 +8,26 @@
  * `is_test_order = 1` and excluded from every financial figure, including
  * these dashboard numbers.
  *
- * @var bool  $isSuperAdmin   True for the 'super_admin' role, false for
+ * @var bool  $isSuperAdmin True for the 'super_admin' role, false for
  *                             'manager'. Gates the money/order stats and the
  *                             recent-orders table below, since 'finance' is
  *                             a capability managers don't have (see
  *                             claude_architecture.md's Core\Auth\AdminAuth section) -
  *                             a manager only ever sees the
  *                             products/low-stock cards.
- * @var int   $productCount   Total number of products in the catalog.
- * @var int   $lowStockCount  Count of products at/below their stock threshold.
- * @var array $lowStock       The actual low-stock product rows (id, name, sku, stock_quantity, stock_threshold), for the table below.
- * @var float $revenueToday   Sum of today's real (non-test) order totals.
- * @var float $revenueMonth   Sum of this calendar month's real order totals.
- * @var int   $orderCount     Total count of real orders.
- * @var int   $pendingOrders  Count of real orders still awaiting fulfillment.
- * @var int   $customerCount  Total registered customers.
+ * @var int   $productCount Total number of products in the catalog.
+ * @var int   $lowStockCount Count of products at/below their stock threshold.
+ * @var array<int, array<string, mixed>> $lowStock The actual low-stock product rows (id, name, sku, stock_quantity, stock_threshold), for the table below.
+ * @var float $revenueToday Sum of today's real (non-test) order totals.
+ * @var float $revenueMonth Sum of this calendar month's real order totals.
+ * @var int   $orderCount Total count of real orders.
+ * @var int   $pendingOrders Count of real orders still awaiting fulfillment.
+ * @var int   $customerCount Total registered customers.
  * @var int   $testOrderCount How many test orders exist (only surfaced as an FYI card - never mixed into the revenue/order figures above).
- * @var array $recentOrders   The most recent handful of real orders, for the table below.
+ * @var array<int, array<string, mixed>> $recentOrders The most recent handful of real orders, for the table below.
+ * @var int $failedEmails Number of emails that could not be sent
+ * @var array<int, array<string, mixed>> $paymentProblems Orders whose payment somebody has to look at
+ * @var array<string, int> $waiting What waits for an answer: kind => number
  */
 ?>
 <div class="page-header"><h1><?= e(__('admin.dashboard')) ?></h1></div>

@@ -20,19 +20,35 @@ use ShopRex\Services\NumberSequenceService;
  */
 final class CustomerAdminController extends AdminCrudController
 {
-    // Shared PDO connection - customers are read/written directly via
-    // hand-written SQL rather than a Model class.
+    /**
+     * Shared PDO connection - customers are read/written directly via
+     * hand-written SQL rather than a Model class.
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
-    // Handles the actual GDPR export/delete logic (see class docblock of
-    // Services\GdprService) - kept out of this controller so the "what data
-    // counts as personal data" and "how to scrub an order vs a customer" rules
-    // live in one place shared with any other caller.
+    /**
+     * Handles the actual GDPR export/delete logic (see class docblock of
+     * Services\GdprService) - kept out of this controller so the "what data
+     * counts as personal data" and "how to scrub an order vs a customer" rules
+     * live in one place shared with any other caller.
+     *
+     * @var GdprService
+     */
     private readonly GdprService $gdpr;
-    // Issues a test account's customer_number (Admin -> Numbering) - same
-    // sequence real customers get, so the customer list never has to
-    // special-case test accounts to show a number.
+    /**
+     * Issues a test account's customer_number (Admin -> Numbering) - same
+     * sequence real customers get, so the customer list never has to
+     * special-case test accounts to show a number.
+     *
+     * @var NumberSequenceService
+     */
     private readonly NumberSequenceService $sequences;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -41,7 +57,13 @@ final class CustomerAdminController extends AdminCrudController
         $this->sequences = $container->make(NumberSequenceService::class);
     }
 
-    /** Lists customers (optionally filtered by a name/email search term), each annotated with their real order count, lifetime spend, and separately-counted test-order count. */
+    /**
+     * Lists customers (optionally filtered by a name/email search term), each annotated with their
+     * real order count, lifetime spend, and separately-counted test-order count.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         $errors = [];
@@ -71,7 +93,13 @@ final class CustomerAdminController extends AdminCrudController
         return $this->render('customers/index', compact('errors', 'search', 'customers') + ['pageTitle' => __('admin.customers')]);
     }
 
-    /** Creates a new "test account" customer (is_test_account = 1) an admin can use to place orders that never touch real stock/revenue - see claude_architecture.md's Test accounts section. */
+    /**
+     * Creates a new "test account" customer (is_test_account = 1) an admin can use to place orders
+     * that never touch real stock/revenue - see claude_architecture.md's Test accounts section.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function createTestUser(Request $request): Response
     {
         // Blocks a forged account-creation submission (CSRF) - see Controller::requireCsrf().
@@ -131,7 +159,12 @@ final class CustomerAdminController extends AdminCrudController
         return $this->render('customers/index', compact('errors', 'search', 'customers') + ['pageTitle' => __('admin.customers')]);
     }
 
-    /** Shows one customer's full detail page: their profile plus every order they've placed (real and test). */
+    /**
+     * Shows one customer's full detail page: their profile plus every order they've placed (real and test).
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function show(Request $request): Response
     {
         $id = (int)$request->routeParam('id', 0);
@@ -149,7 +182,14 @@ final class CustomerAdminController extends AdminCrudController
         return $this->render('customers/show', compact('customer', 'orders', 'pageTitle'));
     }
 
-    /** Permanently deletes a customer, but only if it's flagged as a test account - guards against this route ever being used to delete a real customer (use gdprDelete() for that, which goes through the proper GDPR scrubbing). */
+    /**
+     * Permanently deletes a customer, but only if it's flagged as a test account - guards against this
+     * route ever being used to delete a real customer (use gdprDelete() for that, which goes through
+     * the proper GDPR scrubbing).
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function deleteTestAccount(Request $request): Response
     {
         // Blocks a forged delete submission (CSRF) - see Controller::requireCsrf().
@@ -165,7 +205,14 @@ final class CustomerAdminController extends AdminCrudController
         return $this->redirect('/admin/customers');
     }
 
-    /** Runs the GDPR "right to erasure" deletion for one customer - hard-deletes their account/addresses and scrubs personal data off their orders while preserving order totals/line items for accounting. */
+    /**
+     * Runs the GDPR "right to erasure" deletion for one customer - hard-deletes their
+     * account/addresses and scrubs personal data off their orders while preserving order totals/line
+     * items for accounting.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function gdprDelete(Request $request): Response
     {
         // Blocks a forged deletion submission (CSRF) - especially important
@@ -179,7 +226,12 @@ final class CustomerAdminController extends AdminCrudController
         return $this->redirect('/admin/customers');
     }
 
-    /** Toggles whether this customer is allowed to choose "pay on invoice" at checkout. */
+    /**
+     * Toggles whether this customer is allowed to choose "pay on invoice" at checkout.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function savePayment(Request $request): Response
     {
         // Blocks a forged submission (CSRF) - see Controller::requireCsrf().
@@ -193,7 +245,13 @@ final class CustomerAdminController extends AdminCrudController
         return $this->redirect('/admin/customers/' . $id);
     }
 
-    /** Sets a customer's account status to active or blocked (e.g. to stop a fraudulent/abusive customer from ordering or logging in again). */
+    /**
+     * Sets a customer's account status to active or blocked (e.g. to stop a fraudulent/abusive
+     * customer from ordering or logging in again).
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function saveStatus(Request $request): Response
     {
         // Blocks a forged submission (CSRF) - see Controller::requireCsrf().
@@ -209,7 +267,13 @@ final class CustomerAdminController extends AdminCrudController
         return $this->redirect('/admin/customers/' . $id);
     }
 
-    /** Downloads a GDPR "right to data portability" export - everything the shop holds about one customer, as a pretty-printed JSON file. */
+    /**
+     * Downloads a GDPR "right to data portability" export - everything the shop holds about one
+     * customer, as a pretty-printed JSON file.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function export(Request $request): Response
     {
         $id = (int)$request->routeParam('id', 0);
@@ -230,7 +294,12 @@ final class CustomerAdminController extends AdminCrudController
             ->withHeader('Content-Disposition', 'attachment; filename="customer-' . $id . '-data-' . date('Y-m-d') . '.json"');
     }
 
-    /** Looks up one customer by id, or null if it doesn't exist. */
+    /**
+     * Looks up one customer by id, or null if it doesn't exist.
+     *
+     * @param int $id Id of the customer
+     * @return array<string, mixed>|null
+     */
     private function fetchCustomer(int $id): ?array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM customers WHERE id = ?');

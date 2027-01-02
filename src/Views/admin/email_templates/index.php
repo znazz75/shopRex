@@ -8,13 +8,14 @@
  * language; a language that hasn't been customized just falls back to the
  * shop's built-in default wording for that email.
  *
- * @var string      $lang          Which language is currently being viewed/edited.
- * @var array       $availableLangs Enabled languages as [code => label], for the language tab bar.
- * @var array       $templateKeys  Every email template this shop sends, keyed by an internal id, each with a 'label', 'tokens' (the {{placeholder}} names available in that email, e.g. {{customer_name}}), and 'has_subject' (some templates, like a plain notification, might not need a customizable subject line).
- * @var string|null $editKey       Which template is currently being edited (a key into $templateKeys), or null when showing the list view instead.
- * @var array|null  $current       The template+language combination's saved override (subject/body_html), or null/empty when it's still using the built-in default - only meaningful when $editKey is set.
- * @var array       $existing      Map of template key => language code => whether the text was changed.
- * @var array       $errors        Validation error messages to show above the page.
+ * @var string      $lang Which language is currently being viewed/edited.
+ * @var array<string, string> $availableLangs Enabled languages as [code => label], for the language tab bar.
+ * @var array<string, array{label: string, tokens: string[], has_subject: bool}> $templateKeys Every email template this shop sends, keyed by an internal id, each with a 'label', 'tokens' (the {{placeholder}} names available in that email, e.g. {{customer_name}}), and 'has_subject' (some templates, like a plain notification, might not need a customizable subject line).
+ * @var string|null $editKey Which template is currently being edited (a key into $templateKeys), or null when showing the list view instead.
+ * @var array<string, mixed>|null $current The template+language combination's saved override (subject/body_html), or null/empty when it's still using the built-in default - only meaningful when $editKey is set.
+ * @var array<string, array<string, bool>> $existing Map of template key => language code => whether the text was changed.
+ * @var string[] $errors Validation error messages to show above the page.
+ * @var string $pageTitle Title of the page, also read by the header
  */
 $base = rtrim(SITE_URL, '/') . '/admin/email-templates';
 ?>

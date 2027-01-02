@@ -31,9 +31,20 @@ final class Cart
     private const SESSION_KEY = 'cart';
     private const COUPON_KEY = 'cart_coupon';
 
-    /** Result of the last getItems() call: ['key' => ..., 'cart' => ...]. */
+    /**
+     * Result of the last getItems() call: ['key' => ..., 'cart' => ...].
+     *
+     * @var array{key: string, cart: array<string, mixed>}|null
+     */
     private ?array $priced = null;
 
+    /**
+     * @param Session            $session      The visitor's session
+     * @param \PDO               $pdo          Connection to the database
+     * @param TranslationOverlay $translations Puts translated texts into rows
+     * @param TaxCalculator      $tax          Calculates with tax rates
+     * @param Coupons            $coupons      Checks and applies coupons
+     */
     public function __construct(
         private readonly Session $session,
         private readonly \PDO $pdo,
@@ -43,19 +54,39 @@ final class Cart
     ) {
     }
 
-    /** Raw cart line array as stored in the session - each entry is a lightweight {product_id, option_value_ids, quantity} record, NOT the priced/hydrated data getItems() returns; deliberately private so nothing outside this class touches the session's raw shape directly. */
+    /**
+     * Raw cart line array as stored in the session - each entry is a lightweight {product_id,
+     * option_value_ids, quantity} record, NOT the priced/hydrated data getItems() returns;
+     * deliberately private so nothing outside this class touches the session's raw shape directly.
+     *
+     * @return array<string, mixed>
+     */
     private function lines(): array
     {
         return $this->session->get(self::SESSION_KEY, []);
     }
 
-    /** Saves the cart's lines in the session. */
+    /**
+     * Saves the cart's lines in the session.
+     *
+     * @param array<string, mixed> $lines The lines, by their key
+     * @return void
+     */
     private function setLines(array $lines): void
     {
         $this->session->set(self::SESSION_KEY, $lines);
     }
 
-    /** Builds the cart line's unique lookup key from a product + its chosen options - sorting the option value IDs first means "size M + color red" and "color red + size M" (same options, different submission order) always produce the same key, so they merge into one line instead of two. */
+    /**
+     * Builds the cart line's unique lookup key from a product + its chosen options - sorting the
+     * option value IDs first means "size M + color red" and "color red + size M" (same options,
+     * different submission order) always produce the same key, so they merge into one line instead of
+     * two.
+     *
+     * @param int   $productId      Id of the product
+     * @param int[] $optionValueIds Ids of the chosen option values, one per option
+     * @return string
+     */
     public function key(int $productId, array $optionValueIds): string
     {
         sort($optionValueIds);
@@ -67,6 +98,10 @@ final class Cart
      * (order-independent), or null if the product has no variant matrix
      * for it. A match requires every one of the product's option groups
      * to be represented - a partial/empty selection never matches.
+     *
+     * @param int   $productId      Id of the product
+     * @param int[] $optionValueIds Ids of the chosen option values, one per option
+     * @return array<string, mixed>|null
      */
     public function findVariant(int $productId, array $optionValueIds): ?array
     {
@@ -112,7 +147,17 @@ final class Cart
         return $stmt->fetch() ?: null;
     }
 
-    /** Adds a product (with an optional set of chosen option values) to the cart, or increases the quantity of a matching line that's already there. Note this only stores raw IDs/quantities - no pricing/stock validation happens here, that's all deferred to getItems() being called later (see its docblock). */
+    /**
+     * Adds a product (with an optional set of chosen option values) to the cart, or increases the
+     * quantity of a matching line that's already there. Note this only stores raw IDs/quantities - no
+     * pricing/stock validation happens here, that's all deferred to getItems() being called later (see
+     * its docblock).
+     *
+     * @param int   $productId      Id of the product
+     * @param int[] $optionValueIds Ids of the chosen option values, one per option
+     * @param int   $quantity       Number of pieces
+     * @return void
+     */
     public function add(int $productId, array $optionValueIds, int $quantity): void
     {
         $lines = $this->lines();
@@ -135,7 +180,14 @@ final class Cart
         $this->setLines($lines);
     }
 
-    /** Sets a cart line to an exact quantity (used by the cart page's quantity inputs) - setting it to 0 or less removes the line entirely rather than leaving a zero-quantity row behind. */
+    /**
+     * Sets a cart line to an exact quantity (used by the cart page's quantity inputs) - setting it to
+     * 0 or less removes the line entirely rather than leaving a zero-quantity row behind.
+     *
+     * @param string $key      Key of the line, see key()
+     * @param int    $quantity Number of pieces
+     * @return void
+     */
     public function updateQuantity(string $key, int $quantity): void
     {
         $lines = $this->lines();
@@ -150,7 +202,12 @@ final class Cart
         }
     }
 
-    /** Removes one line from the cart entirely, identified by its key() value. */
+    /**
+     * Removes one line from the cart entirely, identified by its key() value.
+     *
+     * @param string $key Key of the line, see key()
+     * @return void
+     */
     public function remove(string $key): void
     {
         $lines = $this->lines();
@@ -158,14 +215,23 @@ final class Cart
         $this->setLines($lines);
     }
 
-    /** Empties the whole cart - called after an order is successfully placed. */
+    /**
+     * Empties the whole cart - called after an order is successfully placed.
+     *
+     * @return void
+     */
     public function clear(): void
     {
         $this->setLines([]);
         $this->setCoupon('');
     }
 
-    /** The code the customer entered ('' = none). Whether it applies is decided in getItems(), every time. */
+    /**
+     * The code the customer entered ('' = none). Whether it applies is decided in getItems(), every time.
+     *
+     * @param string $code Code of the coupon
+     * @return void
+     */
     public function setCoupon(string $code): void
     {
         $this->session->set(self::COUPON_KEY, Coupons::clean($code));
@@ -174,25 +240,42 @@ final class Cart
     /**
      * The coupon code the customer entered, or "". Whether it is valid is checked
      * again each time it counts.
+     *
+     * @return string
      */
     public function couponCode(): string
     {
         return (string)$this->session->get(self::COUPON_KEY, '');
     }
 
-    /** Existing quantity already in the cart for this exact key - used by CartController's add-quantity-cap checks. */
+    /**
+     * Existing quantity already in the cart for this exact key - used by CartController's add-quantity-cap checks.
+     *
+     * @param string $key Key of the line, see key()
+     * @return int
+     */
     public function quantityFor(string $key): int
     {
         return (int)($this->lines()[$key]['quantity'] ?? 0);
     }
 
-    /** Whether a line with this exact key is currently in the cart. */
+    /**
+     * Whether a line with this exact key is currently in the cart.
+     *
+     * @param string $key Key of the line, see key()
+     * @return bool
+     */
     public function has(string $key): bool
     {
         return isset($this->lines()[$key]);
     }
 
-    /** Total number of individual units across every cart line (not the number of distinct lines) - what a cart icon's badge count typically shows. */
+    /**
+     * Total number of individual units across every cart line (not the number of distinct lines) -
+     * what a cart icon's badge count typically shows.
+     *
+     * @return int
+     */
     public function count(): int
     {
         $count = 0;
@@ -207,6 +290,11 @@ final class Cart
      * product has a list of combinations, the chosen one must be on it -
      * otherwise a made-up mix (say, two sizes and no colour) would have no
      * stock of its own and could be sold without limit.
+     *
+     * @param int                       $productId      Id of the product
+     * @param int[]                     $optionValueIds Ids of the chosen option values, one per option
+     * @param array<string, mixed>|null $variant        Row from the product_variants table, null if there is none
+     * @return bool
      */
     public function isCompleteSelection(int $productId, array $optionValueIds, ?array $variant): bool
     {
@@ -240,6 +328,12 @@ final class Cart
      * line entirely, same as before this extraction). See this class's
      * docblock SECURITY note - the "AND po.product_id = ?" scoping below
      * must never be removed.
+     *
+     * @param int         $productId      Id of the product
+     * @param int         $quantity       Number of pieces
+     * @param int[]       $optionValueIds Ids of the chosen option values, one per option
+     * @param string|null $lang           Language code, e.g. "de"
+     * @return array<string, mixed>|null
      */
     public function priceLine(int $productId, int $quantity, array $optionValueIds, ?string $lang = null): ?array
     {
@@ -355,6 +449,8 @@ final class Cart
      * Hydrate cart lines with current product/option data from the DB.
      * All prices include tax; what an order with these goods costs in the
      * end, and how much tax that contains, comes from totals().
+     *
+     * @return array{items: array<int, array<string, mixed>>, subtotal: float, discount: float, coupon: array<string, mixed>|null, coupon_problem: string|null}
      */
     public function getItems(): array
     {
@@ -420,7 +516,8 @@ final class Cart
     /**
      * The sums of an order with these goods, discounts and shipping costs.
      *
-     * @param array[] $items Lines as in getItems()
+     * @param array<int, array<string, mixed>> $items    Lines as in getItems()
+     * @param float                            $shipping Cost of shipping
      * @return array{total: float, tax_total: float, shipping_tax: float, taxes: array<int|string, array{gross: float, tax: float}>}
      */
     public static function totals(array $items, float $shipping): array
@@ -430,7 +527,11 @@ final class Cart
         return ['total' => round(array_sum(array_column($lines, 'gross')) + $shipping, 2), 'tax_total' => $tax['total'], 'shipping_tax' => $tax['shipping'], 'taxes' => $tax['rates']];
     }
 
-    /** Makes the next getItems() read prices and stock from the database again. */
+    /**
+     * Makes the next getItems() read prices and stock from the database again.
+     *
+     * @return void
+     */
     public function refresh(): void
     {
         $this->priced = null;
@@ -455,7 +556,10 @@ final class Cart
         return $names;
     }
 
-    /** @return array{0: float, 1: int} Weight in kilograms and number of pieces to be sent; downloads are neither. */
+    /**
+     * @param array<int, array<string, mixed>> $items Lines as in getItems()
+     * @return array{0: float, 1: int} Weight in kilograms and number of pieces to be sent; downloads are neither.
+     */
     public static function parcel(array $items): array
     {
         $weight = 0.0;
@@ -469,7 +573,13 @@ final class Cart
         return [$weight, $pieces];
     }
 
-    /** Every shipping method an admin has enabled, each with its weight-based price tiers attached - used to populate the checkout page's shipping method choices. None if the cart holds nothing but downloads. */
+    /**
+     * Every shipping method an admin has enabled, each with its weight-based price tiers attached -
+     * used to populate the checkout page's shipping method choices. None if the cart holds nothing but
+     * downloads.
+     *
+     * @return array<int, array<string, mixed>>
+     */
     public function getActiveShippingMethods(): array
     {
         if (!needsShipping($this->getItems()['items'])) {
@@ -489,7 +599,13 @@ final class Cart
         return $this->translations->applyToNames('shipping_methods', $methods);
     }
 
-    /** Name of an active shipping method in the language of the order; null if there is none with this id. */
+    /**
+     * Name of an active shipping method in the language of the order; null if there is none with this id.
+     *
+     * @param int         $id   Id of the shipping method
+     * @param string|null $lang Language code, e.g. "de"
+     * @return string|null
+     */
     public function shippingMethodName(int $id, ?string $lang = null): ?string
     {
         $stmt = $this->pdo->prepare('SELECT id, name FROM shipping_methods WHERE id = ? AND is_active = 1');
@@ -497,7 +613,12 @@ final class Cart
         return $this->translations->applyToNames('shipping_methods', $stmt->fetchAll(), $lang)[0]['name'] ?? null;
     }
 
-    /** What this method costs for this cart. */
+    /**
+     * What this method costs for this cart.
+     *
+     * @param int $methodId Id of the shipping method
+     * @return float
+     */
     public function shippingCost(int $methodId): float
     {
         $cart = $this->getItems();
@@ -506,7 +627,17 @@ final class Cart
             : $this->calculateShippingForMethod($methodId, $weight, $cart['subtotal'], $pieces);
     }
 
-    /** Works out what shipping actually costs for one method, given the cart's real weight/subtotal/quantity - this is the single source of truth CheckoutService::placeOrder() calls to price shipping server-side, never trusting a client-submitted shipping cost. */
+    /**
+     * Works out what shipping actually costs for one method, given the cart's real
+     * weight/subtotal/quantity - this is the single source of truth CheckoutService::placeOrder()
+     * calls to price shipping server-side, never trusting a client-submitted shipping cost.
+     *
+     * @param int   $methodId      Id of the shipping method
+     * @param float $cartWeightKg  Weight of the goods in kilograms
+     * @param float $subtotal      Value of the goods
+     * @param int   $totalQuantity Number of pieces to be sent
+     * @return float
+     */
     public function calculateShippingForMethod(int $methodId, float $cartWeightKg, float $subtotal, int $totalQuantity): float
     {
         // Only an active method can be priced - a deactivated/nonexistent
@@ -565,7 +696,7 @@ final class Cart
      * Puts the articles of an earlier order into the cart again, as far as
      * they can still be bought, at today's prices.
      *
-     * @param array[] $orderItems order_items rows
+     * @param array<int, array<string, mixed>> $orderItems order_items rows
      * @return array{0: int, 1: string[]} How many lines were added, and the names of those missing or fewer
      */
     public function addAgain(array $orderItems): array

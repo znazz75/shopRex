@@ -14,7 +14,9 @@ use ShopRex\Services\PaymentReminderService;
 /** Installation, health check, dashboard, audit log, scheduled jobs and direct access to every route. */
 final class SystemCommands
 {
-    /** @return Command[] */
+    /**
+     * @return Command[]
+     */
     public static function all(): array
     {
         return [
@@ -55,7 +57,14 @@ final class SystemCommands
         ];
     }
 
-    /** Writes a document the user asked for; "-" is standard output. */
+    /**
+     * Writes a document the user asked for; "-" is standard output.
+     *
+     * @param string $content The whole content
+     * @param string $file    Where to save it; "-" prints it
+     * @return array{messages: string[], file: string, bytes: int}|null
+     * @throws CliError
+     */
     public static function save(string $content, string $file): ?array
     {
         if ($file === '-' || $file === '') {
@@ -68,13 +77,21 @@ final class SystemCommands
         return ['messages' => ["Saved: $file"], 'file' => $file, 'bytes' => strlen($content)];
     }
 
-    /** @return string[] */
+    /**
+     * @return string[]
+     */
     private static function languages(): array
     {
         return array_map(fn ($file) => basename($file, '.php'), glob(dirname(__DIR__, 3) . '/lang/*.php') ?: ['en']);
     }
 
-    /** Installs the shop without a browser. Does the same as install.php. */
+    /**
+     * Installs the shop without a browser. Does the same as install.php.
+     *
+     * @param Input $in Arguments and options of the command
+     * @return array{messages: string[], shop: string, back_office: string}
+     * @throws CliError
+     */
     private static function install(Input $in): array
     {
         if (IS_INSTALLED) {
@@ -109,7 +126,14 @@ final class SystemCommands
         return ['messages' => [$keep ? 'shopRex is installed and uses the existing data. Copy the old uploads/ folder too if it is missing.' : 'shopRex is installed.'], 'shop' => rtrim($in->need('url'), '/') . '/', 'back_office' => rtrim($in->need('url'), '/') . '/admin'];
     }
 
-    /** Checks what a working shop needs and lists the result of each check. */
+    /**
+     * Checks what a working shop needs and lists the result of each check.
+     *
+     * @param Input       $in Arguments and options of the command
+     * @param Kernel|null $k  Runs requests against the shop, see Cli\Kernel
+     * @return array<int, array{check: string, result: string, detail: string}>
+     * @throws CliError
+     */
     private static function doctor(Input $in, ?Kernel $k): array
     {
         $checks = [];
@@ -150,7 +174,13 @@ final class SystemCommands
         return $checks;
     }
 
-    /** Lists all addresses the shop knows, by loading both route files into a router of its own. */
+    /**
+     * Lists all addresses the shop knows, by loading both route files into a router of its own.
+     *
+     * @param Input  $in Arguments and options of the command
+     * @param Kernel $k  Runs requests against the shop, see Cli\Kernel
+     * @return array<int, array{method: string, path: string, capability: string|null}>
+     */
     private static function routes(Input $in, Kernel $k): array
     {
         $rows = [];
@@ -164,7 +194,13 @@ final class SystemCommands
         return $rows;
     }
 
-    /** Opens any page or submits any form, and returns the data its view would have got. */
+    /**
+     * Opens any page or submits any form, and returns the data its view would have got.
+     *
+     * @param Input  $in Arguments and options of the command
+     * @param Kernel $k  Runs requests against the shop, see Cli\Kernel
+     * @return mixed
+     */
     private static function call(Input $in, Kernel $k): mixed
     {
         $method = strtoupper((string)$in->arg('method'));

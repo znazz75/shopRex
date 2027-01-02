@@ -25,11 +25,19 @@ use ShopRex\Services\SettingsRepository;
  */
 final class WithdrawalController extends Controller
 {
+    /** @var \PDO */
     private readonly \PDO $pdo; // Raw DB handle for the item-listing query below.
+    /** @var SettingsRepository */
     private readonly SettingsRepository $settings; // Read here for whatever setting WithdrawalRequest::calculateDeadline() needs (the withdrawal window length).
+    /** @var RateLimiter */
     private readonly RateLimiter $rateLimiter;
+    /** @var NumberSequenceService */
     private readonly NumberSequenceService $sequences; // Issues each new request's withdrawal_number (Admin -> Numbering).
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -39,13 +47,23 @@ final class WithdrawalController extends Controller
         $this->sequences = $container->make(NumberSequenceService::class);
     }
 
-    /** GET /withdrawal - buyers without an account name their order here. Anyone may open it. */
+    /**
+     * GET /withdrawal - buyers without an account name their order here. Anyone may open it.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function lookup(Request $request): Response
     {
         return $this->lookupForm((string)$request->get('order', ''), (string)(CustomerAuth::current()['email'] ?? ''), null);
     }
 
-    /** POST /withdrawal - order number and email address together open the order's withdrawal form for this session. */
+    /**
+     * POST /withdrawal - order number and email address together open the order's withdrawal form for this session.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function find(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -69,7 +87,12 @@ final class WithdrawalController extends Controller
         return $this->redirect('/withdrawal/' . rawurlencode($order->orderNumber));
     }
 
-    /** GET /withdrawal/{orderNumber} */
+    /**
+     * GET /withdrawal/{orderNumber}
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function show(Request $request): Response
     {
         $order = $this->accessibleOrder($request);
@@ -84,7 +107,12 @@ final class WithdrawalController extends Controller
         ]);
     }
 
-    /** POST /withdrawal/{orderNumber} */
+    /**
+     * POST /withdrawal/{orderNumber}
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function submit(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -128,7 +156,15 @@ final class WithdrawalController extends Controller
         return $this->redirect($back);
     }
 
-    /** The confirmation repeats what was declared and when it arrived. A failing email must not undo the withdrawal. */
+    /**
+     * The confirmation repeats what was declared and when it arrived. A failing email must not undo the withdrawal.
+     *
+     * @param Order                            $order      The order
+     * @param WithdrawalRequest                $withdrawal The withdrawal
+     * @param array<int, array<string, mixed>> $items      Rows of the items withdrawn from
+     * @param string                           $reason     Why, in the customer's words
+     * @return void
+     */
     private function notify(Order $order, WithdrawalRequest $withdrawal, array $items, string $reason): void
     {
         try {
@@ -146,13 +182,26 @@ final class WithdrawalController extends Controller
         }
     }
 
-    /** The form with which guests find their order, by order number and email address. */
+    /**
+     * The form with which guests find their order, by order number and email address.
+     *
+     * @param string      $orderNumber Number of the order
+     * @param string      $email       Email address
+     * @param string|null $error       What went wrong, null if nothing did
+     * @return Response
+     */
     private function lookupForm(string $orderNumber, string $email, ?string $error): Response
     {
         return $this->render('withdrawal/lookup', compact('orderNumber', 'email', 'error') + ['pageTitle' => __('withdrawal.link')]);
     }
 
-    /** The order from the address if this visitor owns it, just placed it, or named number and email address in lookup(). */
+    /**
+     * The order from the address if this visitor owns it, just placed it, or named number and email
+     * address in lookup().
+     *
+     * @param Request $request The request being answered
+     * @return Order|null
+     */
     private function accessibleOrder(Request $request): ?Order
     {
         $order = Order::findByNumber((string)$request->routeParam('orderNumber', ''));
@@ -173,6 +222,9 @@ final class WithdrawalController extends Controller
      * eligible items and a fixed disclosure sentence for the others;
      * submit() re-derives the eligible-id set itself rather than trusting
      * which checkboxes came back.
+     *
+     * @param Order $order The order
+     * @return array<int, array<string, mixed>>
      */
     private function allItemRows(Order $order): array
     {

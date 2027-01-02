@@ -18,16 +18,30 @@ final class WithdrawalAdminController extends AdminCrudController
     /** Every status a withdrawal request can be in, in the order it's typically progressed through - used both to whitelist a posted status value and to populate the status dropdown in the views. */
     private const STATUSES = ['submitted', 'under_review', 'approved', 'rejected', 'refunded', 'cancelled'];
 
-    /** Raw database handle - passed straight into WithdrawalRequest::transitionTo() as well as used for this controller's own order lookups. */
+    /**
+     * Raw database handle - passed straight into WithdrawalRequest::transitionTo() as well as used for
+     * this controller's own order lookups.
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
         $this->pdo = $container->make(\PDO::class);
     }
 
-    /** GET /admin/withdrawals - lists withdrawal requests, optionally filtered to one status. */
+    /**
+     * GET /admin/withdrawals - lists withdrawal requests, optionally filtered to one status.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         $statusFilter = (string)$request->get('status', '');
@@ -52,7 +66,13 @@ final class WithdrawalAdminController extends AdminCrudController
         return $this->render('withdrawals/index', ['requests' => $requests, 'statuses' => self::STATUSES, 'statusFilter' => $statusFilter, 'pageTitle' => __('admin.withdrawals')]);
     }
 
-    /** GET /admin/withdrawals/{id} - the single-request detail page: which order items the customer wants to return/cancel, and the status-change form. */
+    /**
+     * GET /admin/withdrawals/{id} - the single-request detail page: which order items the customer
+     * wants to return/cancel, and the status-change form.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function show(Request $request): Response
     {
         $id = (int)$request->routeParam('id', 0);
@@ -78,7 +98,13 @@ final class WithdrawalAdminController extends AdminCrudController
         ]);
     }
 
-    /** Changes a withdrawal request's status (and optional admin note), then optionally emails the customer if it was just approved or rejected. */
+    /**
+     * Changes a withdrawal request's status (and optional admin note), then optionally emails the
+     * customer if it was just approved or rejected.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function save(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -120,7 +146,16 @@ final class WithdrawalAdminController extends AdminCrudController
         return $this->redirect('/admin/withdrawals/' . $id);
     }
 
-    /** Sends the customer an approved/rejected email using the matching Mailer template, in the language the order was originally placed in (falling back to the current request's language if the order has none recorded). */
+    /**
+     * Sends the customer an approved/rejected email using the matching Mailer template, in the
+     * language the order was originally placed in (falling back to the current request's language if
+     * the order has none recorded).
+     *
+     * @param WithdrawalRequest $withdrawal The withdrawal
+     * @param string            $status     The new status
+     * @param string            $adminNotes Explanation for the customer
+     * @return void
+     */
     private function notifyCustomer(WithdrawalRequest $withdrawal, string $status, string $adminNotes): void
     {
         $order = $this->fetchOrder((int)$withdrawal->orderId);
@@ -140,7 +175,13 @@ final class WithdrawalAdminController extends AdminCrudController
         Mailer::send($order['customer_email'], $rendered['subject'], $rendered['html'], $templateKey, (int)$order['id']) || $this->flash('error', __('admin.mail_failed'));
     }
 
-    /** Looks up one order (with customer/guest email + name) by ID - used both to build the show() page and to address the notification email. */
+    /**
+     * Looks up one order (with customer/guest email + name) by ID - used both to build the show() page
+     * and to address the notification email.
+     *
+     * @param int $id Id of the order
+     * @return array<string, mixed>|null
+     */
     private function fetchOrder(int $id): ?array
     {
         $stmt = $this->pdo->prepare(

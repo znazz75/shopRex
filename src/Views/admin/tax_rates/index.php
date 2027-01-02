@@ -5,11 +5,12 @@
  * below). Same create-vs-edit pattern as Categories: the same form is
  * used for both, decided by whether $editRate is set.
  *
- * @var array      $errors   Validation error messages to show above the form.
- * @var array|null $editRate The tax rate being edited, or null when the form is in "create new" mode.
- * @var array<string, string> $otherLanguages   Languages of the shop besides its own, code => label
+ * @var string[] $errors Validation error messages to show above the form.
+ * @var array<string, mixed>|null $editRate The tax rate being edited, or null when the form is in "create new" mode.
+ * @var array<string, string> $otherLanguages Languages of the shop besides its own, code => label
  * @var array<string, string> $nameTranslations Names in these languages
- * @var array      $rates    Every tax rate row (name, rate, is_default, product_count), for the table below.
+ * @var array<int, array<string, mixed>> $rates Every tax rate row (name, rate, is_default, product_count), for the table below.
+ * @var string $pageTitle Title of the page, also read by the header
  */
 ?>
 <div class="page-header">

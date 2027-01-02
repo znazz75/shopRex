@@ -25,6 +25,8 @@ while (count($ports) < 4) {
  * Sends the prepared requests at the same moment. To force the unlucky order,
  * $lock (a SELECT ... FOR UPDATE) holds rows until all of them have got there.
  *
+ * @param \CurlHandle[] $requests Requests from Browser::prepare()
+ * @param string|null   $lock     SQL that holds back all requests until they have arrived, null for none
  * @return int[] Status of each answer
  */
 function atOnce(array $requests, ?string $lock = null): array
@@ -54,7 +56,14 @@ function atOnce(array $requests, ?string $lock = null): array
     }, $requests);
 }
 
-/** A double click: the same form of the same browser, twice at the same moment. @return int[] */
+/**
+ * A double click: the same form of the same browser, twice at the same moment.
+ *
+ * @param Browser              $browser The browser to use
+ * @param string               $path    Path of the page
+ * @param array<string, mixed> $data    Form fields with their values
+ * @return int[]
+ */
 function twice(Browser $browser, string $path, array $data): array
 {
     $clicks = [];
@@ -65,7 +74,14 @@ function twice(Browser $browser, string $path, array $data): array
     return atOnce($clicks);
 }
 
-/** Opens a page and returns what the browser would send with the form that has this field, hidden ones included. */
+/**
+ * Opens a page and returns what the browser would send with the form that has this field, hidden ones included.
+ *
+ * @param Browser $browser The browser to use
+ * @param string  $path    Path of the page
+ * @param string  $field   Name of a field of the form
+ * @return array<string, string>
+ */
 function form(Browser $browser, string $path, string $field): array
 {
     $document = new DOMDocument();
@@ -94,13 +110,23 @@ function form(Browser $browser, string $path, string $field): array
     return $data;
 }
 
-/** All rows of a query. */
+/**
+ * All rows of a query.
+ *
+ * @param string $sql The query
+ * @return array<int, array<string, mixed>>
+ */
 function all(string $sql): array
 {
     return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC);
 }
 
-/** The first value of a query. */
+/**
+ * The first value of a query.
+ *
+ * @param string $sql The query
+ * @return mixed
+ */
 function one(string $sql): mixed
 {
     return $GLOBALS['pdo']->query($sql)->fetchColumn();

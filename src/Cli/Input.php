@@ -22,7 +22,11 @@ final class Input
     /** @var array<string, mixed> */
     private array $options = [];
 
-    /** @param string[] $argSpec Names; a trailing "?" marks an optional one, "..." the rest. @param string[] $optionSpec */
+    /**
+     * @param string[] $argSpec    Names; a trailing "?" marks an optional one, "..." the rest.
+     * @param string[] $optionSpec Names of the options
+     * @param string[] $argv       The words typed in the terminal, without the script name
+     */
     public function __construct(array $argSpec, array $optionSpec, array $argv)
     {
         $spec = [];
@@ -93,7 +97,13 @@ final class Input
         }
     }
 
-    /** Resolves the short forms described above: "-" reads standard input, "@file" a file. */
+    /**
+     * Resolves the short forms described above: "-" reads standard input, "@file" a file.
+     *
+     * @param string $value The value as typed in
+     * @return string
+     * @throws CliError
+     */
     private static function expand(string $value): string
     {
         if ($value === '-') {
@@ -112,13 +122,23 @@ final class Input
         return $value;
     }
 
-    /** An argument by its name, e.g. "product" in "product:show <product>". */
+    /**
+     * An argument by its name, e.g. "product" in "product:show <product>".
+     *
+     * @param string      $name    Name of the argument
+     * @param string|null $default Used if there is no such value
+     * @return string|null
+     */
     public function arg(string $name, ?string $default = null): ?string
     {
         return $this->args[$name] ?? $default;
     }
 
-    /** All remaining arguments of a "name..." definition. @return string[] */
+    /**
+     * All remaining arguments of a "name..." definition.
+     *
+     * @return string[]
+     */
     public function rest(): array
     {
         return $this->options[' rest'] ?? [];
@@ -127,25 +147,44 @@ final class Input
     /**
      * Was this option given at all? An empty value (--name="") counts, since it
      * may be meant to clear a field.
+     *
+     * @param string $option Name of the option, without the dashes
+     * @return bool
      */
     public function has(string $option): bool
     {
         return array_key_exists($option, $this->options);
     }
 
-    /** The value of an option, or $default if it wasn't given. */
+    /**
+     * The value of an option, or $default if it wasn't given.
+     *
+     * @param string $option  Name of the option, without the dashes
+     * @param mixed  $default Used if there is no such value
+     * @return mixed
+     */
     public function get(string $option, mixed $default = null): mixed
     {
         return $this->options[$option] ?? $default;
     }
 
-    /** The value of an option the command can't do without. */
+    /**
+     * The value of an option the command can't do without.
+     *
+     * @param string $option Name of the option, without the dashes
+     * @return string
+     */
     public function need(string $option): string
     {
         return (string)($this->options[$option] ?? throw CliError::usage("--$option is required."));
     }
 
-    /** Was at least one of these options given? */
+    /**
+     * Was at least one of these options given?
+     *
+     * @param string ...$options Names of the options, without the dashes
+     * @return bool
+     */
     public function anyOf(string ...$options): bool
     {
         return (bool)array_intersect($options, array_keys($this->options));
@@ -153,7 +192,11 @@ final class Input
 
     /**
      * Overwrites form fields with the options that were actually given,
-     * leaving everything else as it is. @param array<string, string> $map option => form field
+     * leaving everything else as it is.
+     *
+     * @param array<string, mixed>  $fields Form fields with their values
+     * @param array<string, string> $map    option => form field
+     * @return array<string, mixed>
      */
     public function apply(array $fields, array $map): array
     {
@@ -167,7 +210,14 @@ final class Input
         return $fields;
     }
 
-    /** A number, or null for "" (= clear the field). Accepts no other text, which PHP would silently turn into 0. */
+    /**
+     * A number, or null for "" (= clear the field). Accepts no other text, which PHP would silently turn into 0.
+     *
+     * @param string $value   The number as typed in
+     * @param string $what    Name of the option, for the error message
+     * @param bool   $integer Whether only whole numbers are allowed
+     * @return string
+     */
     public static function number(string $value, string $what, bool $integer = false): string
     {
         $value = trim($value);

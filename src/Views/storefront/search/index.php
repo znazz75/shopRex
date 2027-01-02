@@ -6,10 +6,12 @@
  * Just the body; Core\Renderer::render() wraps it with the theme's
  * header.php/footer.php.
  *
- * @var string $query      The search term; '' = nothing searched yet.
- * @var array  $categories Visible categories whose name fits.
+ * @var string $query The search term; '' = nothing searched yet.
+ * @var array<int, array<string, mixed>> $categories Visible categories whose name fits.
  *
  * The products come from Services\ProductListing, see product/list.php.
+ * @var array<string, mixed> $filters The chosen filters, see Services\ProductListing::filters()
+ * @var int $totalProducts Number of products found
  */
 ?>
 

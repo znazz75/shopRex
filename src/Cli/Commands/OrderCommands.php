@@ -13,7 +13,9 @@ final class OrderCommands
 {
     private const ADDRESS = ['ship-name' => 'shipping_name', 'address' => 'shipping_address1', 'address2' => 'shipping_address2', 'city' => 'shipping_city', 'postal-code' => 'shipping_postal_code', 'country' => 'shipping_country'];
 
-    /** @return Command[] */
+    /**
+     * @return Command[]
+     */
     public static function all(): array
     {
         $new = [
@@ -151,19 +153,38 @@ final class OrderCommands
         ];
     }
 
-    /** The order with this id or order number; stops with an error if there is none. */
+    /**
+     * The order with this id or order number; stops with an error if there is none.
+     *
+     * @param Kernel $k     Runs requests against the shop, see Cli\Kernel
+     * @param string $value What was typed in to name it
+     * @return array<string, mixed>
+     */
     public static function order(Kernel $k, string $value): array
     {
         return $k->find('orders', $value, ['order_number']);
     }
 
-    /** The complaint with this id or number. */
+    /**
+     * The complaint with this id or number.
+     *
+     * @param Kernel $k     Runs requests against the shop, see Cli\Kernel
+     * @param string $value What was typed in to name it
+     * @return array<string, mixed>
+     */
     private static function ticket(Kernel $k, string $value): array
     {
         return $k->find('rma_tickets', $value, ['rma_number']);
     }
 
-    /** Selects the order's customer for the storefront; guests can't use these forms. */
+    /**
+     * Selects the order's customer for the storefront; guests can't use these forms.
+     *
+     * @param Kernel $k     Runs requests against the shop, see Cli\Kernel
+     * @param string $value What was typed in to name it
+     * @return array<string, mixed>
+     * @throws CliError
+     */
     private static function customerOrder(Kernel $k, string $value): array
     {
         $order = self::order($k, $value);
@@ -174,13 +195,24 @@ final class OrderCommands
         return $order;
     }
 
-    /** Reduces order items to the columns that matter in a terminal. */
+    /**
+     * Reduces order items to the columns that matter in a terminal.
+     *
+     * @param array<int, array<string, mixed>> $items Rows from the order_items table
+     * @return array<int, array<string, mixed>>
+     */
     private static function items(array $items): array
     {
         return CatalogCommands::pick($items, ['id', 'product_id', 'product_name', 'option_summary', 'quantity', 'unit_price', 'total_price', 'discount_amount', 'tax_rate_percent']);
     }
 
-    /** Everything about one order, read through its page in the back office. */
+    /**
+     * Everything about one order, read through its page in the back office.
+     *
+     * @param Kernel     $k  Runs requests against the shop, see Cli\Kernel
+     * @param int|string $id Id of the order
+     * @return array<string, mixed>
+     */
     private static function showOrder(Kernel $k, int|string $id): array
     {
         $data = $k->get("/admin/orders/$id");
@@ -193,7 +225,13 @@ final class OrderCommands
         ];
     }
 
-    /** "SKU:2:S,Red" -> product id, quantity and the chosen option values. */
+    /**
+     * "SKU:2:S,Red" -> product id, quantity and the chosen option values.
+     *
+     * @param Kernel $k    Runs requests against the shop, see Cli\Kernel
+     * @param string $text The item as typed in
+     * @return array{product_id: int, quantity: int, options: array<int, int>}
+     */
     private static function item(Kernel $k, string $text): array
     {
         [$sku, $quantity, $choice] = array_pad(explode(':', $text, 3), 3, '');
@@ -224,6 +262,10 @@ final class OrderCommands
     /**
      * The fields that placing an order by hand (order:create) and like a customer
      * (order:checkout) have in common.
+     *
+     * @param Input  $in Arguments and options of the command
+     * @param Kernel $k  Runs requests against the shop, see Cli\Kernel
+     * @return array<string, mixed>
      */
     private static function orderFields(Input $in, Kernel $k): array
     {
@@ -239,7 +281,13 @@ final class OrderCommands
         return $fields;
     }
 
-    /** Places an order by hand, like the form "New order" in the back office. */
+    /**
+     * Places an order by hand, like the form "New order" in the back office.
+     *
+     * @param Input  $in Arguments and options of the command
+     * @param Kernel $k  Runs requests against the shop, see Cli\Kernel
+     * @return array{messages: string[], id: int, order_number: string, total: string}
+     */
     private static function createOrder(Input $in, Kernel $k): array
     {
         $fields = self::orderFields($in, $k);
@@ -259,14 +307,26 @@ final class OrderCommands
         return $result->report(self::created($k));
     }
 
-    /** What is reported about the order that was just created. */
+    /**
+     * What is reported about the order that was just created.
+     *
+     * @param Kernel $k Runs requests against the shop, see Cli\Kernel
+     * @return array{id: int, order_number: string, total: string}
+     */
     private static function created(Kernel $k): array
     {
         $order = $k->find('orders', (string)$k->lastId('orders'));
         return ['id' => (int)$order['id'], 'order_number' => $order['order_number'], 'total' => $order['total']];
     }
 
-    /** Goes through the shop the way a customer does: fills the cart, then submits the checkout. */
+    /**
+     * Goes through the shop the way a customer does: fills the cart, then submits the checkout.
+     *
+     * @param Input  $in Arguments and options of the command
+     * @param Kernel $k  Runs requests against the shop, see Cli\Kernel
+     * @return array{messages: string[], id: int, order_number: string, total: string}
+     * @throws CliError
+     */
     private static function checkout(Input $in, Kernel $k): array
     {
         $fields = self::orderFields($in, $k);
@@ -300,6 +360,10 @@ final class OrderCommands
     /**
      * Changes the items of an order, like the page for it in the back office. The
      * form holds all items, so those that stay are sent as well.
+     *
+     * @param Input  $in Arguments and options of the command
+     * @param Kernel $k  Runs requests against the shop, see Cli\Kernel
+     * @return array{messages: string[], total: string}
      */
     private static function editItems(Input $in, Kernel $k): array
     {

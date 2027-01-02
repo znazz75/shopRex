@@ -31,6 +31,10 @@ interface PaymentGateway
      * status. Never throws on a failed external call - it degrades to a
      * 'pending' order instead, so a misconfigured/unreachable gateway
      * doesn't break checkout entirely.
+     *
+     * @param array<string, mixed>             $order Row from the orders table
+     * @param array<int, array<string, mixed>> $items The items of the order
+     * @return array{redirect_url: string|null, transaction_id: string|null, status: string, failed?: bool}
      */
     public function start(array $order, array $items): array;
 }

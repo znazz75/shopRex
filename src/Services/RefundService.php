@@ -16,11 +16,20 @@ final class RefundService
     /** Providers remember a key for at least a day; later a repeat could pay again. */
     private const RETRY_HOURS = 20;
 
+    /**
+     * @param \PDO                  $pdo      Connection to the database
+     * @param PaymentGatewayFactory $gateways Creates the class for a payment method
+     */
     public function __construct(private readonly \PDO $pdo, private readonly PaymentGatewayFactory $gateways)
     {
     }
 
-    /** What can still be sent back through the provider; 0 if this order has no such payment. */
+    /**
+     * What can still be sent back through the provider; 0 if this order has no such payment.
+     *
+     * @param Order $order The order
+     * @return float
+     */
     public function refundable(Order $order): float
     {
         if ($order->isTestOrder || $order->paymentStatus !== 'paid' || !in_array($order->paymentMethod, ['paypal', 'credit_card'], true)) {
@@ -32,7 +41,10 @@ final class RefundService
         return max(0.0, round((float)$stmt->fetchColumn(), 2));
     }
 
-    /** @return array[] */
+    /**
+     * @param int $orderId Id of the order
+     * @return array<int, array<string, mixed>>
+     */
     public function forOrder(int $orderId): array
     {
         $stmt = $this->pdo->prepare('SELECT r.*, a.username, r.created_at > NOW() - INTERVAL ' . self::RETRY_HOURS . ' HOUR AS can_retry
@@ -42,7 +54,11 @@ final class RefundService
     }
 
     /**
-     * @param int $known Number of refunds the admin saw on the page.
+     * @param Order    $order   The order
+     * @param float    $amount  Amount in the shop's currency
+     * @param string   $reason  Why, as noted by the admin
+     * @param int|null $adminId Id of the admin who does it, null for the system itself
+     * @param int      $known   Number of refunds the admin saw on the page.
      * @return string "completed", "pending" (no clear answer) or "failed"
      * @throws \RuntimeException with a message for the admin
      */
@@ -73,6 +89,11 @@ final class RefundService
      * Settles a refund without a clear answer: "retry" asks again with the
      * same key, "completed"/"failed" record what the admin saw at the provider.
      *
+     * @param Order    $order    The order
+     * @param int      $refundId Id of the refund
+     * @param string   $action   "retry", "completed" or "failed"
+     * @param int|null $adminId  Id of the admin who does it, null for the system itself
+     * @return string
      * @throws \RuntimeException with a message for the admin
      */
     public function settle(Order $order, int $refundId, string $action, ?int $adminId): string
@@ -88,7 +109,15 @@ final class RefundService
         return $action === 'completed' ? 'completed' : 'failed';
     }
 
-    /** Asks the payment provider to send the money back, and returns the status. */
+    /**
+     * Asks the payment provider to send the money back, and returns the status.
+     *
+     * @param Order    $order    The order
+     * @param int      $refundId Id of the refund
+     * @param int|null $adminId  Id of the admin who does it, null for the system itself
+     * @return string
+     * @throws \RuntimeException
+     */
     private function send(Order $order, int $refundId, ?int $adminId): string
     {
         $stmt = $this->pdo->prepare('SELECT r.amount, p.transaction_id, p.currency FROM refunds r JOIN payments p ON p.order_id = r.order_id WHERE r.id = ? ORDER BY p.id DESC LIMIT 1');
@@ -108,6 +137,14 @@ final class RefundService
     /**
      * Notes how the refund ended. "AND status = 'pending'" makes sure that this
      * only happens once, even if two answers arrive.
+     *
+     * @param int         $orderId    Id of the order
+     * @param int         $refundId   Id of the refund
+     * @param string      $status     "completed" or "failed"
+     * @param string|null $providerId The provider's id of the refund, null if there is none
+     * @param string      $message    The provider's explanation
+     * @param int|null    $adminId    Id of the admin who does it, null for the system itself
+     * @return void
      */
     private function finish(int $orderId, int $refundId, string $status, ?string $providerId, string $message, ?int $adminId): void
     {
@@ -126,7 +163,14 @@ final class RefundService
         }
     }
 
-    /** Ledger, payment status and order history for a completed refund. */
+    /**
+     * Ledger, payment status and order history for a completed refund.
+     *
+     * @param int      $orderId  Id of the order
+     * @param int      $refundId Id of the refund
+     * @param int|null $adminId  Id of the admin who does it, null for the system itself
+     * @return void
+     */
     private function book(int $orderId, int $refundId, ?int $adminId): void
     {
         $stmt = $this->pdo->prepare("SELECT r.amount, o.payment_status, (SELECT amount FROM payments WHERE order_id = o.id ORDER BY id DESC LIMIT 1)

@@ -14,7 +14,11 @@
  */
 require __DIR__ . '/shop.php';
 
-/** Emails since the last call, decoded enough to search in. @return string[] */
+/**
+ * Emails since the last call, decoded enough to search in.
+ *
+ * @return string[]
+ */
 function mails(): array
 {
     global $tmp;

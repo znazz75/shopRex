@@ -23,10 +23,17 @@ use ShopRex\Services\RateLimiter;
  */
 final class AuthController extends Controller
 {
+    /** @var \PDO */
     private readonly \PDO $pdo; // Raw DB handle for the hand-written customer lookup/update queries below.
+    /** @var RateLimiter */
     private readonly RateLimiter $rateLimiter; // Throttles login attempts and password-reset requests per email/IP to slow down brute-force guessing (docs/SECURITY_AUDIT.md finding #5).
+    /** @var NumberSequenceService */
     private readonly NumberSequenceService $sequences; // Issues this new customer's customer_number (Admin -> Numbering) at registration.
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -35,7 +42,12 @@ final class AuthController extends Controller
         $this->sequences = $container->make(NumberSequenceService::class);
     }
 
-    /** Shows the login form - redirects away if the visitor is already signed in, since there's nothing to log in to. */
+    /**
+     * Shows the login form - redirects away if the visitor is already signed in, since there's nothing to log in to.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function showLogin(Request $request): Response
     {
         if (CustomerAuth::check()) {
@@ -51,6 +63,9 @@ final class AuthController extends Controller
      * session-fixation defenses (regenerating the session id and rotating
      * the CSRF token) right at the moment of privilege escalation - see
      * claude_architecture.md's "Security posture" section.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function login(Request $request): Response
     {
@@ -104,7 +119,12 @@ final class AuthController extends Controller
         return $this->render('auth/login', ['error' => $error, 'pageTitle' => __('auth.sign_in')]);
     }
 
-    /** Shows the registration form - redirects away if the visitor is already signed in. */
+    /**
+     * Shows the registration form - redirects away if the visitor is already signed in.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function showRegister(Request $request): Response
     {
         if (CustomerAuth::check()) {
@@ -113,7 +133,13 @@ final class AuthController extends Controller
         return $this->render('auth/register', ['errors' => [], 'old' => [], 'pageTitle' => __('nav.create_account')]);
     }
 
-    /** Validates and creates a new customer account, then immediately logs them in (same session-fixation defenses as login()) and sends a welcome email. */
+    /**
+     * Validates and creates a new customer account, then immediately logs them in (same
+     * session-fixation defenses as login()) and sends a welcome email.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function register(Request $request): Response
     {
         if (CustomerAuth::check()) {
@@ -192,7 +218,12 @@ final class AuthController extends Controller
         return $this->render('auth/register', ['errors' => $errors, 'old' => $old, 'pageTitle' => __('nav.create_account')]);
     }
 
-    /** Ends the customer's session and sends them back to the storefront home page. */
+    /**
+     * Ends the customer's session and sends them back to the storefront home page.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function logout(Request $request): Response
     {
         // A link on somebody else's website must not sign people out.
@@ -205,7 +236,12 @@ final class AuthController extends Controller
         return $this->redirect('/');
     }
 
-    /** Shows the "enter your email to reset your password" form. */
+    /**
+     * Shows the "enter your email to reset your password" form.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function showForgotPassword(Request $request): Response
     {
         return $this->render('auth/forgot_password', ['submitted' => false, 'pageTitle' => __('auth.reset_password')]);
@@ -217,6 +253,9 @@ final class AuthController extends Controller
      * email" response either way, and rate-limits attempts, so this form
      * can't be used to discover which email addresses have accounts or to
      * spam a victim's inbox with reset emails.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function forgotPassword(Request $request): Response
     {
@@ -261,7 +300,13 @@ final class AuthController extends Controller
         return $this->render('auth/forgot_password', ['submitted' => true, 'pageTitle' => __('auth.reset_password')]);
     }
 
-    /** Shows the "set a new password" form for a reset link's token - resetPasswordView() looks the token up so the view can tell an expired/invalid link from a valid one. */
+    /**
+     * Shows the "set a new password" form for a reset link's token - resetPasswordView() looks the
+     * token up so the view can tell an expired/invalid link from a valid one.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function showResetPassword(Request $request): Response
     {
         return $this->resetPasswordView($request, [], false);
@@ -273,6 +318,9 @@ final class AuthController extends Controller
      * token so it can't be reused. This does NOT log the customer in
      * automatically - they're shown a success message and go to the
      * normal login form next.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function resetPassword(Request $request): Response
     {
@@ -323,7 +371,16 @@ final class AuthController extends Controller
         ]);
     }
 
-    /** Shared lookup-and-render for the reset password view (used by both showResetPassword() and as the fallback render inside resetPassword()) - looks up the token so the template can tell an unknown/expired link apart from a valid one still awaiting a new password. */
+    /**
+     * Shared lookup-and-render for the reset password view (used by both showResetPassword() and as
+     * the fallback render inside resetPassword()) - looks up the token so the template can tell an
+     * unknown/expired link apart from a valid one still awaiting a new password.
+     *
+     * @param Request  $request The request being answered
+     * @param string[] $errors  Messages to show
+     * @param bool     $success Whether it worked
+     * @return Response
+     */
     private function resetPasswordView(Request $request, array $errors, bool $success): Response
     {
         $token = $request->get('token', '') ?: $request->post('token', '');

@@ -25,7 +25,11 @@ document.addEventListener('DOMContentLoaded', function () {
 // fails, the page is loaded again so that it doesn't show an order nobody saved.
 document.addEventListener('DOMContentLoaded', function () {
   document.querySelectorAll('[data-sort-url]').forEach(function (list) {
-    // Sends the new order in the background (fetch), without loading the page again
+    /**
+     * Sends the new order in the background (fetch), without loading the page again
+     *
+     * @returns {void}
+     */
     function save() {
       limits();
       var body = new URLSearchParams(JSON.parse(list.dataset.sortFields));
@@ -34,10 +38,22 @@ document.addEventListener('DOMContentLoaded', function () {
         .then(function (response) { if (!response.ok) throw response; })
         .catch(function () { location.reload(); });
     }
-    function button(item, direction) { // not one of a list inside the item
+    /**
+     * Not one of a list inside the item
+     *
+     * @param {HTMLElement} item Entry of the list
+     * @param {string} direction "up" or "down"
+     * @returns {HTMLButtonElement}
+     */
+    function button(item, direction) {
       return item.querySelector('.drag-handle + .move-buttons .move-' + direction);
     }
-    function limits() { // nothing above the first and below the last one
+    /**
+     * Nothing above the first and below the last one
+     *
+     * @returns {void}
+     */
+    function limits() {
       Array.from(list.children).forEach(function (item, i, all) {
         button(item, 'up').disabled = i === 0;
         button(item, 'down').disabled = i === all.length - 1;
@@ -56,15 +72,25 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 });
 
-// "Delete" in a list of rows to fill in: the focus goes on to the row next to
-// it, or else the keyboard would start at the top of the page again.
-function focusLastRow(button) { // after adding one with this button
+/**
+ * Puts the cursor into the last row of a list, after adding one with this button.
+ *
+ * @param {HTMLButtonElement} button The button below the list
+ * @returns {void}
+ */
+function focusLastRow(button) {
   var rows = button.previousElementSibling.querySelectorAll('.form-grid');
   rows[rows.length - 1].querySelector('select, input:not([type="hidden"])').focus();
 }
 
-// Removes the row that the clicked button is in. closest() goes up from an
-// element until something fits.
+/**
+ * Removes the row that the clicked button is in. closest() goes up from an
+ * element until something fits. The focus goes on to the row next to it, or else
+ * the keyboard would start at the top of the page again.
+ *
+ * @param {HTMLButtonElement} button The button in the row
+ * @returns {void}
+ */
 function removeRow(button) {
   var row = button.closest('.form-grid');
   var next = row.nextElementSibling || row.previousElementSibling;
@@ -77,9 +103,14 @@ function removeRow(button) {
 // because it would throw away the whole form.
 document.addEventListener('DOMContentLoaded', function () {
   var limited = 'input[type="file"][data-max-file]';
-  // setCustomValidity() marks a field as wrong, and the browser then refuses to
-  // send the form; an empty text means that all is well. A bit less than the
-  // limit is allowed (98 %), because the other fields need some room too.
+  /**
+   * setCustomValidity() marks a field as wrong, and the browser then refuses to
+   * send the form; an empty text means that all is well. A bit less than the
+   * limit is allowed (98 %), because the other fields need some room too.
+   *
+   * @param {HTMLInputElement} field The file field that was changed
+   * @returns {void}
+   */
   function check(field) {
     var fields = Array.from(field.form.querySelectorAll(limited)).filter(function (one) { return !one.disabled; });
     var files = fields.flatMap(function (one) { return Array.from(one.files); });
@@ -99,7 +130,11 @@ document.addEventListener('DOMContentLoaded', function () {
   var digital = document.getElementById('is_digital');
   if (!digital) return;
   var box = document.getElementById('digitalFiles');
-  // Disabled fields are not sent
+  /**
+   * Disabled fields are not sent
+   *
+   * @returns {void}
+   */
   function toggle() {
     box.hidden = !digital.checked;
     box.querySelectorAll('input').forEach(function (field) { field.disabled = !digital.checked; });

@@ -17,10 +17,20 @@ use ShopRex\Services\TranslationOverlay;
  */
 final class ShippingAdminController extends AdminCrudController
 {
-    /** Raw database handle for this controller's queries against `shipping_methods`/`shipping_weight_tiers`. */
+    /**
+     * Raw database handle for this controller's queries against
+     * `shipping_methods`/`shipping_weight_tiers`.
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
+    /** @var TranslationOverlay */
     private readonly TranslationOverlay $translations;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -28,7 +38,13 @@ final class ShippingAdminController extends AdminCrudController
         $this->translations = $container->make(TranslationOverlay::class);
     }
 
-    /** GET /admin/shipping - lists every shipping method (with its tier count) and, if ?edit=id is set, loads that method plus its weight tiers into the edit form. */
+    /**
+     * GET /admin/shipping - lists every shipping method (with its tier count) and, if ?edit=id is set,
+     * loads that method plus its weight tiers into the edit form.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         $errors = [];
@@ -58,7 +74,15 @@ final class ShippingAdminController extends AdminCrudController
         return $this->form($errors, $editMethod, $editTiers, $editMethod ? $this->translations->namesOf('shipping_methods', $editId) : []);
     }
 
-    /** Shows the shipping methods together with the form to add or change one. */
+    /**
+     * Shows the shipping methods together with the form to add or change one.
+     *
+     * @param string[]                         $errors           Messages to show
+     * @param array<string, mixed>|null        $editMethod       The shipping method being edited, null for a new one
+     * @param array<int, array<string, mixed>> $editTiers        Its weight tiers
+     * @param array<string, string>            $nameTranslations Names in the other languages, by language code
+     * @return Response
+     */
     private function form(array $errors, ?array $editMethod, array $editTiers, array $nameTranslations): Response
     {
         return $this->render('shipping/index', compact('errors', 'editMethod', 'editTiers', 'nameTranslations') + [
@@ -76,6 +100,9 @@ final class ShippingAdminController extends AdminCrudController
      * about than matching up which tier row is "the same" one across an
      * edit, at the cost of tier IDs changing on every save (nothing else
      * references a tier by ID, so that's harmless here).
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function save(Request $request): Response
     {
@@ -194,7 +221,12 @@ final class ShippingAdminController extends AdminCrudController
         return $this->form($errors, $editMethod, $editTiers, $nameTranslations);
     }
 
-    /** Every shipping method plus how many weight tiers each has - the list page shows the tier count as a quick sanity check without needing to open each method's edit form. */
+    /**
+     * Every shipping method plus how many weight tiers each has - the list page shows the tier count
+     * as a quick sanity check without needing to open each method's edit form.
+     *
+     * @return array<int, array<string, mixed>>
+     */
     private function methodsWithTierCounts(): array
     {
         $methods = $this->pdo->query('SELECT * FROM shipping_methods ORDER BY sort_order, id')->fetchAll();

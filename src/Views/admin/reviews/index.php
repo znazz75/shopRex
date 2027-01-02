@@ -1,9 +1,10 @@
 <?php
 /**
- * @var array[]  $reviews      Rows of product_reviews plus product_name and slug.
+ * @var array<int, array<string, mixed>> $reviews Rows of product_reviews plus product_name and slug.
  * @var string[] $statuses
  * @var string   $statusFilter
- * @var bool     $enabled      Whether the shop shows reviews at all (Settings).
+ * @var bool     $enabled Whether the shop shows reviews at all (Settings).
+ * @var string $pageTitle Title of the page, also read by the header
  */
 $base = rtrim(SITE_URL, '/') . '/admin/reviews';
 $badges = ['pending' => 'pending', 'approved' => 'completed', 'rejected' => 'cancelled'];

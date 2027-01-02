@@ -38,6 +38,9 @@ final class Router
     /** Asked before every route, see guard(). @var (\Closure(?Route): ?Response)|null */
     private ?\Closure $guard = null;
 
+    /**
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(private readonly Container $container)
     {
     }
@@ -47,20 +50,34 @@ final class Router
      * is sent instead of the page. Used by index.php for maintenance, and
      * not by the command line, which may always do everything.
      *
-     * @param \Closure(?Route): ?Response $guard
+     * @param \Closure(?Route): ?Response $guard Asked before every route; an answer ends the request
+     * @return void
      */
     public function guard(\Closure $guard): void
     {
         $this->guard = $guard;
     }
 
-    /** Registers a route that only responds to GET requests (the common case for pages that just display something). */
+    /**
+     * Registers a route that only responds to GET requests (the common case for pages that just display something).
+     *
+     * @param string $pattern Path with placeholders, e.g. "/product/{slug}"
+     * @param array{0: class-string, 1: string}|\Closure $handler Controller class and method, or a function
+     * @return Route
+     */
     public function get(string $pattern, array|\Closure $handler): Route
     {
         return $this->map(['GET'], $pattern, $handler);
     }
 
-    /** Registers a route that only responds to POST requests (the common case for form submissions/actions that change data). */
+    /**
+     * Registers a route that only responds to POST requests (the common case for form
+     * submissions/actions that change data).
+     *
+     * @param string $pattern Path with placeholders, e.g. "/product/{slug}"
+     * @param array{0: class-string, 1: string}|\Closure $handler Controller class and method, or a function
+     * @return Route
+     */
     public function post(string $pattern, array|\Closure $handler): Route
     {
         return $this->map(['POST'], $pattern, $handler);
@@ -72,7 +89,15 @@ final class Router
         return $this->map($methods, $pattern, $handler);
     }
 
-    /** Shared implementation behind get()/post()/match(): builds a Route object, stores it, and returns it so the caller can chain extra configuration like ->capability(...). */
+    /**
+     * Shared implementation behind get()/post()/match(): builds a Route object, stores it, and returns
+     * it so the caller can chain extra configuration like ->capability(...).
+     *
+     * @param string[] $methods Methods it answers to: "GET", "POST"
+     * @param string $pattern Path with placeholders, e.g. "/product/{slug}"
+     * @param array{0: class-string, 1: string}|\Closure $handler Controller class and method, or a function
+     * @return Route
+     */
     public function map(array $methods, string $pattern, array|\Closure $handler): Route
     {
         // Normalize method names to uppercase so registering 'get' or 'GET'
@@ -84,7 +109,11 @@ final class Router
         return $route;
     }
 
-    /** Every registered route - for listings such as `bin/shoprex route:list`. @return Route[] */
+    /**
+     * Every registered route - for listings such as `bin/shoprex route:list`.
+     *
+     * @return Route[]
+     */
     public function routes(): array
     {
         return $this->routes;
@@ -94,6 +123,9 @@ final class Router
      * Finds the route matching the current request and runs it, returning
      * the Response it produces. This is called exactly once per request,
      * from Core\App::run().
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function dispatch(Request $request): Response
     {
@@ -182,6 +214,9 @@ final class Router
      * left, ...) is still true when it writes. Orders lock their own rows
      * instead: customers change them too, and a refund or an email to 200
      * customers must not make everybody else wait.
+     *
+     * @param string $pattern Path with placeholders, e.g. "/product/{slug}"
+     * @return string|null
      */
     private static function lockFor(string $pattern): ?string
     {

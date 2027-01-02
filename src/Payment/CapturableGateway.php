@@ -26,12 +26,21 @@ interface CapturableGateway
      * Asks the provider how far a payment this shop started has got. It is
      * only reported as a success if exactly $orderTotal has been paid.
      *
-     * @param bool $capture Take the money if the customer has agreed to the
-     *                      payment but the shop has to collect it (PayPal).
-     *                      False for an order that is cancelled or paid already.
+     * @param string $identifier The provider's id of the payment
+     * @param float  $orderTotal Amount the order costs
+     * @param string $currency   Currency code, e.g. "EUR"
+     * @param bool   $capture    Take the money if the customer has agreed to the payment but the shop has to
+     *                           collect it (PayPal). False for an order that is cancelled or paid already.
+     * @return CaptureResult
      */
     public function check(string $identifier, float $orderTotal, string $currency, bool $capture = true): CaptureResult;
 
-    /** This payment is no longer wanted (order cancelled, changed or paid otherwise): makes sure that its payment page can't be used any more. */
+    /**
+     * This payment is no longer wanted (order cancelled, changed or paid otherwise): makes sure that
+     * its payment page can't be used any more.
+     *
+     * @param string $identifier The provider's id of the payment
+     * @return void
+     */
     public function close(string $identifier): void;
 }

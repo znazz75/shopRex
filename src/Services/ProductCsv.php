@@ -26,11 +26,18 @@ final class ProductCsv
     private const NUMBERS = ['price_net' => [false, false], 'stock' => [true, false], 'low_stock' => [true, false], 'max_per_order' => [true, true], 'weight_kg' => [false, true], 'delivery_days_min' => [true, true], 'delivery_days_max' => [true, true], 'content_amount' => [false, true]];
     public const MAX_ROWS = 5000;
 
+    /**
+     * @param \PDO $pdo Connection to the database
+     */
     public function __construct(private readonly \PDO $pdo)
     {
     }
 
-    /** All products as CSV text, with the same columns that the import understands. */
+    /**
+     * All products as CSV text, with the same columns that the import understands.
+     *
+     * @return string
+     */
     public function export(): string
     {
         $rows = $this->pdo->query('SELECT p.*, c.slug AS category, t.rate AS tax_rate, EXISTS(SELECT 1 FROM product_variants v WHERE v.product_id = p.id) AS has_variants
@@ -48,7 +55,9 @@ final class ProductCsv
     /**
      * Checks a file without changing anything.
      *
-     * @return array{rows: array[], new: int, changed: int, same: int, errors: int} Each row: line, sku, name, state (new, changed, same, error), changes [column => [old, new]], errors
+     * @param string $content Content of the CSV file
+     * @return array{rows: array<int, array<string, mixed>>, new: int, changed: int, same: int, errors: int} Each
+     *     row: line, sku, name, state (new, changed, same, error), changes [column => [old, new]], errors
      * @throws \RuntimeException if the file as a whole can't be used
      */
     public function preview(string $content): array
@@ -101,7 +110,13 @@ final class ProductCsv
         return $result;
     }
 
-    /** @return array{0: array, 1: string[]} Values by table column, and what is wrong with them. */
+    /**
+     * @param array<string, string>     $row        One line of the file: column => text
+     * @param array<string, mixed>|null $product    Row from the products table, null for a new one
+     * @param array<string, int>        $categories Name of the category => id
+     * @param array<int|string, int>    $rates      Percentage => id of the tax rate
+     * @return array{0: array<string, mixed>, 1: string[]} Values by table column, and what is wrong with them.
+     */
     private function values(array $row, ?array $product, array $categories, array $rates): array
     {
         $values = $errors = [];
@@ -144,7 +159,14 @@ final class ProductCsv
         return [$values, $errors];
     }
 
-    /** Imports every row without errors. @return array The preview it is based on. */
+    /**
+     * Imports every row without errors.
+     *
+     * @param string   $content Content of the CSV file
+     * @param int|null $adminId Id of the admin who does it, null for the system itself
+     * @return array{rows: array<int, array<string, mixed>>, new: int, changed: int, same: int, errors: int} The
+     *     preview it is based on.
+     */
     public function import(string $content, ?int $adminId): array
     {
         $writer = new ProductOptions($this->pdo);

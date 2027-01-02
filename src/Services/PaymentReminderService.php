@@ -20,6 +20,10 @@ use ShopRex\Support\DbLock;
  */
 final class PaymentReminderService
 {
+    /**
+     * @param \PDO               $pdo      Connection to the database
+     * @param SettingsRepository $settings The shop's settings
+     */
     public function __construct(
         private readonly \PDO $pdo,
         private readonly SettingsRepository $settings,
@@ -30,6 +34,9 @@ final class PaymentReminderService
      * Sends the reminder email for one order and, if that worked, stamps
      * payment_reminder_sent_at. After a failure the daily job tries again,
      * but at most three times (see runAutomaticReminders()).
+     *
+     * @param array<string, mixed> $order Row from the orders table
+     * @return bool
      */
     public function sendReminder(array $order): bool
     {
@@ -48,6 +55,8 @@ final class PaymentReminderService
      * immediately unless an admin has explicitly opted into automatic
      * sending, so the crontab line never needs editing when that setting
      * is later toggled on/off; the cron can just run daily regardless.
+     *
+     * @return array{checked_at: string, enabled?: bool, checked: int, sent: int, already_running?: bool}
      */
     public function runAutomaticReminders(): array
     {
@@ -64,6 +73,8 @@ final class PaymentReminderService
     /**
      * Sends the reminders that are due, if this is switched on. Returns what was
      * done, for the back office.
+     *
+     * @return array{checked_at: string, enabled: bool, checked: int, sent: int}
      */
     private function sendDueReminders(): array
     {

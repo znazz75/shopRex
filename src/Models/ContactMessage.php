@@ -14,30 +14,61 @@ use ShopRex\Core\Model;
  */
 class ContactMessage extends Model
 {
+    /** @var string */
     protected static string $table = 'contact_messages';
 
+    /** @var string */
     public string $name = '';
+    /** @var string */
     public string $email = '';
+    /** @var string|null */
     public ?string $subject = null;
+    /** @var string */
     public string $message = '';
-    // Lets a customer reference an existing order in their message (e.g. "my
-    // order SR20260101-ABC123 hasn't arrived") - free text, not a foreign key,
-    // since a guest may not have an account to link to.
+    /**
+     * Lets a customer reference an existing order in their message (e.g. "my
+     * order SR20260101-ABC123 hasn't arrived") - free text, not a foreign key,
+     * since a guest may not have an account to link to.
+     *
+     * @var string|null
+     */
     public ?string $orderNumber = null;
-    // Set only if the sender was logged in when they submitted the form -
-    // null for anonymous/guest submissions.
+    /**
+     * Set only if the sender was logged in when they submitted the form -
+     * null for anonymous/guest submissions.
+     *
+     * @var int|null
+     */
     public ?int $customerId = null;
-    // Sender's IP at submission time - used for the rate limiter and as a
-    // spam-triage signal for admins, not shown to the customer.
+    /**
+     * Sender's IP at submission time - used for the rate limiter and as a
+     * spam-triage signal for admins, not shown to the customer.
+     *
+     * @var string|null
+     */
     public ?string $ipAddress = null;
-    // Workflow state for the admin inbox (e.g. new/replied/closed).
+    /**
+     * Workflow state for the admin inbox (e.g. new/replied/closed).
+     *
+     * @var string
+     */
     public string $status = 'new';
     // Private notes an admin can attach - never shown to the customer.
+    /** @var string|null */
     public ?string $adminNotes = null;
+    /** @var string|null */
     public ?string $createdAt = null;
+    /** @var string|null */
     public ?string $updatedAt = null;
 
-    /** Inserts a new contact-form submission and returns it hydrated as a model - the storefront controller calls this after validating and rate-limit-checking the incoming POST. */
+    /**
+     * Inserts a new contact-form submission and returns it hydrated as a model - the storefront
+     * controller calls this after validating and rate-limit-checking the incoming POST.
+     *
+     * @param array<string, mixed> $data The fields of the message, by column
+     * @param \PDO                 $pdo  Connection to the database
+     * @return self
+     */
     public static function submit(array $data, \PDO $pdo): self
     {
         $stmt = $pdo->prepare(

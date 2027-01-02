@@ -10,7 +10,9 @@ use ShopRex\Cli\Kernel;
 /** Customers, contact messages and back-office accounts. */
 final class CustomerCommands
 {
-    /** @return Command[] */
+    /**
+     * @return Command[]
+     */
     public static function all(): array
     {
         $admin = ['username=' => 'User name', 'email=' => 'Email address', 'role=super_admin|manager|support' => 'Role (default: manager)', 'status=active|disabled' => 'A disabled account cannot sign in', 'password=' => 'Password; "-" reads it from standard input'];
@@ -121,7 +123,13 @@ final class CustomerCommands
         ];
     }
 
-    /** The customer with this id, email address or customer number; stops with an error if there is none. */
+    /**
+     * The customer with this id, email address or customer number; stops with an error if there is none.
+     *
+     * @param Kernel $k     Runs requests against the shop, see Cli\Kernel
+     * @param string $value What was typed in to name it
+     * @return array<string, mixed>
+     */
     public static function customer(Kernel $k, string $value): array
     {
         return $k->find('customers', $value, ['email', 'customer_number']);
@@ -130,6 +138,12 @@ final class CustomerCommands
     /**
      * One of the customer's saved addresses. Asking for the customer's id as well
      * makes sure it isn't somebody else's.
+     *
+     * @param Kernel               $k        Runs requests against the shop, see Cli\Kernel
+     * @param array<string, mixed> $customer Row from the customers table
+     * @param string               $id       Id of the address
+     * @return array<string, mixed>
+     * @throws CliError
      */
     private static function address(Kernel $k, array $customer, string $id): array
     {
@@ -137,7 +151,13 @@ final class CustomerCommands
             ?? throw new CliError("This customer has no address $id.");
     }
 
-    /** The back-office account with this id, username or email address. */
+    /**
+     * The back-office account with this id, username or email address.
+     *
+     * @param Kernel $k     Runs requests against the shop, see Cli\Kernel
+     * @param string $value What was typed in to name it
+     * @return array<string, mixed>
+     */
     private static function admin(Kernel $k, string $value): array
     {
         return $k->find('admin_users', $value, ['username', 'email']);

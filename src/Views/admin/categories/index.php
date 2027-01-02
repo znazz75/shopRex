@@ -10,15 +10,16 @@
  * every other language's name is an optional translation, same as
  * `intro_text` already was - hence the shared per-language toolbar.
  *
- * @var array       $errors       Validation error messages to show above the form (e.g. "Name is required").
- * @var array       $availableLangs Enabled languages as [code => label], for the name/intro-text language tabs.
- * @var string      $lang         Which language's name/intro-text is currently being edited/shown (a query-string driven tab, not the admin UI language).
- * @var string      $defaultLang  The shop's default language - the Name field is required and drives the slug only on this tab; any other tab's name is an optional translation.
- * @var array|null  $editCategory The category being edited, or null when the form is in "create new" mode.
- * @var string      $introText    The intro_text value for $editCategory in $lang specifically (already resolved for this language, not the raw row).
- * @var string      $nameForLang  The Name field's value for $lang specifically - categories.name on the default-language tab, that language's (possibly blank) translation otherwise.
- * @var array       $flatTree     Every category, flattened from its parent/child tree into a single list with a 'depth' key already computed, so nesting can be shown with indentation instead of a real nested <ul>.
- * @var array       $counts       Map of category id => number of products directly assigned to it (not counting products in child categories).
+ * @var string[] $errors Validation error messages to show above the form (e.g. "Name is required").
+ * @var array<string, string> $availableLangs Enabled languages as [code => label], for the name/intro-text language tabs.
+ * @var string      $lang Which language's name/intro-text is currently being edited/shown (a query-string driven tab, not the admin UI language).
+ * @var string      $defaultLang The shop's default language - the Name field is required and drives the slug only on this tab; any other tab's name is an optional translation.
+ * @var array<string, mixed>|null $editCategory The category being edited, or null when the form is in "create new" mode.
+ * @var string      $introText The intro_text value for $editCategory in $lang specifically (already resolved for this language, not the raw row).
+ * @var string      $nameForLang The Name field's value for $lang specifically - categories.name on the default-language tab, that language's (possibly blank) translation otherwise.
+ * @var array<int, array<string, mixed>> $flatTree Every category, flattened from its parent/child tree into a single list with a 'depth' key already computed, so nesting can be shown with indentation instead of a real nested <ul>.
+ * @var array<int, int> $counts Map of category id => number of products directly assigned to it (not counting products in child categories).
+ * @var string $pageTitle Title of the page, also read by the header
  */
 ?>
 <div class="page-header"><h1><?= e(__('admin.categories')) ?></h1></div>

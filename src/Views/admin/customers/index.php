@@ -7,9 +7,10 @@
  * decrements real stock, and is excluded from every financial figure -
  * this is the one and only place such an account gets created.
  *
- * @var array  $errors    Validation error messages (e.g. from the create-test-user form) to show above the page.
- * @var string $search    The current search-box value (customer name/email query), also used to keep the search box filled in after submitting.
- * @var array  $customers The (already search-filtered) customer rows - name, email, phone, order_count, test_order_count, lifetime_value, status, created_at, is_test_account.
+ * @var string[] $errors Validation error messages (e.g. from the create-test-user form) to show above the page.
+ * @var string $search The current search-box value (customer name/email query), also used to keep the search box filled in after submitting.
+ * @var array<int, array<string, mixed>> $customers The (already search-filtered) customer rows - name, email, phone, order_count, test_order_count, lifetime_value, status, created_at, is_test_account.
+ * @var string $pageTitle Title of the page, also read by the header
  */
 ?>
 <div class="page-header"><h1><?= e(__('admin.customers')) ?></h1></div>

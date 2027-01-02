@@ -16,6 +16,9 @@ namespace ShopRex\Payment;
  */
 final class PayPalGateway implements PaymentGateway, CapturableGateway, RefundableGateway
 {
+    /**
+     * @param PaymentSettings $settings The shop's settings
+     */
     public function __construct(private readonly PaymentSettings $settings)
     {
     }
@@ -27,6 +30,8 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway, Refundab
      * to PayPal's API before it can create or capture orders. Returns null
      * (rather than throwing) on any failure so callers can fall back to a
      * pending order instead of crashing checkout.
+     *
+     * @return string|null
      */
     private function getAccessToken(): ?string
     {
@@ -45,6 +50,10 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway, Refundab
      * PayPal order id returned here is what gets saved as this order's
      * `payments.transaction_id` - the value capture() later trusts instead
      * of anything the return URL supplies (see capture()'s security note).
+     *
+     * @param array<string, mixed>             $order The order
+     * @param array<int, array<string, mixed>> $items The items of the order
+     * @return array{redirect_url: string|null, transaction_id: string|null, status: string, failed: bool}
      */
     public function start(array $order, array $items): array
     {
@@ -96,7 +105,13 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway, Refundab
         ];
     }
 
-    /** PayPal's response includes a set of links for different actions; the one with rel "approve" is the page where the shopper approves the payment. */
+    /**
+     * PayPal's response includes a set of links for different actions; the one with rel "approve" is
+     * the page where the shopper approves the payment.
+     *
+     * @param array<string, mixed> $data PayPal's answer
+     * @return string|null
+     */
     private function approveUrl(array $data): ?string
     {
         foreach ($data['links'] ?? [] as $link) {
@@ -111,6 +126,12 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway, Refundab
      * Asks PayPal how far this payment has got, and captures it if the
      * customer has approved it. Used on the customer's return as well as
      * later (payment page left open, browser closed too early).
+     *
+     * @param string $identifier The provider's id of the payment
+     * @param float  $orderTotal Amount the order costs
+     * @param string $currency   Currency code, e.g. "EUR"
+     * @param bool   $capture    Whether to collect the money if the customer has agreed
+     * @return CaptureResult
      */
     public function check(string $identifier, float $orderTotal, string $currency, bool $capture = true): CaptureResult
     {
@@ -161,6 +182,10 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway, Refundab
      * previously-approved order and moves the money. Kept private/internal
      * because it must only ever get the identifier stored for this
      * order (see capture()), never unchecked user input.
+     *
+     * @param string $paypalOrderId PayPal's id of the payment
+     * @param string $token         Access token for PayPal
+     * @return array<string, mixed>
      */
     private function capturePayPalOrder(string $paypalOrderId, string $token): array
     {
@@ -172,12 +197,25 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway, Refundab
         ) ?? [];
     }
 
-    /** Nothing to do: without the shop's capture, PayPal never moves any money. */
+    /**
+     * Nothing to do: without the shop's capture, PayPal never moves any money.
+     *
+     * @param string $identifier The provider's id of the payment
+     * @return void
+     */
     public function close(string $identifier): void
     {
     }
 
-    /** Sends money back through PayPal. $key makes PayPal carry out a repeated request only once. */
+    /**
+     * Sends money back through PayPal. $key makes PayPal carry out a repeated request only once.
+     *
+     * @param string $storedIdentifier The provider's id of the payment, as stored by the shop
+     * @param float  $amount           Amount in the shop's currency
+     * @param string $currency         Currency code, e.g. "EUR"
+     * @param string $key              The same key again never refunds twice
+     * @return RefundResult
+     */
     public function refund(string $storedIdentifier, float $amount, string $currency, string $key): RefundResult
     {
         $token = $this->getAccessToken();

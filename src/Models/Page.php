@@ -12,25 +12,47 @@ use ShopRex\Services\SettingsRepository;
  */
 class Page extends Model
 {
+    /** @var string */
     protected static string $table = 'pages';
 
-    // The URL-friendly identifier shared across every language's copy of
-    // this page (e.g. "about-us") - what appears in /page/{slug}.
+    /**
+     * The URL-friendly identifier shared across every language's copy of
+     * this page (e.g. "about-us") - what appears in /page/{slug}.
+     *
+     * @var string
+     */
     public string $slug = '';
     // Which language this specific row's content is written in - CMS pages
     // use "one whole row per (slug, language)" rather than the
     // TranslationOverlay pattern other content uses (see claude_architecture.md).
+    /** @var string */
     public string $language = '';
+    /** @var string */
     public string $title = '';
-    // Raw HTML, rendered unescaped/trusted by design - see class docblock.
+    /**
+     * Raw HTML, rendered unescaped/trusted by design - see class docblock.
+     *
+     * @var string
+     */
     public string $content = '';
     // True for built-in pages the app relies on existing (e.g. legal pages
     // wired into checkout) - typically protected from deletion in the admin UI.
+    /** @var bool */
     public bool $isSystem = false;
+    /** @var string|null */
     public ?string $createdAt = null;
+    /** @var string|null */
     public ?string $updatedAt = null;
 
-    /** Looks up one page by slug in the visitor's language, with a graceful fallback chain so a page that hasn't been translated yet still renders instead of 404ing. */
+    /**
+     * Looks up one page by slug in the visitor's language, with a graceful fallback chain so a page
+     * that hasn't been translated yet still renders instead of 404ing.
+     *
+     * @param string             $slug     The last part of the page's address
+     * @param string             $lang     Language code, e.g. "de"
+     * @param SettingsRepository $settings The shop's settings
+     * @return self|null
+     */
     public static function findForSlugAndLanguage(string $slug, string $lang, SettingsRepository $settings): ?self
     {
         // First choice: an exact match for this slug in the visitor's

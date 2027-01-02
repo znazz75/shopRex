@@ -4,8 +4,8 @@
  * pay-on-invoice permission, GDPR export/delete, and this customer's
  * order history.
  *
- * @var array $customer The customer row - first_name/last_name/email/phone/created_at/status/is_test_account/can_pay_on_invoice.
- * @var array $orders   This customer's orders (real and test alike - test ones are just badge-flagged in the table below, not excluded from this list the way they are from Finance/Dashboard figures).
+ * @var array<string, mixed> $customer The customer row - first_name/last_name/email/phone/created_at/status/is_test_account/can_pay_on_invoice.
+ * @var array<int, array<string, mixed>> $orders This customer's orders (real and test alike - test ones are just badge-flagged in the table below, not excluded from this list the way they are from Finance/Dashboard figures).
  */
 $id = (int)$customer['id'];
 // Every form/link on this page below posts back to a sub-path of this

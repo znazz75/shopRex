@@ -24,6 +24,13 @@ use ShopRex\Models\Order;
  */
 final class OrderEditingService
 {
+    /**
+     * @param \PDO                  $pdo       Connection to the database
+     * @param Cart                  $cart      The cart
+     * @param OrderStockService     $stock     Books goods in and out
+     * @param NumberSequenceService $sequences Hands out consecutive numbers
+     * @param FormState             $forms     Makes and compares fingerprints of forms
+     */
     public function __construct(
         private readonly \PDO $pdo,
         private readonly Cart $cart,
@@ -44,11 +51,14 @@ final class OrderEditingService
      * posture still applies: every price/tax/stock figure here is
      * re-derived server-side, never taken from $post directly).
      *
-     * @param array $post Raw form input - customer_id, guest_email,
-     *        shipping_name/address1/address2/city/postal_code/country,
-     *        shipping_method_id, payment_method, payment_status
-     *        ('pending'|'paid'), customer_notes, admin_notes, and the
-     *        repeating line-item fields (see parseLineItems()).
+     * @param array<string, mixed>      $post     Raw form input - customer_id, guest_email,
+     *                                            shipping_name/address1/address2/city/postal_code/country,
+     *                                            shipping_method_id, payment_method, payment_status
+     *                                            ('pending'|'paid'), customer_notes, admin_notes, and the
+     *                                            repeating line-item fields (see parseLineItems()).
+     * @param array<string, mixed>|null $customer Row from the customers table, null for a guest
+     * @param int|null                  $adminId  Id of the admin who does it, null for the system itself
+     * @return Order
      * @throws \RuntimeException on any validation failure - the caller
      *         (OrderAdminController) is expected to catch this and
      *         re-render the form with the message.
@@ -184,6 +194,12 @@ final class OrderEditingService
      * (add/remove/change quantity), recomputing totals/tax/shipping/stock
      * server-side - never trusting a submitted price. See class docblock
      * for the invoice-regeneration caveat.
+     *
+     * @param Order                $order   The order
+     * @param array<string, mixed> $post    The submitted form
+     * @param int|null             $adminId Id of the admin who does it, null for the system itself
+     * @return Order
+     * @throws \RuntimeException
      */
     public function applyLineItemChanges(Order $order, array $post, ?int $adminId): Order
     {
@@ -227,7 +243,15 @@ final class OrderEditingService
         return $order;
     }
 
-    /** The part of applyLineItemChanges() inside its transaction; $order is locked and up to date. */
+    /**
+     * The part of applyLineItemChanges() inside its transaction; $order is locked and up to date.
+     *
+     * @param Order                $order   The order
+     * @param array<string, mixed> $post    The submitted form
+     * @param int|null             $adminId Id of the admin who does it, null for the system itself
+     * @return void
+     * @throws \RuntimeException
+     */
     private function changeLineItems(Order $order, array $post, ?int $adminId): void
     {
         if ($order->status === 'cancelled') {
@@ -420,6 +444,10 @@ final class OrderEditingService
      * Admin only (AdminAuth::CAPABILITIES['orders_delete']) - the one
      * irreversible action in this whole feature, gated separately from
      * plain create/edit.
+     *
+     * @param Order    $order   The order
+     * @param int|null $adminId Id of the admin who does it, null for the system itself
+     * @return Order
      */
     public function cancelAndRestock(Order $order, ?int $adminId): Order
     {
@@ -481,6 +509,8 @@ final class OrderEditingService
      * Takes the goods of a cancelled order out of stock again when its
      * status is set back. Nothing happens if they were never returned.
      *
+     * @param Order $order The order
+     * @return void
      * @throws \RuntimeException if something is sold out by now
      */
     public function takeStockAgain(Order $order): void
@@ -495,19 +525,34 @@ final class OrderEditingService
         }
     }
 
-    /** @return int[] The option values an order line was placed with. */
+    /**
+     * @param array<string, mixed> $orderItemRow Row from the order_items table
+     * @return int[] The option values an order line was placed with.
+     */
     private static function optionIds(array $orderItemRow): array
     {
         return !empty($orderItemRow['option_value_ids']) ? array_map('intval', explode(',', $orderItemRow['option_value_ids'])) : [];
     }
 
-    /** Is this a combination the product really has? The ids come from a form and could be anything. */
+    /**
+     * Is this a combination the product really has? The ids come from a form and could be anything.
+     *
+     * @param int   $productId      Id of the product
+     * @param int[] $optionValueIds Ids of the chosen option values, one per option
+     * @return bool
+     */
     private function optionsExist(int $productId, array $optionValueIds): bool
     {
         return !$optionValueIds || $this->cart->isCompleteSelection($productId, $optionValueIds, $this->cart->findVariant($productId, $optionValueIds));
     }
 
-    /** An existing line in the shape of Cart::priceLine(), with the price it was ordered at. */
+    /**
+     * An existing line in the shape of Cart::priceLine(), with the price it was ordered at.
+     *
+     * @param array<string, mixed> $row      Row from the order_items table
+     * @param int                  $quantity Number of pieces
+     * @return array<string, mixed>
+     */
     private function pricedAsOrdered(array $row, int $quantity): array
     {
         $lineTotal = round((float)$row['unit_price'] * $quantity, 2);
@@ -519,7 +564,15 @@ final class OrderEditingService
         ] + $this->toStockShape($row);
     }
 
-    /** Throws if $orderItemId already has an RMA ticket or withdrawal-request line filed against it - see order_items(id)'s ON DELETE CASCADE from both child tables in sql/schema.sql. */
+    /**
+     * Throws if $orderItemId already has an RMA ticket or withdrawal-request line filed against it -
+     * see order_items(id)'s ON DELETE CASCADE from both child tables in sql/schema.sql.
+     *
+     * @param int    $orderItemId Id of the order item
+     * @param string $productName Name of the product, for the message
+     * @return void
+     * @throws \RuntimeException
+     */
     private function assertNoReturnHistory(int $orderItemId, string $productName): void
     {
         $rmaStmt = $this->pdo->prepare('SELECT COUNT(*) FROM rma_tickets WHERE order_item_id = ?');
@@ -534,7 +587,12 @@ final class OrderEditingService
         }
     }
 
-    /** Translates a raw order_items DB row (snake_case array) into the shape Services\OrderStockService expects. */
+    /**
+     * Translates a raw order_items DB row (snake_case array) into the shape Services\OrderStockService expects.
+     *
+     * @param array<string, mixed> $orderItemRow Row from the order_items table
+     * @return array{product_id: int, name: string, quantity: int, variant_id: int|null, option_value_ids: int[], is_digital: int}
+     */
     private function toStockShape(array $orderItemRow): array
     {
         $productId = (int)$orderItemRow['product_id'];
@@ -557,6 +615,10 @@ final class OrderEditingService
      * array of ['product_id' => int, 'quantity' => int, 'option_value_ids' => int[], 'order_item_id' => ?int].
      * Rows with no product selected are silently skipped (an empty
      * trailing row from the JS add-row control, not a real line).
+     *
+     * @param array<string, mixed> $post               The submitted form
+     * @param bool                 $includeOrderItemId Whether the lines belong to an existing order
+     * @return array<int, array{product_id: int, quantity: int, option_value_ids: int[], order_item_id?: int|null}>
      */
     private function parseLineItems(array $post, bool $includeOrderItemId = false): array
     {

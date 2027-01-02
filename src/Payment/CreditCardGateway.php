@@ -16,6 +16,9 @@ namespace ShopRex\Payment;
  */
 final class CreditCardGateway implements PaymentGateway, CapturableGateway, RefundableGateway
 {
+    /**
+     * @param PaymentSettings $settings The shop's settings
+     */
     public function __construct(private readonly PaymentSettings $settings)
     {
     }
@@ -27,6 +30,10 @@ final class CreditCardGateway implements PaymentGateway, CapturableGateway, Refu
      * this order's `payments.transaction_id` - the value capture() later
      * trusts instead of anything the return URL supplies (see capture()'s
      * security note).
+     *
+     * @param array<string, mixed>             $order The order
+     * @param array<int, array<string, mixed>> $items The items of the order
+     * @return array{redirect_url: string|null, transaction_id: string|null, status: string, failed: bool}
      */
     public function start(array $order, array $items): array
     {
@@ -80,6 +87,11 @@ final class CreditCardGateway implements PaymentGateway, CapturableGateway, Refu
      * currency unit]. All prices include tax. Stripe charges the sum of the lines, which must be
      * exactly the order total; each line is therefore one whole position
      * ("2 × Shirt") instead of a unit price that would be rounded again.
+     *
+     * @param array<string, mixed>             $order    The order
+     * @param array<int, array<string, mixed>> $items    The items of the order
+     * @param string                           $currency Currency code, e.g. "EUR"
+     * @return array<int, array{0: string, 1: int}>
      */
     private function lineItems(array $order, array $items, string $currency): array
     {
@@ -96,7 +108,12 @@ final class CreditCardGateway implements PaymentGateway, CapturableGateway, Refu
         return array_sum(array_column($lines, 1)) === $total ? $lines : [[__('order.number') . ' ' . $order['order_number'], $total]];
     }
 
-    /** Stripe counts in the smallest unit of a currency: cents, but whole yen. */
+    /**
+     * Stripe counts in the smallest unit of a currency: cents, but whole yen.
+     *
+     * @param string $currency Currency code, e.g. "EUR"
+     * @return int
+     */
     private static function unitsPer(string $currency): int
     {
         return in_array(strtoupper($currency), ['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'], true) ? 1 : 100;
@@ -105,6 +122,12 @@ final class CreditCardGateway implements PaymentGateway, CapturableGateway, Refu
     /**
      * Looks up the Checkout Session directly at Stripe (read-only) and
      * decides whether this order has been paid.
+     *
+     * @param string $identifier The provider's id of the payment
+     * @param float  $orderTotal Amount the order costs
+     * @param string $currency   Currency code, e.g. "EUR"
+     * @param bool   $capture    Whether to collect the money if the customer has agreed
+     * @return CaptureResult
      */
     public function check(string $identifier, float $orderTotal, string $currency, bool $capture = true): CaptureResult
     {
@@ -132,6 +155,9 @@ final class CreditCardGateway implements PaymentGateway, CapturableGateway, Refu
     /**
      * Ends an unfinished payment page at Stripe, so that an order that was
      * cancelled or changed can't be paid there any more.
+     *
+     * @param string $identifier The provider's id of the payment
+     * @return void
      */
     public function close(string $identifier): void
     {
@@ -142,7 +168,15 @@ final class CreditCardGateway implements PaymentGateway, CapturableGateway, Refu
         }
     }
 
-    /** Sends money back through Stripe. $key makes Stripe carry out a repeated request only once. */
+    /**
+     * Sends money back through Stripe. $key makes Stripe carry out a repeated request only once.
+     *
+     * @param string $storedIdentifier The provider's id of the payment, as stored by the shop
+     * @param float  $amount           Amount in the shop's currency
+     * @param string $currency         Currency code, e.g. "EUR"
+     * @param string $key              The same key again never refunds twice
+     * @return RefundResult
+     */
     public function refund(string $storedIdentifier, float $amount, string $currency, string $key): RefundResult
     {
         $auth = $this->settings->stripeSecretKey() . ':';

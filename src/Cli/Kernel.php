@@ -24,8 +24,12 @@ final class Kernel
 {
     /** Each request gets a fresh container, exactly like a web request. @var \Closure(bool): Container */
     private readonly \Closure $makeContainer;
+    /** @var Container */
     private Container $container;
 
+    /**
+     * @param \Closure(bool): Container $makeContainer Builds a fresh container
+     */
     public function __construct(\Closure $makeContainer)
     {
         $this->makeContainer = $makeContainer;
@@ -33,38 +37,67 @@ final class Kernel
         $this->container = $makeContainer(true);
     }
 
-    /** The database connection, shared by everything that runs in this command. */
+    /**
+     * The database connection, shared by everything that runs in this command.
+     *
+     * @return \PDO
+     */
     public function pdo(): \PDO
     {
         return $this->container->make(\PDO::class);
     }
 
-    /** The box with all services, see Core\Container. */
+    /**
+     * The box with all services, see Core\Container.
+     *
+     * @return Container
+     */
     public function container(): Container
     {
         return $this->container;
     }
 
-    /** A setting of the shop as text. */
+    /**
+     * A setting of the shop as text.
+     *
+     * @param string $key     Name of the setting
+     * @param string $default Used if there is no such value
+     * @return string
+     */
     public function setting(string $key, string $default = ''): string
     {
         return (string)$this->container->make(SettingsRepository::class)->get($key, $default);
     }
 
-    /** Language of messages, and of orders/customers created by this run. */
+    /**
+     * Language of messages, and of orders/customers created by this run.
+     *
+     * @param string $lang Language code, e.g. "de"
+     * @return void
+     */
     public function useLanguage(string $lang): void
     {
         $this->checkLanguage($lang);
         $_SESSION['language'] = $lang;
     }
 
-    /** The shop's own language, in which names and descriptions are stored first. */
+    /**
+     * The shop's own language, in which names and descriptions are stored first.
+     *
+     * @return string
+     */
     public function defaultLanguage(): string
     {
         return $this->setting('default_language', 'en');
     }
 
-    /** Controllers silently fall back to English for an unknown language - from the CLI that would overwrite the wrong text. */
+    /**
+     * Controllers silently fall back to English for an unknown language - from the CLI that would
+     * overwrite the wrong text.
+     *
+     * @param string $lang Language code, e.g. "de"
+     * @return string
+     */
     public function checkLanguage(string $lang): string
     {
         $enabled = array_keys(I18n::enabledLanguages());
@@ -74,7 +107,12 @@ final class Kernel
         return $lang;
     }
 
-    /** Acts as this customer in the storefront (null = as a guest). */
+    /**
+     * Acts as this customer in the storefront (null = as a guest).
+     *
+     * @param int|null $customerId Id of the customer
+     * @return void
+     */
     public function actAsCustomer(?int $customerId): void
     {
         unset($_SESSION['cart']);
@@ -84,7 +122,13 @@ final class Kernel
         }
     }
 
-    /** @param array<string, mixed> $input Query for GET, form fields for POST. */
+    /**
+     * @param string $method "GET" or "POST"
+     * @param string $path Path of the page, e.g. "/admin/products"
+     * @param array<string, mixed> $input Query for GET, form fields for POST.
+     * @param array<string, array<string, mixed>> $files Files to upload, in the form of $_FILES
+     * @return Result
+     */
     public function request(string $method, string $path, array $input = [], array $files = []): Result
     {
         $method = strtoupper($method);
@@ -123,19 +167,38 @@ final class Kernel
         return new Result($response, $view->data, $container->make(FlashBag::class)->pull());
     }
 
-    /** Data of a page; fails if the page reports an error (like "not found"). */
+    /**
+     * Data of a page; fails if the page reports an error (like "not found").
+     *
+     * @param string               $path  Path of the page, e.g. "/admin/products"
+     * @param array<string, mixed> $query Parameters of the address, by name
+     * @return array<string, mixed>
+     */
     public function get(string $path, array $query = []): array
     {
         return $this->request('GET', $path, $query)->orFail()->data;
     }
 
-    /** Submits a form; fails with the form's own error messages. */
+    /**
+     * Submits a form; fails with the form's own error messages.
+     *
+     * @param string $path Path of the page, e.g. "/admin/products"
+     * @param array<string, mixed> $fields Form fields with their values
+     * @param array<string, array<string, mixed>> $files Files to upload, in the form of $_FILES
+     * @return Result
+     */
     public function submit(string $path, array $fields = [], array $files = []): Result
     {
         return $this->request('POST', $path, $fields, $files)->orFail();
     }
 
-    /** A $_FILES entry for a local file. The original stays where it is - see Support\Upload::move(). */
+    /**
+     * A $_FILES entry for a local file. The original stays where it is - see Support\Upload::move().
+     *
+     * @param string $path Path of a file on this computer
+     * @return array{name: string, tmp_name: string, size: int, error: int, type: string}
+     * @throws CliError
+     */
     public static function file(string $path): array
     {
         if (!is_file($path) || !is_readable($path)) {
@@ -144,7 +207,13 @@ final class Kernel
         return ['name' => basename($path), 'tmp_name' => $path, 'size' => (int)filesize($path), 'error' => UPLOAD_ERR_OK, 'type' => ''];
     }
 
-    /** All rows of a query. Values always go into $params, never into the SQL text itself. */
+    /**
+     * All rows of a query. Values always go into $params, never into the SQL text itself.
+     *
+     * @param string            $sql    SQL with ? in place of the values
+     * @param array<int, mixed> $params Values for the ? in $sql, in the same order
+     * @return array<int, array<string, mixed>>
+     */
     public function rows(string $sql, array $params = []): array
     {
         $stmt = $this->pdo()->prepare($sql);
@@ -156,6 +225,12 @@ final class Kernel
      * Finds a row by id, or by one of its other unique names (SKU, email,
      * order number, ...). Also protects against typos: many web actions
      * silently do nothing for an id that doesn't exist.
+     *
+     * @param string   $table   Name of the table
+     * @param string   $value   Id or other unique name
+     * @param string[] $columns Columns besides the id that name a record
+     * @return array<string, mixed>
+     * @throws CliError
      */
     public function find(string $table, string $value, array $columns = []): array
     {
@@ -180,6 +255,9 @@ final class Kernel
     /**
      * The newest id in a table. $table only ever comes from the code, because a
      * table name can't be a parameter of a prepared statement.
+     *
+     * @param string $table Name of the table
+     * @return int
      */
     public function lastId(string $table): int
     {

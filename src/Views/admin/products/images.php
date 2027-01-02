@@ -6,10 +6,10 @@
  * once a product has been saved (has a real id), since uploads need
  * something to attach to.
  *
- * @var array $product   The product these images belong to (used just for its name in the heading).
+ * @var array<string, mixed> $product The product these images belong to (used just for its name in the heading).
  * @var int   $productId This product's id - used to build every action URL on this page.
- * @var array $images    This product's gallery images in display order (id, description, cropped_path, is_primary), for the list below.
- * @var array $errors    Validation/upload error messages to show above the page.
+ * @var array<int, array<string, mixed>> $images This product's gallery images in display order (id, description, cropped_path, is_primary), for the list below.
+ * @var string[] $errors Validation/upload error messages to show above the page.
  */
 // Every form action on this page targets the same base URL - built once
 // here instead of repeating rtrim(SITE_URL, '/') + the product id string

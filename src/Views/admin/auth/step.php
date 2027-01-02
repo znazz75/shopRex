@@ -4,12 +4,12 @@
  * Standalone like auth/login.php.
  *
  * @var string      $pageTitle
- * @var string      $text   Explanation, may be empty.
+ * @var string      $text Explanation, may be empty.
  * @var string      $action Where the form goes; empty = no form.
- * @var array       $fields Field name => label.
+ * @var array<string, string> $fields Field name => label.
  * @var string      $button
  * @var string|null $error
- * @var string      $token  From the link in the email, or empty.
+ * @var string      $token From the link in the email, or empty.
  */
 $shopName = (string)getSetting('shop_name', SITE_NAME) ?: SITE_NAME;
 $attributes = ['code' => 'type="text" autocomplete="one-time-code" maxlength="20"', 'email' => 'type="email" autocomplete="email"'];

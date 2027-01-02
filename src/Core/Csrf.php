@@ -22,7 +22,12 @@ namespace ShopRex\Core;
  */
 final class Csrf
 {
-    /** $once is given in the back office, where every form also counts only once (Core\FormOnce). */
+    /**
+     * $once is given in the back office, where every form also counts only once (Core\FormOnce).
+     *
+     * @param Session       $session The visitor's session
+     * @param FormOnce|null $once    Recognizes a form that was sent twice, null for none
+     */
     public function __construct(private readonly Session $session, private readonly ?FormOnce $once = null)
     {
     }
@@ -33,6 +38,8 @@ final class Csrf
      * token for the whole session (rather than a fresh one per form) keeps
      * things simple - e.g. it means a user can have multiple tabs/forms open
      * at once without one submission invalidating another.
+     *
+     * @return string
      */
     public function token(): string
     {
@@ -47,7 +54,11 @@ final class Csrf
         return $token;
     }
 
-    /** Builds the actual hidden <input> HTML that forms embed so the token gets submitted back with the form. */
+    /**
+     * Builds the actual hidden <input> HTML that forms embed so the token gets submitted back with the form.
+     *
+     * @return string
+     */
     public function field(): string
     {
         return '<input type="hidden" name="csrf_token" value="' . htmlspecialchars($this->token(), ENT_QUOTES, 'UTF-8') . '">' . $this->once?->field();
@@ -59,6 +70,9 @@ final class Csrf
      * anything with the request. Returns false for anything suspicious
      * (missing, empty, or mismatched token) rather than throwing, so callers
      * decide how to respond (usually reject the request).
+     *
+     * @param mixed $submitted The value sent with the form
+     * @return bool
      */
     public function verify(mixed $submitted): bool
     {
@@ -74,7 +88,11 @@ final class Csrf
         return is_string($submitted) && $submitted !== '' && $sessionToken !== '' && hash_equals($sessionToken, $submitted);
     }
 
-    /** Call on every successful login/registration - see Session::regenerate() docblock. */
+    /**
+     * Call on every successful login/registration - see Session::regenerate() docblock.
+     *
+     * @return void
+     */
     public function rotate(): void
     {
         // Removing the token forces the next token() call to mint a fresh

@@ -9,12 +9,13 @@
  * free-shipping override once an order crosses a value/quantity
  * threshold.
  *
- * @var array      $errors     Validation error messages to show above the form.
- * @var array|null $editMethod The shipping method being edited, or null when the form is in "create new" mode.
- * @var array<string, string> $otherLanguages   Languages of the shop besides its own, code => label
+ * @var string[] $errors Validation error messages to show above the form.
+ * @var array<string, mixed>|null $editMethod The shipping method being edited, or null when the form is in "create new" mode.
+ * @var array<string, string> $otherLanguages Languages of the shop besides its own, code => label
  * @var array<string, string> $nameTranslations Names in these languages
- * @var array      $editTiers  The weight-tier rows (up_to_weight_kg, price) belonging to $editMethod, prefilled into the "Weight Tiers" fieldset below.
- * @var array      $methods    Every shipping method (with a tier_count and the free-shipping thresholds already joined in), for the table below.
+ * @var array<int, array<string, mixed>> $editTiers The weight-tier rows (up_to_weight_kg, price) belonging to $editMethod, prefilled into the "Weight Tiers" fieldset below.
+ * @var array<int, array<string, mixed>> $methods Every shipping method (with a tier_count and the free-shipping thresholds already joined in), for the table below.
+ * @var string $pageTitle Title of the page, also read by the header
  */
 ?>
 <div class="page-header"><h1><?= e(__('admin.shipping')) ?></h1></div>

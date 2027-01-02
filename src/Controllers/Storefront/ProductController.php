@@ -27,12 +27,21 @@ use ShopRex\Support\PageMeta;
  */
 final class ProductController extends Controller
 {
+    /** @var \PDO */
     private readonly \PDO $pdo; // Raw DB handle for the images/options/variant-stock queries below.
+    /** @var TranslationOverlay */
     private readonly TranslationOverlay $translations; // Overlays per-language name/description/option text onto the default-language rows.
+    /** @var DiscountCalculator */
     private readonly DiscountCalculator $discounts; // Computes the product's currently-active discount (if any) for display.
+    /** @var TaxCalculator */
     private readonly TaxCalculator $tax; // Computes the displayed tax rate/gross price for this product.
+    /** @var CategoryTreeService */
     private readonly CategoryTreeService $categories; // Resolves the breadcrumb path from the product's category up to the root.
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -50,6 +59,9 @@ final class ProductController extends Controller
      * or that doesn't exist both render the same 404 "not found" page, so
      * a visitor can't tell the difference between "never existed" and
      * "not on sale right now" from the response alone.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function show(Request $request): Response
     {
@@ -141,7 +153,12 @@ final class ProductController extends Controller
     /**
      * What changes on the page when a combination is chosen.
      *
-     * @return array<string, array> By the ids of its values, sorted and joined by "-"
+     * @param Product                          $product Row from the products table
+     * @param array<int, array<string, mixed>> $options Options of the product with their values
+     * @param array<int, int>                  $places  Position of the chosen value within each option
+     * @param float                            $regular Price without a discount
+     * @param float                            $current Price at the moment
+     * @return array<string, array<string, mixed>> By the ids of its values, sorted and joined by "-"
      */
     private function variants(Product $product, array $options, array $places, float $regular, float $current): array
     {
@@ -168,7 +185,16 @@ final class ProductController extends Controller
         return $variants;
     }
 
-    /** For search engines: what this is, what it costs and whether it can be had. */
+    /**
+     * For search engines: what this is, what it costs and whether it can be had.
+     *
+     * @param Product                          $product      Row from the products table
+     * @param array<int, array<string, mixed>> $images       Rows from the product_images table
+     * @param array<int, array<string, mixed>> $options      Options of the product with their values
+     * @param array<int, array<string, mixed>> $categoryPath The categories from the top down to the product's
+     * @param int                              $variantStock Stock of all combinations together
+     * @return array<string, mixed>
+     */
     private function meta(Product $product, array $images, array $options, array $categoryPath, int $variantStock): array
     {
         $shop = rtrim(SITE_URL, '/');
@@ -188,7 +214,12 @@ final class ProductController extends Controller
         return ['metaDescription' => $description, 'metaImage' => $pictures[0] ?? '', 'structuredData' => [$entry, PageMeta::breadcrumbs($steps)]];
     }
 
-    /** Wishlist, reviews and the page about returning batteries, as far as they concern this visitor. */
+    /**
+     * Wishlist, reviews and the page about returning batteries, as far as they concern this visitor.
+     *
+     * @param Product $product Row from the products table
+     * @return array<string, mixed>
+     */
     private function extras(Product $product): array
     {
         $reviews = $this->container->make(Reviews::class);
@@ -210,7 +241,12 @@ final class ProductController extends Controller
         ];
     }
 
-    /** POST /product/{slug}/review - from customers who have received the product. */
+    /**
+     * POST /product/{slug}/review - from customers who have received the product.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function review(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {

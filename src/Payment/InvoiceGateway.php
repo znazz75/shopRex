@@ -14,7 +14,15 @@ namespace ShopRex\Payment;
  */
 final class InvoiceGateway implements PaymentGateway
 {
-    /** Always returns the same "no redirect, still pending" result - like bank transfer, invoice payment has no online step; the order simply waits for an admin to mark it paid once the invoice is settled. */
+    /**
+     * Always returns the same "no redirect, still pending" result - like bank transfer, invoice
+     * payment has no online step; the order simply waits for an admin to mark it paid once the invoice
+     * is settled.
+     *
+     * @param array<string, mixed>             $order The order
+     * @param array<int, array<string, mixed>> $items The items of the order
+     * @return array{redirect_url: string|null, transaction_id: string|null, status: string}
+     */
     public function start(array $order, array $items): array
     {
         return ['redirect_url' => null, 'transaction_id' => null, 'status' => 'pending'];

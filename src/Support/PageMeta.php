@@ -10,7 +10,12 @@ final class PageMeta
     /** Everything else is the visitor's own (cart, account, orders, search) and has no place in a search engine. */
     private const PUBLIC_PAGES = '~^/$|^/(category|product|page|contact$)~';
 
-    /** @param array $data The page's view data: metaDescription, metaImage, structuredData, pageTitle, noIndex */
+    /**
+     * @param array<string, mixed> $data     The page's view data: metaDescription, metaImage, structuredData,
+     *                                       pageTitle, noIndex
+     * @param string               $shopName Name of the shop
+     * @return string
+     */
     public static function tags(array $data, string $shopName): string
     {
         $path = currentPath();
@@ -42,14 +47,24 @@ final class PageMeta
         return $html;
     }
 
-    /** Plain text of at most 160 characters for search engines, cut between two words. */
+    /**
+     * Plain text of at most 160 characters for search engines, cut between two words.
+     *
+     * @param string $text HTML or plain text
+     * @return string
+     */
     public static function shorten(string $text): string
     {
         $text = trim((string)preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace('<', ' <', $text)), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
         return mb_strlen($text) <= 160 ? $text : rtrim((string)preg_replace('/\s+\S*$/u', '', mb_substr($text, 0, 158)), ' ,;:.') . ' …';
     }
 
-    /** schema.org breadcrumb trail. @param array<int, array{0: string, 1: string}> $steps Name and address */
+    /**
+     * schema.org breadcrumb trail.
+     *
+     * @param array<int, array{0: string, 1: string}> $steps Name and address
+     * @return array<string, mixed>
+     */
     public static function breadcrumbs(array $steps): array
     {
         return ['@type' => 'BreadcrumbList', 'itemListElement' => array_map(fn ($i, $step) => ['@type' => 'ListItem', 'position' => $i + 1, 'name' => $step[0], 'item' => $step[1]], array_keys($steps), $steps)];

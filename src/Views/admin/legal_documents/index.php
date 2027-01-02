@@ -10,13 +10,13 @@
  * *language* together identify one document - the same type can have a
  * separate document per enabled language.
  *
- * @var array       $documents      Every existing legal document row - type, language, title, source_mode ('uploaded' or 'generated'), updated_at.
- * @var array       $suggestedTypes Common/expected type slugs (e.g. "terms", "privacy", "imprint") offered as autocomplete suggestions - NOT a hard restriction, the type field still accepts any free-text value (see the <datalist> below).
- * @var string      $lang           Which language the add/edit form is currently set to.
- * @var array       $availableLangs Enabled languages as [code => label], for the language dropdown.
- * @var string|null $editType       The type slug currently being edited (from ?type=), or null when the form is in "create new" mode.
- * @var array|null  $current        The existing document row for ($editType, $lang), or null/empty when creating a new one.
- * @var array       $errors         Validation error messages to show above the page.
+ * @var array<int, array<string, mixed>> $documents Every existing legal document row - type, language, title, source_mode ('uploaded' or 'generated'), updated_at.
+ * @var string[] $suggestedTypes Common/expected type slugs (e.g. "terms", "privacy", "imprint") offered as autocomplete suggestions - NOT a hard restriction, the type field still accepts any free-text value (see the <datalist> below).
+ * @var string      $lang Which language the add/edit form is currently set to.
+ * @var array<string, string> $availableLangs Enabled languages as [code => label], for the language dropdown.
+ * @var string|null $editType The type slug currently being edited (from ?type=), or null when the form is in "create new" mode.
+ * @var array<string, mixed>|null $current The existing document row for ($editType, $lang), or null/empty when creating a new one.
+ * @var string[] $errors Validation error messages to show above the page.
  */
 $base = rtrim(SITE_URL, '/') . '/admin/legal-documents';
 ?>

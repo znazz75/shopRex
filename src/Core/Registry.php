@@ -22,16 +22,33 @@ namespace ShopRex\Core;
  */
 final class Registry
 {
-    /** The current request's Container instance, or null before src/container.php has run (i.e. before the app has finished booting). */
+    /**
+     * The current request's Container instance, or null before src/container.php has run (i.e. before
+     * the app has finished booting).
+     *
+     * @var Container|null
+     */
     private static ?Container $container = null;
 
-    /** Stores the booted Container so later calls to container() can retrieve it - called exactly once, from src/container.php. */
+    /**
+     * Stores the booted Container so later calls to container() can retrieve it - called exactly once,
+     * from src/container.php.
+     *
+     * @param Container $container Hands out the services, see src/container.php
+     * @return void
+     */
     public static function set(Container $container): void
     {
         self::$container = $container;
     }
 
-    /** Retrieves the previously-stored Container, or throws if set() was never called - a clear "you forgot to boot the app first" error rather than a confusing null-pointer-style failure later on. */
+    /**
+     * Retrieves the previously-stored Container, or throws if set() was never called - a clear "you
+     * forgot to boot the app first" error rather than a confusing null-pointer-style failure later on.
+     *
+     * @return Container
+     * @throws \RuntimeException
+     */
     public static function container(): Container
     {
         return self::$container ?? throw new \RuntimeException('Container has not been booted yet.');

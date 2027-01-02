@@ -10,6 +10,14 @@
 // A change first goes into `groups` or `entries`, then draw() builds the fields
 // again from them. That is simpler than changing single elements, and it is the
 // idea behind libraries like React.
+/**
+ * The shapes of the objects in this file, so that an editor knows them.
+ *
+ * @typedef {{key: string, id: number|null, value: string, surcharge: number|string, translations: Object<string, string>}} Value One value of an option, e.g. "Red"
+ * @typedef {{id: number|null, name: string, image: number|string|null, translations: Object<string, string>, values: Value[]}} Group One option, e.g. "Color"
+ * @typedef {{group: Group, values: Value[]}} Used An option and those of its values that are filled in
+ * @typedef {{stock: number|string, was: number|null, sku: string, image: number|string|null}} Entry What belongs to a combination
+ */
 (function () {
   var box = document.getElementById('productOptions');
   if (!box) return;
@@ -29,8 +37,15 @@
   var entries = {};
   var savedStock = {};
 
-  // Creates an element: make('p', { className: 'x' }, [children]). Texts go in
-  // as textContent, never as HTML, so nothing that somebody typed can run as code.
+  /**
+   * Creates an element: make('p', { className: 'x' }, [children]). Texts go in
+   * as textContent, never as HTML, so nothing that somebody typed can run as code.
+   *
+   * @param {string} tag Name of the element, e.g. "div"
+   * @param {Object<string, *>} [properties] Its properties; names with a dash become attributes
+   * @param {Array<Node|string|null>} [children] What goes into it
+   * @returns {HTMLElement}
+   */
   function make(tag, properties, children) {
     var element = document.createElement(tag);
     Object.keys(properties || {}).forEach(function (name) {
@@ -40,22 +55,39 @@
     return element;
   }
 
-  // Files chosen in the field "Images" of this form can be linked before they
-  // are saved. Their name stays the same when others are added or removed.
+  // The field "Images" of this form
   var upload = document.getElementById('images');
+  /**
+   * Files that were just chosen can be linked before they are saved. Their name
+   * stays the same when others are added or removed.
+   *
+   * @returns {string[]} One name per file
+   */
   function newFiles() {
     return Array.from(upload.files).map(function (file) { return ['new', file.name, file.size, file.lastModified].join(':'); });
   }
 
-  // For the form: the id of a saved image, or "new:" and the number of the file
+  /**
+   * For the form: the id of a saved image, or "new:" and the number of the file
+   *
+   * @param {number|string|null} image Id of a saved image, or a name from newFiles()
+   * @returns {number|string|null}
+   */
   function imageValue(image) {
     if (String(image || '').indexOf('new:') !== 0) return image || null;
     var number = newFiles().indexOf(image);
     return number >= 0 ? 'new:' + number : null;
   }
 
-  // A select box with all images, or null if there are none. `owner` is the
-  // option or combination whose image it sets.
+  /**
+   * A select box with all images, or null if there are none. `owner` is the
+   * option or combination whose image it sets.
+   *
+   * @param {Group|Entry} owner
+   * @param {string} label Name of the field, for screen readers
+   * @param {string} none Text for "no image"
+   * @returns {HTMLSelectElement|null}
+   */
   function imageChoice(owner, label, none) {
     var files = Array.from(upload.files);
     if (!images.length && !files.length) return null;
@@ -70,27 +102,47 @@
     return select;
   }
 
-  // One value of an option ("Red"), empty or from what is saved
+  /**
+   * One value of an option ("Red"), empty or from what is saved
+   *
+   * @param {Object<string, *>} [saved]
+   * @returns {Value}
+   */
   function newValue(saved) {
     saved = saved || {};
     return { key: 'v' + (++keys), id: saved.id || null, value: saved.value || '', surcharge: saved.surcharge || '', translations: Object.assign({}, saved.translations) };
   }
 
-  // One option ("Color") with its values. Object.assign({}, x) makes a copy, so
-  // that changes don't reach the original.
+  /**
+   * One option ("Color") with its values. Object.assign({}, x) makes a copy, so
+   * that changes don't reach the original.
+   *
+   * @param {Object<string, *>} [saved]
+   * @returns {Group}
+   */
   function newGroup(saved) {
     saved = saved || {};
     return { id: saved.id || null, name: saved.name || '', image: saved.image || null, translations: Object.assign({}, saved.translations), values: (saved.values || [{}]).map(newValue) };
   }
 
-  function used() { // groups and values with something in them
+  /**
+   * Groups and values with something in them
+   *
+   * @returns {Used[]}
+   */
+  function used() {
     return groups.map(function (group) {
       return { group: group, values: group.values.filter(function (value) { return value.value.trim() !== ''; }) };
     }).filter(function (entry) { return entry.values.length; });
   }
 
-  // Every value of the first option with every value of the second: S/Red, S/Blue,
-  // M/Red, M/Blue. reduce() goes through the options and builds on the list so far.
+  /**
+   * Every value of the first option with every value of the second: S/Red, S/Blue,
+   * M/Red, M/Blue. reduce() goes through the options and builds on the list so far.
+   *
+   * @param {Used[]} list
+   * @returns {Value[][]}
+   */
   function combinations(list) {
     return list.reduce(function (before, entry) {
       var next = [];
@@ -99,9 +151,15 @@
     }, [[]]).filter(function (values) { return values.length; });
   }
 
-  // What belongs to a combination. A new one takes over what was there
-  // before: with a second option added, its first value gets the stock so
-  // far; with an option removed, the stock of its values is added up.
+  /**
+   * What belongs to a combination. A new one takes over what was there
+   * before: with a second option added, its first value gets the stock so
+   * far; with an option removed, the stock of its values is added up.
+   *
+   * @param {Value[]} values The combination
+   * @param {Used[]} list The options it is made of
+   * @returns {Entry}
+   */
   function entryOf(values, list) {
     var own = values.map(function (value) { return value.key; });
     var name = own.join(',');
@@ -121,8 +179,16 @@
     return entries[name] = result;
   }
 
-  // The text fields of a name or value, one per language; only the one of the
-  // chosen language tab is visible
+  /**
+   * The text fields of a name or value, one per language; only the one of the
+   * chosen language tab is visible
+   *
+   * @param {Group|Value} target What the text belongs to
+   * @param {string} label Name of the field, for screen readers
+   * @param {string} placeholder Example shown in the empty field
+   * @param {function(): void} changed Called when the text in the shop's own language changes
+   * @returns {HTMLDivElement[]}
+   */
   function text(target, label, placeholder, changed) {
     return Object.keys(languages).map(function (code) {
       var isStandard = code === standard;
@@ -141,7 +207,13 @@
     });
   }
 
-  // Buttons that move a value up and down
+  /**
+   * Buttons that move a value up and down
+   *
+   * @param {Group} group The option
+   * @param {Value} value One of its values
+   * @returns {HTMLSpanElement}
+   */
   function mover(group, value) {
     var place = group.values.indexOf(value);
     var box = shopRex.moveButtons(value.value, function (direction) {
@@ -157,14 +229,25 @@
     return box;
   }
 
-  // "Image for this option", if there are any images yet
+  /**
+   * "Image for this option", if there are any images yet
+   *
+   * @param {Group} group The option
+   * @param {string} label Its name, for screen readers
+   * @returns {HTMLDivElement|null}
+   */
   function optionImage(group, label) {
     var select = imageChoice(group, texts.optionImage + ': ' + label, texts.noOptionImage);
     return select && make('div', { className: 'form-group' }, [make('div', { className: 'label', textContent: texts.optionImage }), select, make('small', { className: 'option-image-hint', textContent: texts.optionImageHint })]);
   }
 
-  // Builds the options with their values again. `focus` is the key of the value
-  // whose field gets the cursor; the old fields are gone after this.
+  /**
+   * Builds the options with their values again. `focus` is the key of the value
+   * whose field gets the cursor; the old fields are gone after this.
+   *
+   * @param {string} [focus]
+   * @returns {void}
+   */
   function drawGroups(focus) {
     groupBox.textContent = '';
     groups.forEach(function (group, number) {
@@ -228,7 +311,11 @@
     if (target) target.focus();
   }
 
-  // Builds the table with one row per combination again
+  /**
+   * Builds the table with one row per combination again
+   *
+   * @returns {void}
+   */
   function drawVariants() {
     var list = used();
     variantBox.textContent = '';
@@ -268,6 +355,12 @@
     ])]));
   }
 
+  /**
+   * Builds options and combinations again.
+   *
+   * @param {string} [focus] Key of the value whose field gets the cursor
+   * @returns {void}
+   */
   function draw(focus) {
     drawGroups(focus);
     drawVariants();

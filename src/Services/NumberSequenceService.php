@@ -18,6 +18,9 @@ final class NumberSequenceService
         'rma_ticket' => ['rma_tickets', 'rma_number'], 'withdrawal_request' => ['withdrawal_requests', 'withdrawal_number'],
     ];
 
+    /**
+     * @param \PDO $pdo Connection to the database
+     */
     public function __construct(private readonly \PDO $pdo)
     {
     }
@@ -35,6 +38,10 @@ final class NumberSequenceService
      * sequence, not a collision - that's standard, accepted behavior for
      * sequence generators (real invoicing systems tolerate voided/skipped
      * numbers too), not something this method tries to prevent.
+     *
+     * @param string $type Which numbers, e.g. "invoice"
+     * @return string
+     * @throws \LogicException
      */
     public function next(string $type): string
     {

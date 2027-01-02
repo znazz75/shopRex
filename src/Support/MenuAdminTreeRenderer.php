@@ -22,6 +22,10 @@ final class MenuAdminTreeRenderer
      * (each with a 'children' array - see Services\MenuTreeService for how
      * the flat DB rows get turned into this nested shape). Recurses into
      * each node's children to render sub-menus.
+     *
+     * @param array<int, array<string, mixed>> $nodes    The entries of one level, each with its "children"
+     * @param string                           $location Which menu: "main" or "footer"
+     * @return void
      */
     public static function render(array $nodes, string $location): void
     {

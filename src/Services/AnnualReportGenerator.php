@@ -21,9 +21,12 @@ namespace ShopRex\Services;
 final class AnnualReportGenerator
 {
     /**
-     * @param array $orders Every paid, non-test order in $year - each row
-     *        needs order_number, created_at, customer_email, subtotal,
-     *        shipping_cost, tax_total, total (see FinanceAdminController::annualReport()'s query).
+     * @param int                              $year   The year, e.g. 2027
+     * @param array<int, array<string, mixed>> $orders Every paid, non-test order in $year - each row needs
+     *                                                 order_number, created_at, customer_email, subtotal,
+     *                                                 shipping_cost, tax_total, total (see
+     *                                                 FinanceAdminController::annualReport()'s query).
+     * @return string
      */
     public function generate(int $year, array $orders): string
     {

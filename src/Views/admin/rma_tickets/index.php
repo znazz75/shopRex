@@ -6,9 +6,10 @@
  * RmaTicket::isEligible(); the sibling order-level right-of-withdrawal
  * flow lives under Admin -> Withdrawals instead).
  *
- * @var array  $tickets      The (already status-filtered) RMA ticket rows - order_number, product_name, warranty_claim_type, status, requested_at.
- * @var array  $statuses     Every possible ticket status (e.g. 'pending', 'approved', 'repaired', 'replaced', 'refunded', 'rejected', 'closed'), for the filter dropdown.
+ * @var array<int, array<string, mixed>> $tickets The (already status-filtered) RMA ticket rows - order_number, product_name, warranty_claim_type, status, requested_at.
+ * @var string[] $statuses Every possible ticket status (e.g. 'pending', 'approved', 'repaired', 'replaced', 'refunded', 'rejected', 'closed'), for the filter dropdown.
  * @var string $statusFilter Which status is currently filtered to ('' = all).
+ * @var string $pageTitle Title of the page, also read by the header
  */
 $base = rtrim(SITE_URL, '/') . '/admin/rma-tickets';
 // Same "group by meaning, not exact status string" badge-coloring

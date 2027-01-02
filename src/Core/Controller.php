@@ -20,15 +20,31 @@ use ShopRex\Core\Auth\CustomerAuth;
  */
 abstract class Controller
 {
-    /** The view-rendering service (turns a template name + data array into HTML) - see Core\Renderer. */
+    /**
+     * The view-rendering service (turns a template name + data array into HTML) - see Core\Renderer.
+     *
+     * @var Renderer
+     */
     protected readonly Renderer $view;
 
-    /** The one-shot "flash message" queue (e.g. "Item added to cart") - see Core\FlashBag. */
+    /**
+     * The one-shot "flash message" queue (e.g. "Item added to cart") - see Core\FlashBag.
+     *
+     * @var FlashBag
+     */
     protected readonly FlashBag $flash;
 
-    /** The CSRF token helper for this request - see Core\Csrf. */
+    /**
+     * The CSRF token helper for this request - see Core\Csrf.
+     *
+     * @var Csrf
+     */
     protected readonly Csrf $csrf;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(protected readonly Request $request, protected readonly Container $container)
     {
         // Pulled from the container (rather than `new`'d directly) so every
@@ -40,7 +56,14 @@ abstract class Controller
         $this->csrf = $container->make(Csrf::class);
     }
 
-    /** Renders a full page template (through the theme's header/footer layout) and wraps the resulting HTML in a 200 Response - the normal way a controller action produces its output. */
+    /**
+     * Renders a full page template (through the theme's header/footer layout) and wraps the resulting
+     * HTML in a 200 Response - the normal way a controller action produces its output.
+     *
+     * @param string               $template Path of the view within its folder, without ".php", e.g. "cart/index"
+     * @param array<string, mixed> $data     Values for the view, by variable name
+     * @return Response
+     */
     protected function render(string $template, array $data = []): Response
     {
         $response = Response::html($this->view->render($template, $data));
@@ -48,13 +71,26 @@ abstract class Controller
         return $response;
     }
 
-    /** See Renderer::renderStandalone()'s docblock. */
+    /**
+     * See Renderer::renderStandalone()'s docblock.
+     *
+     * @param string               $template Path of the view within its folder, without ".php", e.g. "cart/index"
+     * @param array<string, mixed> $data     Values for the view, by variable name
+     * @return Response
+     */
     protected function renderStandalone(string $template, array $data = []): Response
     {
         return Response::html($this->view->renderStandalone($template, $data));
     }
 
-    /** Builds a redirect Response to a path within this site (or to an already-absolute http(s) URL, passed through unchanged) - the normal way a controller action ends after a POST that changed something. */
+    /**
+     * Builds a redirect Response to a path within this site (or to an already-absolute http(s) URL,
+     * passed through unchanged) - the normal way a controller action ends after a POST that changed
+     * something.
+     *
+     * @param string $path Path within the shop, or a whole address
+     * @return Response
+     */
     protected function redirect(string $path): Response
     {
         // Absolute URLs (starting with http:// or https://) are used as-is
@@ -68,7 +104,13 @@ abstract class Controller
         return Response::redirect($target);
     }
 
-    /** Queues a one-shot flash message (shown once on the next rendered page) - shortcut for $this->flash->add(...). */
+    /**
+     * Queues a one-shot flash message (shown once on the next rendered page) - shortcut for $this->flash->add(...).
+     *
+     * @param string $type    "success" or "error"
+     * @param string $message Text to show, already translated
+     * @return void
+     */
     protected function flash(string $type, string $message): void
     {
         $this->flash->add($type, $message);
@@ -80,6 +122,8 @@ abstract class Controller
      * is already logged in (meaning "carry on"), or a ready-to-return
      * Response redirecting to /login with an explanatory flash message
      * otherwise. Callers write `if ($resp = $this->requireCustomerLogin()) return $resp;`.
+     *
+     * @return Response|null
      */
     protected function requireCustomerLogin(): ?Response
     {
@@ -96,6 +140,8 @@ abstract class Controller
      * if valid, or a 403 Response explaining the failure otherwise - same
      * calling convention as requireCustomerLogin() above. Every
      * state-changing storefront POST handler should call this first.
+     *
+     * @return Response|null
      */
     protected function requireCsrf(): ?Response
     {

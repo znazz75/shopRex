@@ -8,8 +8,8 @@
  * "cropped" version - the one products/images.php and getPrimaryImage()
  * prefer to show once it exists.
  *
- * @var array $image  The image being cropped - image_path (the original upload), product_id/product_name, any previously-saved crop_x/crop_y/crop_width/crop_height (the SELECTION rectangle from the last crop, so re-opening this tool restores the last selection instead of starting blank), and crop_target_width/crop_target_height (the OUTPUT size that selection was resized to last time - a separate pair of columns, since a selection's own size and what it was scaled to are two different things).
- * @var array $errors Validation error messages to show above the page.
+ * @var array<string, mixed> $image The image being cropped - image_path (the original upload), product_id/product_name, any previously-saved crop_x/crop_y/crop_width/crop_height (the SELECTION rectangle from the last crop, so re-opening this tool restores the last selection instead of starting blank), and crop_target_width/crop_target_height (the OUTPUT size that selection was resized to last time - a separate pair of columns, since a selection's own size and what it was scaled to are two different things).
+ * @var string[] $errors Validation error messages to show above the page.
  */
 $saveUrl = rtrim(SITE_URL, '/') . '/admin/images/' . (int)$image['id'] . '/crop';
 ?>

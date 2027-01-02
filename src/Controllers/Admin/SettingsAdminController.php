@@ -55,15 +55,41 @@ final class SettingsAdminController extends AdminCrudController
         'payment_reminder_auto_send' => 'admin.settings.payment_reminder_auto_send_label',
     ];
 
-    /** Raw PDO handle - used here to read the settings table directly for display, bypassing SettingsRepository's cache (see its constructor comment below for why that distinction matters on this page). */
+    /**
+     * Raw PDO handle - used here to read the settings table directly for display, bypassing
+     * SettingsRepository's cache (see its constructor comment below for why that distinction matters
+     * on this page).
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
-    /** The write path for every setting saved on this page - a shared, cache-invalidating-on-write instance (see claude_architecture.md's "Settings" section and this class's docblock for the staleness gotcha it fixes). */
+    /**
+     * The write path for every setting saved on this page - a shared, cache-invalidating-on-write
+     * instance (see claude_architecture.md's "Settings" section and this class's docblock for the
+     * staleness gotcha it fixes).
+     *
+     * @var SettingsRepository
+     */
     private readonly SettingsRepository $settings;
-    /** Enumerates/validates the storefront's available theme *packages* (layout structure, not color) for the theme picker - see the constructor comment on why this must be the storefront-flavored instance. */
+    /**
+     * Enumerates/validates the storefront's available theme *packages* (layout structure, not color)
+     * for the theme picker - see the constructor comment on why this must be the storefront-flavored
+     * instance.
+     *
+     * @var ThemeManager
+     */
     private readonly ThemeManager $themes;
-    /** Runs the GDPR customer-inactivity cleanup job when the admin clicks the manual "run now" button. */
+    /**
+     * Runs the GDPR customer-inactivity cleanup job when the admin clicks the manual "run now" button.
+     *
+     * @var GdprService
+     */
     private readonly GdprService $gdpr;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -78,7 +104,13 @@ final class SettingsAdminController extends AdminCrudController
         $this->gdpr = $container->make(GdprService::class);
     }
 
-    /** The "core" settings shown/saved on this page: setting_key => human-readable label for the form. Kept as one array so index()/save()/form() all loop over the exact same key list instead of repeating it three times. */
+    /**
+     * The "core" settings shown/saved on this page: setting_key => human-readable label for the form.
+     * Kept as one array so index()/save()/form() all loop over the exact same key list instead of
+     * repeating it three times.
+     *
+     * @return array<string, string>
+     */
     private function fieldMeta(): array
     {
         return [
@@ -106,6 +138,8 @@ final class SettingsAdminController extends AdminCrudController
      * have seeded rows in sql/schema.sql, so they're saved with
      * SettingsRepository::upsert() rather than ::update() (see save()
      * below) - splitting the arrays keeps the two save loops simple.
+     *
+     * @return array<string, string>
      */
     private function legalFieldMeta(): array
     {
@@ -118,14 +152,25 @@ final class SettingsAdminController extends AdminCrudController
         ];
     }
 
-    /** GET /admin/settings - just renders the form with the currently saved values, no site-URL error to show yet. */
+    /**
+     * GET /admin/settings - just renders the form with the currently saved values, no site-URL error to show yet.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         $siteUrlError = null;
         return $this->form($siteUrlError);
     }
 
-    /** Lets an admin trigger Services\GdprService's scheduled inactivity cleanup on demand (instead of waiting for whatever runs it automatically) and reports how many customers were warned/deleted. */
+    /**
+     * Lets an admin trigger Services\GdprService's scheduled inactivity cleanup on demand (instead of
+     * waiting for whatever runs it automatically) and reports how many customers were warned/deleted.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function runGdprCleanup(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -140,7 +185,12 @@ final class SettingsAdminController extends AdminCrudController
         return $this->redirect('/admin/settings');
     }
 
-    /** Sends a test email to whoever is signed in, with the saved settings. */
+    /**
+     * Sends a test email to whoever is signed in, with the saved settings.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function sendTestEmail(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -166,6 +216,9 @@ final class SettingsAdminController extends AdminCrudController
      * site, so it gets its own stricter validation and its redirect uses
      * the *new* URL (proving the rewrite actually took effect) rather than
      * the normal $this->redirect() helper.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function saveSiteUrl(Request $request): Response
     {
@@ -202,6 +255,9 @@ final class SettingsAdminController extends AdminCrudController
      * upload branch for the .png case, LegalDocumentAdminController's for
      * the "no PHP helper, sniff the magic bytes by hand" case (.ico's
      * 4-byte header here instead of a PDF's).
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function saveFavicon(Request $request): Response
     {
@@ -265,6 +321,9 @@ final class SettingsAdminController extends AdminCrudController
      * passed straight to SettingsRepository, since these settings feed
      * into payment routing, tax calculation, and which theme/files get
      * loaded on every storefront request.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function save(Request $request): Response
     {
@@ -406,13 +465,22 @@ final class SettingsAdminController extends AdminCrudController
         return $this->redirect('/admin/settings');
     }
 
-    /** @return array<string, ?string> Every setting as saved */
+    /**
+     * @return array<string, ?string> Every setting as saved
+     */
     private function current(): array
     {
         return array_column($this->pdo->query('SELECT setting_key, setting_value FROM settings')->fetchAll(), 'setting_value', 'setting_key');
     }
 
-    /** Builds and renders the settings form, pre-filled with whatever's currently saved - shared by index() (no error) and the various save*() methods (re-rendered with validation errors on a failed submit). */
+    /**
+     * Builds and renders the settings form, pre-filled with whatever's currently saved - shared by
+     * index() (no error) and the various save*() methods (re-rendered with validation errors on a
+     * failed submit).
+     *
+     * @param string|null $siteUrlError What is wrong with the shop's address, null if nothing is
+     * @return Response
+     */
     private function form(?string $siteUrlError): Response
     {
         $current = $this->current();

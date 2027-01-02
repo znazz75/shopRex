@@ -14,14 +14,17 @@
  * - see ContactController) that this view has no visibility into; a
  * throttled submission just comes back as one more entry in $errors.
  *
- * @var array  $errors Validation/anti-spam error messages to show above the
+ * @var array<string, string> $errors Validation/anti-spam error messages to show above the
  *                      form (empty array on a fresh GET).
- * @var bool   $sent    True once the message was actually accepted and
+ * @var bool   $sent True once the message was actually accepted and
  *                       emailed - swaps the whole form out for a success
  *                       banner so it can't be resubmitted by refreshing.
- * @var string $name    Previously-submitted name, redisplayed after a
+ * @var string $name Previously-submitted name, redisplayed after a
  *                       validation failure so it doesn't have to be retyped.
- * @var string $email   Previously-submitted email, same reason as $name.
+ * @var string $email Previously-submitted email, same reason as $name.
+ * @var string $message Message as entered before
+ * @var string $orderNumber Order number as entered before
+ * @var string $subject Subject as entered before
  */
 ?>
 <div class="row justify-content-center">

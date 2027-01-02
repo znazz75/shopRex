@@ -17,16 +17,29 @@ use ShopRex\Services\ProductImages;
  */
 final class ProductImageController extends AdminCrudController
 {
-    // Shared PDO connection - product_images rows are read/written directly here.
+    /**
+     * Shared PDO connection - product_images rows are read/written directly here.
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
         $this->pdo = $container->make(\PDO::class);
     }
 
-    /** Shows the image-management screen for one product: its existing images in display order. */
+    /**
+     * Shows the image-management screen for one product: its existing images in display order.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         $productId = (int)$request->routeParam('id', 0);
@@ -45,7 +58,13 @@ final class ProductImageController extends AdminCrudController
         return $this->render('products/images', compact('product', 'productId', 'images', 'errors', 'pageTitle'));
     }
 
-    /** Single form-post handler for every image action (upload/rename/set-primary/delete) on one product - which branch runs depends on the submitted "action" field. */
+    /**
+     * Single form-post handler for every image action (upload/rename/set-primary/delete) on one
+     * product - which branch runs depends on the submitted "action" field.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function action(Request $request): Response
     {
         // PHP throws the whole form away if its images exceed post_max_size, the CSRF token included.
@@ -131,7 +150,12 @@ final class ProductImageController extends AdminCrudController
         return $this->render('products/images', compact('product', 'productId', 'images', 'errors', 'pageTitle'));
     }
 
-    /** AJAX endpoint - JSON 403 on failure, like MenuAdminController::reorder(). */
+    /**
+     * AJAX endpoint - JSON 403 on failure, like MenuAdminController::reorder().
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function reorder(Request $request): Response
     {
         // This route isn't declared with ->capability() in the route table (it's
@@ -172,7 +196,12 @@ final class ProductImageController extends AdminCrudController
         return Response::json(['success' => true]);
     }
 
-    /** Looks up one product by id, or null if it doesn't exist. */
+    /**
+     * Looks up one product by id, or null if it doesn't exist.
+     *
+     * @param int $id Id of the product
+     * @return array<string, mixed>|null
+     */
     private function fetchProduct(int $id): ?array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM products WHERE id = ?');

@@ -15,7 +15,12 @@ namespace ShopRex\Support;
  */
 final class StorefrontMenuRenderer
 {
-    /** Any depth of nesting (Admin -> Menus) renders as a Bootstrap dropdown. */
+    /**
+     * Any depth of nesting (Admin -> Menus) renders as a Bootstrap dropdown.
+     *
+     * @param array<int, array<string, mixed>> $nodes The entries of one level, each with its "children"
+     * @return void
+     */
     public static function renderMain(array $nodes): void
     {
         foreach ($nodes as $node) {
@@ -38,7 +43,14 @@ final class StorefrontMenuRenderer
         }
     }
 
-    /** Renders the <li> rows inside one open dropdown, including one extra level of nested (indented) sub-items - menus only support two visible levels in the main nav, deeper nesting isn't rendered here. */
+    /**
+     * Renders the <li> rows inside one open dropdown, including one extra level of nested (indented)
+     * sub-items - menus only support two visible levels in the main nav, deeper nesting isn't rendered
+     * here.
+     *
+     * @param array<int, array<string, mixed>> $nodes The entries of one level, each with its "children"
+     * @return void
+     */
     private static function renderDropdownItems(array $nodes): void
     {
         foreach ($nodes as $node) {
@@ -56,7 +68,13 @@ final class StorefrontMenuRenderer
         }
     }
 
-    /** A footer item with children renders as its own labeled column instead (built inline by the caller), so only leaves are echoed here. */
+    /**
+     * A footer item with children renders as its own labeled column instead (built inline by the
+     * caller), so only leaves are echoed here.
+     *
+     * @param array<int, array<string, mixed>> $nodes The entries of one level, each with its "children"
+     * @return void
+     */
     public static function renderFooter(array $nodes): void
     {
         foreach ($nodes as $node) {
@@ -79,6 +97,9 @@ final class StorefrontMenuRenderer
      * block rather than folded into renderFooter() since these come from
      * a different source table than menu_items, not because the markup
      * differs.
+     *
+     * @param array<int, array{type: string, title: string}> $documents The documents, each with "type" and "title"
+     * @return void
      */
     public static function renderFooterLegalDocuments(array $documents): void
     {
@@ -93,6 +114,11 @@ final class StorefrontMenuRenderer
      * branch that's either the active category itself or one of its
      * ancestors, so browsing stays a manageable size regardless of how
      * deep the catalog goes.
+     *
+     * @param array<int, array<string, mixed>> $nodes            The entries of one level, each with its "children"
+     * @param int|null                         $activeCategoryId Id of the category being shown, null for none
+     * @param int[]                            $activeChainIds   Ids of the categories above it, which are shown open
+     * @return void
      */
     public static function renderSidebarCategoryTree(array $nodes, ?int $activeCategoryId, array $activeChainIds): void
     {
@@ -119,7 +145,12 @@ final class StorefrontMenuRenderer
         echo '</ul>';
     }
 
-    /** Marks the link to the page being shown, for screen readers. */
+    /**
+     * Marks the link to the page being shown, for screen readers.
+     *
+     * @param string $url Address of the link
+     * @return string
+     */
     private static function current(string $url): string
     {
         $here = rtrim(SITE_URL, '/') . rtrim(currentPath(), '/');

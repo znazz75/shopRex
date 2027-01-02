@@ -2,7 +2,7 @@
 /**
  * CSV import of products - see Controllers\Admin\ProductCsvController.
  *
- * @var array|null  $preview Result of Services\ProductCsv::preview(), or null before a file was checked.
+ * @var array{rows: array<int, array<string, mixed>>, new: int, changed: int, same: int, errors: int}|null $preview Result of Services\ProductCsv::preview(), or null before a file was checked.
  * @var string|null $error
  * @var string[]    $columns Column names the import knows.
  */

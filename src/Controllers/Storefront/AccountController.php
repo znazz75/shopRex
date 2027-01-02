@@ -15,9 +15,15 @@ use ShopRex\Services\GdprService;
  */
 final class AccountController extends Controller
 {
+    /** @var \PDO */
     private readonly \PDO $pdo; // Raw DB handle for the order-history/invoice-existence queries below.
+    /** @var GdprService */
     private readonly GdprService $gdpr; // Handles the actual data-export and account-deletion logic (GDPR "right to access"/"right to erasure") - kept in a service rather than inline here since Admin also triggers customer deletion via the same service.
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -25,7 +31,13 @@ final class AccountController extends Controller
         $this->gdpr = $container->make(GdprService::class);
     }
 
-    /** The account dashboard - the customer's own order history, plus which of those orders have a downloadable invoice. */
+    /**
+     * The account dashboard - the customer's own order history, plus which of those orders have a
+     * downloadable invoice.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function index(Request $request): Response
     {
         if ($guard = $this->requireCustomerLogin()) {
@@ -55,6 +67,9 @@ final class AccountController extends Controller
      * JSON_UNESCAPED_SLASHES/JSON_UNESCAPED_UNICODE keep the output
      * readable (no escaped "\/" or "\uXXXX" sequences) since this is meant
      * for a human to actually open and read, not just for machine parsing.
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function export(Request $request): Response
     {
@@ -69,7 +84,13 @@ final class AccountController extends Controller
             ->withHeader('Content-Disposition', 'attachment; filename="my-data-' . date('Y-m-d') . '.json"');
     }
 
-    /** Shows the "are you sure" confirmation page before permanently deleting the account - a separate GET step so account deletion is never a single accidental click/request. */
+    /**
+     * Shows the "are you sure" confirmation page before permanently deleting the account - a separate
+     * GET step so account deletion is never a single accidental click/request.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function confirmDelete(Request $request): Response
     {
         if ($guard = $this->requireCustomerLogin()) {
@@ -82,6 +103,9 @@ final class AccountController extends Controller
      * GDPR "right to erasure" - permanently removes/scrubs the customer's
      * account after re-verifying their password (a second factor beyond
      * just having an active session, since this is irreversible).
+     *
+     * @param Request $request The request being answered
+     * @return Response
      */
     public function delete(Request $request): Response
     {

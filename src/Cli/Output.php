@@ -8,6 +8,9 @@ final class Output
     /** Never printed: useless to a human, and output ends up in logs. */
     private const HIDDEN = ['password_hash', 'password_reset_token', 'password_reset_expires_at'];
 
+    /**
+     * @param bool $json Whether the output is JSON
+     */
     public function __construct(private readonly bool $json)
     {
     }
@@ -36,6 +39,9 @@ final class Output
     /**
      * Writes an error to STDERR, the channel for messages, so it doesn't end up in
      * a file that only the results were redirected to.
+     *
+     * @param string $message Text to print
+     * @return void
      */
     public function error(string $message): void
     {
@@ -49,6 +55,9 @@ final class Output
     /**
      * Turns objects into plain arrays and leaves out what nobody should see, such
      * as password hashes (HIDDEN). Calls itself for nested arrays (recursion).
+     *
+     * @param mixed $data What to print
+     * @return mixed
      */
     private static function clean(mixed $data): mixed
     {
@@ -61,13 +70,24 @@ final class Output
         return array_map([self::class, 'clean'], array_diff_key($data, array_flip(self::HIDDEN)));
     }
 
-    /** Is this a list of rows with the same meaning, rather than the fields of one record? */
+    /**
+     * Is this a list of rows with the same meaning, rather than the fields of one record?
+     *
+     * @param array<int|string, mixed> $data What to print
+     * @return bool
+     */
     private static function isTable(array $data): bool
     {
         return array_is_list($data) && ($data === [] || count(array_filter($data, 'is_array')) === count($data));
     }
 
-    /** Prints one record, a line per field. */
+    /**
+     * Prints one record, a line per field.
+     *
+     * @param array<string, mixed> $data   What to print
+     * @param string               $indent Spaces in front of each line
+     * @return void
+     */
     private function fields(array $data, string $indent = ''): void
     {
         if (isset($data['messages'])) {
@@ -92,7 +112,12 @@ final class Output
         }
     }
 
-    /** Prints rows in columns. Each column becomes as wide as its longest text. */
+    /**
+     * Prints rows in columns. Each column becomes as wide as its longest text.
+     *
+     * @param array<int, array<string, mixed>> $rows Rows with the same columns
+     * @return void
+     */
     private function table(array $rows): void
     {
         if (!$rows) {
@@ -125,13 +150,22 @@ final class Output
     /**
      * Fills a text with spaces. str_pad() counts bytes, so letters like "ü",
      * which take two, would shift the columns.
+     *
+     * @param string $text  Text to fill up
+     * @param int    $width Width in characters
+     * @return string
      */
     private static function pad(string $text, int $width): string
     {
         return $text . str_repeat(' ', max(0, $width - mb_strwidth($text)));
     }
 
-    /** A single value the way it is printed. */
+    /**
+     * A single value the way it is printed.
+     *
+     * @param mixed $value The value to print
+     * @return string
+     */
     private static function text(mixed $value): string
     {
         $text = is_bool($value) ? ($value ? 'yes' : 'no') : (string)$value;

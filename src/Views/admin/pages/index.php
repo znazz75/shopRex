@@ -13,12 +13,13 @@
  * into the storefront, which is why Pages is a capability, not open to
  * every admin.
  *
- * @var array      $errors               Validation error messages to show above the page.
- * @var array      $availableLangs       Enabled languages as [code => label], for the language tab bar.
- * @var string     $lang                 Which language's pages are currently being listed/edited.
- * @var array|null $editPage             The page (in $lang) being edited, or null when the form is in "create new" mode.
- * @var array      $pages                Every page that exists IN $lang specifically (not all pages overall - a page missing from this language just won't appear here, see $missingTranslations).
- * @var array      $missingTranslations  Pages that exist in another language but have no row yet for $lang - surfaced as a banner with quick "go create it" links, not silently hidden.
+ * @var string[] $errors Validation error messages to show above the page.
+ * @var array<string, string> $availableLangs Enabled languages as [code => label], for the language tab bar.
+ * @var string     $lang Which language's pages are currently being listed/edited.
+ * @var array<string, mixed>|null $editPage The page (in $lang) being edited, or null when the form is in "create new" mode.
+ * @var array<int, array<string, mixed>> $pages Every page that exists IN $lang specifically (not all pages overall - a page missing from this language just won't appear here, see $missingTranslations).
+ * @var string[] $missingTranslations Pages that exist in another language but have no row yet for $lang - surfaced as a banner with quick "go create it" links, not silently hidden.
+ * @var string $pageTitle Title of the page, also read by the header
  */
 ?>
 <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/suneditor/suneditor.min.css">

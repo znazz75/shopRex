@@ -22,9 +22,18 @@ use ShopRex\Core\Auth\AdminAuth;
  */
 abstract class AdminController extends Controller
 {
-    /** The logged-in admin's DB row (id, username, role, ...) - guaranteed non-null by the time a subclass's methods run, since the constructor below calls requireLogin() first. */
+    /**
+     * The logged-in admin's DB row (id, username, role, ...) - guaranteed non-null by the time a
+     * subclass's methods run, since the constructor below calls requireLogin() first.
+     *
+     * @var array<string, mixed>
+     */
     protected readonly array $admin;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
@@ -37,7 +46,12 @@ abstract class AdminController extends Controller
         $this->admin = AdminAuth::current();
     }
 
-    /** What the admin gets to read about a failure: our own messages, but no SQL. */
+    /**
+     * What the admin gets to read about a failure: our own messages, but no SQL.
+     *
+     * @param \Throwable $e The error
+     * @return string
+     */
     protected function reason(\Throwable $e): string
     {
         if (get_class($e) === \RuntimeException::class) {
@@ -52,6 +66,8 @@ abstract class AdminController extends Controller
      * was open (seenField() in the view)? The form is shown again with the
      * input and the new fingerprint, so saving once more overwrites knowingly.
      *
+     * @param string          $what   Kind of record, see Services\FormState
+     * @param int|string|null ...$key Id of the record, null for a new one
      * @return string[]
      */
     protected function outdated(string $what, int|string|null ...$key): array
@@ -64,8 +80,12 @@ abstract class AdminController extends Controller
      * For forms with independent fields (seenFields() in the view): merges what was
      * edited here into the current record. See FormState::merge().
      *
-     * @param array<string, string> $labels By field
-     * @return array{0: array, 1: ?string} The values to save, and a message about fields that were also changed by somebody else
+     * @param mixed                 $seen    Fingerprints the form was opened with, see Services\FormState
+     * @param array<string, mixed>  $posted  The values sent, by field
+     * @param array<string, mixed>  $current The saved values, by field
+     * @param array<string, string> $labels  By field
+     * @return array{0: array<string, mixed>, 1: string|null} The values to save, and a message about fields that
+     *     were also changed by somebody else
      */
     protected function merge(mixed $seen, array $posted, array $current, array $labels): array
     {

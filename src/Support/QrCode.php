@@ -15,7 +15,13 @@ final class QrCode
         6 => [18, [68, 68], [6, 34]], 7 => [20, [78, 78], [6, 22, 38]], 8 => [24, [97, 97], [6, 24, 42]], 9 => [30, [116, 116], [6, 26, 46]], 10 => [18, [68, 68, 69, 69], [6, 28, 50]],
     ];
 
-    /** The code as an SVG image, or null if the text is too long. */
+    /**
+     * The code as an SVG image, or null if the text is too long.
+     *
+     * @param string $text   What the code contains
+     * @param int    $pixels Width and height of the image
+     * @return string|null
+     */
     public static function svg(string $text, int $pixels = 220): ?string
     {
         $matrix = self::matrix($text);
@@ -32,7 +38,10 @@ final class QrCode
         return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"$pixels\" height=\"$pixels\" viewBox=\"0 0 $size $size\" shape-rendering=\"crispEdges\" role=\"img\" aria-label=\"QR code\"><path fill=\"#fff\" d=\"M0 0h{$size}v{$size}H0z\"/><path d=\"$path\"/></svg>";
     }
 
-    /** @return bool[][]|null Rows of dark (true) and light modules. */
+    /**
+     * @param string $text What the code contains
+     * @return array<int, bool[]>|null Rows of dark (true) and light modules.
+     */
     public static function matrix(string $text): ?array
     {
         foreach (self::VERSIONS as $version => [$ecLength, $blocks, $align]) {
@@ -48,7 +57,14 @@ final class QrCode
         return null;
     }
 
-    /** Pads the data, adds the error correction and mixes the blocks. */
+    /**
+     * Pads the data, adds the error correction and mixes the blocks.
+     *
+     * @param string $bits     The data as text of 0 and 1
+     * @param int[]  $blocks   Number of data bytes in each block
+     * @param int    $ecLength Number of correction bytes per block
+     * @return string
+     */
     private static function interleave(string $bits, array $blocks, int $ecLength): string
     {
         $capacity = array_sum($blocks);
@@ -74,7 +90,13 @@ final class QrCode
         return $out;
     }
 
-    /** Reed-Solomon over GF(256). @param int[] $data @return int[] */
+    /**
+     * Reed-Solomon over GF(256).
+     *
+     * @param int[] $data   The data bytes
+     * @param int   $length Number of correction bytes
+     * @return int[]
+     */
     public static function errorCorrection(array $data, int $length): array
     {
         $multiply = function (int $a, int $b): int {
@@ -105,6 +127,11 @@ final class QrCode
     /**
      * Places the bits on the grid and returns it, true = dark. The corner marks
      * and lines come first, then the data fills what is left.
+     *
+     * @param int    $version Size of the code: 1 is 21 modules wide, each further one 4 more
+     * @param int[]  $align   Positions of the small alignment marks
+     * @param string $bits    The data as text of 0 and 1
+     * @return array<int, bool[]>
      */
     private static function draw(int $version, array $align, string $bits): array
     {
@@ -176,6 +203,11 @@ final class QrCode
     /**
      * Does this mask pattern invert the module (the small square) at x, y? The
      * eight formulas are part of the QR standard.
+     *
+     * @param int $mask Number of the mask pattern, 0 to 7
+     * @param int $x    Column of the module
+     * @param int $y    Row of the module
+     * @return bool
      */
     private static function masked(int $mask, int $x, int $y): bool
     {
@@ -194,6 +226,11 @@ final class QrCode
     /**
      * Writes down which mask and error correction are used. It is stored twice, in
      * case one place is unreadable.
+     *
+     * @param array<int, bool[]> $grid Rows of modules, true = dark
+     * @param int                $size Width of the code in modules
+     * @param int                $mask Number of the mask pattern, 0 to 7
+     * @return void
      */
     private static function format(array &$grid, int $size, int $mask): void
     {
@@ -210,6 +247,11 @@ final class QrCode
     /**
      * The remainder of a division without carrying, done with XOR (^). It serves
      * as a checksum that the reader calculates as well.
+     *
+     * @param int $value   The number to divide
+     * @param int $divisor What to divide by
+     * @param int $degree  Number of digits of the remainder
+     * @return int
      */
     private static function remainder(int $value, int $divisor, int $degree): int
     {
@@ -219,7 +261,13 @@ final class QrCode
         return $value;
     }
 
-    /** Lower is easier to read for a camera. */
+    /**
+     * Lower is easier to read for a camera.
+     *
+     * @param array<int, bool[]> $grid Rows of modules, true = dark
+     * @param int                $size Width of the code in modules
+     * @return int
+     */
     private static function penalty(array $grid, int $size): int
     {
         $penalty = 0;

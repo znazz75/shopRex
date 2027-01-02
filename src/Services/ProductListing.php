@@ -19,9 +19,17 @@ final class ProductListing
     private const SORTS = ['newest', 'price_asc', 'price_desc', 'name_asc', 'name_desc'];
     private const MAX_WORDS = 8;
 
+    /** @var string */
     private string $language;
+    /** @var bool */
     private bool $translated;
 
+    /**
+     * @param \PDO               $pdo          Connection to the database
+     * @param SettingsRepository $settings     The shop's settings
+     * @param TranslationOverlay $translations Puts translated texts into rows
+     * @param PerPageResolver    $perPage      Knows how many products fit on a page
+     */
     public function __construct(private readonly \PDO $pdo, private readonly SettingsRepository $settings, private readonly TranslationOverlay $translations, private readonly PerPageResolver $perPage)
     {
         $this->language = I18n::current();
@@ -29,8 +37,9 @@ final class ProductListing
     }
 
     /**
+     * @param Request    $request     The request being answered
      * @param int[]|null $categoryIds Only these categories; null = all
-     * @return array What the views need, see product/filters.php
+     * @return array<string, mixed> What the views need, see product/filters.php
      */
     public function load(Request $request, ?array $categoryIds = null): array
     {
@@ -87,7 +96,10 @@ final class ProductListing
         ];
     }
 
-    /** @return array{price_from: ?float, price_to: ?float, available: bool, options: array<string, string>, active: int} */
+    /**
+     * @param Request $request The request being answered
+     * @return array{price_from: ?float, price_to: ?float, available: bool, options: array<string, string>, active: int}
+     */
     private function filters(Request $request): array
     {
         $price = function (string $key) use ($request): ?float {
@@ -105,19 +117,32 @@ final class ProductListing
         return $filters + ['active' => count($options) + (int)($filters['price_from'] !== null || $filters['price_to'] !== null) + (int)$filters['available']];
     }
 
-    /** @return string[] */
+    /**
+     * @param string $search What the visitor typed in
+     * @return string[]
+     */
     public static function words(string $search): array
     {
         return array_slice(array_values(array_unique(preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [])), 0, self::MAX_WORDS);
     }
 
-    /** For LIKE: the text anywhere, with % and _ meaning themselves. */
+    /**
+     * For LIKE: the text anywhere, with % and _ meaning themselves.
+     *
+     * @param string $text The text to look for
+     * @return string
+     */
     public static function like(string $text): string
     {
         return '%' . addcslashes($text, '\\%_') . '%';
     }
 
-    /** The word without a usual ending, and with "ue" as "u", which the database treats like "ü". @return string[] */
+    /**
+     * The word without a usual ending, and with "ue" as "u", which the database treats like "ü".
+     *
+     * @param string $word A single word
+     * @return string[]
+     */
     public static function forms(string $word): array
     {
         $stem = $word;
@@ -128,7 +153,10 @@ final class ProductListing
         return array_values(array_unique([$stem, preg_replace('/([aou])e/ui', '$1', $stem)]));
     }
 
-    /** @return array{0: string, 1: array} A condition with its parameters */
+    /**
+     * @param int[]|null $categoryIds Only these categories, null for all
+     * @return array{0: string, 1: int[]} A condition with its parameters
+     */
     private function base(?array $categoryIds): array
     {
         $sql = "p.status = 'active' AND " . Product::availabilityWindowSql();
@@ -143,13 +171,19 @@ final class ProductListing
     /**
      * Adds the table of translations to a query, unless the visitor reads the
      * shop's own language. LEFT JOIN keeps products without a translation.
+     *
+     * @return string
      */
     private function join(): string
     {
         return $this->translated ? 'LEFT JOIN product_translations pt ON pt.product_id = p.id AND pt.language = ?' : '';
     }
 
-    /** The values for the question marks in join(). */
+    /**
+     * The values for the question marks in join().
+     *
+     * @return string[]
+     */
     private function joinParams(): array
     {
         return $this->translated ? [$this->language] : [];
@@ -159,6 +193,8 @@ final class ProductListing
      * The product's name in SQL: the translation, or the original if that is
      * missing or empty. NULLIF turns "" into NULL, COALESCE takes the first value
      * that isn't NULL.
+     *
+     * @return string
      */
     private function name(): string
     {
@@ -168,6 +204,9 @@ final class ProductListing
     /**
      * How many products fit. Every condition is an array: the SQL text, and the
      * values for its question marks.
+     *
+     * @param array{0: string, 1: array<int, mixed>} $condition The SQL text, and the values for its question marks
+     * @return int
      */
     private function count(array $condition): int
     {
@@ -176,7 +215,11 @@ final class ProductListing
         return (int)$stmt->fetchColumn();
     }
 
-    /** What the customer pays at least, see TaxCalculator::grossPrice(). */
+    /**
+     * What the customer pays at least, see TaxCalculator::grossPrice().
+     *
+     * @return string
+     */
     private function price(): string
     {
         $gross = vatIsEnabled() ? 'ROUND(p.price * (1 + COALESCE((SELECT rate FROM tax_rates WHERE id = p.tax_rate_id), 0) / 100), 2)' : 'ROUND(p.price, 2)';
@@ -194,6 +237,9 @@ final class ProductListing
     /**
      * The condition for the search: every word has to appear somewhere (AND), in
      * any of the searched fields (OR).
+     *
+     * @param string[] $words The words searched for
+     * @return array{0: string, 1: string[]}
      */
     private function matching(array $words): array
     {
@@ -225,7 +271,13 @@ final class ProductListing
         return [implode(' AND ', $sql), $params];
     }
 
-    /** How well a product fits: the SKU, then the name, then the rest. */
+    /**
+     * How well a product fits: the SKU, then the name, then the rest.
+     *
+     * @param string   $search What the visitor typed in
+     * @param string[] $words  The words searched for
+     * @return array{0: string, 1: string[]}
+     */
     private function score(string $search, array $words): array
     {
         $name = $this->name();
@@ -240,7 +292,13 @@ final class ProductListing
         return ['(' . implode(' + ', $sql) . ')', $params];
     }
 
-    /** The condition for price, options and the other filters. */
+    /**
+     * The condition for price, options and the other filters.
+     *
+     * @param array{price_from: float|null, price_to: float|null, available: bool, options: array<string, string>, active: int} $filters
+     *     The filters, as returned by filters()
+     * @return array{0: string, 1: array<int, mixed>}
+     */
     private function filtering(array $filters): array
     {
         $sql = $params = [];
@@ -267,6 +325,8 @@ final class ProductListing
     /**
      * The options these products have, to filter by.
      *
+     * @param array{0: string, 1: array<int, mixed>} $condition The SQL text, and the values for its question marks
+     * @param array<string, string> $chosen Chosen values: name of the option => value
      * @return array<string, array{label: string, values: array<string, string>}> By name in the shop's language
      */
     private function optionFilters(array $condition, array $chosen): array
@@ -290,7 +350,12 @@ final class ProductListing
         return array_slice($options, 0, 4, true);
     }
 
-    /** Replaces words nobody uses in this shop by the most similar one. @return string[] */
+    /**
+     * Replaces words nobody uses in this shop by the most similar one.
+     *
+     * @param string[] $words The words searched for
+     * @return string[]
+     */
     private function corrected(array $words): array
     {
         $texts = $this->pdo->query(
@@ -320,7 +385,12 @@ final class ProductListing
         }, $words);
     }
 
-    /** A word without accents and in small letters, to compare it the way the database does. */
+    /**
+     * A word without accents and in small letters, to compare it the way the database does.
+     *
+     * @param string $word A single word
+     * @return string
+     */
     private static function plain(string $word): string
     {
         return strtr(mb_strtolower($word), ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 'ss', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'à' => 'a', 'ç' => 'c', 'ae' => 'a', 'oe' => 'o', 'ue' => 'u']);

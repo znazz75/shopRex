@@ -28,7 +28,9 @@ final class CatalogCommands
         'max-uses=' => 'For this many orders ("" = any number)', 'once' => 'Only once per customer', 'active' => 'Can be used (--no-active switches it off)',
     ];
 
-    /** @return Command[] */
+    /**
+     * @return Command[]
+     */
     public static function all(): array
     {
         $product = [
@@ -189,6 +191,8 @@ final class CatalogCommands
     /**
      * Help text about options. <<<'TEXT' ... TEXT is a "nowdoc": a text over
      * several lines, in which PHP replaces nothing.
+     *
+     * @return string
      */
     private static function optionHelp(): string
     {
@@ -202,19 +206,37 @@ final class CatalogCommands
         TEXT;
     }
 
-    /** The product with this id, SKU or slug; stops with an error if there is none. */
+    /**
+     * The product with this id, SKU or slug; stops with an error if there is none.
+     *
+     * @param Kernel $k     Runs requests against the shop, see Cli\Kernel
+     * @param string $value What was typed in to name it
+     * @return array<string, mixed>
+     */
     public static function product(Kernel $k, string $value): array
     {
         return $k->find('products', $value, ['sku', 'slug']);
     }
 
-    /** Reduces rows to the interesting columns, in this order. */
+    /**
+     * Reduces rows to the interesting columns, in this order.
+     *
+     * @param array<int, array<string, mixed>> $rows    Rows to work on
+     * @param string[]                         $columns Names of the columns
+     * @return array<int, array<string, mixed>>
+     */
     public static function pick(array $rows, array $columns): array
     {
         return array_map(fn ($row) => array_merge(array_fill_keys($columns, null), array_intersect_key($row, array_flip($columns))), array_values($rows));
     }
 
-    /** The ids to put first, followed by the remaining ones. @return int[] */
+    /**
+     * The ids to put first, followed by the remaining ones.
+     *
+     * @param array<int, int|string> $first    Ids to put in front
+     * @param int[]                  $existing What is there already
+     * @return int[]
+     */
     public static function completeOrder(array $first, array $existing): array
     {
         $first = array_map('intval', $first);
@@ -228,6 +250,10 @@ final class CatalogCommands
     /**
      * Runs the back office's product list with these filters and keeps the columns
      * that matter in a terminal.
+     *
+     * @param Input  $in Arguments and options of the command
+     * @param Kernel $k  Runs requests against the shop, see Cli\Kernel
+     * @return array<int, array<string, mixed>>
      */
     private static function listProducts(Input $in, Kernel $k): array
     {
@@ -237,7 +263,13 @@ final class CatalogCommands
         return self::pick($products, ['id', 'sku', 'name', 'category_name', 'price', 'tax_rate_percent', 'available_stock', 'status']);
     }
 
-    /** Everything about one product. It is read through the product form, so both always show the same. */
+    /**
+     * Everything about one product. It is read through the product form, so both always show the same.
+     *
+     * @param Kernel     $k  Runs requests against the shop, see Cli\Kernel
+     * @param int|string $id Id of the product
+     * @return array<string, mixed>
+     */
     private static function showProduct(Kernel $k, int|string $id): array
     {
         $form = $k->get("/admin/products/$id/edit");
@@ -255,6 +287,11 @@ final class CatalogCommands
      * Fills in the product form and submits it. $product is null for a new
      * product; otherwise the form starts with the saved values and only what was
      * passed changes.
+     *
+     * @param Input                     $in      Arguments and options of the command
+     * @param Kernel                    $k       Runs requests against the shop, see Cli\Kernel
+     * @param array<string, mixed>|null $product Row from the products table, null for a new one
+     * @return array{messages: string[], id: int}
      */
     private static function saveProduct(Input $in, Kernel $k, ?array $product): array
     {
@@ -307,7 +344,13 @@ final class CatalogCommands
         return $result->report(['id' => (int)($product['id'] ?? $k->lastId('products'))]);
     }
 
-    /** Current state of a product as the fields its edit form would send. */
+    /**
+     * Current state of a product as the fields its edit form would send.
+     *
+     * @param Kernel $k  Runs requests against the shop, see Cli\Kernel
+     * @param int    $id Id of the product
+     * @return array<string, mixed>
+     */
     private static function productForm(Kernel $k, int $id): array
     {
         $form = $k->get("/admin/products/$id/edit");
@@ -344,6 +387,12 @@ final class CatalogCommands
     /**
      * Translates --option, --variant and the like into the field options_json of
      * the product form (see Services\ProductOptions).
+     *
+     * @param Input                $in      Arguments and options of the command
+     * @param array<string, mixed> $fields  Form fields with their values
+     * @param string               $lang    Language code, e.g. "de"
+     * @param string               $default The shop's own language
+     * @return array<string, mixed>
      */
     private static function applyOptions(Input $in, array $fields, string $lang, string $default): array
     {
@@ -439,7 +488,14 @@ final class CatalogCommands
         return $fields;
     }
 
-    /** "S,Red=5" -> ["S,Red", "5"] */
+    /**
+     * "S,Red=5" -> ["S,Red", "5"]
+     *
+     * @param string $text    The text as typed in
+     * @param string $option  Name of the option
+     * @param string $example Example for the error message
+     * @return string[]
+     */
     private static function assignment(string $text, string $option, string $example): array
     {
         $at = strrpos($text, '=');
@@ -449,7 +505,12 @@ final class CatalogCommands
         return [trim(substr($text, 0, $at)), trim(substr($text, $at + 1))];
     }
 
-    /** Values separated by commas; "\," is a comma that belongs to the value. @return string[] */
+    /**
+     * Values separated by commas; "\," is a comma that belongs to the value.
+     *
+     * @param string $values The values, separated by commas
+     * @return string[]
+     */
     public static function split(string $values): array
     {
         return array_map(fn ($value) => trim(str_replace('\,', ',', $value)), preg_split('/(?<!\\\\),/', $values));
@@ -458,6 +519,9 @@ final class CatalogCommands
     /**
      * Joins values with commas. A comma inside a value becomes "\,", so that the
      * text can be split again without mistakes.
+     *
+     * @param string[] $values The values to join
+     * @return string
      */
     public static function join(array $values): string
     {
@@ -467,13 +531,23 @@ final class CatalogCommands
     /**
      * The name of a combination, e.g. "S,Red". $places holds the position of the
      * chosen value in each group.
+     *
+     * @param array<int, array<string, mixed>> $groups The options, each with its values
+     * @param int[]                            $places Position of the chosen value within each option
+     * @return string
      */
     private static function combination(array $groups, array $places): string
     {
         return self::join(array_map(fn ($group, $place) => $group['values'][$place]['value'], $groups, $places));
     }
 
-    /** Any date PHP understands -> what a datetime-local form field sends. */
+    /**
+     * Any date PHP understands -> what a datetime-local form field sends.
+     *
+     * @param string $value The date as typed in
+     * @param string $what  Name of the option, for the error message
+     * @return string
+     */
     private static function date(string $value, string $what): string
     {
         if (trim($value) === '') {
@@ -486,6 +560,10 @@ final class CatalogCommands
     /**
      * Adds to or takes from the stock of a product or of one of its combinations,
      * through the back office's inventory page.
+     *
+     * @param Input  $in Arguments and options of the command
+     * @param Kernel $k  Runs requests against the shop, see Cli\Kernel
+     * @return array{messages: string[], stock: int}
      */
     private static function adjustStock(Input $in, Kernel $k): array
     {
@@ -514,7 +592,11 @@ final class CatalogCommands
         return $result->report(['stock' => (int)$stock['stock_quantity']]);
     }
 
-    /** The options that category:create and category:update have in common. */
+    /**
+     * The options that category:create and category:update have in common.
+     *
+     * @return array<string, string>
+     */
     private static function categoryOptions(): array
     {
         return [
@@ -526,7 +608,14 @@ final class CatalogCommands
         ];
     }
 
-    /** Fills in and submits the category form; $category is null for a new one. */
+    /**
+     * Fills in and submits the category form; $category is null for a new one.
+     *
+     * @param Input                     $in       Arguments and options of the command
+     * @param Kernel                    $k        Runs requests against the shop, see Cli\Kernel
+     * @param array<string, mixed>|null $category Row from the categories table, null for a new one
+     * @return array{messages: string[], id: int}
+     */
     private static function saveCategory(Input $in, Kernel $k, ?array $category): array
     {
         $default = $k->defaultLanguage();
@@ -554,7 +643,14 @@ final class CatalogCommands
         return $result->report(['id' => (int)($category['id'] ?? $k->lastId('categories'))]);
     }
 
-    /** Fills in and submits the coupon form; $coupon is null for a new one. */
+    /**
+     * Fills in and submits the coupon form; $coupon is null for a new one.
+     *
+     * @param Input                     $in     Arguments and options of the command
+     * @param Kernel                    $k      Runs requests against the shop, see Cli\Kernel
+     * @param array<string, mixed>|null $coupon Row from the coupons table, null for a new one
+     * @return array{messages: string[], id: int}
+     */
     private static function saveCoupon(Input $in, Kernel $k, ?array $coupon): array
     {
         $fields = $coupon ? array_map(strval(...), $coupon) : ['type' => 'percent', 'is_active' => '1'];

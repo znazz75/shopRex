@@ -17,22 +17,40 @@ use ShopRex\Support\Thumbnails;
  */
 final class ImageCropController extends AdminCrudController
 {
-    /** Raw database handle for this controller's queries against `product_images`. */
+    /**
+     * Raw database handle for this controller's queries against `product_images`.
+     *
+     * @var \PDO
+     */
     private readonly \PDO $pdo;
 
+    /**
+     * @param Request   $request   The request being answered
+     * @param Container $container Hands out the services, see src/container.php
+     */
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
         $this->pdo = $container->make(\PDO::class);
     }
 
-    /** GET /admin/products/images/{id}/crop - shows the crop tool for one product image. */
+    /**
+     * GET /admin/products/images/{id}/crop - shows the crop tool for one product image.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function edit(Request $request): Response
     {
         return $this->form($request, []);
     }
 
-    /** Applies the submitted crop rectangle to one product image, replacing any previous crop for that image. */
+    /**
+     * Applies the submitted crop rectangle to one product image, replacing any previous crop for that image.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
     public function save(Request $request): Response
     {
         if ($csrfFailure = $this->requireCsrf()) {
@@ -112,7 +130,14 @@ final class ImageCropController extends AdminCrudController
         return $this->form($request, $errors);
     }
 
-    /** Renders the crop tool page for one image, given by the {id} route parameter - shared by edit() (no errors yet) and save() (re-shown with validation errors on a failed crop). */
+    /**
+     * Renders the crop tool page for one image, given by the {id} route parameter - shared by edit()
+     * (no errors yet) and save() (re-shown with validation errors on a failed crop).
+     *
+     * @param Request  $request The request being answered
+     * @param string[] $errors  Messages to show
+     * @return Response
+     */
     private function form(Request $request, array $errors): Response
     {
         $imageId = (int)$request->routeParam('id', 0);
@@ -125,7 +150,13 @@ final class ImageCropController extends AdminCrudController
         return $this->render('products/image_crop', compact('image', 'errors') + ['pageTitle' => __('admin.image_crop.title')]);
     }
 
-    /** Looks up one product image row by ID, joined with its owning product's name (shown as a page heading/breadcrumb). */
+    /**
+     * Looks up one product image row by ID, joined with its owning product's name (shown as a page
+     * heading/breadcrumb).
+     *
+     * @param int $id Id of the image
+     * @return array<string, mixed>|null
+     */
     private function fetchImage(int $id): ?array
     {
         $stmt = $this->pdo->prepare('SELECT pi.*, p.name AS product_name FROM product_images pi JOIN products p ON p.id = pi.product_id WHERE pi.id = ?');

@@ -3,10 +3,10 @@
  * Admin -> Maintenance: one form for the state of the shop and the texts
  * visitors read while it is closed.
  *
- * @var string $mode      Services\Maintenance::MODES value that is selected.
- * @var array  $texts     [mode][language][title|text] => text shown to visitors.
- * @var array  $languages Enabled languages, code => name.
- * @var array  $errors    Validation errors.
+ * @var string $mode Services\Maintenance::MODES value that is selected.
+ * @var array<string, array<string, array{title: string, text: string}>> $texts [mode][language][title|text] => text shown to visitors.
+ * @var array<string, string> $languages Enabled languages, code => name.
+ * @var string[] $errors Validation errors.
  */
 use ShopRex\Services\Maintenance;
 ?>

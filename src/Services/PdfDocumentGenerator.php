@@ -5,7 +5,15 @@ namespace ShopRex\Services;
 /** Turns a title and plain text into a PDF, for Admin -> Legal Documents. */
 final class PdfDocumentGenerator
 {
-    /** Turns a plain-text title + body into a simple paginated PDF (bold title, then word-wrapped body paragraphs) and returns the raw PDF file bytes - used when an admin types a legal document's text directly instead of uploading a ready-made PDF. */
+    /**
+     * Turns a plain-text title + body into a simple paginated PDF (bold title, then word-wrapped body
+     * paragraphs) and returns the raw PDF file bytes - used when an admin types a legal document's
+     * text directly instead of uploading a ready-made PDF.
+     *
+     * @param string $title    The heading
+     * @param string $bodyText The text, with empty lines between paragraphs
+     * @return string
+     */
     public function generate(string $title, string $bodyText): string
     {
         $pdf = new SimplePdf();
@@ -52,7 +60,14 @@ final class PdfDocumentGenerator
         return $pdf->output();
     }
 
-    /** Renders and saves to $absolutePath, returning it unchanged for convenience. */
+    /**
+     * Renders and saves to $absolutePath, returning it unchanged for convenience.
+     *
+     * @param string $title        The heading
+     * @param string $bodyText     The text, with empty lines between paragraphs
+     * @param string $absolutePath Full path of the file to write
+     * @return string
+     */
     public function generateToFile(string $title, string $bodyText, string $absolutePath): string
     {
         $dir = dirname($absolutePath);

@@ -9,30 +9,55 @@ namespace ShopRex\Services;
  */
 final class SettingsRepository
 {
-    // In-memory copy of the whole `settings` table, keyed by setting_key; null
-    // means "not loaded yet this request". Set back to null by invalidate() so
-    // the next get() re-reads from the database.
+    /**
+     * In-memory copy of the whole `settings` table, keyed by setting_key; null
+     * means "not loaded yet this request". Set back to null by invalidate() so
+     * the next get() re-reads from the database.
+     *
+     * @var array<string, string|null>|null
+     */
     private ?array $cache = null;
 
+    /**
+     * @param \PDO $pdo Connection to the database
+     */
     public function __construct(private readonly \PDO $pdo)
     {
     }
 
-    /** Reads one setting by its key (e.g. "site_name"), falling back to $default when no row exists for it. */
+    /**
+     * Reads one setting by its key (e.g. "site_name"), falling back to $default when no row exists for it.
+     *
+     * @param string      $key     Name of the setting
+     * @param string|null $default Used if there is no such value
+     * @return string|null
+     */
     public function get(string $key, ?string $default = null): ?string
     {
         $this->loadIfNeeded();
         return $this->cache[$key] ?? $default;
     }
 
-    /** UPDATE-only, for the seeded rows that already have a row in the settings table. */
+    /**
+     * UPDATE-only, for the seeded rows that already have a row in the settings table.
+     *
+     * @param string      $key   Name of the setting
+     * @param string|null $value The new value
+     * @return void
+     */
     public function update(string $key, ?string $value): void
     {
         $this->pdo->prepare('UPDATE settings SET setting_value = ? WHERE setting_key = ?')->execute([$value, $key]);
         $this->invalidate();
     }
 
-    /** INSERT ... ON DUPLICATE KEY UPDATE, for settings that may not have a seeded row yet. */
+    /**
+     * INSERT ... ON DUPLICATE KEY UPDATE, for settings that may not have a seeded row yet.
+     *
+     * @param string      $key   Name of the setting
+     * @param string|null $value The new value
+     * @return void
+     */
     public function upsert(string $key, ?string $value): void
     {
         $this->pdo->prepare(
@@ -41,7 +66,13 @@ final class SettingsRepository
         $this->invalidate();
     }
 
-    /** Checks the admin-configurable on/off switch for one payment method at checkout; unknown method names are treated as disabled (default => false) rather than erroring. */
+    /**
+     * Checks the admin-configurable on/off switch for one payment method at checkout; unknown method
+     * names are treated as disabled (default => false) rather than erroring.
+     *
+     * @param string $method Payment method, e.g. "paypal"
+     * @return bool
+     */
     public function isPaymentMethodEnabled(string $method): bool
     {
         // Each gateway defaults to '1' (enabled) if the admin never touched
@@ -54,13 +85,24 @@ final class SettingsRepository
         };
     }
 
-    /** Whether this customer is allowed to place an order on "pay by invoice" terms - a per-customer flag an admin grants manually (e.g. for trusted B2B accounts), not a global setting. */
+    /**
+     * Whether this customer is allowed to place an order on "pay by invoice" terms - a per-customer
+     * flag an admin grants manually (e.g. for trusted B2B accounts), not a global setting.
+     *
+     * @param array<string, mixed>|null $customer Row from the customers table, null for a guest
+     * @return bool
+     */
     public function customerCanPayOnInvoice(?array $customer): bool
     {
         return $customer !== null && !empty($customer['can_pay_on_invoice']);
     }
 
-    /** Populates $cache from the database the first time it's needed in this request, then leaves it alone - this is what makes get() cheap to call repeatedly. */
+    /**
+     * Populates $cache from the database the first time it's needed in this request, then leaves it
+     * alone - this is what makes get() cheap to call repeatedly.
+     *
+     * @return void
+     */
     private function loadIfNeeded(): void
     {
         if ($this->cache !== null) {
@@ -72,7 +114,12 @@ final class SettingsRepository
         }
     }
 
-    /** Forgets the in-memory cache so the next get() reloads fresh values from the database - called after every write so this request immediately sees its own changes (see class docblock). */
+    /**
+     * Forgets the in-memory cache so the next get() reloads fresh values from the database - called
+     * after every write so this request immediately sees its own changes (see class docblock).
+     *
+     * @return void
+     */
     private function invalidate(): void
     {
         $this->cache = null;
