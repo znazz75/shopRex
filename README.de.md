@@ -557,8 +557,9 @@ Bewertungen lassen sich in den Einstellungen ausschalten.
 
 ## Digitale Artikel
 
-**Admin → Produkte → Bearbeiten**: „Digitaler Artikel“ ankreuzen und unter
-„Dateien verwalten“ eine oder mehrere Dateien hinzufügen. Bestand, Gewicht und
+Im Artikelformular „Digitaler Artikel“ ankreuzen und darunter gleich eine oder
+mehrere Dateien auswählen, auch schon beim Anlegen. Ersetzen und löschen geht
+später unter „Dateien verwalten“. Bestand, Gewicht und
 Lieferzeit gelten dann nicht; liegen auch Waren im Warenkorb, zählt für den
 Versand nur die Ware. Ohne Datei kann der Artikel nicht gekauft werden.
 

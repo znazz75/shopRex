@@ -32,6 +32,8 @@ stays as it is.
   a template to check and complete. Existing shops don't get it, since an
   update must not publish a statement nobody has checked.
 - `tests/accessibility.php` checks about 100 pages.
+- **Files of a digital product** can be chosen right in the product form, also
+  while creating it. Before, the product had to be saved without files first.
 
 ### Changed
 
@@ -50,6 +52,7 @@ stays as it is.
 - The groups of payment and shipping methods had no name for screen readers.
 - Page numbers in the back office were a bare list; they stand in one line now.
 - The values of options were cut off on phones.
+- Long folder names were cut off on the first page of the installer.
 
 ## [4.00] - 2027-01-02
 

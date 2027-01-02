@@ -351,7 +351,7 @@ $requirementsOk = !in_array(false, array_column($requirements, 'ok'), true);
         <?php foreach ($requirements as $req): ?>
           <tr>
             <td><span role="img" aria-label="<?= text($req['ok'] ? 'met' : 'not_met') ?>"><?= $req['ok'] ? '&#9989;' : '&#10060;' ?></span> <?= e($req['label']) ?></td>
-            <td style="color:var(--color-muted);font-size:0.8125rem;"><?= e($req['detail']) ?></td>
+            <td style="color:var(--color-muted);font-size:0.8125rem;overflow-wrap:anywhere;"><?= e($req['detail']) ?></td>
           </tr>
         <?php endforeach; ?>
         </tbody>

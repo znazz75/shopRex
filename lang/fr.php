@@ -1475,7 +1475,7 @@ return [
     'admin.product_images.flash_uploaded_many' => '{n} images téléversées.',
     'admin.product_images.upload_hint' => 'Plusieurs à la fois, {size} chacune au maximum. Le lieu de prise de vue et les données de l’appareil sont retirés des photos.',
     'admin.product_images.selection_too_large' => 'Trop à la fois : {n} images au maximum, {size} chacune, {all} au total.',
-    'admin.product_images.all_too_large' => 'Les images étaient trop volumineuses ensemble ({size} au maximum) ; rien n’a été enregistré.',
+    'admin.product_images.all_too_large' => 'Les images et fichiers étaient trop volumineux ensemble ({size} au maximum) ; rien n’a été enregistré.',
     'shop.sort_relevance' => 'Pertinence',
     'shop.price_from' => 'à partir de {price}',
     'shop.filter' => 'Filtrer',
@@ -1651,4 +1651,8 @@ return [
     'install.met' => 'Rempli',
     'install.not_met' => 'Non rempli',
     'install.error' => 'Erreur',
+    'admin.product_files.choose' => 'Ajouter des fichiers à télécharger',
+    'admin.product_files.choose_hint' => 'Plusieurs à la fois, {size} au maximum via le navigateur. Déposez les fichiers plus gros par FTP dans le dossier storage/incoming/ : ils seront alors proposés ici.',
+    'admin.product_files.selection_too_large' => 'Trop volumineux : {size} par fichier au maximum, {all} pour l’ensemble et {n} fichiers à la fois.',
+    'admin.product_edit.choose_again' => 'Veuillez choisir à nouveau les images et les fichiers. Le navigateur ne les conserve pas après une erreur.',
 ];

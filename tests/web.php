@@ -889,6 +889,20 @@ $bookUrl = '/product/' . row("SELECT slug FROM products WHERE id = $book")['slug
 $reader = browser();
 check('a download without a file cannot be bought', $reader->get($bookUrl)->has('disabled') && !$add($reader, $book)->get('/cart')->has('Handbuch'));
 check('the product form warns about that', $boss->get("/admin/products/$book/edit")->has('name="is_digital" value="1" style="width:auto;" checked') && $boss->has("/admin/products/$book/files"));
+// The files can be chosen while the product is created
+file_put_contents("$tmp/teil1.pdf", 'Teil 1');
+file_put_contents("$shop/storage/incoming/Teil 2.zip", 'Teil 2');
+$new = ['name' => 'Kurs', 'price_input' => '5', 'price_entry_mode' => 'net', 'status' => 'active', 'files[0]' => new CURLFile("$tmp/teil1.pdf", 'application/pdf', 'Teil 1.pdf'), 'incoming[0]' => 'Teil 2.zip'];
+check('new product: offers files for a download', $boss->get('/admin/products/create')->has('name="files[]"') && $boss->has('value="Teil 2.zip"') && $boss->has('id="digitalFiles" style="margin-top:14px;" hidden'));
+$boss->post('/admin/products/create', ['sku' => '', 'is_digital' => '1'] + $new);
+check('new product: an error asks to choose the files again', $boss->has('noch einmal aus') && !$boss->has('id="digitalFiles" style="margin-top:14px;" hidden') && is_file("$shop/storage/incoming/Teil 2.zip"));
+$boss->get('/admin/products/create')->post('/admin/products/create', ['sku' => 'KURS', 'is_digital' => '1'] + $new);
+check('new product: saved with its files at once', $boss->follow()->has('Artikel gespeichert') && !$boss->has('hat noch keine Datei') && $boss->has('Teil 1.pdf, Teil 2.zip'), $boss->status);
+same('new product: both files are there', ['Teil 1.pdf', 'Teil 2.zip'], $pdo->query("SELECT file_name FROM product_files f JOIN products p ON p.id = f.product_id WHERE p.sku = 'KURS' ORDER BY f.id")->fetchAll(PDO::FETCH_COLUMN));
+$boss->get('/admin/products/create')->post('/admin/products/create', ['sku' => 'KEINKURS'] + $new)->follow();
+same('not a digital product: no files', 0, (int)row("SELECT COUNT(*) n FROM product_files f JOIN products p ON p.id = f.product_id WHERE p.sku = 'KEINKURS'")['n']);
+$pdo->exec("DELETE FROM products WHERE sku IN ('KURS', 'KEINKURS')");
+
 $content = random_bytes(1500000);
 file_put_contents("$tmp/book.bin", $content);
 $files = "/admin/products/$book/files";

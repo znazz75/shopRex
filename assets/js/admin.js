@@ -58,18 +58,36 @@ function removeRow(button) {
   if (target) target.focus();
 }
 
-// Images chosen for upload: say so before sending more than the server takes,
+// Files chosen for upload: say so before sending more than the server takes,
 // because it would throw away the whole form.
 document.addEventListener('DOMContentLoaded', function () {
-  document.querySelectorAll('input[type="file"][data-max-file]').forEach(function (field) {
-    field.addEventListener('change', function () {
-      var files = Array.from(field.files);
-      var all = files.reduce(function (sum, file) { return sum + file.size; }, 0);
-      var tooLarge = files.length > field.dataset.maxCount || all > field.dataset.maxAll * 0.98 || files.some(function (file) { return file.size > field.dataset.maxFile; });
-      field.setCustomValidity(tooLarge ? field.dataset.tooLarge : '');
-      if (tooLarge) field.reportValidity();
+  var limited = 'input[type="file"][data-max-file]';
+  function check(field) {
+    var fields = Array.from(field.form.querySelectorAll(limited)).filter(function (one) { return !one.disabled; });
+    var files = fields.flatMap(function (one) { return Array.from(one.files); });
+    var all = files.reduce(function (sum, file) { return sum + file.size; }, 0);
+    fields.forEach(function (one) {
+      var own = Array.from(one.files);
+      var tooLarge = own.length && (files.length > one.dataset.maxCount || all > one.dataset.maxAll * 0.98 || own.some(function (file) { return file.size > one.dataset.maxFile; }));
+      one.setCustomValidity(tooLarge ? one.dataset.tooLarge : '');
     });
+    field.reportValidity();
+  }
+  document.querySelectorAll(limited).forEach(function (field) {
+    field.addEventListener('change', function () { check(field); });
   });
+
+  // "Digital product" in the product form shows the choice of its files
+  var digital = document.getElementById('is_digital');
+  if (!digital) return;
+  var box = document.getElementById('digitalFiles');
+  function toggle() {
+    box.hidden = !digital.checked;
+    box.querySelectorAll('input').forEach(function (field) { field.disabled = !digital.checked; });
+    check(document.getElementById('files'));
+  }
+  digital.addEventListener('change', toggle);
+  toggle();
 });
 
 // Rich text: <textarea data-editor="de"> (needs assets/vendor/suneditor/).

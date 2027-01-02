@@ -19,6 +19,8 @@
  * @var array|null $product                  The product row being edited (default-language content only - translations live separately, see $productTranslations), or null when creating.
  * @var array      $options                  Options and variants, see Services\ProductOptions.
  * @var array[]    $images                   The product's images, to choose one for a combination.
+ * @var array[]    $files                    Files of a digital product, and those waiting on the server:
+ * @var string[]   $incoming
  * @var array      $categories               Every category, flattened with a 'depth' key, for the category dropdown.
  * @var array      $availableLangs           Enabled languages as [code => label], for the per-language tabs.
  * @var string     $defaultLang              The shop's default/primary language - its fields are the real product/product_options columns; every other language is a translation overlay (see claude_architecture.md).
@@ -309,9 +311,24 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
 
   <div class="card">
     <div class="form-group mb-0">
-      <label><input type="checkbox" name="is_digital" value="1" style="width:auto;" <?= !empty($product['is_digital']) ? 'checked' : '' ?>> <?= e(__('admin.product_edit.is_digital')) ?></label>
+      <label><input type="checkbox" id="is_digital" aria-controls="digitalFiles" name="is_digital" value="1" style="width:auto;" <?= !empty($product['is_digital']) ? 'checked' : '' ?>> <?= e(__('admin.product_edit.is_digital')) ?></label>
       <small style="color:var(--color-muted);display:block;"><?= e(__('admin.product_edit.is_digital_hint')) ?></small>
-      <?php if ($id): ?><p class="mb-0"><a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$id ?>/files"><?= e(__('admin.product_edit.manage_files')) ?></a></p><?php endif; ?>
+      <?php /* Shown while the box is ticked, see assets/js/admin.js */ ?>
+      <div id="digitalFiles" style="margin-top:14px;"<?= empty($product['is_digital']) ? ' hidden' : '' ?>>
+        <?php if ($files): ?>
+          <p><?= e(withColon(__('admin.product_files.heading'))) ?> <?= e(implode(', ', array_column($files, 'file_name'))) ?></p>
+        <?php endif; ?>
+        <label for="files"><?= e(__('admin.product_files.choose')) ?></label>
+        <input type="file" id="files" name="files[]" multiple aria-describedby="files_hint" data-max-file="<?= \ShopRex\Services\Downloads::uploadLimit() ?>" data-max-all="<?= iniBytes('post_max_size') ?>" data-max-count="<?= (int)ini_get('max_file_uploads') ?>" data-too-large="<?= e(__('admin.product_files.selection_too_large', ['size' => formatFileSize(\ShopRex\Services\Downloads::uploadLimit()), 'all' => formatFileSize(iniBytes('post_max_size')), 'n' => (int)ini_get('max_file_uploads')])) ?>">
+        <small id="files_hint" style="color:var(--color-muted);display:block;"><?= e(__('admin.product_files.choose_hint', ['size' => formatFileSize(\ShopRex\Services\Downloads::uploadLimit())])) ?></small>
+        <?php if ($incoming): ?>
+          <div role="group" aria-labelledby="incoming_label" style="margin-top:12px;">
+            <div class="label" id="incoming_label"><?= e(__('admin.product_files.incoming')) ?></div>
+            <?php foreach ($incoming as $name): ?><label style="font-weight:normal;display:block;padding:4px 0;"><input type="checkbox" name="incoming[]" value="<?= e($name) ?>" style="width:auto;"> <?= e($name) ?></label><?php endforeach; ?>
+          </div>
+        <?php endif; ?>
+        <?php if ($id): ?><p style="margin:12px 0 0;"><a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$id ?>/files"><?= e(__('admin.product_edit.manage_files')) ?></a></p><?php endif; ?>
+      </div>
     </div>
   </div>
 

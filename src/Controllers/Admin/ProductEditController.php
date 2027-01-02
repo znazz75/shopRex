@@ -100,12 +100,15 @@ final class ProductEditController extends AdminCrudController
         $otherLanguages = array_diff(array_keys($availableLangs), [$defaultLang]);
         $taxRates = $this->translations->applyToNames('tax_rates', $this->tax->allRates());
         $vatEnabled = $this->tax->vatEnabled();
+        $downloads = $this->container->make(Downloads::class);
+        $files = $id ? $downloads->files($id) : [];
+        $incoming = $downloads->incoming();
         $pageTitle = $id ? __('admin.product_edit.edit_title') : __('admin.product_edit.add_title');
 
         return $this->render('products/edit', compact(
             'id', 'product', 'options', 'images', 'categories', 'availableLangs', 'defaultLang',
             'otherLanguages', 'productTranslations', 'taxRates', 'vatEnabled',
-            'errors', 'pageTitle'
+            'errors', 'pageTitle', 'files', 'incoming'
         ));
     }
 
@@ -145,6 +148,9 @@ final class ProductEditController extends AdminCrudController
                 foreach ($imageErrors as $imageError) {
                     $this->flash('error', $imageError);
                 }
+                if ($values['is_digital']) {
+                    $this->addFiles($productId, $request);
+                }
                 $this->flash('success', __('admin.product_edit.flash_saved'));
                 if ($values['is_digital'] && $values['status'] === 'active' && !$this->container->make(Downloads::class)->files($productId)) {
                     $this->flash('error', __('admin.product_files.none_yet'));
@@ -160,6 +166,10 @@ final class ProductEditController extends AdminCrudController
             }
         }
 
+        // The browser doesn't keep chosen files when the form comes back
+        if (ProductImages::uploads($request->file('images')) || ProductImages::uploads($request->file('files')) || $request->post('incoming')) {
+            $errors[] = __('admin.product_edit.choose_again');
+        }
         // Show the form again with what was entered, not with the saved product.
         $translations = [];
         foreach (['name', 'short_description', 'description'] as $field) {
@@ -171,6 +181,23 @@ final class ProductEditController extends AdminCrudController
             'product' => ['id' => $id, 'entered_price' => $enteredPrice, 'stock_quantity_was' => $request->post('stock_quantity_was', '')] + $values,
             'options' => $options, 'translations' => $translations,
         ]);
+    }
+
+    /** The files chosen for a digital product. The product is saved already, so one that fails is only reported. */
+    private function addFiles(int $productId, Request $request): void
+    {
+        $downloads = $this->container->make(Downloads::class);
+        $incoming = array_filter((array)$request->post('incoming', []), 'is_string');
+        foreach ([...ProductImages::uploads($request->file('files')), ...$incoming] as $file) {
+            try {
+                $downloads->save($productId, $file);
+            } catch (\RuntimeException $e) {
+                if (get_class($e) !== \RuntimeException::class) {
+                    throw $e; // a database error is not for reading
+                }
+                $this->flash('error', (is_string($file) ? $file : $file['name']) . ': ' . $e->getMessage());
+            }
+        }
     }
 
     /**

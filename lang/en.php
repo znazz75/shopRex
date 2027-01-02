@@ -1480,7 +1480,7 @@ return [
     'admin.product_images.flash_uploaded_many' => '{n} images uploaded.',
     'admin.product_images.upload_hint' => 'Several at once are possible, {size} each at most. Location and camera data are removed from the photos.',
     'admin.product_images.selection_too_large' => 'Too much at once: {n} images at most, {size} each, {all} together.',
-    'admin.product_images.all_too_large' => 'The images were too large together ({size} at most), so nothing was saved.',
+    'admin.product_images.all_too_large' => 'The images and files were too large together ({size} at most), so nothing was saved.',
     'shop.sort_relevance' => 'Best match',
     'shop.price_from' => 'from {price}',
     'shop.filter' => 'Filter',
@@ -1656,4 +1656,8 @@ return [
     'install.met' => 'Met',
     'install.not_met' => 'Not met',
     'install.error' => 'Error',
+    'admin.product_files.choose' => 'Add files to download',
+    'admin.product_files.choose_hint' => 'Several at once are possible, {size} at most in the browser. Put bigger files into the folder storage/incoming/ by FTP, then they can be chosen here.',
+    'admin.product_files.selection_too_large' => 'Too large: {size} per file at most, {all} for everything together, and {n} files at once.',
+    'admin.product_edit.choose_again' => 'Please choose the images and files again. The browser does not remember them after an error.',
 ];

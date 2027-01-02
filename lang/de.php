@@ -1475,7 +1475,7 @@ return [
     'admin.product_images.flash_uploaded_many' => '{n} Bilder hochgeladen.',
     'admin.product_images.upload_hint' => 'Mehrere auf einmal möglich, je höchstens {size}. Aufnahmeort und Kameradaten werden aus den Fotos entfernt.',
     'admin.product_images.selection_too_large' => 'Zu viel auf einmal: höchstens {n} Bilder, je {size}, zusammen {all}.',
-    'admin.product_images.all_too_large' => 'Die Bilder waren zusammen zu groß (höchstens {size}), deshalb wurde nichts gespeichert.',
+    'admin.product_images.all_too_large' => 'Die Bilder und Dateien waren zusammen zu groß (höchstens {size}), deshalb wurde nichts gespeichert.',
     'shop.sort_relevance' => 'Beste Treffer',
     'shop.price_from' => 'ab {price}',
     'shop.filter' => 'Filter',
@@ -1651,4 +1651,8 @@ return [
     'install.met' => 'Erfüllt',
     'install.not_met' => 'Nicht erfüllt',
     'install.error' => 'Fehler',
+    'admin.product_files.choose' => 'Dateien zum Herunterladen hinzufügen',
+    'admin.product_files.choose_hint' => 'Mehrere auf einmal möglich, im Browser höchstens {size}. Größere Dateien per FTP in den Ordner storage/incoming/ legen, dann stehen sie hier zur Auswahl.',
+    'admin.product_files.selection_too_large' => 'Zu groß: höchstens {size} je Datei, {all} für alles zusammen und {n} Dateien auf einmal.',
+    'admin.product_edit.choose_again' => 'Bitte wählen Sie die Bilder und Dateien noch einmal aus. Der Browser merkt sie sich nach einem Fehler nicht.',
 ];

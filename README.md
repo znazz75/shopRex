@@ -513,8 +513,9 @@ can be switched off in the settings.
 
 ## Digital products
 
-**Admin → Products → edit**: tick "Digital product" and add one or more files
-under "Manage files". Stock, weight and delivery time then don't apply; a cart
+Tick "Digital product" in the product form and choose one or more files right
+below, also while creating the product. Replace and delete them later under
+"Manage files". Stock, weight and delivery time then don't apply; a cart
 with goods as well pays shipping for the goods only. Without a file the
 product can't be bought.
 

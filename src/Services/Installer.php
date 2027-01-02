@@ -50,7 +50,7 @@ final class Installer
             $extension('curl', 'curl') + ['optional' => true],
             $extension('gd', 'gd'),
             ['label' => self::text('req_writable', ['folder' => 'config/']), 'ok' => is_writable(dirname(SHOPREX_INSTALLED_FILE)), 'detail' => dirname(SHOPREX_INSTALLED_FILE)],
-            ['label' => self::text('req_writable', ['folder' => 'uploads/products/']), 'ok' => is_dir(UPLOAD_DIR) ? is_writable(UPLOAD_DIR) : @mkdir(UPLOAD_DIR, 0755, true), 'detail' => UPLOAD_DIR],
+            ['label' => self::text('req_writable', ['folder' => 'uploads/products/']), 'ok' => is_dir(UPLOAD_DIR) ? is_writable(UPLOAD_DIR) : @mkdir(UPLOAD_DIR, 0755, true), 'detail' => dirname(__DIR__, 2) . '/uploads/products'],
         ];
     }
 
