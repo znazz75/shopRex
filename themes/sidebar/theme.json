@@ -1,4 +1,14 @@
 {
   "name": "Sidebar Filters",
-  "description": "A structurally different storefront layout: the full category tree lives in a persistent left sidebar instead of a top breadcrumb/chip row, with the product grid alongside it."
+  "description": "A structurally different storefront layout: the full category tree lives in a persistent left sidebar instead of a top breadcrumb/chip row, with the product grid alongside it.",
+  "translations": {
+    "de": {
+      "name": "Filter in der Seitenleiste",
+      "description": "Ein anders aufgebauter Shop: Alle Kategorien stehen dauerhaft in einer Leiste links statt oben, daneben das Artikelraster."
+    },
+    "fr": {
+      "name": "Filtres dans la barre latérale",
+      "description": "Une boutique structurée autrement : toutes les catégories restent affichées dans une barre à gauche plutôt qu'en haut, à côté de la grille de produits."
+    }
+  }
 }

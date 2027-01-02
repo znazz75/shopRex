@@ -113,7 +113,7 @@ final class NumberingAdminController extends AdminCrudController
         foreach ($rows as $type => $row) {
             [$merged[$type], $conflict] = $this->merge($request->post('seen')[$type] ?? null, $row, $current[$type], $labels);
             if ($conflict) {
-                $errors[] = __('admin.numbering.type_' . $type) . ': ' . $conflict . ' ' . __('admin.form.save_again');
+                $errors[] = withColon(__('admin.numbering.type_' . $type)) . ' ' . $conflict . ' ' . __('admin.form.save_again');
             }
         }
         if (!$errors) {

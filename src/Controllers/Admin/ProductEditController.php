@@ -98,7 +98,7 @@ final class ProductEditController extends AdminCrudController
         // themselves, so only the "other" languages need translation fields
         // in the form (see claude_architecture.md's Product/option translation section).
         $otherLanguages = array_diff(array_keys($availableLangs), [$defaultLang]);
-        $taxRates = $this->tax->allRates();
+        $taxRates = $this->translations->applyToNames('tax_rates', $this->tax->allRates());
         $vatEnabled = $this->tax->vatEnabled();
         $pageTitle = $id ? __('admin.product_edit.edit_title') : __('admin.product_edit.add_title');
 
@@ -155,8 +155,7 @@ final class ProductEditController extends AdminCrudController
                 if ($e instanceof \PDOException && ($e->errorInfo[1] ?? 0) === 1062) {
                     $errors[] = __('admin.product_edit.sku_taken', ['sku' => $values['sku']]);
                 } else {
-                    error_log('shopRex product: ' . $e);
-                    $errors[] = __('admin.product_edit.save_error', ['message' => $e instanceof \PDOException ? __('error.text_500') : $e->getMessage()]);
+                    $errors[] = __('admin.product_edit.save_error', ['message' => $this->reason($e)]);
                 }
             }
         }

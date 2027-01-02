@@ -278,7 +278,8 @@ built-in **Sidebar Filters** package moves the category tree into a
 persistent left sidebar instead of the default top breadcrumb/chip row.
 Packages live in `themes/<key>/` and are auto-discovered the same way
 `lang/*.php` languages are - **to add one**, create a new
-`themes/<key>/theme.json` (`{"name": "...", "description": "..."}`) and it
+`themes/<key>/theme.json` (`{"name": "...", "description": "..."}`, for
+other languages also `"translations": {"de": {"name": "...", ...}}`) and it
 appears in Admin → Settings → Layout automatically, no code changes needed.
 A package can override any of three template slots by dropping in a file
 with the matching name:
@@ -353,8 +354,9 @@ changes to every page:
   `$_SESSION['language']` for the rest of the visit (`getCurrentLanguage()`/
   `languageSwitchUrl()`). Until they pick one, **Admin → Settings → Language**
   sets the default (`default_language`), which must itself be an enabled
-  language. Changing it swaps the names of products, categories and menu
-  items with their translations. The installer asks for it too
+  language. Changing it swaps the names of products, categories, menu
+  items, shipping methods and tax rates with their translations. The
+  installer, itself in every language of `lang/`, asks for it too
   (`bin/shoprex install --language=de`).
 - Dates are formatted per-language too (`formatLocalDate()`: `Aug 25, 2026` /
   `25.08.2026` / `25 août 2026`) - PHP's `date()` isn't locale-aware, so a

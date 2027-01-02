@@ -23,14 +23,14 @@ $shopName = (string)getSetting('shop_name', SITE_NAME) ?: SITE_NAME;
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Admin Login - <?= e($shopName) ?></title>
+  <title><?= e(__('admin.login')) ?> - <?= e($shopName) ?></title>
   <?php if ($favicon = faviconUrl()): ?><link rel="icon" href="<?= e($favicon) ?>"><?php endif; ?>
   <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/css/admin.css">
 </head>
 <body>
 <div class="login-wrap">
   <div class="login-box">
-    <h2 style="margin-top:0;"><?= e($shopName) ?> Admin</h2>
+    <h2 style="margin-top:0;"><?= e($shopName) ?> <?= e(__('admin.area')) ?></h2>
     <?php /* Only shown after a failed login attempt (wrong credentials, or CSRF token expired/mismatched). */ ?>
     <?php if ($error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endif; ?>
     <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/login">

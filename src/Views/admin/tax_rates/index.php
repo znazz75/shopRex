@@ -7,6 +7,8 @@
  *
  * @var array      $errors   Validation error messages to show above the form.
  * @var array|null $editRate The tax rate being edited, or null when the form is in "create new" mode.
+ * @var array<string, string> $otherLanguages   Languages of the shop besides its own, code => label
+ * @var array<string, string> $nameTranslations Names in these languages
  * @var array      $rates    Every tax rate row (name, rate, is_default, product_count), for the table below.
  */
 ?>
@@ -29,6 +31,9 @@
     <input type="hidden" name="id" value="<?= e($editRate['id'] ?? '') ?>">
     <div class="form-group"><label for="name"><?= e(__('admin.products.name')) ?></label><input type="text" id="name" name="name" required placeholder="<?= e(__('admin.tax_rates.name_placeholder')) ?>" value="<?= e($editRate['name'] ?? '') ?>"></div>
     <div class="form-group"><label for="rate"><?= e(__('admin.tax_rates.rate_percent')) ?></label><input type="number" step="0.01" min="0" max="100" id="rate" name="rate" required value="<?= e($editRate['rate'] ?? '') ?>"></div>
+    <?php foreach ($otherLanguages as $code => $label): ?>
+      <div class="form-group"><label for="name_<?= e($code) ?>"><?= e(__('admin.categories.name_lang_label', ['lang' => $label])) ?></label><input type="text" id="name_<?= e($code) ?>" name="name_translations[<?= e($code) ?>]" maxlength="150" placeholder="<?= e($editRate['name'] ?? '') ?>" value="<?= e($nameTranslations[$code] ?? '') ?>"></div>
+    <?php endforeach; ?>
     <div class="form-group" style="align-self:end;">
       <label><input type="checkbox" name="is_default" value="1" style="width:auto;" <?= !empty($editRate['is_default']) ? 'checked' : '' ?>> <?= e(__('admin.tax_rates.default_rate')) ?></label>
     </div>
@@ -42,7 +47,7 @@
   <?php foreach ($rates as $r): ?>
     <tr>
       <td><?= e($r['name']) ?></td>
-      <td><?= e(formatTaxRateNumber((float)$r['rate'])) ?> %</td>
+      <td><?= e(formatPercent((float)$r['rate'])) ?></td>
       <?php /* Only one rate at a time is the shop's default (auto-applied to products without an explicit rate); the badge is blank for every other row. */ ?>
       <td><?= $r['is_default'] ? '<span class="badge badge-completed">' . e(__('admin.tax_rates.default_col')) . '</span>' : '' ?></td>
       <td><?= (int)$r['product_count'] ?></td>

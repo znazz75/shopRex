@@ -76,7 +76,7 @@ final class SimplePdf
         $fits = fn (string $line): bool => $this->pdf->GetStringWidth($line) <= $maxWidth;
         $lines = [];
         $line = '';
-        foreach (preg_split('/\s+/u', trim(self::printable($text))) ?: [] as $word) {
+        foreach (preg_split('/[^\S\x{A0}]+/u', trim(self::printable($text))) ?: [] as $word) {
             if ($line !== '' && !$fits("$line $word")) {
                 $lines[] = $line;
                 $line = '';

@@ -54,17 +54,17 @@
 <?php endif; ?>
 
 <div class="card">
-  <p><strong><?= e(__('admin.dashboard.customer')) ?>:</strong> <?= e($order['customer_email']) ?></p>
-  <p><strong><?= e(__('admin.order_view.placed')) ?>:</strong> <?= e(formatLocalDate($order['created_at'], true)) ?></p>
-  <p><strong><?= e(__('admin.orders.payment_method')) ?>:</strong> <?= e(codeLabel($order['payment_method'])) ?></p>
-  <p><strong><?= e(__(needsShipping($items) ? 'checkout.shipping_address' : 'checkout.billing_address')) ?>:</strong><br>
+  <p><strong><?= e(withColon(__('admin.dashboard.customer'))) ?></strong> <?= e($order['customer_email']) ?></p>
+  <p><strong><?= e(withColon(__('admin.order_view.placed'))) ?></strong> <?= e(formatLocalDate($order['created_at'], true)) ?></p>
+  <p><strong><?= e(withColon(__('admin.orders.payment_method'))) ?></strong> <?= e(codeLabel($order['payment_method'])) ?></p>
+  <p><strong><?= e(withColon(__(needsShipping($items) ? 'checkout.shipping_address' : 'checkout.billing_address'))) ?></strong><br>
     <?= e($order['shipping_name']) ?><br>
     <?= e($order['shipping_address1']) ?><?php if ($order['shipping_address2']): ?><br><?= e($order['shipping_address2']) ?><?php endif; ?><br>
     <?= e($order['shipping_postal_code']) ?> <?= e($order['shipping_city']) ?><br>
     <?= e($order['shipping_country']) ?>
   </p>
   <?php /* Customer-submitted notes are optional, so only shown when present; nl2br(e(...)) escapes the text first (safe from injected HTML) and then converts the customer's own line breaks into <br> tags so multi-line notes still read correctly. */ ?>
-  <?php if ($order['customer_notes']): ?><p><strong><?= e(__('admin.order_view.customer_notes')) ?>:</strong> <?= nl2br(e($order['customer_notes'])) ?></p><?php endif; ?>
+  <?php if ($order['customer_notes']): ?><p><strong><?= e(withColon(__('admin.order_view.customer_notes'))) ?></strong> <?= nl2br(e($order['customer_notes'])) ?></p><?php endif; ?>
 </div>
 
 <div class="card">
@@ -268,7 +268,7 @@
   </form>
 </div>
 <?php elseif ($order['admin_notes']): ?>
-<div class="card"><p><strong><?= e(__('admin.order_view.admin_notes')) ?>:</strong> <?= nl2br(e($order['admin_notes'])) ?></p></div>
+<div class="card"><p><strong><?= e(withColon(__('admin.order_view.admin_notes'))) ?></strong> <?= nl2br(e($order['admin_notes'])) ?></p></div>
 <?php endif; ?>
 
 <div class="card">

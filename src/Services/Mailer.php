@@ -43,8 +43,10 @@ final class Mailer
      */
     public static function send(?string $to, string $subject, string $htmlBody, string $template, ?int $orderId = null, ?string $attachmentPath = null, ?string $attachmentName = null, ?string $replyTo = null): bool
     {
+        // Staff read the reason of a failure, not the customer whose language may be in use here
+        $errorLanguage = $template === 'test' ? I18n::current() : (string)getSetting('default_language', 'en');
         try {
-            [$success, $error] = self::deliver((string)$to, $subject, $htmlBody, $attachmentPath, $attachmentName, $replyTo);
+            [$success, $error] = self::deliver((string)$to, $subject, $htmlBody, $attachmentPath, $attachmentName, $replyTo, $errorLanguage);
         } catch (\Throwable $e) {
             [$success, $error] = [false, $e->getMessage()];
         }
@@ -113,21 +115,21 @@ final class Mailer
      * Every message has a plain-text and an HTML version (spam filters and
      * text-only mail programs expect both).
      */
-    private static function deliver(string $to, string $subject, string $htmlBody, ?string $attachmentPath, ?string $attachmentName, ?string $replyTo = null): array
+    private static function deliver(string $to, string $subject, string $htmlBody, ?string $attachmentPath, ?string $attachmentName, ?string $replyTo, string $errorLanguage): array
     {
         if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
-            return [false, 'No valid recipient address.'];
+            return [false, I18n::t('mail_error.no_recipient', [], $errorLanguage)];
         }
         $attachment = null;
         if ($attachmentPath !== null) {
             $attachment = is_file($attachmentPath) ? file_get_contents($attachmentPath) : false;
             if ($attachment === false) {
-                return [false, 'The attachment could not be read: ' . basename($attachmentPath)];
+                return [false, I18n::t('mail_error.attachment', ['file' => basename($attachmentPath)], $errorLanguage)];
             }
         }
 
         $from = self::sender();
-        $mail = new PHPMailer(true); // true: problems are thrown, send() logs them
+        $mail = self::mailer($errorLanguage);
         self::useServer($mail);
         $mail->CharSet = PHPMailer::CHARSET_UTF8;
         // Mail servers may cut lines longer than 998 characters, and an order
@@ -160,7 +162,7 @@ final class Mailer
             return [true, null];
         } catch (MailException $e) {
             // mail() itself only says "no"; PHP's own warning knows more.
-            return [false, $e->getMessage() . ($mail->Mailer === 'mail' ? ' ' . (error_get_last()['message'] ?? '(no local mail server?)') : '')];
+            return [false, $e->getMessage() . ($mail->Mailer === 'mail' ? ' ' . (error_get_last()['message'] ?? I18n::t('mail_error.no_local_server', [], $errorLanguage)) : '')];
         }
     }
 
@@ -191,6 +193,23 @@ final class Mailer
         $mail->getSMTPInstance()->Timelimit = 20;
     }
 
+    /** PHPMailer with its error messages in this language. Problems are thrown, send() logs them. */
+    private static function mailer(string $language): PHPMailer
+    {
+        $mail = new class (true) extends PHPMailer {
+            public static function translate(callable $text): void
+            {
+                self::setLanguage('en');
+                foreach (array_keys(self::$language) as $key) {
+                    $translated = $text("mail_error.$key");
+                    self::$language[$key] = $translated === "mail_error.$key" ? self::$language[$key] : $translated;
+                }
+            }
+        };
+        $mail::translate(fn (string $key) => I18n::t($key, [], $language));
+        return $mail;
+    }
+
     /** A complete HTML document around a short text that has no template. */
     public static function page(string $html): string
     {
@@ -200,11 +219,12 @@ final class Mailer
     /** The plain-text version of an HTML email: same words, links written out, table rows on lines of their own. */
     public static function plainText(string $html): string
     {
+        $language = preg_match('~<html\b[^>]*\blang="([a-z]+)~i', $html, $m) ? $m[1] : null;
         $text = (string)preg_replace('~<(style|script|head)\b.*?</\1>~is', '', $html);
         $text = (string)preg_replace('/\s+/', ' ', $text);
-        $text = (string)preg_replace_callback('~<a\b[^>]*?href=(["\'])(.*?)\1[^>]*>(.*?)</a>~i', function ($m) {
+        $text = (string)preg_replace_callback('~<a\b[^>]*?href=(["\'])(.*?)\1[^>]*>(.*?)</a>~i', function ($m) use ($language) {
             $label = trim(strip_tags($m[3]));
-            return $label === '' || $label === $m[2] ? $m[2] : "$label: $m[2]";
+            return $label === '' || $label === $m[2] ? $m[2] : I18n::withColon($label, $language) . ' ' . $m[2];
         }, $text);
         $text = (string)preg_replace('~<li\b[^>]*>~i', "\n- ", $text);
         $text = (string)preg_replace('~</t[dh]>\s*<t[dh]\b[^>]*>~i', '  |  ', $text);
@@ -370,8 +390,8 @@ final class Mailer
         if ($order['payment_method'] === 'bank_transfer') {
             $bankDetails = '<div style="background:#f3f4f6;border-radius:6px;padding:16px;margin-top:12px;">'
                 . '<p style="margin:0 0 8px;font-weight:bold;">' . e(__('order.bank_transfer_instructions', ['amount' => formatPrice((float)$order['total'])])) . '</p>'
-                . '<p style="margin:0;">' . e(__('order.bank_account_holder')) . ': ' . e(getSetting('bank_account_holder', BANK_ACCOUNT_HOLDER)) . '<br>' . e(__('order.bank_iban')) . ': ' . e(getSetting('bank_iban', BANK_IBAN))
-                . '<br>' . e(__('order.bank_bic')) . ': ' . e(getSetting('bank_bic', BANK_BIC)) . '<br>' . e(__('order.bank_name')) . ': ' . e(getSetting('bank_name', BANK_NAME)) . '<br>' . e(__('order.bank_reference')) . ': ' . e($order['order_number']) . '<br><br>' . e(__(needsShipping($items) ? 'order.will_ship_on_payment' : 'order.download_on_payment')) . '</p></div>';
+                . '<p style="margin:0;">' . e(withColon(__('order.bank_account_holder'))) . ' ' . e(getSetting('bank_account_holder', BANK_ACCOUNT_HOLDER)) . '<br>' . e(withColon(__('order.bank_iban'))) . ' ' . e(getSetting('bank_iban', BANK_IBAN))
+                . '<br>' . e(withColon(__('order.bank_bic'))) . ' ' . e(getSetting('bank_bic', BANK_BIC)) . '<br>' . e(withColon(__('order.bank_name'))) . ' ' . e(getSetting('bank_name', BANK_NAME)) . '<br>' . e(withColon(__('order.bank_reference'))) . ' ' . e($order['order_number']) . '<br><br>' . e(__(needsShipping($items) ? 'order.will_ship_on_payment' : 'order.download_on_payment')) . '</p></div>';
         } elseif ($order['payment_method'] === 'invoice') {
             $bankDetails = '<div style="background:#f3f4f6;border-radius:6px;padding:16px;margin-top:12px;">'
                 . '<p style="margin:0;">' . e(__('order.invoice_instructions')) . '</p></div>';
@@ -465,7 +485,7 @@ final class Mailer
         $rendered = self::render('order_status_update', $lang, [
             'order_number' => $order['order_number'],
             'status'       => e(I18n::label($order['status'], $lang)),
-            'tracking'     => $tracking !== '' ? '<p>' . e(I18n::t('order.tracking', [], $lang)) . ': ' . $tracking . '</p>' : '',
+            'tracking'     => $tracking !== '' ? '<p>' . e(withColon(I18n::t('order.tracking', [], $lang), $lang)) . ' ' . $tracking . '</p>' : '',
             'admin_notes'  => $notes,
         ]);
         return self::send($order['customer_email'], $rendered['subject'], $rendered['html'], 'order_status_update', (int)$order['id']);
@@ -542,7 +562,7 @@ final class Mailer
     /** @param array[] $files Services\Downloads::forOrder() */
     public static function sendDownloads(\ShopRex\Models\Order $order, array $files): bool
     {
-        $list = '<ul>' . implode('', array_map(fn ($f) => '<li>' . e($f['product_name']) . ($f['option_summary'] ? ' (' . e($f['option_summary']) . ')' : '') . ': ' . e($f['file_name']) . ' (' . e(formatFileSize((int)$f['file_size'])) . ')</li>', $files)) . '</ul>';
+        $list = '<ul>' . implode('', array_map(fn ($f) => '<li>' . e(withColon($f['product_name'] . ($f['option_summary'] ? ' (' . $f['option_summary'] . ')' : ''))) . ' ' . e($f['file_name']) . ' (' . e(formatFileSize((int)$f['file_size'])) . ')</li>', $files)) . '</ul>';
         $rendered = self::render('download_ready', $order->language, [
             'customer_name'  => e(trim((string)$order->shippingName)),
             'order_number'   => e($order->orderNumber),
@@ -578,7 +598,7 @@ final class Mailer
                 trim(($order['shipping_postal_code'] ?? '') . ' ' . ($order['shipping_city'] ?? '')), $order['shipping_country'] ?? '',
             ]))),
             'payment_method'    => e(I18n::label((string)$order['payment_method'])) . (empty($order['is_test_order']) ? '' : ' - <strong>' . e(__('nav.test_mode_title')) . '</strong>'),
-            'customer_notes'    => empty($order['customer_notes']) ? '' : '<p><strong>' . e(__('admin.order_view.customer_notes')) . ':</strong><br>' . nl2br(e($order['customer_notes'])) . '</p>',
+            'customer_notes'    => empty($order['customer_notes']) ? '' : '<p><strong>' . e(withColon(__('admin.order_view.customer_notes'))) . '</strong><br>' . nl2br(e($order['customer_notes'])) . '</p>',
             'order_items_table' => self::renderOrderItemsTable($order, $items),
             'order_url'         => e(rtrim(SITE_URL, '/') . '/admin/orders/' . (int)$order['id']),
         ], $order['customer_email'], (int)$order['id']));

@@ -52,9 +52,9 @@
   </div>
 <?php endif; ?>
 
-<?php if ($justOrdered): ?><p><?= e(__('order.number')) ?>: <strong><?= e($order->orderNumber) ?></strong></p><?php endif; ?>
-<p><?= e(__('order.status')) ?>: <span class="badge text-bg-secondary"><?= e(codeLabel($order->status)) ?></span>
-   &middot; <?= e(__('order.payment')) ?>: <span class="badge text-bg-secondary"><?= e(codeLabel($order->paymentStatus)) ?></span></p>
+<?php if ($justOrdered): ?><p><?= e(withColon(__('order.number'))) ?> <strong><?= e($order->orderNumber) ?></strong></p><?php endif; ?>
+<p><?= e(withColon(__('order.status'))) ?> <span class="badge text-bg-secondary"><?= e(codeLabel($order->status)) ?></span>
+   &middot; <?= e(withColon(__('order.payment'))) ?> <span class="badge text-bg-secondary"><?= e(codeLabel($order->paymentStatus)) ?></span></p>
 
 <?php // Bank-transfer orders aren't paid at checkout time - show the
       // account details to wire the money to (falling back to the
@@ -64,11 +64,11 @@
 <?php if ($order->paymentMethod === 'bank_transfer' && $order->paymentStatus === 'pending'): ?>
   <div class="alert alert-info">
     <strong><?= e(__('order.bank_transfer_instructions', ['amount' => formatPrice($order->total)])) ?></strong><br>
-    <?= e(__('order.bank_account_holder')) ?>: <?= e(getSetting('bank_account_holder', BANK_ACCOUNT_HOLDER)) ?><br>
-    <?= e(__('order.bank_iban')) ?>: <?= e(getSetting('bank_iban', BANK_IBAN)) ?><br>
-    <?= e(__('order.bank_bic')) ?>: <?= e(getSetting('bank_bic', BANK_BIC)) ?><br>
-    <?= e(__('order.bank_name')) ?>: <?= e(getSetting('bank_name', BANK_NAME)) ?><br>
-    <?= e(__('order.bank_reference')) ?>: <?= e($order->orderNumber) ?>
+    <?= e(withColon(__('order.bank_account_holder'))) ?> <?= e(getSetting('bank_account_holder', BANK_ACCOUNT_HOLDER)) ?><br>
+    <?= e(withColon(__('order.bank_iban'))) ?> <?= e(getSetting('bank_iban', BANK_IBAN)) ?><br>
+    <?= e(withColon(__('order.bank_bic'))) ?> <?= e(getSetting('bank_bic', BANK_BIC)) ?><br>
+    <?= e(withColon(__('order.bank_name'))) ?> <?= e(getSetting('bank_name', BANK_NAME)) ?><br>
+    <?= e(withColon(__('order.bank_reference'))) ?> <?= e($order->orderNumber) ?>
     <?php if (needsShipping($items)): // the part about downloads follows below ?><br><br><?= e(__('order.will_ship_on_payment')) ?><?php endif; ?>
 
   </div>
@@ -124,7 +124,7 @@
   <p class="mt-4"><a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order->orderNumber) ?>/invoice"><i class="bi bi-file-earmark-pdf me-1"></i><?= e(__('order.invoice_download')) ?></a></p>
 <?php endif; ?>
 <?php if ($tracking = \ShopRex\Models\Order::trackingHtml($order->trackingCarrier, $order->trackingNumber)): ?>
-  <p><i class="bi bi-truck me-1"></i><?= e(__('order.tracking')) ?>: <?= $tracking // escaped there ?></p>
+  <p><i class="bi bi-truck me-1"></i><?= e(withColon(__('order.tracking'))) ?> <?= $tracking // escaped there ?></p>
 <?php endif; ?>
 <?php $viewer = currentCustomer(); $own = $viewer && $order->customerId === (int)$viewer['id']; ?>
 <?php if ($own && maintenanceMode() === 'off'): ?>

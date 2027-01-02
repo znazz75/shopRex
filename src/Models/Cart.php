@@ -298,7 +298,7 @@ final class Cart
                 // instead of contributing anything to price/stock.
                 if ($option) {
                     $unitPrice += (float)$option['price_modifier'];
-                    $optionLabels[] = $option['option_name'] . ': ' . $option['value'];
+                    $optionLabels[] = withColon($option['option_name'], $lang) . ' ' . $option['value'];
                 }
             }
         }
@@ -481,7 +481,15 @@ final class Cart
             $method['weight_tiers'] = $tiers[$method['id']] ?? [];
         }
         unset($method);
-        return $methods;
+        return $this->translations->applyToNames('shipping_methods', $methods);
+    }
+
+    /** Name of an active shipping method in the language of the order; null if there is none with this id. */
+    public function shippingMethodName(int $id, ?string $lang = null): ?string
+    {
+        $stmt = $this->pdo->prepare('SELECT id, name FROM shipping_methods WHERE id = ? AND is_active = 1');
+        $stmt->execute([$id]);
+        return $this->translations->applyToNames('shipping_methods', $stmt->fetchAll(), $lang)[0]['name'] ?? null;
     }
 
     /** What this method costs for this cart. */

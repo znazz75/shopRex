@@ -47,7 +47,7 @@ register_shutdown_function(function () use (&$pdo, &$servers, $db, $tmp) {
         proc_terminate($server);
         proc_close($server);
     }
-    foreach (['', '_old', '_new'] as $suffix) {
+    foreach (['', '_old', '_new', '_web'] as $suffix) {
         $pdo?->exec("DROP DATABASE IF EXISTS `{$db['name']}$suffix`");
     }
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tmp, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $file) {

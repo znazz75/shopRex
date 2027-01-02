@@ -22,11 +22,11 @@ $base = rtrim(SITE_URL, '/') . '/admin/rma-tickets/' . (int)$ticket->id;
 </div>
 
 <div class="card">
-  <p><strong><?= e(__('admin.numbering.one_rma_ticket')) ?>:</strong> <?= e($ticket->rmaNumber) ?></p>
-  <p><strong><?= e(__('common.email')) ?>:</strong> <?= e($order['customer_email'] ?? '') ?></p>
-  <p><strong><?= e(__('admin.products.name')) ?>:</strong> <?= e($item['product_name'] ?? '') ?></p>
-  <p><strong><?= e(__('admin.rma_tickets.claim_type')) ?>:</strong> <?= e(codeLabel($ticket->warrantyClaimType)) ?></p>
-  <p><strong><?= e(__('admin.rma_view.defect_description')) ?>:</strong></p>
+  <p><strong><?= e(withColon(__('admin.numbering.one_rma_ticket'))) ?></strong> <?= e($ticket->rmaNumber) ?></p>
+  <p><strong><?= e(withColon(__('common.email'))) ?></strong> <?= e($order['customer_email'] ?? '') ?></p>
+  <p><strong><?= e(withColon(__('admin.products.name'))) ?></strong> <?= e($item['product_name'] ?? '') ?></p>
+  <p><strong><?= e(withColon(__('admin.rma_tickets.claim_type'))) ?></strong> <?= e(codeLabel($ticket->warrantyClaimType)) ?></p>
+  <p><strong><?= e(withColon(__('admin.rma_view.defect_description'))) ?></strong></p>
   <p style="white-space:pre-wrap;"><?= nl2br(e($ticket->defectDescription)) ?></p>
   <?php if ($order): ?>
     <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>"><?= e(__('admin.withdrawal_view.view_order')) ?></a>

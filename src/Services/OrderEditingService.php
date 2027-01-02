@@ -106,9 +106,7 @@ final class OrderEditingService
         $shippingCost = 0.0;
         $shippingMethodName = null;
         if ($shippingMethodId) {
-            $methodStmt = $this->pdo->prepare('SELECT name FROM shipping_methods WHERE id = ? AND is_active = 1');
-            $methodStmt->execute([$shippingMethodId]);
-            $shippingMethodName = $methodStmt->fetchColumn() ?: null;
+            $shippingMethodName = $this->cart->shippingMethodName($shippingMethodId, $language);
             if ($shippingMethodName === null) {
                 $shippingMethodId = null;
             } else {
@@ -376,10 +374,8 @@ final class OrderEditingService
                 $shippingCost = 0.0;
                 $shippingMethodName = null;
             } else {
-                $methodStmt = $this->pdo->prepare('SELECT name FROM shipping_methods WHERE id = ? AND is_active = 1');
-                $methodStmt->execute([$newShippingMethodId]);
-                $name = $methodStmt->fetchColumn();
-                if ($name !== false) {
+                $name = $this->cart->shippingMethodName($newShippingMethodId, $order->language);
+                if ($name !== null) {
                     [$weightKg, $totalQty] = Cart::parcel(array_column($finalLines, 'priced'));
                     $shippingCost = $order->couponType === 'shipping' ? 0.0 : $this->cart->calculateShippingForMethod($newShippingMethodId, $weightKg, $newSubtotal, $totalQty);
                     $shippingMethodName = $name;

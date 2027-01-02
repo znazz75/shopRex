@@ -24,6 +24,7 @@
  */
 require_once __DIR__ . '/config/config.php';
 require_once __DIR__ . '/src/Services/Installer.php';
+require_once __DIR__ . '/src/Services/DefaultLanguage.php'; // the installer uses it
 
 use ShopRex\Services\Installer;
 
@@ -31,6 +32,12 @@ use ShopRex\Services\Installer;
 function e(?string $value): string
 {
     return htmlspecialchars($value ?? '', ENT_QUOTES, 'UTF-8');
+}
+
+/** A text of this wizard in the visitor's language: `code` and **bold** become HTML, everything else is escaped. */
+function text(string $key): string
+{
+    return preg_replace(['/`(.+?)`/', '/\*\*(.+?)\*\*/'], ['<code>$1</code>', '<strong>$1</strong>'], e(Installer::text($key)));
 }
 
 /** Used by this file only - every other page redirects via Core\Response::redirect(). */
@@ -81,7 +88,7 @@ function requireCsrf(): void
 {
     if (!verifyCsrf()) {
         http_response_code(403);
-        die('Invalid or expired form submission (CSRF check failed). Please go back and try again.');
+        die(e(Installer::text('csrf')));
     }
 }
 
@@ -109,6 +116,16 @@ function installationIsComplete(): bool
         return false; // DB unreachable or table missing - treat as not installed
     }
 }
+
+// Language: chosen with ?lang= (kept in the session, where the shop itself
+// looks for it too), else the first one the browser asks for that we have.
+$languages = Installer::languages();
+if (is_string($_GET['lang'] ?? null) && isset($languages[$_GET['lang']])) {
+    $_SESSION['language'] = $_GET['lang'];
+}
+preg_match_all('/(?:^|,)\s*([a-z]{2})/i', $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '', $wanted);
+$wanted = array_filter([$_SESSION['language'] ?? '', ...array_map('strtolower', $wanted[1]), 'en'], fn ($code) => isset($languages[$code]));
+Installer::$language = reset($wanted) ?: 'en';
 
 // $locked gates the whole rest of the page: once true, only the 'locked'
 // (and 'done', see below) views are reachable - re-running the wizard
@@ -149,7 +166,7 @@ if ($step === 'database' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     // visitor typed if validation fails, instead of clearing the form.
     // Deliberately excludes $pass - never echo a submitted password back
     // into the page, even the visitor's own.
-    $language = (string)($_POST['language'] ?? 'en');
+    $language = isset($languages[$_POST['language'] ?? '']) ? $_POST['language'] : 'en';
     $old = compact('host', 'port', 'name', 'user', 'siteUrl', 'language');
 
     $errors = Installer::setUpDatabase($host, $port, $name, $user, $pass, $siteUrl, $installDemo, $keepData, $language);
@@ -191,7 +208,7 @@ if ($step === 'admin' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $old = ['username' => $username, 'email' => $_POST['email'] ?? ''];
 
     if ($password !== $passwordConfirm) {
-        $errors[] = 'Passwords do not match.';
+        $errors[] = Installer::text('err_passwords');
     } else {
         $errors = Installer::createFirstAdmin($pdo, $username, $email, $password);
     }
@@ -208,17 +225,22 @@ $requirements = Installer::requirements();
 $requirementsOk = !in_array(false, array_column($requirements, 'ok'), true);
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="<?= e(Installer::$language) ?>">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Install - <?= e(SITE_NAME) ?></title>
+  <title><?= text('title') ?> - <?= e(SITE_NAME) ?></title>
   <link rel="stylesheet" href="assets/css/admin.css">
 </head>
 <body>
 <div class="login-wrap">
   <div class="login-box" style="max-width:560px;">
-    <h2 style="margin-top:0;"><?= e(SITE_NAME) ?> Setup</h2>
+    <p style="margin:0 0 12px;text-align:right;font-size:13px;">
+      <?php foreach ($languages as $code => $label): ?>
+        <?php if ($code === Installer::$language): ?><strong><?= e($label) ?></strong><?php else: ?><a href="install.php?<?= e(http_build_query(['step' => $requestedStep, 'lang' => $code] + array_intersect_key($_GET, ['kept' => 1]))) ?>" hreflang="<?= e($code) ?>" lang="<?= e($code) ?>"><?= e($label) ?></a><?php endif; ?>&nbsp;
+      <?php endforeach; ?>
+    </p>
+    <h2 style="margin-top:0;"><?= e(SITE_NAME) ?> <?= text('heading') ?></h2>
 
     <?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
 
@@ -230,110 +252,99 @@ $requirementsOk = !in_array(false, array_column($requirements, 'ok'), true);
              checklist (step 1). */ ?>
     <?php if ($step === 'locked'): ?>
 
-      <div class="flash flash-info">shopRex is already installed. For safety, this installer cannot run again.</div>
-      <p>To reconfigure the database or reset the admin account, edit
-         <code>config/installed.php</code> or your database directly.</p>
+      <div class="flash flash-info"><?= text('locked') ?></div>
+      <p><?= text('locked_hint') ?></p>
       <p style="margin-top:20px;">
-        <a class="btn" href="admin/login">Go to Admin Login</a>
-        <a class="btn btn-secondary" href="./">View Storefront</a>
+        <a class="btn" href="admin/login"><?= text('to_admin') ?></a>
+        <a class="btn btn-secondary" href="./"><?= text('to_shop') ?></a>
       </p>
 
     <?php elseif ($step === 'database'): ?>
 
-      <p style="color:var(--color-muted);">Step 2 of 3 &middot; Site &amp; database</p>
+      <p style="color:var(--color-muted);"><?= text('step_database') ?></p>
       <form method="post" action="install.php?step=database">
         <?= csrfField() ?>
         <div class="form-group">
-          <label for="site_url">Site URL</label>
+          <label for="site_url"><?= text('site_url') ?></label>
           <?php /* Re-show whatever the visitor already typed if this form
                    was redisplayed after a validation error, otherwise
                    auto-detect it from the current request (detectSiteUrl(),
                    defined in config/config.php) as a starting guess. */ ?>
           <input type="text" id="site_url" name="site_url" required value="<?= e($old['siteUrl'] ?? detectSiteUrl()) ?>">
           <small style="color:var(--color-muted);">
-            Detected automatically from this request, including any subdirectory (e.g.
-            <code>http://localhost/shopRex</code>) - correct it if it's wrong, e.g. behind a reverse proxy.
-            No trailing slash. Every link/redirect/email the app generates is built from this, so it must
-            match exactly how visitors reach the site. Editable later from Admin &rarr; Settings.
+            <?= text('site_url_hint') ?>
           </small>
         </div>
         <div class="form-grid">
-          <div class="form-group"><label for="db_host">Database host</label><input type="text" id="db_host" name="db_host" required value="<?= e($old['host'] ?? '127.0.0.1') ?>"></div>
-          <div class="form-group"><label for="db_port">Port</label><input type="text" id="db_port" name="db_port" value="<?= e($old['port'] ?? '3306') ?>"></div>
+          <div class="form-group"><label for="db_host"><?= text('db_host') ?></label><input type="text" id="db_host" name="db_host" required value="<?= e($old['host'] ?? '127.0.0.1') ?>"></div>
+          <div class="form-group"><label for="db_port"><?= text('db_port') ?></label><input type="text" id="db_port" name="db_port" value="<?= e($old['port'] ?? '3306') ?>"></div>
         </div>
-        <div class="form-group"><label for="db_name">Database name</label><input type="text" id="db_name" name="db_name" required value="<?= e($old['name'] ?? 'shoprex') ?>"></div>
+        <div class="form-group"><label for="db_name"><?= text('db_name') ?></label><input type="text" id="db_name" name="db_name" required value="<?= e($old['name'] ?? 'shoprex') ?>"></div>
         <div class="form-grid">
-          <div class="form-group"><label for="db_user">Database user</label><input type="text" id="db_user" name="db_user" required value="<?= e($old['user'] ?? 'root') ?>"></div>
-          <div class="form-group"><label for="db_pass">Database password</label><input type="password" id="db_pass" name="db_pass"></div>
+          <div class="form-group"><label for="db_user"><?= text('db_user') ?></label><input type="text" id="db_user" name="db_user" required value="<?= e($old['user'] ?? 'root') ?>"></div>
+          <div class="form-group"><label for="db_pass"><?= text('db_pass') ?></label><input type="password" id="db_pass" name="db_pass"></div>
         </div>
         <div class="form-group">
-          <label for="language">Default language of the shop</label>
+          <label for="language"><?= text('language') ?></label>
           <select id="language" name="language">
-            <?php $browserLanguage = substr($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '', 0, 2); ?>
-            <?php foreach (glob(__DIR__ . '/lang/*.php') as $file): $code = basename($file, '.php'); ?>
-              <option value="<?= e($code) ?>" <?= $code === ($old['language'] ?? (is_file(__DIR__ . "/lang/$browserLanguage.php") && ctype_alpha($browserLanguage) ? $browserLanguage : 'en')) ? 'selected' : '' ?>><?= e((include $file)['_meta_name'] ?? $code) ?></option>
+            <?php foreach ($languages as $code => $label): ?>
+              <option value="<?= e($code) ?>" <?= $code === ($old['language'] ?? Installer::$language) ? 'selected' : '' ?>><?= e($label) ?></option>
             <?php endforeach; ?>
           </select>
-          <small style="color:var(--color-muted);">For visitors who haven't chosen one. Can be changed in Admin &rarr; Settings.</small>
+          <small style="color:var(--color-muted);"><?= text('language_hint') ?></small>
         </div>
         <div class="form-group">
-          <label><input type="checkbox" name="install_demo" value="1" style="width:auto;" checked> Install demo content (sample categories &amp; products)</label>
+          <label><input type="checkbox" name="install_demo" value="1" style="width:auto;" checked> <?= text('demo') ?></label>
         </div>
         <?php if (Installer::$foundShop || !empty($keepData)): ?>
           <div class="form-group">
-            <label><input type="checkbox" name="keep_data" value="1" style="width:auto;"> I am reinstalling this shop: keep its data</label>
+            <label><input type="checkbox" name="keep_data" value="1" style="width:auto;"> <?= text('keep') ?></label>
             <small style="color:var(--color-muted);">
-              Products, customers, orders, settings and administrator accounts stay exactly as they are, no demo
-              content is added. Images, invoices and documents are not in the database: copy the old
-              <code>uploads/</code> folder as well. Don't tick this for a second shop - both would share everything.
-              Please enter the database password again.
+              <?= text('keep_hint') ?>
             </small>
           </div>
         <?php endif; ?>
         <p style="font-size:13px;color:var(--color-muted);">
-          If the database doesn't exist yet, it will be created for you (the
-          user above needs <code>CREATE DATABASE</code> privileges - or
-          pre-create an empty database and grant that user access to it).
+          <?= text('db_hint') ?>
         </p>
-        <button class="btn btn-block" type="submit">Create Database &amp; Continue</button>
+        <button class="btn btn-block" type="submit"><?= text('db_submit') ?></button>
       </form>
 
     <?php elseif ($step === 'admin'): ?>
 
-      <p style="color:var(--color-muted);">Step 3 of 3 &middot; Create your administrator account</p>
+      <p style="color:var(--color-muted);"><?= text('step_admin') ?></p>
       <form method="post" action="install.php?step=admin">
         <?= csrfField() ?>
-        <div class="form-group"><label for="username">Username</label><input type="text" id="username" name="username" required value="<?= e($old['username'] ?? '') ?>"></div>
-        <div class="form-group"><label for="email">Email address</label><input type="email" id="email" name="email" required value="<?= e($old['email'] ?? '') ?>"></div>
+        <div class="form-group"><label for="username"><?= text('username') ?></label><input type="text" id="username" name="username" required value="<?= e($old['username'] ?? '') ?>"></div>
+        <div class="form-group"><label for="email"><?= text('email') ?></label><input type="email" id="email" name="email" required value="<?= e($old['email'] ?? '') ?>"></div>
         <div class="form-grid">
-          <div class="form-group"><label for="password">Password</label><input type="password" id="password" name="password" minlength="8" required></div>
-          <div class="form-group"><label for="password_confirm">Confirm password</label><input type="password" id="password_confirm" name="password_confirm" minlength="8" required></div>
+          <div class="form-group"><label for="password"><?= text('password') ?></label><input type="password" id="password" name="password" minlength="8" required></div>
+          <div class="form-group"><label for="password_confirm"><?= text('password_confirm') ?></label><input type="password" id="password_confirm" name="password_confirm" minlength="8" required></div>
         </div>
-        <p style="font-size:13px;color:var(--color-muted);">This account gets the <strong>Super Admin</strong> role - full access, including managing other admin accounts.</p>
-        <button class="btn btn-block" type="submit">Create Admin Account</button>
+        <p style="font-size:13px;color:var(--color-muted);"><?= text('admin_hint') ?></p>
+        <button class="btn btn-block" type="submit"><?= text('admin_submit') ?></button>
       </form>
 
     <?php elseif ($step === 'done'): ?>
 
-      <div class="flash flash-success">Setup complete!</div>
+      <div class="flash flash-success"><?= text('done') ?></div>
       <?php if (isset($_GET['kept'])): ?>
-        <p>The shop uses your existing data. Sign in with the administrator account you already had.</p>
-        <p>Images missing? Copy the <code>uploads/</code> folder of the old installation.</p>
+        <p><?= text('done_kept') ?></p>
+        <p><?= text('done_uploads') ?></p>
       <?php else: ?>
-        <p>Your database is ready and your Super Admin account has been created.</p>
+        <p><?= text('done_new') ?></p>
       <?php endif; ?>
       <p style="margin-top:20px;">
-        <a class="btn" href="admin/login">Go to Admin Login</a>
-        <a class="btn btn-secondary" href="./">View Storefront</a>
+        <a class="btn" href="admin/login"><?= text('to_admin') ?></a>
+        <a class="btn btn-secondary" href="./"><?= text('to_shop') ?></a>
       </p>
       <p style="font-size:13px;color:var(--color-muted);margin-top:20px;">
-        Before going live: review <code>config/config.php</code> for mail/PayPal/Stripe
-        settings, and consider removing write access to <code>install.php</code>.
+        <?= text('done_hint') ?>
       </p>
 
     <?php else /* welcome */: ?>
 
-      <p style="color:var(--color-muted);">Step 1 of 3 &middot; Requirements check</p>
+      <p style="color:var(--color-muted);"><?= text('step_requirements') ?></p>
       <table class="data-table" style="margin-bottom:20px;">
         <tbody>
         <?php foreach ($requirements as $req): ?>
@@ -345,9 +356,9 @@ $requirementsOk = !in_array(false, array_column($requirements, 'ok'), true);
         </tbody>
       </table>
       <?php if (!$requirementsOk): ?>
-        <div class="flash flash-error">Fix the items marked &#10060; above before continuing (a red cURL warning alone is fine to ignore for now).</div>
+        <div class="flash flash-error"><?= text('fix_requirements') ?></div>
       <?php endif; ?>
-      <a class="btn btn-block" href="install.php?step=database">Continue to Database Setup</a>
+      <a class="btn btn-block" href="install.php?step=database"><?= text('to_database') ?></a>
 
     <?php endif; ?>
   </div>

@@ -62,7 +62,7 @@
 ?>
 
 <?php if ($categoryPath): ?>
-  <nav aria-label="breadcrumb">
+  <nav aria-label="<?= e(__('common.breadcrumb')) ?>">
     <ol class="breadcrumb">
       <li class="breadcrumb-item"><a href="<?= rtrim(SITE_URL, '/') ?>/"><?= e(__('shop.all_products')) ?></a></li>
       <?php foreach ($categoryPath as $crumb): ?>
@@ -132,7 +132,7 @@
     <h1 class="h3"><?= e($product->name) ?></h1>
     <?php if ($reviewsEnabled && $product->ratingCount > 0): ?><p class="mb-2"><a class="text-decoration-none small" href="#reviews"><?= ratingStars((float)$product->ratingAverage) ?> (<?= $product->ratingCount ?>)</a></p><?php endif; ?>
     <p class="text-secondary mb-2"><?= e($product->shortDescription) ?></p>
-    <p class="small text-secondary"><?= e(__('product.sku')) ?>: <span id="productSku"><?= e($product->sku) ?></span></p>
+    <p class="small text-secondary"><?= e(withColon(__('product.sku'))) ?> <span id="productSku"><?= e($product->sku) ?></span></p>
     <?php $priceText = $product->surchargeTo > $product->surchargeFrom ? e(__('shop.price_from', ['price' => formatPrice($grossCurrent)])) : formatPrice($grossCurrent); ?>
     <div class="fs-3 mb-1">
       <?php // Struck-through old price + discounted price + a badge naming

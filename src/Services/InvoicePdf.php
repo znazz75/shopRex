@@ -137,15 +137,15 @@ final class InvoicePdf
 
         $this->pdf->text(self::MARGIN, $this->y, $this->labels['invoice'] . ' ' . $this->number, 13, true);
         $this->y -= 16;
-        $this->pdf->text(self::MARGIN, $this->y, $this->labels['date'] . ': ' . I18n::formatLocalDate($this->order['created_at'] ?? date('Y-m-d H:i:s'), false, $this->language), 10);
+        $this->pdf->text(self::MARGIN, $this->y, I18n::withColon($this->labels['date'], $this->language) . ' ' . I18n::formatLocalDate($this->order['created_at'] ?? date('Y-m-d H:i:s'), false, $this->language), 10);
         $this->y -= 13;
-        $this->pdf->text(self::MARGIN, $this->y, $this->labels['order_number'] . ': ' . $this->order['order_number'], 10);
+        $this->pdf->text(self::MARGIN, $this->y, I18n::withColon($this->labels['order_number'], $this->language) . ' ' . $this->order['order_number'], 10);
         $this->y -= 28;
     }
 
     private function address(): void
     {
-        $this->pdf->text(self::MARGIN, $this->y, $this->labels['billing_address'] . ':', 10, true);
+        $this->pdf->text(self::MARGIN, $this->y, I18n::withColon($this->labels['billing_address'], $this->language), 10, true);
         $this->y -= 14;
         // array_filter() drops any blank line (e.g. a customer with no
         // address_line2) so the address block never shows an empty gap.
@@ -197,7 +197,7 @@ final class InvoicePdf
                 if ($j === 0) {
                     $this->pdf->textRight($this->colQty, $this->y, (string)$item['quantity'], 9);
                     $this->pdf->textRight($this->colPrice, $this->y, formatPrice((float)$item['unit_price']), 9);
-                    $this->pdf->textRight($this->colTax, $this->y, formatTaxRateNumber((float)$item['tax_rate_percent']) . ' %', 9);
+                    $this->pdf->textRight($this->colTax, $this->y, formatPercent((float)$item['tax_rate_percent'], $this->language), 9);
                     $this->pdf->textRight($this->colTotal, $this->y, formatPrice((float)$item['total_price']), 9);
                 }
                 $this->y -= 12;

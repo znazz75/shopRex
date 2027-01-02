@@ -306,6 +306,18 @@ function formatTaxRateNumber(float $rate): string
     return Registry::container()->make(TaxCalculator::class)->formatRateNumber($rate);
 }
 
+/** "19 %", in English "19%". */
+function formatPercent(float $percent, ?string $lang = null): string
+{
+    return I18n::formatPercent($percent, $lang);
+}
+
+/** A label with its colon: "Date:", in French "Date :" with a space that never becomes a line break. */
+function withColon(string $label, ?string $lang = null): string
+{
+    return I18n::withColon($label, $lang);
+}
+
 /** Returns the currently logged-in admin's DB row, or null if nobody is logged in - see Core\Auth\AdminAuth::current(). */
 function currentAdmin(): ?array
 {

@@ -71,15 +71,17 @@ final class ProductAdminController extends AdminCrudController
         $pages = $all ? 1 : max(1, (int)ceil($total / self::PER_PAGE));
         $page = min($pages, max(1, (int)$request->get('page', 1)));
         $stmt = $this->pdo->prepare(
-            'SELECT ' . Product::listColumnsSql() . ", c.name AS category_name, tr.name AS tax_rate_name
-             FROM products p LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN tax_rates tr ON tr.id = p.tax_rate_id$where
+            'SELECT ' . Product::listColumnsSql() . ", c.name AS category_name
+             FROM products p LEFT JOIN categories c ON c.id = p.category_id$where
              ORDER BY " . self::SORTS[$filter['sort'] ?: 'newest'] . ($all ? '' : ' LIMIT ' . self::PER_PAGE . ' OFFSET ' . ($page - 1) * self::PER_PAGE)
         );
         $stmt->execute($params);
         $products = $stmt->fetchAll();
+        $rates = $this->container->make(\ShopRex\Services\TranslationOverlay::class)->applyToNames('tax_rates', $this->pdo->query('SELECT id, name FROM tax_rates')->fetchAll());
+        $taxRateNames = array_column($rates, 'name', 'id');
         $categories = $tree->flatten($tree->tree());
 
-        return $this->render('products/index', compact('filter', 'products', 'categories', 'total', 'page', 'pages') + ['sorts' => array_keys(self::SORTS), 'pageTitle' => __('admin.products')]);
+        return $this->render('products/index', compact('filter', 'products', 'categories', 'total', 'page', 'pages', 'taxRateNames') + ['sorts' => array_keys(self::SORTS), 'pageTitle' => __('admin.products')]);
     }
 
     /**

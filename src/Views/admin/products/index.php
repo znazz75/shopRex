@@ -57,7 +57,7 @@
       <?php if (vatIsEnabled()): ?>
         <?php /* getGrossPrice() adds this product's tax rate on top of the net price stored on it - what the customer would actually pay. */ ?>
         <td><?= formatPrice(getGrossPrice($p)) ?></td>
-        <td><?= $p['tax_rate_name'] ? e($p['tax_rate_name']) . ' (' . e($p['tax_rate_percent']) . '%)' : '&mdash;' ?></td>
+        <td><?= isset($taxRateNames[$p['tax_rate_id'] ?? 0]) ? e($taxRateNames[$p['tax_rate_id']] . ' (' . formatPercent((float)$p['tax_rate_percent']) . ')') : '&mdash;' ?></td>
       <?php endif; ?>
       <td>
         <?php /* Three possible states: a discount is live right now (green-ish badge with its label); a discount is configured but not currently active, i.e. scheduled/expired (amber badge); or there's no discount at all (dash). */ ?>

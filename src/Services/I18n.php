@@ -188,6 +188,20 @@ final class I18n
         return number_format($number, $decimals, $point, $thousands);
     }
 
+    /** "7,5 %" in German and French, "7.5%" in English. */
+    public static function formatPercent(float $percent, ?string $lang = null): string
+    {
+        $lang ??= self::current();
+        $number = rtrim(rtrim(number_format($percent, 2, '.', ''), '0'), '.');
+        return in_array($lang, ['de', 'fr'], true) ? str_replace('.', ',', $number) . "\u{A0}%" : "$number%";
+    }
+
+    /** French puts a space before the colon. */
+    public static function withColon(string $label, ?string $lang = null): string
+    {
+        return $label . (($lang ?? self::current()) === 'fr' ? "\u{A0}:" : ':');
+    }
+
     /** "1,67 €" in German and French, "€1.67" in English. The space never becomes a line break. */
     public static function formatPrice(float $amount, string $symbol, ?string $lang = null): string
     {

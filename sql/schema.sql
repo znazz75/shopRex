@@ -79,6 +79,20 @@ INSERT INTO tax_rates (id, name, rate, is_default) VALUES
     (1, 'Standard', 19.00, 1),
     (2, 'Reduced', 7.00, 0);
 
+-- Names in the other languages, like menu_item_translations
+CREATE TABLE tax_rate_translations (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tax_rate_id INT UNSIGNED NOT NULL,
+    language VARCHAR(5) NOT NULL,
+    name VARCHAR(150) NULL,
+    FOREIGN KEY (tax_rate_id) REFERENCES tax_rates(id) ON DELETE CASCADE,
+    UNIQUE KEY uniq_tax_rate_lang (tax_rate_id, language)
+) ENGINE=InnoDB;
+
+INSERT INTO tax_rate_translations (tax_rate_id, language, name) VALUES
+    (1, 'de', 'Regelsteuersatz'), (1, 'fr', 'Taux normal'),
+    (2, 'de', 'Ermäßigter Steuersatz'), (2, 'fr', 'Taux réduit');
+
 -- ------------------------------------------------------------
 -- Products
 -- ------------------------------------------------------------
@@ -430,6 +444,20 @@ CREATE TABLE shipping_weight_tiers (
 -- Shipping method of a new shop: one tier covering any realistic weight.
 INSERT INTO shipping_methods (id, name, is_active, sort_order, free_shipping_min_order_value) VALUES
     (1, 'Standard Shipping', 1, 1, 50.00);
+
+-- Names in the other languages, like menu_item_translations. An order keeps
+-- the name in its own language (orders.shipping_method_name).
+CREATE TABLE shipping_method_translations (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    shipping_method_id INT UNSIGNED NOT NULL,
+    language VARCHAR(5) NOT NULL,
+    name VARCHAR(150) NULL,
+    FOREIGN KEY (shipping_method_id) REFERENCES shipping_methods(id) ON DELETE CASCADE,
+    UNIQUE KEY uniq_shipping_method_lang (shipping_method_id, language)
+) ENGINE=InnoDB;
+
+INSERT INTO shipping_method_translations (shipping_method_id, language, name) VALUES
+    (1, 'de', 'Standardversand'), (1, 'fr', 'Livraison standard');
 INSERT INTO shipping_weight_tiers (shipping_method_id, up_to_weight_kg, price, sort_order) VALUES
     (1, 1000.00, 4.90, 1);
 

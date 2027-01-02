@@ -15,17 +15,42 @@ final class Installer
     /** True after setUpDatabase() refused a database because a shop is in it. */
     public static bool $foundShop = false;
 
-    /** @return array<int, array{label: string, ok: bool, detail: string}> */
+    /** Language of every message here. install.php sets it to the visitor's; the command line stays English. */
+    public static string $language = 'en';
+
+    /** A text from lang/, without Services\I18n, which needs the settings in the database. */
+    public static function text(string $key, array $vars = []): string
+    {
+        static $strings = [];
+        $load = function (string $language) use (&$strings): array {
+            return $strings[$language] ??= include dirname(__DIR__, 2) . "/lang/$language.php";
+        };
+        $text = $load(self::$language)["install.$key"] ?? $load('en')["install.$key"] ?? $key;
+        return strtr($text, array_combine(array_map(fn ($name) => '{' . $name . '}', array_keys($vars)), array_map(strval(...), $vars)));
+    }
+
+    /** @return array<string, string> The languages in lang/: code => name */
+    public static function languages(): array
+    {
+        $languages = [];
+        foreach (glob(dirname(__DIR__, 2) . '/lang/*.php') ?: [] as $file) {
+            $code = basename($file, '.php');
+            $languages[$code] = (include $file)['_meta_name'] ?? $code;
+        }
+        return $languages;
+    }
+
+    /** @return array<int, array{label: string, ok: bool, detail: string, optional?: bool}> */
     public static function requirements(): array
     {
-        $extension = fn (string $name, string $missing): array => ['ok' => extension_loaded($name), 'detail' => extension_loaded($name) ? 'Enabled' : $missing];
+        $extension = fn (string $name, string $text): array => ['label' => self::text("req_$text"), 'ok' => extension_loaded($name), 'detail' => self::text(extension_loaded($name) ? 'req_enabled' : "req_{$text}_missing")];
         return [
-            ['label' => 'PHP 8.1 or newer', 'ok' => version_compare(PHP_VERSION, '8.1.0', '>='), 'detail' => 'Detected PHP ' . PHP_VERSION],
-            ['label' => 'PDO MySQL extension'] + $extension('pdo_mysql', 'Missing - enable pdo_mysql in php.ini'),
-            ['label' => 'cURL extension (PayPal/Stripe)'] + $extension('curl', 'Missing - card/PayPal checkout will fall back to pending-only'),
-            ['label' => 'GD extension (image cropping)'] + $extension('gd', 'Missing - product image cropping will be unavailable'),
-            ['label' => 'config/ folder is writable', 'ok' => is_writable(dirname(SHOPREX_INSTALLED_FILE)), 'detail' => dirname(SHOPREX_INSTALLED_FILE)],
-            ['label' => 'uploads/products/ folder is writable', 'ok' => is_dir(UPLOAD_DIR) ? is_writable(UPLOAD_DIR) : @mkdir(UPLOAD_DIR, 0755, true), 'detail' => UPLOAD_DIR],
+            ['label' => self::text('req_php'), 'ok' => version_compare(PHP_VERSION, '8.1.0', '>='), 'detail' => self::text('req_php_found', ['version' => PHP_VERSION])],
+            $extension('pdo_mysql', 'pdo'),
+            $extension('curl', 'curl') + ['optional' => true],
+            $extension('gd', 'gd'),
+            ['label' => self::text('req_writable', ['folder' => 'config/']), 'ok' => is_writable(dirname(SHOPREX_INSTALLED_FILE)), 'detail' => dirname(SHOPREX_INSTALLED_FILE)],
+            ['label' => self::text('req_writable', ['folder' => 'uploads/products/']), 'ok' => is_dir(UPLOAD_DIR) ? is_writable(UPLOAD_DIR) : @mkdir(UPLOAD_DIR, 0755, true), 'detail' => UPLOAD_DIR],
         ];
     }
 
@@ -46,17 +71,17 @@ final class Installer
     {
         $errors = [];
         if ($host === '' || $name === '' || $user === '') {
-            $errors[] = 'Host, database name, and database user are required.';
+            $errors[] = self::text('err_database');
         }
         // Identifiers can't be bound as PDO parameters, so $name is put
         // directly into CREATE DATABASE/USE below - this whitelist is the
         // only thing between it and SQL injection. Keep it at least this
         // strict (see docs/SECURITY_AUDIT.md finding #9).
         if (!preg_match('/^[A-Za-z0-9_]+$/', $name)) {
-            $errors[] = 'Database name may only contain letters, numbers, and underscores.';
+            $errors[] = self::text('err_db_name');
         }
         if (!preg_match('~^https?://~i', $siteUrl)) {
-            $errors[] = 'Site URL is required and must start with http:// or https://.';
+            $errors[] = self::text('err_site_url');
         }
         if ($errors) {
             return $errors;
@@ -73,10 +98,10 @@ final class Installer
                 $found = $pdo->prepare('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = "admin_users"');
                 $found->execute([$name]);
                 if (!$found->fetchColumn() || $pdo->exec("USE `$name`") === false || !self::hasRows($pdo, 'admin_users')) {
-                    return ["There is no shop in the database \"$name\" whose data could be kept."];
+                    return [self::text('err_no_shop', ['name' => $name])];
                 }
                 if ($pdo->query("SELECT setting_value FROM settings WHERE setting_key = 'db_version'")->fetchColumn() === false) {
-                    return ["The shop in \"$name\" was installed with a version before 4.00. Its data can't be used with this version."];
+                    return [self::text('err_too_old', ['name' => $name])];
                 }
                 return self::writeConfig($host, $port, $name, $user, $pass, $siteUrl);
             }
@@ -84,7 +109,7 @@ final class Installer
             $pdo->exec("USE `$name`");
             if (self::hasRows($pdo, 'admin_users')) {
                 self::$foundShop = true;
-                return ["The database \"$name\" already contains a shopRex installation. Every shop needs a database of its own: choose another name, or confirm that you are reinstalling this shop and want to keep its data."];
+                return [self::text('err_used', ['name' => $name])];
             }
             $sqlDir = dirname(__DIR__, 2) . '/sql/';
             // Both files are skipped if an interrupted attempt already got
@@ -97,14 +122,14 @@ final class Installer
             // A failed statement doesn't throw (see runSqlFile()), so check
             // that the import really produced a usable database.
             if (!$pdo->query("SHOW TABLES LIKE 'admin_users'")->fetchColumn()) {
-                return ['Schema import failed: ' . implode(' / ', $sqlErrors ?: ['unknown error'])];
+                return [self::text('err_import', ['reason' => implode(' / ', $sqlErrors ?: [self::text('err_unknown')])])];
             }
             // The files are in English
             if (is_file(dirname(__DIR__, 2) . '/lang/' . basename($language) . '.php')) {
                 DefaultLanguage::change($pdo, (string)$pdo->query("SELECT setting_value FROM settings WHERE setting_key = 'default_language'")->fetchColumn(), $language);
             }
         } catch (\PDOException $e) {
-            return ['Could not connect: ' . $e->getMessage()];
+            return [self::text('err_connect', ['reason' => $e->getMessage()])];
         }
         return self::writeConfig($host, $port, $name, $user, $pass, $siteUrl);
     }
@@ -114,7 +139,7 @@ final class Installer
     {
         return self::writeInstalledConfigFile($host, $port, $name, $user, $pass, $siteUrl)
             ? []
-            : ['Database is ready, but config/installed.php could not be written. Check that the config/ folder is writable and try again.'];
+            : [self::text('err_config')];
     }
 
     /** Whether the table exists and holds anything. $table is never user input. */
@@ -133,13 +158,13 @@ final class Installer
     {
         $errors = [];
         if ($username === '') {
-            $errors[] = 'Username is required.';
+            $errors[] = self::text('err_username');
         }
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $errors[] = 'A valid email address is required.';
+            $errors[] = self::text('err_email');
         }
         if (strlen($password) < 8) {
-            $errors[] = 'Password must be at least 8 characters.';
+            $errors[] = self::text('err_password');
         }
         if (!$errors) {
             $pdo->prepare('INSERT INTO admin_users (username, email, password_hash, role, status) VALUES (?, ?, ?, "super_admin", "active")')

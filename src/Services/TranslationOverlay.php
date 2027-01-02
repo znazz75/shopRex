@@ -124,6 +124,58 @@ final class TranslationOverlay
         return $options;
     }
 
+    /** Names of shipping methods and tax rates: table => [its translations, column pointing back] */
+    private const NAMES = [
+        'shipping_methods' => ['shipping_method_translations', 'shipping_method_id'],
+        'tax_rates' => ['tax_rate_translations', 'tax_rate_id'],
+    ];
+
+    /** Puts $lang's names into rows of one of these tables; what nobody translated keeps its name. */
+    public function applyToNames(string $table, array $rows, ?string $lang = null): array
+    {
+        $lang = $lang ?? I18n::current();
+        if (!$rows || $lang === $this->settings->get('default_language', 'en')) {
+            return $rows;
+        }
+        [$translations, $id] = self::NAMES[$table];
+        $stmt = $this->pdo->prepare("SELECT $id, name FROM $translations WHERE language = ? AND name <> ''");
+        $stmt->execute([$lang]);
+        $names = $stmt->fetchAll(\PDO::FETCH_KEY_PAIR);
+        return array_map(fn ($row) => ['name' => $names[$row['id']] ?? $row['name']] + $row, $rows);
+    }
+
+    /** @return array<string, string> language => name, for the form */
+    public function namesOf(string $table, int $id): array
+    {
+        [$translations, $column] = self::NAMES[$table];
+        $stmt = $this->pdo->prepare("SELECT language, COALESCE(name, '') FROM $translations WHERE $column = ?");
+        $stmt->execute([$id]);
+        return $stmt->fetchAll(\PDO::FETCH_KEY_PAIR);
+    }
+
+    /** Saves the names from the form. Languages that weren't sent keep theirs. @param array<string, string> $names */
+    public function saveNames(string $table, int $id, array $names): void
+    {
+        [$translations, $column] = self::NAMES[$table];
+        $stmt = $this->pdo->prepare("INSERT INTO $translations ($column, language, name) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name)");
+        foreach ($names as $lang => $name) {
+            $stmt->execute([$id, $lang, $name !== '' ? $name : null]);
+        }
+    }
+
+    /** The names posted as name_translations[language], only for languages the shop offers besides its own. @return array<string, string> */
+    public function postedNames(mixed $posted): array
+    {
+        $names = array_intersect_key(is_array($posted) ? $posted : [], $this->otherLanguages());
+        return array_map(fn ($name) => mb_substr(trim(is_string($name) ? $name : ''), 0, 150), $names);
+    }
+
+    /** @return array<string, string> code => display name */
+    public function otherLanguages(): array
+    {
+        return array_diff_key(I18n::enabledLanguages(), [$this->settings->get('default_language', 'en') => 1]);
+    }
+
     /** Every language's product_translations row for $productId, keyed by language - for the admin edit form. */
     public function translationsForProduct(int $productId): array
     {

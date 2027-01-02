@@ -116,11 +116,16 @@ fails('must be the default', 'tax:update', (string)row('SELECT id FROM tax_rates
 fails('number like', 'tax:create', '--name=X', '--rate=abc');
 same('one default rate', 1, count(array_filter(ok('tax:list'), fn ($r) => $r['is_default'])));
 $ship = ok('shipping:create', '--name=Express', '--tier=2=9.90', '--tier=10=14.90', '--free-from=500')['id'];
+ok('shipping:update', 'Express', '--name=Express mail', '--lang=en');
+ok('tax:update', 'Test 20', '--name=Test rate', '--lang=en');
+fails('default language', 'tax:create', '--name=X', '--rate=1', '--lang=en');
+same('names in other languages', [[['language' => 'en', 'name' => 'Express mail']], 'Test rate'], [ok('shipping:show', 'Express')['translations'], row("SELECT name FROM tax_rate_translations WHERE tax_rate_id = $tax")['name']]);
 ok('shipping:update', 'Express', '--extra-kg=5', '--extra-price=3', '--sort=7');
 $method = ok('shipping:show', (string)$ship);
 same('shipping tiers kept', ['2.00', '10.00'], array_map(fn ($t) => number_format((float)$t['up_to_weight_kg'], 2), $method['tiers']));
 same('shipping values', [500.0, 7, 1], [(float)$method['free_shipping_min_order_value'], (int)$method['sort_order'], (int)$method['is_active']]);
 check('shipping:list', count(ok('shipping:list')) >= 2);
+same('changing prices keeps the translations', 1, count(ok('shipping:show', 'Express')['translations']));
 $old = ok('shipping:create', '--name=Old', '--tier=1=1', '--no-active')['id'];
 same('inactive method', '0', (string)row("SELECT is_active FROM shipping_methods WHERE id = $old")['is_active']);
 fails('--yes', 'shipping:delete', 'Old');

@@ -30,7 +30,7 @@
 <div class="row justify-content-center">
   <div class="col-md-9">
     <h1 class="h3 mb-3"><?= e(__('rma.title')) ?></h1>
-    <p class="text-secondary"><?= e(__('order.number')) ?>: <strong><?= e($order->orderNumber) ?></strong></p>
+    <p class="text-secondary"><?= e(withColon(__('order.number'))) ?> <strong><?= e($order->orderNumber) ?></strong></p>
 
     <?php // One card per line item on the order - every item gets a card
           // regardless of eligibility, so the customer can see why an item

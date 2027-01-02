@@ -16,6 +16,7 @@ use ShopRex\Services\OrderEditingService;
 use ShopRex\Services\PaymentReminderService;
 use ShopRex\Services\RefundService;
 use ShopRex\Services\ShippingPapers;
+use ShopRex\Services\TranslationOverlay;
 use ShopRex\Support\Csv;
 
 /**
@@ -135,7 +136,7 @@ final class OrderAdminController extends AdminCrudController
         // admin is even allowed to cancel it (Super Admin only - see
         // AdminAuth::CAPABILITIES['orders_delete']).
         $products = $this->pdo->query('SELECT p.*, t.rate AS tax_rate_percent FROM products p LEFT JOIN tax_rates t ON t.id = p.tax_rate_id WHERE p.status = "active" ORDER BY p.name')->fetchAll();
-        $shippingMethods = $this->pdo->query('SELECT id, name FROM shipping_methods WHERE is_active = 1 ORDER BY sort_order, id')->fetchAll();
+        $shippingMethods = $this->container->make(TranslationOverlay::class)->applyToNames('shipping_methods', $this->pdo->query('SELECT id, name FROM shipping_methods WHERE is_active = 1 ORDER BY sort_order, id')->fetchAll());
         $editLog = $this->fetchAll('SELECT oel.*, au.username FROM order_edit_log oel LEFT JOIN admin_users au ON au.id = oel.admin_id WHERE oel.order_id = ? ORDER BY oel.created_at DESC', [$id]);
         $canDelete = AdminAuth::can('orders_delete');
         if (!$canDelete && $order['status'] !== 'cancelled') {
@@ -199,7 +200,7 @@ final class OrderAdminController extends AdminCrudController
         try {
             $this->change($order, $wanted, $request->post('seen'), (bool)$request->post('notify_customer'));
         } catch (\Throwable $e) {
-            $this->flash('error', __('admin.order_view.flash_updated_error', ['message' => self::reason($e)]));
+            $this->flash('error', __('admin.order_view.flash_updated_error', ['message' => $this->reason($e)]));
             return $this->redirect('/admin/orders/' . $id);
         }
         if ($request->post('payment_checked')) {
@@ -390,7 +391,7 @@ final class OrderAdminController extends AdminCrudController
         try {
             $order = $this->orderEditing->createManualOrder($request->all(), $customer, $this->admin['id']);
         } catch (\RuntimeException $e) {
-            return $this->render('orders/create', $this->createFormData([self::reason($e)]));
+            return $this->render('orders/create', $this->createFormData([$this->reason($e)]));
         }
 
         $this->downloads->release($order->orderNumber);
@@ -419,7 +420,7 @@ final class OrderAdminController extends AdminCrudController
             $this->downloads->release($order->orderNumber);
             $this->flash('success', __('admin.orders.edit.flash_saved'));
         } catch (\RuntimeException $e) {
-            $this->flash('error', self::reason($e));
+            $this->flash('error', $this->reason($e));
         }
 
         return $this->redirect('/admin/orders/' . $id);
@@ -592,28 +593,18 @@ final class OrderAdminController extends AdminCrudController
         try {
             $status = $send();
         } catch (\Throwable $e) {
-            $this->flash('error', self::reason($e));
+            $this->flash('error', $this->reason($e));
             return false;
         }
         $this->flash(in_array($status, ['completed', $expected], true) ? 'success' : 'error', __('admin.refund.flash_' . $status));
         return $status === 'completed';
     }
 
-    /** What the admin gets to read about a failure: our own messages, but no SQL. */
-    private static function reason(\Throwable $e): string
-    {
-        if (get_class($e) === \RuntimeException::class) {
-            return $e->getMessage();
-        }
-        error_log('shopRex order: ' . $e);
-        return __('error.text_500');
-    }
-
     /** Shared view-data builder for create()/a failed store() - every active product/shipping method/customer the form's dropdowns need, plus whatever validation errors (if any) should be shown above it. */
     private function createFormData(array $errors): array
     {
         $products = $this->pdo->query('SELECT p.*, t.rate AS tax_rate_percent FROM products p LEFT JOIN tax_rates t ON t.id = p.tax_rate_id WHERE p.status = "active" ORDER BY p.name')->fetchAll();
-        $shippingMethods = $this->pdo->query('SELECT id, name FROM shipping_methods WHERE is_active = 1 ORDER BY sort_order, id')->fetchAll();
+        $shippingMethods = $this->container->make(TranslationOverlay::class)->applyToNames('shipping_methods', $this->pdo->query('SELECT id, name FROM shipping_methods WHERE is_active = 1 ORDER BY sort_order, id')->fetchAll());
         $customers = $this->pdo->query('SELECT id, first_name, last_name, email FROM customers WHERE status = "active" ORDER BY first_name, last_name')->fetchAll();
         return compact('errors', 'products', 'shippingMethods', 'customers') + ['pageTitle' => __('admin.orders.create.title')];
     }

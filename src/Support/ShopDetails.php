@@ -13,7 +13,7 @@ final class ShopDetails
         $setting = fn (string $key): string => trim((string)getSetting($key, ''));
         $lines = [$setting('company_legal_name'), ...explode("\n", $setting('company_address')), $setting('shop_email')];
         foreach (['tax_number', 'vat_id', 'company_registration_number'] as $key) {
-            $lines[] = $setting($key) !== '' ? I18n::t("admin.settings.$key", [], $lang) . ': ' . $setting($key) : '';
+            $lines[] = $setting($key) !== '' ? I18n::withColon(I18n::t("admin.settings.$key", [], $lang), $lang) . ' ' . $setting($key) : '';
         }
         return array_values(array_filter(array_map('trim', $lines)));
     }

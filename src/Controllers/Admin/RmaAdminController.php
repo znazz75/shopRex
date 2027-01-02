@@ -122,7 +122,7 @@ final class RmaAdminController extends AdminCrudController
             $this->pdo->commit();
         } catch (\Throwable $e) {
             $this->pdo->rollBack();
-            $this->flash('error', __('admin.rma_view.flash_updated_error', ['message' => $e->getMessage()]));
+            $this->flash('error', __('admin.rma_view.flash_updated_error', ['message' => $this->reason($e)]));
             return $this->redirect('/admin/rma-tickets/' . $id);
         }
 

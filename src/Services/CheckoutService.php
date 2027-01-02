@@ -163,9 +163,7 @@ final class CheckoutService
             // Only an active shipping method may be used - a posted ID that
             // doesn't match one (or was deactivated meanwhile) counts as
             // "no shipping method chosen" and is handled below.
-            $methodStmt = $this->pdo->prepare('SELECT name FROM shipping_methods WHERE id = ? AND is_active = 1');
-            $methodStmt->execute([$id]);
-            $name = $methodStmt->fetchColumn() ?: null;
+            $name = $this->cart->shippingMethodName($id);
             if ($name === null) {
                 $id = null;
             } else {
@@ -591,7 +589,7 @@ final class CheckoutService
     {
         $order = Order::findByNumber($orderNumber);
         if (!$order) {
-            throw new \RuntimeException('Order not found.');
+            throw new \RuntimeException(__('order.not_found_text'));
         }
         $submitted = $gatewayName === 'paypal' ? $submittedToken : $submittedSessionId;
         // A reload of the return page must not ask for anything again

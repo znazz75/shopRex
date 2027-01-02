@@ -65,11 +65,12 @@ $url = rtrim(SITE_URL, '/') . '/admin/inventory';
         <?php /* Sign-colored delta: red for a decrease, green for an increase; the leading "+" is added manually since PHP doesn't put one on positive numbers by default (negative numbers already come with their own "-"). */ ?>
         <td style="color: <?= $log['change_qty'] < 0 ? 'var(--color-error)' : 'var(--color-success)' ?>;"><?= $log['change_qty'] > 0 ? '+' : '' ?><?= (int)$log['change_qty'] ?></td>
         <td>
-          <?= e($log['reason']) ?>
+          <?= e(__('admin.inventory.reason_' . $log['reason'])) ?>
           <?php /* Test orders are logged here too (for a complete audit trail) but never actually decrement real stock - see claude_architecture.md's "Test accounts" section - this badge flags which log rows came from a test order rather than a real stock change. */ ?>
           <?php if ($log['is_test']): ?> <span class="badge badge-pending" title="<?= e(__('admin.inventory.test_order_title')) ?>"><?= e(__('admin.dashboard.test_badge')) ?></span><?php endif; ?>
         </td>
-        <td><?= e($log['reference']) ?></td>
+        <?php /* An order number, or where staff changed the stock */ ?>
+        <td><?= e(['manual adjustment' => __('admin.inventory.reference_manual'), 'product form' => __('admin.inventory.reference_product_form')][$log['reference']] ?? $log['reference']) ?></td>
       </tr>
     <?php endforeach; ?>
     <?php if (empty($recentLog)): ?><tr><td colspan="5"><?= e(__('admin.inventory.none_yet')) ?></td></tr><?php endif; ?>

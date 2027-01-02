@@ -25,10 +25,10 @@ $base = rtrim(SITE_URL, '/') . '/admin/customers/' . $id;
 <?php endif; ?>
 
 <div class="card">
-  <p><strong><?= e(__('admin.numbering.one_customer')) ?>:</strong> <?= e($customer['customer_number']) ?></p>
-  <p><strong><?= e(__('common.email')) ?>:</strong> <?= e($customer['email']) ?></p>
-  <p><strong><?= e(__('admin.customers.phone')) ?>:</strong> <?= e($customer['phone'] ?? '-') ?></p>
-  <p><strong><?= e(__('admin.customers.joined')) ?>:</strong> <?= e(formatLocalDate($customer['created_at'])) ?></p>
+  <p><strong><?= e(withColon(__('admin.numbering.one_customer'))) ?></strong> <?= e($customer['customer_number']) ?></p>
+  <p><strong><?= e(withColon(__('common.email'))) ?></strong> <?= e($customer['email']) ?></p>
+  <p><strong><?= e(withColon(__('admin.customers.phone'))) ?></strong> <?= e($customer['phone'] ?? '-') ?></p>
+  <p><strong><?= e(withColon(__('admin.customers.joined'))) ?></strong> <?= e(formatLocalDate($customer['created_at'])) ?></p>
   <?php /* Blocking a customer prevents them from logging in / checking out again, without deleting their account or order history (that's what the separate GDPR-delete action further down is for). */ ?>
   <form method="post" action="<?= e($base) ?>/status" style="display:flex;gap:10px;align-items:center;margin-top:10px;">
     <?= csrfField() ?>

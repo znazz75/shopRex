@@ -2,6 +2,7 @@
 
 namespace ShopRex\Core;
 
+use ShopRex\Services\I18n;
 use ShopRex\Services\SettingsRepository;
 
 /**
@@ -61,7 +62,8 @@ final class ThemeManager
      * Scans themes/*\/theme.json to build the list of installed theme
      * packages, keyed by folder name, with each one's display name/
      * description read out of its manifest (falling back to a
-     * capitalized folder name if the manifest omits 'name'). Always
+     * capitalized folder name if the manifest omits 'name'), in the
+     * reader's language if the manifest has 'translations'. Always
      * includes at least a 'default' entry even if no theme.json files
      * exist at all, so callers never have to handle an empty list.
      * @return array<string, array{name: string, description: string}>
@@ -78,6 +80,7 @@ final class ThemeManager
         foreach (glob($this->manifestDir . '*/theme.json') ?: [] as $file) {
             $key = basename(dirname($file));
             $meta = json_decode((string)file_get_contents($file), true) ?: [];
+            $meta = (array)($meta['translations'][I18n::current()] ?? []) + $meta;
             $packages[$key] = [
                 'name'        => $meta['name'] ?? ucfirst($key),
                 'description' => $meta['description'] ?? '',

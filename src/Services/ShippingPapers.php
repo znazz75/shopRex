@@ -28,19 +28,19 @@ final class ShippingPapers
     private function deliveryNote(Order $order): void
     {
         $this->top((string)getSetting('shop_name', SITE_NAME), __('papers.delivery_note') . ' ' . $order->orderNumber);
-        $this->lines([__('papers.order_date') . ': ' . I18n::formatLocalDate((string)$order->createdAt)], 10);
+        $this->lines([withColon(__('papers.order_date')) . ' ' . I18n::formatLocalDate((string)$order->createdAt)], 10);
         $this->y -= 10;
-        $this->lines([__('checkout.shipping_address') . ':'], 10, true);
+        $this->lines([withColon(__('checkout.shipping_address'))], 10, true);
         $this->lines(array_filter([$order->shippingName, $order->shippingAddress1, $order->shippingAddress2, trim($order->shippingPostalCode . ' ' . $order->shippingCity), $order->shippingCountry]), 10);
         if ($order->shippingMethodName) {
             $this->y -= 6;
-            $this->lines([__('checkout.shipping_method') . ': ' . $order->shippingMethodName], 10);
+            $this->lines([withColon(__('checkout.shipping_method')) . ' ' . $order->shippingMethodName], 10);
         }
         $this->y -= 12;
         $this->table(array_map(fn ($item) => [(int)$item['quantity'], (string)$item['sku'], $item['product_name'], (string)$item['option_summary']], self::toSend($order)));
         if ($order->customerNotes) {
             $this->y -= 10;
-            $this->lines([__('admin.order_view.customer_notes') . ': ' . $order->customerNotes], 9);
+            $this->lines([withColon(__('admin.order_view.customer_notes')) . ' ' . $order->customerNotes], 9);
         }
     }
 
@@ -60,7 +60,7 @@ final class ShippingPapers
         usort($sum, fn ($a, $b) => strnatcasecmp($a[1] . $a[2] . $a[3], $b[1] . $b[2] . $b[3]));
         $this->table($sum);
         $this->y -= 12;
-        $this->lines([__('papers.for_orders', ['n' => count($orders)]) . ': ' . implode(', ', array_map(fn ($o) => $o->orderNumber, $orders))], 9);
+        $this->lines([withColon(count($orders) === 1 ? __('papers.for_one_order') : __('papers.for_orders', ['n' => count($orders)])) . ' ' . implode(', ', array_map(fn ($o) => $o->orderNumber, $orders))], 9);
         return $this->pdf->output();
     }
 

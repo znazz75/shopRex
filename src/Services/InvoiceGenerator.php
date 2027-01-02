@@ -35,7 +35,7 @@ final class InvoiceGenerator
         // A second call for the same order waits, and then finds the number of the first
         $lock = 'invoice-' . $order['id'];
         if (!DbLock::take(db(), $lock, 20)) {
-            throw new \RuntimeException('The invoice is being generated already.');
+            throw new \RuntimeException(__('invoice.in_progress'));
         }
         try {
             return self::generate($order, $items, $sequences, $language);
@@ -65,7 +65,8 @@ final class InvoiceGenerator
         // The number's format is configurable and may contain a slash.
         $filePath = INVOICE_DIR . preg_replace('/[^\p{L}\p{N}._-]+/u', '-', $invoiceNumber) . '.pdf';
         if (file_put_contents($filePath, $pdf, LOCK_EX) === false) {
-            throw new \RuntimeException("Could not write $filePath");
+            error_log("shopRex: could not write $filePath");
+            throw new \RuntimeException(__('invoice.not_written'));
         }
 
         // $invoiceNumber above is the existing row's number on a retry (not

@@ -32,7 +32,7 @@
 <?php // Breadcrumb trail is only shown when browsing into a category - the
       // home page and search results have no category context to trace. ?>
 <?php if ($categoryPath): ?>
-  <nav aria-label="breadcrumb">
+  <nav aria-label="<?= e(__('common.breadcrumb')) ?>">
     <ol class="breadcrumb">
       <li class="breadcrumb-item"><a href="<?= rtrim(SITE_URL, '/') ?>/"><?= e(__('shop.all_products')) ?></a></li>
       <?php // Every ancestor is a link except the last one (the category

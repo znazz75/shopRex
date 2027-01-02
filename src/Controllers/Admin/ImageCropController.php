@@ -104,7 +104,7 @@ final class ImageCropController extends AdminCrudController
                     $this->flash('success', __('admin.image_crop.flash_cropped'));
                     return $this->redirect('/admin/products/' . $image['product_id'] . '/images');
                 } catch (\Throwable $e) {
-                    $errors[] = __('admin.image_crop.crop_error', ['message' => $e->getMessage()]);
+                    $errors[] = __('admin.image_crop.crop_error', ['message' => $this->reason($e)]);
                 }
             }
         }

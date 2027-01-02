@@ -5,6 +5,7 @@ namespace ShopRex\Controllers\Admin;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
+use ShopRex\Services\TranslationOverlay;
 
 /**
  * Manages the tax rates (e.g. "Standard
@@ -18,11 +19,13 @@ use ShopRex\Core\Response;
 final class TaxRateAdminController extends AdminCrudController
 {
     private readonly \PDO $pdo;
+    private readonly TranslationOverlay $translations;
 
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
         $this->pdo = $container->make(\PDO::class);
+        $this->translations = $container->make(TranslationOverlay::class);
     }
 
     /** GET /admin/tax-rates - lists every tax rate (with how many products use each) and, if ?edit=id is set, loads that rate into the edit form. */
@@ -41,8 +44,16 @@ final class TaxRateAdminController extends AdminCrudController
             }
         }
 
-        $rates = $this->allRates();
-        return $this->render('tax_rates/index', [...compact('errors', 'editRate', 'rates'), 'pageTitle' => __('admin.tax_rates')]);
+        return $this->form($errors, $editRate, $editRate ? $this->translations->namesOf('tax_rates', $editId) : []);
+    }
+
+    private function form(array $errors, ?array $editRate, array $nameTranslations): Response
+    {
+        return $this->render('tax_rates/index', compact('errors', 'editRate', 'nameTranslations') + [
+            'otherLanguages' => $this->translations->otherLanguages(),
+            'rates' => $this->translations->applyToNames('tax_rates', $this->allRates()),
+            'pageTitle' => __('admin.tax_rates'),
+        ]);
     }
 
     /** Handles delete plus create/update for a tax rate, all posted to the same route - also enforces "at least one rate must always exist" and "exactly one rate is the default" (see the inline comments below). */
@@ -71,6 +82,7 @@ final class TaxRateAdminController extends AdminCrudController
         $errors = [];
         $id = $request->post('id') !== '' && $request->post('id') !== null ? (int)$request->post('id') : null;
         $name = trim((string)$request->post('name', ''));
+        $nameTranslations = $this->translations->postedNames($request->post('name_translations'));
         $rate = (float)$request->post('rate', -1);
         $isDefault = (bool)$request->post('is_default');
 
@@ -102,6 +114,7 @@ final class TaxRateAdminController extends AdminCrudController
                     $stmt = $this->pdo->prepare('INSERT INTO tax_rates (name, rate, is_default) VALUES (?, ?, ?)');
                     $stmt->execute([$name, $rate, $isDefault ? 1 : 0]);
                 }
+                $this->translations->saveNames('tax_rates', $id ?: (int)$this->pdo->lastInsertId(), $nameTranslations);
                 // Safety net: if this save just UNset the only default
                 // (unchecked the box on the rate that used to be default,
                 // without checking it on any other), the system would be
@@ -115,13 +128,12 @@ final class TaxRateAdminController extends AdminCrudController
                 return $this->redirect('/admin/tax-rates');
             } catch (\PDOException $e) {
                 $this->pdo->rollBack();
-                $errors[] = __('admin.tax_rates.save_error', ['message' => $e->getMessage()]);
+                $errors[] = __('admin.tax_rates.save_error', ['message' => $this->reason($e)]);
             }
         }
 
         $editRate = ['id' => $id, 'name' => $name, 'rate' => $rate, 'is_default' => $isDefault ? 1 : 0];
-        $rates = $this->allRates();
-        return $this->render('tax_rates/index', [...compact('errors', 'editRate', 'rates'), 'pageTitle' => __('admin.tax_rates')]);
+        return $this->form($errors, $editRate, $nameTranslations);
     }
 
     /** Every tax rate, highest percentage first, with a subquery count of how many products use each rate - shown in the list so an admin can see at a glance whether a rate is "safe" to delete. */

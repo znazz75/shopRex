@@ -112,7 +112,7 @@ final class AuditLogService
             return __('admin.audit_log.do.' . $entry['section']);
         }
         $name = $entry['subject'] ?? ($entry['record_id'] !== null ? __('admin.audit_log.number', ['n' => $entry['record_id']]) : null);
-        return self::sectionLabel($entry['section']) . ($name !== null ? ' ' . $name : '') . ': ' . $action;
+        return I18n::withColon(self::sectionLabel($entry['section']) . ($name !== null ? ' ' . $name : '')) . ' ' . $action;
     }
 
     public static function sectionLabel(string $section): string

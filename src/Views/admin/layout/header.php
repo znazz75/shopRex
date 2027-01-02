@@ -108,17 +108,17 @@ $availableLangs = getEnabledLanguages();
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><?= isset($pageTitle) ? e($pageTitle) . ' - ' : '' ?>Admin - <?= e($shopName) ?></title>
+  <title><?= isset($pageTitle) ? e($pageTitle) . ' - ' : '' ?><?= e(__('admin.area')) ?> - <?= e($shopName) ?></title>
   <?php if ($favicon = faviconUrl()): ?><link rel="icon" href="<?= e($favicon) ?>"><?php endif; ?>
   <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/css/admin.css">
 </head>
 <body>
 <div class="admin-layout">
   <aside class="admin-sidebar">
-    <div class="admin-logo"><?= e($shopName) ?> <span>Admin</span></div>
+    <div class="admin-logo"><?= e($shopName) ?> <span><?= e(__('admin.area')) ?></span></div>
     <?php /* Phones only: the menu opens below this button, which also names the current section. */ ?>
     <button class="admin-menu-button" type="button" aria-expanded="false" aria-controls="adminMenu">
-      <span aria-hidden="true">&#9776;</span> <?= e(__('nav.menu')) ?><?= isset($navItems[$currentNavPath]) ? ': ' . e(__($navItems[$currentNavPath][0])) : '' ?>
+      <span aria-hidden="true">&#9776;</span> <?= isset($navItems[$currentNavPath]) ? e(withColon(__('nav.menu')) . ' ' . __($navItems[$currentNavPath][0])) : e(__('nav.menu')) ?>
     </button>
     <div class="admin-menu" id="adminMenu">
     <nav>

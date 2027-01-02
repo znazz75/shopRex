@@ -1,4 +1,14 @@
 {
   "name": "Default",
-  "description": "The standard shopRex layout - breadcrumb, filter/sort toolbar, and a responsive product grid."
+  "description": "The standard shopRex layout - breadcrumb, filter/sort toolbar, and a responsive product grid.",
+  "translations": {
+    "de": {
+      "name": "Standard",
+      "description": "Das normale Layout von shopRex: Navigationspfad, Leiste zum Filtern und Sortieren und ein Artikelraster, das sich jedem Bildschirm anpasst."
+    },
+    "fr": {
+      "name": "Standard",
+      "description": "La mise en page habituelle de shopRex : fil d'Ariane, barre de filtres et de tri, et une grille de produits qui s'adapte à chaque écran."
+    }
+  }
 }

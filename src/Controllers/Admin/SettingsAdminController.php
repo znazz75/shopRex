@@ -423,7 +423,7 @@ final class SettingsAdminController extends AdminCrudController
         $paymentSecretFields = ['paypal_client_secret' => __('admin.settings.paypal_client_secret'), 'stripe_secret_key' => __('admin.settings.stripe_secret_key')];
         $availableThemePackages = $this->themes->availablePackages();
         $activeThemePackageKey = $this->themes->activePackageKey();
-        $colorThemes = ColorThemes::ALL;
+        $colorThemes = ColorThemes::named();
         $allAvailableLangsForForm = I18n::availableLanguages();
         $enabledLangsForForm = I18n::enabledLanguages();
         $perPageOptions = \ShopRex\Services\PerPageResolver::OPTIONS;

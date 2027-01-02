@@ -1311,6 +1311,87 @@ $boss = browser();
 $boss->get('/admin/login')->post('/admin/login', ['username' => 'boss', 'password' => 'second-password']);
 check('the dashboard warns about them', $boss->get('/admin')->has('nicht gesendet werden konnten: ') && $boss->has('/admin/settings#email"'), $boss->status);
 
+// ------------------------------------------------- everything in one language
+$nbsp = "\u{A0}";
+$french = browser()->get('/?lang=fr');
+$add($french, $lamp);
+$pdo->exec("UPDATE products SET stock_quantity = 20 WHERE id = $lamp");
+$add($french, $lamp);
+$form = fn (int $id) => $boss->get("/admin/shipping?edit=$id");
+$tiers = ['up_to_weight_kg' => ['100'], 'tier_price' => ['5.90']];
+$form($shipping);
+check('shipping: a name for each other language', $boss->has('name="name_translations[en]"') && $boss->has('name="name_translations[fr]"') && !$boss->has('name_translations[de]'));
+ok('shipping:update', (string)$shipping, '--name=Livraison <vite>', '--lang=fr');
+ok('shipping:update', (string)$shipping, '--name=Parcel', '--lang=en');
+ok('shipping:update', (string)$shipping, '--sort=0');
+ok('shipping:update', (string)$shipping, '--name=Paketversand');
+$names = fn () => $pdo->query("SELECT language, name FROM shipping_method_translations WHERE shipping_method_id = $shipping ORDER BY language")->fetchAll(PDO::FETCH_KEY_PAIR);
+same('shipping: other changes keep the translations', ['Paketversand', ['en' => 'Parcel', 'fr' => 'Livraison <vite>']], [row("SELECT name n FROM shipping_methods WHERE id = $shipping")['n'], $names()]);
+fails('default language', 'shipping:create', '--name=X', '--lang=fr', '--tier=1=1');
+check('checkout: shipping in the language of the visitor', $french->get('/checkout')->has('Livraison &lt;vite&gt;') && !$french->has('Paketversand'), $french->status);
+mails();
+$french->post('/checkout', ['email' => 'jean@example.com', 'payment_method' => 'bank_transfer', 'shipping_method_id' => $shipping] + $address)->follow();
+$order = lastOrder();
+same('the order keeps that name', ['fr', 'Livraison <vite>'], [$order['language'], $order['shipping_method_name']]);
+check('confirmation: French colons', $french->has("IBAN$nbsp:") && !preg_match('~[a-zé]:\s*<~u', strip_tags($french->body, '<strong><span><br>')), $french->status);
+$mail = implode("\n", array_map(fn ($m) => $m['Text'], array_filter(mails(), fn ($m) => $m['To'][0]['Address'] === 'jean@example.com')));
+check('email: French shipping name and colons', str_contains($mail, 'Livraison <vite>') && str_contains($mail, "IBAN$nbsp:") && !str_contains($mail, 'IBAN:'), $mail);
+$french->get('/order/' . $order['order_number'] . '/invoice');
+$text = $pdfText($french->body);
+check('invoice: too', str_contains($text, 'Livraison <vite>') && str_contains($text, "Numéro de commande$nbsp: ") && !preg_match('/\pL: /u', $text), $text);
+check('product page: a name for the breadcrumb', $french->get('/product/' . row('SELECT slug FROM products WHERE id = 1')['slug'])->has('<nav aria-label="Fil d&#039;Ariane">'));
+// An order by hand gets the name in the language of the customer, not of the employee
+$pdo->exec("UPDATE customers SET language = 'en' WHERE email = 'anna@example.com'");
+ok('order:create', '--customer=anna@example.com', '--item=LAMPE', "--shipping-method=$shipping", '--payment=bank_transfer', '--ship-name=Anna Zwei', '--address=Weg 1', '--postal-code=12345', '--city=Ulm', '--country=Deutschland');
+same('order by hand: in the language of the customer', ['en', 'Parcel'], array_values(row('SELECT language, shipping_method_name FROM orders ORDER BY id DESC LIMIT 1')));
+mails();
+$office = browser();
+$office->get('/admin/login')->post('/admin/login', ['username' => 'boss', 'password' => 'second-password']);
+$office->get('/admin?lang=fr');
+check('back office: in French from top to bottom', $office->has('<span>Administration</span>'));
+check('sign-in page: in the language of the visitor', browser()->get('/admin/login?lang=fr')->has('<title>Connexion - ') && !browser()->get('/admin/login')->has('Admin Login'));
+check('choosing the shipping of an order: French names', $office->get('/admin/orders/' . $order['id'])->has('Livraison &lt;vite&gt;'));
+$rate = (int)row('SELECT id FROM tax_rates WHERE rate = 19.00 ORDER BY id LIMIT 1')['id'];
+check('product list: name and number of the tax rate', $office->get('/admin/products?q=LAMPE')->has("Taux normal (19$nbsp%)") && $boss->get('/admin/products?q=LAMPE')->has("Regelsteuersatz (19$nbsp%)") && browser()->get('/')->status === 200);
+$boss->get("/admin/tax-rates?edit=$rate")->post('/admin/tax-rates', ['id' => $rate, 'name' => 'Voller Satz', 'rate' => '19', 'is_default' => '1', 'name_translations' => ['en' => 'Full', 'fr' => '', 'de' => 'no', 'xx' => 'no', 'es' => ['no']]]);
+same('tax rate: only the other languages are saved', ['de' => 'Regelsteuersatz', 'en' => 'Full', 'fr' => null], $pdo->query("SELECT language, name FROM tax_rate_translations WHERE tax_rate_id = $rate ORDER BY language")->fetchAll(PDO::FETCH_KEY_PAIR));
+check('tax rate: without a translation the own name', $office->get('/admin/products?q=LAMPE')->has("Voller Satz (19$nbsp%)"));
+$one = browser();
+$one->get('/admin/login')->post('/admin/login', ['username' => 'boss', 'password' => 'second-password']);
+$one->get("/admin/tax-rates?edit=$rate");
+preg_match('/name="seen" value="([^"]+)"/', $one->body, $seen);
+ok('tax:update', (string)$rate, '--name=Plein', '--lang=fr');
+$one->post('/admin/tax-rates', ['id' => $rate, 'name' => 'Voller Satz', 'rate' => '19', 'is_default' => '1', 'seen' => $seen[1] ?? '', 'name_translations' => ['fr' => 'Autre']]);
+check('tax rate: a translation changed meanwhile is noticed', $one->status === 200 && row("SELECT name n FROM tax_rate_translations WHERE tax_rate_id = $rate AND language = 'fr'")['n'] === 'Plein' && $one->has('value="Autre"'), $one->status);
+
+ok('stock:adjust', 'LAMPE', '3', '--reason=restock');
+$log = $office->get('/admin/inventory');
+check('stock log in words', $log->has('Vente') && $log->has('Manuellement') && !preg_match('/>\s*(sale|restock|adjustment|cancellation|return|manual adjustment|product form|admin\.inventory[^<]*)\s*</', $log->body), $log->status);
+$office->get('/admin/settings');
+check('color schemes and layouts translated', $office->has('Minuit (sombre)') && $office->has('Filtres dans la barre latérale') && !$office->has('Sidebar Filters') && !$office->has('Ocean (Teal)'));
+ok('setting:set', 'smtp_host', '127.0.0.1');
+ok('setting:set', 'smtp_port', '1');
+$office->get('/admin/settings')->post('/admin/settings/test-email')->follow();
+check('a failed test email: the reason in French', $office->has('Connexion au serveur de messagerie impossible.') && !$office->has('SMTP Error'), $office->status);
+$pdo->exec("UPDATE settings SET setting_value = '' WHERE setting_key = 'smtp_host'");
+$pdo->exec("DELETE FROM email_log WHERE template = 'test' AND status = 'failed'");
+
+$one = $pdo->query("SELECT id FROM orders WHERE order_number = '{$order['order_number']}'")->fetchColumn();
+$office->get('/admin/orders')->post('/admin/orders/bulk', ['ids' => [$one], 'action' => 'packing']);
+check('packing list for one order: singular', str_contains($pdfText($office->body), "Pour 1 commande$nbsp: {$order['order_number']}"), $pdfText($office->body));
+$office->get('/admin/orders')->post('/admin/orders/bulk', ['ids' => [$one], 'action' => 'delivery']);
+check('delivery note: shipping in the language of the order', str_contains($pdfText($office->body), 'Livraison <vite>'), $pdfText($office->body));
+$address1 = 'vorname.nachname-mit-sehr-langem-namen@abteilung.beispielfirma.example.com';
+$pdo->prepare('UPDATE orders SET guest_email = ?, payment_status = "paid", status = "completed" WHERE id = ?')->execute([$address1, $one]);
+$office->get('/admin/finance/annual-report?year=' . date('Y'));
+check('annual report: the whole address', str_starts_with($office->body, '%PDF') && str_contains(str_replace("\n", '', $pdfText($office->body)), $address1), $office->status . substr($pdfText($office->body), 0, 1500));
+
+// The names follow the default language of the shop, and come back
+ok('setting:set', 'default_language', 'fr');
+same('default language: names are swapped', ['Livraison <vite>', 'Paketversand', 'Plein', 'Voller Satz'], [row("SELECT name n FROM shipping_methods WHERE id = $shipping")['n'], $names()['de'], row("SELECT name n FROM tax_rates WHERE id = $rate")['n'], row("SELECT name n FROM tax_rate_translations WHERE tax_rate_id = $rate AND language = 'de'")['n']]);
+ok('setting:set', 'default_language', 'de');
+same('and back', ['Paketversand', 'Livraison <vite>'], [row("SELECT name n FROM shipping_methods WHERE id = $shipping")['n'], $names()['fr']]);
+
 // ------------------------------------------------- shop name, installer
 $long = 'Gartenbedarf und Blumenhandel Sonnenblumenweg Nord Inhaberin Eva Mustermann und Tochter';
 require_once "$source/src/Services/SimplePdf.php";
@@ -1327,11 +1408,12 @@ foreach ($words as $i => $word) {
 same('PDF: all European scripts', $words, explode("\n", $pdfText($pdf->output())));
 same('PDF: the program folder stays as it was', [], array_values(array_diff(scandir("$shop/src/vendor/tfpdf/font/unifont"), scandir("$source/src/vendor/tfpdf/font/unifont"))));
 $pdo->exec("UPDATE settings SET setting_value = 'Laden <Nord>' WHERE setting_key = 'shop_name'");
-check('back office shows the name of the shop', $boss->get('/admin')->has('<div class="admin-logo">Laden &lt;Nord&gt; ') && $boss->has('Admin - Laden &lt;Nord&gt;</title>'));
-check('so does its login page', browser()->get('/admin/login')->has('Laden &lt;Nord&gt; Admin</h2>'));
+check('back office shows the name of the shop', $boss->get('/admin')->has('<div class="admin-logo">Laden &lt;Nord&gt; ') && $boss->has('Verwaltung - Laden &lt;Nord&gt;</title>'));
+check('so does its login page', browser()->get('/admin/login')->has('Laden &lt;Nord&gt; Verwaltung</h2>'));
 $state = fn () => $pdo->query('CHECKSUM TABLE ' . implode(',', $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN)))->fetchAll(PDO::FETCH_ASSOC);
 $setup = ['site_url' => $base, 'db_host' => $db['host'], 'db_port' => $db['port'], 'db_name' => $db['name'], 'db_user' => $db['user'], 'db_pass' => $db['pass'], 'install_demo' => '1'];
 $new = browser();
+check('installer is locked, in German too', browser()->get('/install.php?lang=de')->has('bereits installiert') && browser()->get('/install.php', [CURLOPT_HTTPHEADER => ['Accept-Language: es, fr-CA;q=0.9, en;q=0.5']])->has('<html lang="fr">'));
 check('installer is locked', $new->get('/install.php?step=database')->has('already installed') && !$new->has('db_pass'));
 rename("$shop/config/installed.php", "$tmp/installed.php");
 $before = $state();
@@ -1343,6 +1425,25 @@ check('no empty shop after a typo', $new->has('no shop in the database') && !$pd
 $new->post('/install.php?step=database', ['keep_data' => '1'] + $setup);
 check('installer keeps the data once confirmed', str_contains($new->location(), 'step=done&kept=1') && $new->get('/install.php?step=done&kept=1')->has('existing data'), [$new->status, $new->location()]);
 same('reinstalling leaves every table alone', $before, $state());
+// A completely new shop, set up in the browser in German
+rename("$shop/config/installed.php", "$tmp/installed2.php");
+$fresh = browser()->get('/install.php?lang=de');
+check('new shop: requirements in German', $fresh->has('<html lang="de">') && $fresh->has('Schritt 1 von 3') && $fresh->has('Ordner config/ ist beschreibbar') && !$fresh->has('Enabled') && !preg_match('/install\.\w|req_|\{\w+\}/', str_replace('install.php', '', $fresh->body)));
+$fresh->get('/install.php?step=database');
+check('new shop: the language stays, and is suggested for the shop', $fresh->has('Name der Datenbank') && $fresh->has('<option value="de" selected>') && $fresh->has('<code>CREATE DATABASE</code>'));
+$fresh->post('/install.php?step=database', ['db_name' => 'a-b', 'site_url' => 'x'] + $setup);
+check('new shop: errors in German', $fresh->has('nur Buchstaben, Ziffern und Unterstriche') && $fresh->has('muss mit http:// oder https:// beginnen'));
+$fresh->post('/install.php?step=database', ['db_name' => $db['name'] . '_web', 'language' => 'de'] + $setup);
+check('new shop: database and demo products', str_contains($fresh->location(), 'step=admin') && $fresh->get('/install.php?step=admin')->has('Administratorkonto anlegen'), [$fresh->status, substr($fresh->body, 0, 500)]);
+$first = ['username' => 'chefin', 'email' => 'chefin@example.com', 'password' => 'first-password', 'password_confirm' => 'other-password'];
+check('new shop: two different passwords', $fresh->post('/install.php?step=admin', $first)->has('stimmen nicht überein'));
+$fresh->post('/install.php?step=admin', ['password_confirm' => 'first-password'] + $first);
+check('new shop: done', str_contains($fresh->location(), 'step=done') && $fresh->get('/install.php?step=done')->has('Einrichtung ist abgeschlossen'), $fresh->status);
+$other = $db['name'] . '_web';
+same('new shop: everything in German', ['de', 'Standardversand', 'Regelsteuersatz', 'Klassisches T-Shirt'], array_values(row("SELECT (SELECT setting_value FROM $other.settings WHERE setting_key = 'default_language') a, (SELECT name FROM $other.shipping_methods WHERE id = 1) b, (SELECT name FROM $other.tax_rates WHERE id = 1) c, (SELECT name FROM $other.products WHERE id = 1) d")));
+check('new shop: opens, and the first administrator can sign in', browser()->get('/')->has('Klassisches T-Shirt') && browser()->get('/admin/login')->post('/admin/login', ['username' => 'chefin', 'password' => 'first-password'])->status === 302);
+$pdo->exec("DROP DATABASE $other");
+rename("$tmp/installed2.php", "$shop/config/installed.php");
 check('the old administrator can still sign in', browser()->get('/admin/login')->post('/admin/login', ['username' => 'boss', 'password' => 'second-password'])->status === 302);
 
 $log = array_filter(explode("\n", (string)@file_get_contents("$tmp/php.log")), fn ($l) => $l !== '' && !preg_match('/needs a look|was not sent|v1\/refunds|sendmail|connect|dial tcp|POST Content-Length|is missing in storage\/downloads/i', $l));

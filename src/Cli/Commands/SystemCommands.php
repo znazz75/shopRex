@@ -80,7 +80,7 @@ final class SystemCommands
             throw new CliError('shopRex is already installed (config/installed.php exists).');
         }
         foreach (Installer::requirements() as $requirement) {
-            if (!$requirement['ok'] && !str_starts_with($requirement['label'], 'cURL')) {
+            if (!$requirement['ok'] && empty($requirement['optional'])) {
                 throw new CliError($requirement['label'] . ': ' . $requirement['detail']);
             }
         }

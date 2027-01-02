@@ -39,7 +39,7 @@
 <div class="row justify-content-center">
   <div class="col-md-8">
     <h1 class="h3 mb-3"><?= e(__('withdrawal.title')) ?></h1>
-    <p class="text-secondary"><?= e(__('order.number')) ?>: <strong><?= e($order->orderNumber) ?></strong></p>
+    <p class="text-secondary"><?= e(withColon(__('order.number'))) ?> <strong><?= e($order->orderNumber) ?></strong></p>
 
     <?php // Three-way branch: (1) a request already exists for this order -
           // just show its status/reason, no form; (2) no request yet but the
@@ -48,10 +48,10 @@
     <?php if ($existing): ?>
       <p class="text-secondary small"><?= e(__('withdrawal.request_number', ['number' => $existing->withdrawalNumber])) ?></p>
       <div class="alert alert-info">
-        <?= e(__('withdrawal.status_label')) ?>:
+        <?= e(withColon(__('withdrawal.status_label'))) ?>
         <span class="badge text-bg-secondary"><?= e(codeLabel($existing->status)) ?></span>
       </div>
-      <?php if ($existing->reason): ?><p><?= e(__('withdrawal.reason_label')) ?>: <?= e($existing->reason) ?></p><?php endif; ?>
+      <?php if ($existing->reason): ?><p><?= e(withColon(__('withdrawal.reason_label'))) ?> <?= e($existing->reason) ?></p><?php endif; ?>
     <?php elseif ($pastDeadline): ?>
       <div class="alert alert-warning"><?= e(__('withdrawal.past_deadline')) ?></div>
     <?php else: ?>

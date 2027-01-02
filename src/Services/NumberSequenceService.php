@@ -56,7 +56,7 @@ final class NumberSequenceService
                 // unknown type here is a programming error, not user input,
                 // so this fails loud rather than silently returning
                 // something made-up.
-                throw new \RuntimeException("No number sequence configured for type '{$type}'.");
+                throw new \LogicException("No number sequence configured for type '{$type}'.");
             }
 
             $datePart = $seq['date_format'] !== '' ? date($seq['date_format']) : '';

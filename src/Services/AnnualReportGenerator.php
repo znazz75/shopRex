@@ -75,7 +75,13 @@ final class AnnualReportGenerator
         $totalSum = 0.0;
 
         foreach ($orders as $order) {
-            if ($y < $pageBottom + 30) {
+            // An address that is too wide goes on below, if possible from the "@"
+            $room = $colSubtotal - $colCustomer - 65;
+            $customerLines = $pdf->wrapText((string)$order['customer_email'], $room, 9);
+            if (count($customerLines) > 1) {
+                $customerLines = array_merge(...array_map(fn ($part) => $pdf->wrapText($part, $room, 9), preg_split('/(?=@)/', (string)$order['customer_email'])));
+            }
+            if ($y - 11 * (count($customerLines) - 1) < $pageBottom + 30) {
                 $pdf->addPage();
                 $y = $pdf->pageHeight() - $margin;
                 $drawHeader();
@@ -83,16 +89,14 @@ final class AnnualReportGenerator
 
             $pdf->text($colNumber, $y, $order['order_number'], 9);
             $pdf->text($colDate, $y, formatLocalDate($order['created_at']), 9);
-            // Customer email is often too wide for its column - wrapText()'s
-            // first line only, same "truncate rather than overlap the next
-            // column" tradeoff a fixed-width table needs somewhere.
-            $customerLines = $pdf->wrapText($order['customer_email'], $colSubtotal - $colCustomer - 65, 9);
-            $pdf->text($colCustomer, $y, $customerLines[0] ?? '', 9);
+            foreach ($customerLines as $i => $line) {
+                $pdf->text($colCustomer, $y - 11 * $i, $line, 9);
+            }
             $pdf->textRight($colSubtotal, $y, formatPrice((float)$order['subtotal']), 9);
             $pdf->textRight($colShipping, $y, formatPrice((float)$order['shipping_cost']), 9);
             $pdf->textRight($colTax, $y, formatPrice((float)$order['tax_total']), 9);
             $pdf->textRight($colTotal, $y, formatPrice((float)$order['total']), 9);
-            $y -= 14;
+            $y -= 14 + 11 * (count($customerLines) - 1);
 
             $subtotalSum += (float)$order['subtotal'];
             $shippingSum += (float)$order['shipping_cost'];

@@ -68,9 +68,12 @@ For the back office:
   of uses) and **approval of reviews**.
 
 - **Email to the shop** for every new order.
+- **The installer speaks English, German and French**, like the rest.
 - **Language of a new shop** is chosen during installation; menu and sample
   products come in English, German and French. Changing the default language
   later swaps the names with their translations.
+- **Shipping methods and tax rates** have a name for each language. An order,
+  its emails and its invoice show the one in the customer's language.
 - **Address and tax number** of the shop, for invoices and emails.
 
 - **Mail server (SMTP)** in the settings, with a test email. Until now, only
@@ -121,6 +124,9 @@ All of it also works on the command line.
 - **PDF files** with an embedded font: names in Polish, Greek, Cyrillic and so
   on are printed correctly.
 - Menus and product images can also be sorted on a touch screen.
+- **Everything in one language:** stock log, color schemes, layouts, the
+  reasons why an image, invoice or email failed, and the back office's sign-in
+  page were partly or only in English. French texts have a space before colons.
 - **New folder structure:** `index.php` also serves the back office, language
   files are in `lang/`, all styles and scripts in `assets/`. Invoices, legal
   documents and customers' photos are in `storage/`, which browsers can't
@@ -167,6 +173,7 @@ All of it also works on the command line.
 - **Gross prices are met exactly:** 9.99 could turn into 9.98.
 - Hard to read colors in the dark and the Ocean scheme, and fields and buttons
   without a name for screen readers.
+- The annual report cut off long email addresses.
 - Customer service saw links on the dashboard it may not open.
 - The audit log called refused actions "OK" and deleted records "saved".
 - **Stock of combinations got lost** when a value was renamed or a second option
@@ -187,6 +194,9 @@ All of it also works on the command line.
 - All tests run on GitHub for every pull request, with the oldest and the
   newest supported PHP version and with MySQL and MariaDB.
 - `tests/parallel.php` tests what happens at the same moment.
+- A layout can bring its name and description in other languages
+  (`translations` in `theme.json`), a color scheme too. Labels followed by a
+  colon use `withColon()`, percentages `formatPercent()`.
 - A test compares an updated database with a new one, another one the version
   numbers in all places.
 - [SECURITY.md](SECURITY.md) says how to report a vulnerability in private.

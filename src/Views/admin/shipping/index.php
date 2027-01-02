@@ -11,6 +11,8 @@
  *
  * @var array      $errors     Validation error messages to show above the form.
  * @var array|null $editMethod The shipping method being edited, or null when the form is in "create new" mode.
+ * @var array<string, string> $otherLanguages   Languages of the shop besides its own, code => label
+ * @var array<string, string> $nameTranslations Names in these languages
  * @var array      $editTiers  The weight-tier rows (up_to_weight_kg, price) belonging to $editMethod, prefilled into the "Weight Tiers" fieldset below.
  * @var array      $methods    Every shipping method (with a tier_count and the free-shipping thresholds already joined in), for the table below.
  */
@@ -26,6 +28,9 @@
     <div class="form-grid">
       <div class="form-group"><label for="name"><?= e(__('admin.shipping.method_name')) ?></label><input type="text" id="name" name="name" required placeholder="<?= e(__('admin.shipping.method_name_placeholder')) ?>" value="<?= e($editMethod['name'] ?? '') ?>"></div>
       <div class="form-group"><label for="sort_order"><?= e(__('admin.shipping.sort_order')) ?></label><input type="number" id="sort_order" name="sort_order" value="<?= e($editMethod['sort_order'] ?? '0') ?>"></div>
+    <?php foreach ($otherLanguages as $code => $label): ?>
+      <div class="form-group"><label for="name_<?= e($code) ?>"><?= e(__('admin.categories.name_lang_label', ['lang' => $label])) ?></label><input type="text" id="name_<?= e($code) ?>" name="name_translations[<?= e($code) ?>]" maxlength="150" placeholder="<?= e($editMethod['name'] ?? '') ?>" value="<?= e($nameTranslations[$code] ?? '') ?>"></div>
+    <?php endforeach; ?>
     </div>
     <div class="form-group">
       <label><input type="checkbox" name="is_active" value="1" style="width:auto;" <?= ($editMethod['is_active'] ?? 1) ? 'checked' : '' ?>> <?= e(__('common.active')) ?></label>

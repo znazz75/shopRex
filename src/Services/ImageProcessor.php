@@ -50,10 +50,10 @@ final class ImageProcessor
         string $outputBasename
     ): string {
         if (!self::isSupported()) {
-            throw new \RuntimeException('The GD extension is not available on this server.');
+            throw new \RuntimeException(__('image.no_gd'));
         }
         if (!is_file($sourcePath)) {
-            throw new \RuntimeException('Source image not found.');
+            throw new \RuntimeException(__('image.not_found'));
         }
 
         // getimagesize() reads the file's actual header bytes (not its
@@ -63,18 +63,18 @@ final class ImageProcessor
         // safely rejected if it isn't really an image at all).
         $info = getimagesize($sourcePath);
         if (!$info) {
-            throw new \RuntimeException('Could not read image dimensions.');
+            throw new \RuntimeException(__('image.unreadable'));
         }
         [$origWidth, $origHeight] = $info;
         $mime = $info['mime'];
         // A tiny file can claim gigantic dimensions; decoding it would use up
         // all memory (about 4 bytes per pixel).
         if ($origWidth * $origHeight > 50_000_000) {
-            throw new \RuntimeException('The image is too large (more than 50 megapixels).');
+            throw new \RuntimeException(__('image.too_large'));
         }
 
         if (!isset(self::MIME_LOADERS[$mime])) {
-            throw new \RuntimeException('Unsupported image type: ' . $mime);
+            throw new \RuntimeException(__('image.wrong_type', ['type' => $mime]));
         }
 
         // Clamp the crop rectangle to the actual image bounds so a stale
@@ -95,7 +95,7 @@ final class ImageProcessor
         $loader = self::MIME_LOADERS[$mime];
         $source = $loader($sourcePath);
         if (!$source) {
-            throw new \RuntimeException('Could not load source image.');
+            throw new \RuntimeException(__('image.unreadable'));
         }
 
         // Blank canvas at the final (cropped+resized) dimensions - the
@@ -148,7 +148,7 @@ final class ImageProcessor
         };
 
         if (!$saved) {
-            throw new \RuntimeException('Could not write cropped image to disk.');
+            throw new \RuntimeException(__('image.not_written'));
         }
 
         return $outputFilename;

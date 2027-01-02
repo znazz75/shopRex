@@ -25,7 +25,7 @@ $languages = getEnabledLanguages();
     <p style="margin:0 0 8px;color:#595959;"><?= e($shopName) ?></p>
     <h1 style="margin:0 0 16px;font-size:26px;line-height:1.25;"><?= e($title) ?></h1>
     <p style="margin:0;"><?= nl2br(e($text)) ?></p>
-    <?php if ($shopEmail): ?><p style="margin:24px 0 0;"><?= e(__('contact.title')) ?>: <a href="mailto:<?= e($shopEmail) ?>"><?= e($shopEmail) ?></a></p><?php endif; ?>
+    <?php if ($shopEmail): ?><p style="margin:24px 0 0;"><?= e(withColon(__('contact.title'))) ?> <a href="mailto:<?= e($shopEmail) ?>"><?= e($shopEmail) ?></a></p><?php endif; ?>
   </main>
   <?php if (count($languages) > 1): ?>
     <p style="text-align:center;font-size:14px;">

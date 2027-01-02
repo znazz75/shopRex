@@ -182,7 +182,7 @@ final class AdminUserAdminController extends AdminCrudController
                 // instead of leaking the raw database error to the admin.
                 $errors[] = str_contains($e->getMessage(), 'Duplicate')
                     ? __('admin.admins.duplicate_username_email')
-                    : __('admin.admins.save_error', ['message' => $e->getMessage()]);
+                    : __('admin.admins.save_error', ['message' => $this->reason($e)]);
             }
         }
 

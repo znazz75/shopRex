@@ -24,14 +24,14 @@ $base = rtrim(SITE_URL, '/') . '/admin/withdrawals/' . (int)$withdrawal->id;
 </div>
 
 <div class="card">
-  <p><strong><?= e(__('admin.numbering.one_withdrawal_request')) ?>:</strong> <?= e($withdrawal->withdrawalNumber) ?></p>
-  <p><strong><?= e(__('common.email')) ?>:</strong> <?= e($order['customer_email'] ?? '') ?></p>
+  <p><strong><?= e(withColon(__('admin.numbering.one_withdrawal_request'))) ?></strong> <?= e($withdrawal->withdrawalNumber) ?></p>
+  <p><strong><?= e(withColon(__('common.email'))) ?></strong> <?= e($order['customer_email'] ?? '') ?></p>
   <?php /* isPastDeadline() compares deadlineAt (computed at request-creation time from Models\WithdrawalRequest::calculateDeadline() - the fixed legal cooling-off window) against now - purely informational here, it doesn't stop the admin from still approving/rejecting a late request below. */ ?>
-  <p><strong><?= e(__('admin.withdrawals.deadline')) ?>:</strong> <?= $withdrawal->deadlineAt ? e(formatLocalDate($withdrawal->deadlineAt)) : '–' ?>
+  <p><strong><?= e(withColon(__('admin.withdrawals.deadline'))) ?></strong> <?= $withdrawal->deadlineAt ? e(formatLocalDate($withdrawal->deadlineAt)) : '–' ?>
     <?= $withdrawal->isPastDeadline() ? '<span class="badge badge-cancelled">' . e(__('admin.withdrawals.past_deadline')) . '</span>' : '' ?>
   </p>
   <?php /* Reason is optional (a customer isn't legally required to justify a withdrawal) so only shown when they provided one. */ ?>
-  <?php if ($withdrawal->reason): ?><p><strong><?= e(__('admin.withdrawal_view.reason')) ?>:</strong></p><p style="white-space:pre-wrap;"><?= nl2br(e($withdrawal->reason)) ?></p><?php endif; ?>
+  <?php if ($withdrawal->reason): ?><p><strong><?= e(withColon(__('admin.withdrawal_view.reason'))) ?></strong></p><p style="white-space:pre-wrap;"><?= nl2br(e($withdrawal->reason)) ?></p><?php endif; ?>
   <?php /* $order can be null (e.g. the order it referenced was since deleted) - guards against linking to a non-existent order page. */ ?>
   <?php if ($order): ?>
     <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>"><?= e(__('admin.withdrawal_view.view_order')) ?></a>

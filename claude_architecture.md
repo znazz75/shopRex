@@ -224,6 +224,17 @@ translated name/description for whatever's already in `$_SESSION['cart']`
 on every read. Translations are rewritten on every save, so the form submits
 the texts of *every* language each time (tabs are just hidden) — don't
 "optimize" that away or translations will vanish on the next edit.
+The same class serves the names of shipping methods and tax rates
+(`applyToNames()`, `saveNames()`); these keep languages that weren't sent.
+`orders.shipping_method_name` is stored in the order's language.
+
+**Writing texts:** a label followed by a colon goes through `withColon()`
+(French has a space there), a percentage through `formatPercent()`. Messages
+staff can get to see come from `lang/`, exceptions included; in a controller
+`$this->reason($e)` shows our own messages and hides SQL. `Services\Installer`
+and `install.php` run before there is a database, so they read `lang/` through
+`Installer::text()` (keys `install.*`) instead of `__()`; `bin/shoprex` stays
+English.
 
 **Options and combinations** (`Services\ProductOptions`, editor in
 `assets/js/product-options.js`): the form sends one JSON field,

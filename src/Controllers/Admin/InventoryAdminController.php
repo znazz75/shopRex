@@ -124,7 +124,7 @@ final class InventoryAdminController extends AdminCrudController
                 $this->flash('success', __('admin.inventory.flash_updated'));
             } catch (\Throwable $e) {
                 $this->pdo->rollBack();
-                $this->flash('error', __('admin.inventory.update_error', ['message' => $e->getMessage()]));
+                $this->flash('error', __('admin.inventory.update_error', ['message' => $this->reason($e)]));
             }
         }
         $filter = array_filter(self::filter($request->post(...)), fn ($value) => !in_array($value, ['', 1], true));

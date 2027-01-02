@@ -93,7 +93,7 @@ final class Coupons
     public static function describe(array $coupon): string
     {
         return match ($coupon['type']) {
-            'percent' => str_replace('.', I18n::current() === 'en' ? '.' : ',', (string)(float)$coupon['value']) . ' %',
+            'percent' => formatPercent((float)$coupon['value']),
             'fixed' => formatPrice((float)$coupon['value']),
             default => __('coupon.free_shipping'),
         };

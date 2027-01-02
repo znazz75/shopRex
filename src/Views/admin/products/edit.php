@@ -155,7 +155,7 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
             <select id="tax_rate_id" name="tax_rate_id" onchange="syncPriceMode()">
               <?php foreach ($taxRates as $tr): ?>
                 <option value="<?= (int)$tr['id'] ?>" data-rate="<?= e($tr['rate']) ?>" <?= (int)$currentTaxRateId === (int)$tr['id'] ? 'selected' : '' ?>>
-                  <?= e($tr['name']) ?> (<?= e(formatTaxRateNumber((float)$tr['rate'])) ?> %)<?= $tr['is_default'] ? ' - ' . e(__('admin.product_edit.default')) : '' ?>
+                  <?= e($tr['name']) ?> (<?= e(formatPercent((float)$tr['rate'])) ?>)<?= $tr['is_default'] ? ' - ' . e(__('admin.product_edit.default')) : '' ?>
                 </option>
               <?php endforeach; ?>
             </select>

@@ -32,7 +32,7 @@ $badges = ['new' => 'completed', 'changed' => 'processing', 'same' => 'pending',
       <td><?= (int)$row['line'] ?></td><td><?= e($row['sku']) ?></td><td><?= e($row['name']) ?></td>
       <td><span class="badge badge-<?= $badges[$row['state']] ?>"><?= e(__('admin.import.state_' . $row['state'])) ?></span></td>
       <td><?php if ($row['errors']): ?><?= e(implode(' ', $row['errors'])) ?><?php elseif ($row['state'] === 'changed'): ?>
-        <?php foreach ($row['changes'] as $column => [$old, $new]): ?><div><small><?= e($column) ?>: <?= e($show($old)) ?> → <strong><?= e($show($new)) ?></strong></small></div><?php endforeach; ?>
+        <?php foreach ($row['changes'] as $column => [$old, $new]): ?><div><small><?= e(withColon($column)) ?> <?= e($show($old)) ?> → <strong><?= e($show($new)) ?></strong></small></div><?php endforeach; ?>
       <?php endif; ?></td>
     </tr>
   <?php endforeach; ?>

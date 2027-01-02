@@ -5,6 +5,7 @@ namespace ShopRex\Controllers\Admin;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
+use ShopRex\Services\TranslationOverlay;
 
 /**
  * Manages shipping methods (e.g. "Standard",
@@ -18,11 +19,13 @@ final class ShippingAdminController extends AdminCrudController
 {
     /** Raw database handle for this controller's queries against `shipping_methods`/`shipping_weight_tiers`. */
     private readonly \PDO $pdo;
+    private readonly TranslationOverlay $translations;
 
     public function __construct(Request $request, Container $container)
     {
         parent::__construct($request, $container);
         $this->pdo = $container->make(\PDO::class);
+        $this->translations = $container->make(TranslationOverlay::class);
     }
 
     /** GET /admin/shipping - lists every shipping method (with its tier count) and, if ?edit=id is set, loads that method plus its weight tiers into the edit form. */
@@ -52,8 +55,16 @@ final class ShippingAdminController extends AdminCrudController
             $editTiers = [['up_to_weight_kg' => '', 'price' => '']];
         }
 
-        $methods = $this->methodsWithTierCounts();
-        return $this->render('shipping/index', [...compact('errors', 'editMethod', 'editTiers', 'methods'), 'pageTitle' => __('admin.shipping')]);
+        return $this->form($errors, $editMethod, $editTiers, $editMethod ? $this->translations->namesOf('shipping_methods', $editId) : []);
+    }
+
+    private function form(array $errors, ?array $editMethod, array $editTiers, array $nameTranslations): Response
+    {
+        return $this->render('shipping/index', compact('errors', 'editMethod', 'editTiers', 'nameTranslations') + [
+            'otherLanguages' => $this->translations->otherLanguages(),
+            'methods' => $this->translations->applyToNames('shipping_methods', $this->methodsWithTierCounts()),
+            'pageTitle' => __('admin.shipping'),
+        ]);
     }
 
     /**
@@ -80,6 +91,7 @@ final class ShippingAdminController extends AdminCrudController
         $errors = [];
         $id = $request->post('id') !== '' && $request->post('id') !== null ? (int)$request->post('id') : null;
         $name = trim((string)$request->post('name', ''));
+        $nameTranslations = $this->translations->postedNames($request->post('name_translations'));
         $isActive = $request->post('is_active') ? 1 : 0;
         $sortOrder = (int)$request->post('sort_order', 0);
         // Each of these "extra" fields is optional - an empty submission
@@ -156,6 +168,7 @@ final class ShippingAdminController extends AdminCrudController
                     $methodId = (int)$this->pdo->lastInsertId();
                     $this->flash('success', __('admin.shipping.flash_added'));
                 }
+                $this->translations->saveNames('shipping_methods', $methodId, $nameTranslations);
                 $tierStmt = $this->pdo->prepare('INSERT INTO shipping_weight_tiers (shipping_method_id, up_to_weight_kg, price, sort_order) VALUES (?,?,?,?)');
                 foreach ($tiers as $i => $tier) {
                     $tierStmt->execute([$methodId, $tier['up_to_weight_kg'], $tier['price'], $i]);
@@ -164,7 +177,7 @@ final class ShippingAdminController extends AdminCrudController
                 return $this->redirect('/admin/shipping');
             } catch (\Throwable $e) {
                 $this->pdo->rollBack();
-                $errors[] = __('admin.shipping.save_error', ['message' => $e->getMessage()]);
+                $errors[] = __('admin.shipping.save_error', ['message' => $this->reason($e)]);
             }
         }
 
@@ -177,8 +190,7 @@ final class ShippingAdminController extends AdminCrudController
         if (empty($editTiers)) {
             $editTiers = [['up_to_weight_kg' => '', 'price' => '']];
         }
-        $methods = $this->methodsWithTierCounts();
-        return $this->render('shipping/index', [...compact('errors', 'editMethod', 'editTiers', 'methods'), 'pageTitle' => __('admin.shipping')]);
+        return $this->form($errors, $editMethod, $editTiers, $nameTranslations);
     }
 
     /** Every shipping method plus how many weight tiers each has - the list page shows the tier count as a quick sanity check without needing to open each method's edit form. */

@@ -298,7 +298,8 @@ Kategoriebaum in eine dauerhafte linke Seitenleiste statt der
 Standard-Breadcrumb-/Chip-Zeile oben. Pakete liegen in `themes/<key>/` und
 werden auf dieselbe Art automatisch erkannt wie `lang/*.php`-Sprachen
 - **um eines hinzuzufügen**, eine neue `themes/<key>/theme.json`
-(`{"name": "...", "description": "..."}`) anlegen, sie erscheint dann
+(`{"name": "...", "description": "..."}`, für weitere Sprachen auch
+`"translations": {"de": {"name": "...", ...}}`) anlegen, sie erscheint dann
 automatisch unter Admin → Einstellungen → Layout, ohne Codeänderungen.
 Ein Paket kann jeden der drei Template-Slots überschreiben, indem es eine
 Datei mit passendem Namen ablegt:
@@ -383,8 +384,9 @@ ohne Codeänderungen auf jeder Seite aufzunehmen:
   getroffen wurde, legt **Admin → Einstellungen → Sprache** die
   Standardsprache fest (`default_language`), die selbst eine aktivierte
   Sprache sein muss. Beim Umstellen tauschen die Namen von Artikeln,
-  Kategorien und Menüpunkten den Platz mit ihren Übersetzungen. Auch die
-  Installation fragt danach (`bin/shoprex install --language=de`).
+  Kategorien, Menüpunkten, Versandarten und Steuersätzen den Platz mit ihren
+  Übersetzungen. Auch die Installation, selbst in jeder Sprache aus `lang/`,
+  fragt danach (`bin/shoprex install --language=de`).
 - Auch Daten werden pro Sprache formatiert (`formatLocalDate()`: `Aug 25, 2026` /
   `25.08.2026` / `25 août 2026`) - PHPs `date()` ist nicht locale-fähig,
   daher braucht eine Sprache mit ausgeschriebenen (nicht-englischen)

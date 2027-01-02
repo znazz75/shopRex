@@ -37,6 +37,16 @@ abstract class AdminController extends Controller
         $this->admin = AdminAuth::current();
     }
 
+    /** What the admin gets to read about a failure: our own messages, but no SQL. */
+    protected function reason(\Throwable $e): string
+    {
+        if (get_class($e) === \RuntimeException::class) {
+            return $e->getMessage();
+        }
+        error_log('shopRex back office: ' . $e);
+        return __('error.text_500');
+    }
+
     /**
      * For the list of errors: was the record changed or deleted while its form
      * was open (seenField() in the view)? The form is shown again with the

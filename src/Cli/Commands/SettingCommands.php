@@ -23,11 +23,11 @@ final class SettingCommands
     public static function all(): array
     {
         $shipping = [
-            'name=' => 'Name', 'tier=*' => 'Price up to a weight in kg: "5=4.90" (replaces all tiers)', 'active' => 'Offered at checkout (--no-active hides it)', 'sort=' => 'Position',
+            'name=' => 'Name', 'lang=' => 'Language of the name (default: the shop\'s)', 'tier=*' => 'Price up to a weight in kg: "5=4.90" (replaces all tiers)', 'active' => 'Offered at checkout (--no-active hides it)', 'sort=' => 'Position',
             'free-from=' => 'Free from this order value ("" = never)', 'free-quantity=' => 'Free from this number of items ("" = never)',
             'extra-kg=' => 'Above the last tier: per this many kg ...', 'extra-price=' => '... add this price',
         ];
-        $tax = ['name=' => 'Name', 'rate=' => 'Per cent', 'default' => 'Use for new products'];
+        $tax = ['name=' => 'Name', 'lang=' => 'Language of the name (default: the shop\'s)', 'rate=' => 'Per cent', 'default' => 'Use for new products'];
         return [
             new Command('setting:list', 'List all settings', [], ['show-secrets' => 'Also print the PayPal, Stripe and email passwords'], function (Input $in, Kernel $k) {
                 $rows = [['key' => 'site_url', 'value' => SITE_URL]];
@@ -52,9 +52,9 @@ final class SettingCommands
             new Command('tax:delete', 'Delete a tax rate', ['rate'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/tax-rates', ['delete_id' => $k->find('tax_rates', $in->arg('rate'), ['name'])['id']])->report(), 'Delete this tax rate'),
 
             new Command('shipping:list', 'List shipping methods', [], [], fn (Input $in, Kernel $k) => $k->get('/admin/shipping')['methods']),
-            new Command('shipping:show', 'Show a shipping method with its weight tiers', ['method'], [], function (Input $in, Kernel $k) {
+            new Command('shipping:show', 'Show a shipping method with its weight tiers and translations', ['method'], [], function (Input $in, Kernel $k) {
                 $method = $k->find('shipping_methods', $in->arg('method'), ['name']);
-                return $method + ['tiers' => self::tiers($k, $method['id'])];
+                return $method + ['tiers' => self::tiers($k, $method['id']), 'translations' => $k->rows('SELECT language, name FROM shipping_method_translations WHERE shipping_method_id = ? ORDER BY language', [$method['id']])];
             }),
             new Command('shipping:create', 'Create a shipping method', [], $shipping, fn (Input $in, Kernel $k) => self::saveShipping($in, $k, null)),
             new Command('shipping:update', 'Change a shipping method - only what you pass', ['method'], $shipping, fn (Input $in, Kernel $k) => self::saveShipping($in, $k, $k->find('shipping_methods', $in->arg('method'), ['name'])), help: '<method> is an id or name.'),
@@ -148,6 +148,19 @@ final class SettingCommands
         return $k->submit('/admin/maintenance', ['mode' => $mode, 'texts' => $texts])->report();
     }
 
+    /** The name belongs to the shop's language or, with --lang, to another one. */
+    private static function applyName(Input $in, Kernel $k, array $fields, bool $exists): array
+    {
+        $lang = $k->checkLanguage((string)$in->get('lang', $k->defaultLanguage()));
+        if ($lang === $k->defaultLanguage()) {
+            return $in->apply($fields, ['name' => 'name']);
+        }
+        if (!$exists) {
+            throw CliError::usage("Create it in the shop's default language ({$k->defaultLanguage()}) first, then add the name with --lang=$lang.");
+        }
+        return $in->has('name') ? ['name_translations' => [$lang => (string)$in->get('name')]] + $fields : $fields;
+    }
+
     private static function saveTax(Input $in, Kernel $k, ?array $rate): array
     {
         if ($in->has('rate')) {
@@ -157,7 +170,7 @@ final class SettingCommands
             throw CliError::usage('One rate must be the default - make another one the default instead.');
         }
         $fields = $rate ? ['id' => $rate['id'], 'name' => $rate['name'], 'rate' => $rate['rate'], 'is_default' => $rate['is_default'] ? '1' : ''] : [];
-        $result = $k->submit('/admin/tax-rates', $in->apply($fields, ['name' => 'name', 'rate' => 'rate', 'default' => 'is_default']));
+        $result = $k->submit('/admin/tax-rates', $in->apply(self::applyName($in, $k, $fields, $rate !== null), ['rate' => 'rate', 'default' => 'is_default']));
         return $result->report(['id' => (int)($rate['id'] ?? $k->lastId('tax_rates'))]);
     }
 
@@ -183,7 +196,7 @@ final class SettingCommands
             $tiers = self::tiers($k, $method['id']);
             $fields += ['tier_up_to' => array_column($tiers, 'up_to_weight_kg'), 'tier_price' => array_column($tiers, 'price')];
         }
-        $fields = $in->apply($fields, $map + ['name' => 'name', 'active' => 'is_active', 'sort' => 'sort_order']);
+        $fields = $in->apply(self::applyName($in, $k, $fields, $method !== null), $map + ['active' => 'is_active', 'sort' => 'sort_order']);
         if ($in->has('tier')) {
             $fields['tier_up_to'] = $fields['tier_price'] = [];
             foreach ($in->get('tier') as $tier) {

@@ -181,7 +181,7 @@ final class PageAdminController extends AdminCrudController
                 // in this language" message instead of a raw SQL error.
                 $errors[] = str_contains($e->getMessage(), 'Duplicate')
                     ? __('admin.pages.duplicate_slug')
-                    : __('admin.pages.save_error', ['message' => $e->getMessage()]);
+                    : __('admin.pages.save_error', ['message' => $this->reason($e)]);
             }
         }
 
