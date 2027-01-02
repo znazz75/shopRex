@@ -20,6 +20,7 @@
  * shortDescription/description
  * reflect that, not necessarily
  * the DB's default-language row).
+ * @var array<int, int> $slides             Id of an image => its place in the gallery
  * @var array $images                        This product's photos, in
  * display order (admin-chosen
  *                                             "primary" image first).
@@ -194,7 +195,7 @@
       <?php foreach ($options as $opt): ?>
         <div class="mb-3">
           <label class="form-label" for="opt-<?= (int)$opt['id'] ?>"><?= e($opt['name']) ?></label>
-          <select class="form-select variant-option-select" id="opt-<?= (int)$opt['id'] ?>" name="options[<?= (int)$opt['id'] ?>]" required>
+          <select class="form-select variant-option-select" id="opt-<?= (int)$opt['id'] ?>"<?= isset($slides[(int)$opt['image_id']]) ? ' data-slide="' . $slides[(int)$opt['image_id']] . '"' : '' ?> name="options[<?= (int)$opt['id'] ?>]" required>
             <option value=""><?= e(__('product.choose_option', ['option' => $opt['name']])) ?></option>
             <?php foreach ($opt['values'] as $val): ?>
               <option value="<?= (int)$val['id'] ?>">
@@ -371,10 +372,12 @@
     if (variant) show('priceBase', variant.base);
     note.textContent = '';
     button.disabled = Boolean(variant) && variant.stock <= 0;
-    if (!variant) return;
-    if (event && variant.slide !== null && document.getElementById('productGallery')) {
-      bootstrap.Carousel.getOrCreateInstance(document.getElementById('productGallery'), { ride: false }).to(variant.slide);
+    // The image of the combination, else the one of the option just chosen
+    var slide = variant && variant.slide !== null ? variant.slide : (event && event.target.value ? event.target.dataset.slide : undefined);
+    if (event && slide !== undefined && document.getElementById('productGallery')) {
+      bootstrap.Carousel.getOrCreateInstance(document.getElementById('productGallery'), { ride: false }).to(Number(slide));
     }
+    if (!variant) return;
     var most = Math.min(99, variant.stock, productMaxOrderQty || 99);
     quantity.max = Math.max(1, most);
     if (Number(quantity.value) > most) quantity.value = Math.max(1, most);

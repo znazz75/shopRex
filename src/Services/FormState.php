@@ -22,7 +22,7 @@ final class FormState
         'product' => [
             'SELECT * FROM products WHERE id = ?',
             'SELECT * FROM product_translations WHERE product_id = ? ORDER BY language',
-            'SELECT o.name, o.sort_order, t.language, t.name AS text FROM product_options o LEFT JOIN product_option_translations t ON t.product_option_id = o.id WHERE o.product_id = ? ORDER BY o.sort_order, o.id, t.language',
+            'SELECT o.name, o.image_id, o.sort_order, t.language, t.name AS text FROM product_options o LEFT JOIN product_option_translations t ON t.product_option_id = o.id WHERE o.product_id = ? ORDER BY o.sort_order, o.id, t.language',
             'SELECT v.value, v.price_modifier, v.sort_order, t.language, t.value AS text FROM product_options o JOIN product_option_values v ON v.product_option_id = o.id
              LEFT JOIN product_option_value_translations t ON t.product_option_value_id = v.id WHERE o.product_id = ? ORDER BY o.sort_order, o.id, v.sort_order, v.id, t.language',
             'SELECT sku, image_id, sort_order FROM product_variants WHERE product_id = ? ORDER BY sort_order, id',

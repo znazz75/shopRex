@@ -124,6 +124,10 @@ final class ProductAdminController extends AdminCrudController
             $newId = (int)$this->pdo->lastInsertId();
             $this->pdo->prepare('INSERT INTO product_translations (product_id, language, name, short_description, description) SELECT ?, language, name, short_description, description FROM product_translations WHERE product_id = ?')->execute([$newId, $id]);
             $images = $this->container->make(ProductImages::class)->copyAll($id, $newId);
+            foreach ($options['groups'] as &$group) {
+                $group['image'] = $images[$group['image'] ?? 0] ?? null;
+            }
+            unset($group);
             foreach ($options['variants'] as &$variant) {
                 $variant = ['values' => $variant['values'], 'stock' => 0, 'was' => null, 'sku' => '', 'image' => $images[$variant['image'] ?? 0] ?? null];
             }

@@ -159,6 +159,7 @@ input, select, button { font-family: inherit; }
 .option-group { border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); padding: 14px; margin-bottom: 12px; }
 .option-values { list-style: none; margin: 0; padding: 0; }
 .option-values li, .option-values-head { display: grid; grid-template-columns: 20px 76px minmax(0, 1fr) 130px 36px; gap: 8px; align-items: center; margin-bottom: 6px; }
+.option-image-hint { display: block; color: var(--color-muted); }
 .option-values-head { font-size: 0.8125rem; color: var(--color-muted); }
 .option-values-head span:first-child { grid-column: 3; }
 .form-group > .label { font-weight: 600; margin-bottom: 6px; font-size: .875rem; }

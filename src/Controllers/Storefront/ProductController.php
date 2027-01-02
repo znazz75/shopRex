@@ -108,7 +108,8 @@ final class ProductController extends Controller
 
         $grossRegular = $product->regularPrice($this->tax);
         $grossCurrent = $product->grossPrice($this->tax);
-        $variants = $options ? $this->variants($product, $options, $images, $grossRegular, $grossCurrent) : [];
+        $slides = array_flip(array_map('intval', array_column($images, 'id')));
+        $variants = $options ? $this->variants($product, $options, $slides, $grossRegular, $grossCurrent) : [];
 
         $discount = $product->activeDiscount($this->discounts);
         $categoryPath = $this->categories->path($product->categoryId ? (int)$product->categoryId : null);
@@ -122,6 +123,7 @@ final class ProductController extends Controller
             'images'                  => $images,
             'options'                 => $options,
             'variants'                => $variants,
+            'slides'                  => $slides,
             'discount'                => $discount,
             'categoryPath'            => $categoryPath,
             'downloadFiles'           => $downloadFiles,
@@ -141,13 +143,12 @@ final class ProductController extends Controller
      *
      * @return array<string, array> By the ids of its values, sorted and joined by "-"
      */
-    private function variants(Product $product, array $options, array $images, float $regular, float $current): array
+    private function variants(Product $product, array $options, array $places, float $regular, float $current): array
     {
         $surcharges = [];
         foreach ($options as $option) {
             $surcharges += array_column($option['values'], 'price_modifier', 'id');
         }
-        $places = array_flip(array_map('intval', array_column($images, 'id')));
         $stmt = $this->pdo->prepare(
             "SELECT pv.stock_quantity, pv.sku, pv.image_id, GROUP_CONCAT(pvv.product_option_value_id ORDER BY pvv.product_option_value_id SEPARATOR '-') AS value_ids
              FROM product_variants pv JOIN product_variant_values pvv ON pvv.product_variant_id = pv.id

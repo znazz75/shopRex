@@ -144,7 +144,9 @@ final class ProductEditController extends AdminCrudController
                 $productOptions->save($productId, $options, $this->admin['id']);
 
                 $this->pdo->commit();
-                $imageErrors = $this->container->make(ProductImages::class)->add($productId, ProductImages::uploads($request->file('images')));
+                $newImages = [];
+                $imageErrors = $this->container->make(ProductImages::class)->add($productId, ProductImages::uploads($request->file('images')), '', $newImages);
+                $productOptions->withNewImages($productId, $options, $newImages);
                 foreach ($imageErrors as $imageError) {
                     $this->flash('error', $imageError);
                 }

@@ -328,7 +328,7 @@ if ($published !== '') {
     echo "Skipped: updating a shop from 4.00 (needs git and the tag v4.00).\n";
 }
 
-same('a new shop is up to date', ['4.00', []], [ok('db:status')['database'], ok('db:status')['waiting']]);
+same('a new shop is up to date', ['4.01', []], [ok('db:status')['database'], ok('db:status')['waiting']]);
 ok('db:update');
 file_put_contents("$shop/sql/upgrade-99.01.sql", "-- test\nALTER TABLE products ADD COLUMN test_a INT NULL;\nALTER TABLE products ADD COLUMN test_b INT NULL;");
 file_put_contents("$shop/sql/upgrade-99.02.sql", "INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('test_setting', 'a;b''c');");
@@ -347,7 +347,7 @@ array_map('unlink', glob("$shop/sql/upgrade-*.sql"));
 $pdo->exec("DELETE FROM settings WHERE setting_key = 'db_version'");
 fails('4.00', 'db:update');
 fails('db:update', 'product:list');
-$pdo->exec("INSERT INTO settings VALUES ('db_version', '4.00')");
+$pdo->exec("INSERT INTO settings VALUES ('db_version', '4.01')");
 $pdo->exec("DELETE FROM settings WHERE setting_key = 'test_setting'");
 $pdo->exec('ALTER TABLE products DROP COLUMN test_a, DROP COLUMN test_b');
 ok('product:list');

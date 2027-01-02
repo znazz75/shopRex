@@ -1661,4 +1661,7 @@ return [
     'admin.product_files.selection_too_large' => 'Too large: {size} per file at most, {all} for everything together, and {n} files at once.',
     'admin.product_edit.choose_again' => 'Please choose the images and files again. The browser does not remember them after an error.',
     'a11y.remove_file' => 'Remove from selection',
+    'admin.product_edit.option_image' => 'Image for this option',
+    'admin.product_edit.option_no_image' => 'no image',
+    'admin.product_edit.option_image_hint' => 'When a customer chooses something for this option, the product shows this image. An image of the combination comes first.',
 ];

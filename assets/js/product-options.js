@@ -33,6 +33,34 @@
     return element;
   }
 
+  // Files chosen in the field "Images" of this form can be linked before they
+  // are saved. Their name stays the same when others are added or removed.
+  var upload = document.getElementById('images');
+  function newFiles() {
+    return Array.from(upload.files).map(function (file) { return ['new', file.name, file.size, file.lastModified].join(':'); });
+  }
+
+  // For the form: the id of a saved image, or "new:" and the number of the file
+  function imageValue(image) {
+    if (String(image || '').indexOf('new:') !== 0) return image || null;
+    var number = newFiles().indexOf(image);
+    return number >= 0 ? 'new:' + number : null;
+  }
+
+  function imageChoice(owner, label, none) {
+    var files = Array.from(upload.files);
+    if (!images.length && !files.length) return null;
+    var names = newFiles();
+    var select = make('select', {}, [new Option(none, '')]
+      .concat(images.map(function (one) { return new Option(one.label, one.id); }))
+      .concat(files.map(function (file, number) { return new Option(file.name, names[number]); })));
+    select.value = owner.image || '';
+    if (select.selectedIndex < 0) select.value = '';
+    select.setAttribute('aria-label', label);
+    select.addEventListener('change', function () { owner.image = select.value || null; });
+    return select;
+  }
+
   function newValue(saved) {
     saved = saved || {};
     return { key: 'v' + (++keys), id: saved.id || null, value: saved.value || '', surcharge: saved.surcharge || '', translations: Object.assign({}, saved.translations) };
@@ -40,7 +68,7 @@
 
   function newGroup(saved) {
     saved = saved || {};
-    return { id: saved.id || null, name: saved.name || '', translations: Object.assign({}, saved.translations), values: (saved.values || [{}]).map(newValue) };
+    return { id: saved.id || null, name: saved.name || '', image: saved.image || null, translations: Object.assign({}, saved.translations), values: (saved.values || [{}]).map(newValue) };
   }
 
   function used() { // groups and values with something in them
@@ -113,6 +141,11 @@
     return box;
   }
 
+  function optionImage(group, label) {
+    var select = imageChoice(group, texts.optionImage + ': ' + label, texts.noOptionImage);
+    return select && make('div', { className: 'form-group' }, [make('div', { className: 'label', textContent: texts.optionImage }), select, make('small', { className: 'option-image-hint', textContent: texts.optionImageHint })]);
+  }
+
   function drawGroups(focus) {
     groupBox.textContent = '';
     groups.forEach(function (group, number) {
@@ -158,6 +191,7 @@
       removeGroup.addEventListener('click', function () { groups.splice(number, 1); draw(); groupBox.querySelector('.option-group input, button').focus(); });
       groupBox.append(make('div', { className: 'option-group', role: 'group', 'aria-label': label }, [
         make('div', { className: 'form-group' }, [make('div', { className: 'label', textContent: label })].concat(text(group, label, texts.placeholder, drawVariants))),
+        optionImage(group, label),
         make('div', { className: 'option-values-head' }, [make('span', { textContent: texts.value }), make('span', { textContent: texts.surcharge })]),
         list, make('div', { className: 'option-buttons' }, [add, removeGroup])
       ]));
@@ -196,13 +230,7 @@
       var sku = make('input', { type: 'text', maxLength: 64, value: entry.sku, placeholder: texts.skuPlaceholder });
       sku.setAttribute('aria-label', texts.sku + ' ' + name);
       sku.addEventListener('input', function () { entry.sku = sku.value; });
-      var image = null;
-      if (images.length) {
-        image = make('select', {}, [new Option(texts.noImage, '')].concat(images.map(function (one) { return new Option(one.label, one.id); })));
-        image.value = entry.image || '';
-        image.setAttribute('aria-label', texts.image + ' ' + name);
-        image.addEventListener('change', function () { entry.image = image.value || null; });
-      }
+      var image = imageChoice(entry, texts.image + ' ' + name, texts.noImage);
       var fill = null;
       if (position === 0 && all.length > 1) {
         fill = make('button', { type: 'button', className: 'btn btn-sm btn-secondary', textContent: '↓', title: texts.fillAll });
@@ -216,7 +244,7 @@
       body.append(make('tr', {}, [make('td', { textContent: name }), make('td', {}, [make('div', { className: 'variant-stock' }, [stock, fill])]), make('td', {}, [sku]), image && make('td', {}, [image])]));
     });
     variantBox.append(make('div', { className: 'table-scroll' }, [make('table', { className: 'data-table variant-table', 'aria-label': texts.combination }, [
-      make('thead', {}, [make('tr', {}, [texts.combination, texts.stock, texts.sku].concat(images.length ? [texts.image] : []).map(function (title) { return make('th', { textContent: title, scope: 'col' }); }))]), body
+      make('thead', {}, [make('tr', {}, [texts.combination, texts.stock, texts.sku].concat(images.length || upload.files.length ? [texts.image] : []).map(function (title) { return make('th', { textContent: title, scope: 'col' }); }))]), body
     ])]));
   }
 
@@ -236,6 +264,8 @@
     savedStock[name] = variant.was || 0;
   });
   draw();
+  // After assets/js/file-choice.js has put the files together
+  upload.addEventListener('change', function () { setTimeout(draw, 0); });
 
   field.form.addEventListener('submit', function (event) {
     // Empty rows at the end are just unused ones
@@ -259,13 +289,13 @@
     }
     field.value = JSON.stringify({
       groups: filled.map(function (entry) {
-        return { id: entry.group.id, name: entry.group.name, translations: entry.group.translations, values: entry.values.map(function (value) {
+        return { id: entry.group.id, name: entry.group.name, image: imageValue(entry.group.image), translations: entry.group.translations, values: entry.values.map(function (value) {
           return { id: value.id, value: value.value, surcharge: value.surcharge, translations: value.translations };
         }) };
       }),
       variants: combinations(filled).map(function (values) {
         var entry = entryOf(values, filled);
-        return { values: values.map(function (value, i) { return filled[i].values.indexOf(value); }), stock: entry.stock, was: entry.was, sku: entry.sku, image: entry.image };
+        return { values: values.map(function (value, i) { return filled[i].values.indexOf(value); }), stock: entry.stock, was: entry.was, sku: entry.sku, image: imageValue(entry.image) };
       })
     });
   });

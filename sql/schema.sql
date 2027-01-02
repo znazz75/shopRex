@@ -239,7 +239,9 @@ CREATE TABLE product_options (
     product_id INT UNSIGNED NOT NULL,
     name VARCHAR(100) NOT NULL,
     sort_order INT NOT NULL DEFAULT 0,
-    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+    image_id INT UNSIGNED NULL,  -- shown when something is chosen for this option
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    FOREIGN KEY (image_id) REFERENCES product_images(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 -- Values for each option, e.g. "S","M","L" or "Red","Blue"
@@ -787,7 +789,7 @@ CREATE TABLE settings (
 
 INSERT INTO settings (setting_key, setting_value) VALUES
     -- Newest change to the tables; raise it together with sql/upgrade-X.XX.sql
-    ('db_version', '4.00'),
+    ('db_version', '4.01'),
     ('shop_name', 'shopRex'),
     ('shop_email', 'shop@example.com'),
     ('currency', 'EUR'),

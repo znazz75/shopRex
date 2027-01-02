@@ -1656,4 +1656,7 @@ return [
     'admin.product_files.selection_too_large' => 'Trop volumineux : {size} par fichier au maximum, {all} pour l’ensemble et {n} fichiers à la fois.',
     'admin.product_edit.choose_again' => 'Veuillez choisir à nouveau les images et les fichiers. Le navigateur ne les conserve pas après une erreur.',
     'a11y.remove_file' => 'Retirer de la sélection',
+    'admin.product_edit.option_image' => 'Image pour cette option',
+    'admin.product_edit.option_no_image' => 'aucune image',
+    'admin.product_edit.option_image_hint' => 'Quand un client choisit une valeur de cette option, le produit affiche cette image. L’image de la combinaison est prioritaire.',
 ];

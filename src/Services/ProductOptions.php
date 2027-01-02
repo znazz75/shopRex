@@ -10,8 +10,11 @@ use ShopRex\Models\Product;
  *
  * Both the product form and the command line describe them like this:
  *
- *   groups:   [{id, name, translations: {de: ...}, values: [{id, value, surcharge, translations: {de: ...}}]}]
+ *   groups:   [{id, name, image, translations: {de: ...}, values: [{id, value, surcharge, translations: {de: ...}}]}]
  *   variants: [{values: [1, 0], stock, was, sku, image}]   values: one position per group
+ *
+ * An image is the id of a saved one, or "new:0" for the first file uploaded
+ * with the same form, see withNewImages().
  *
  * Rows are kept wherever possible, and recognised by their id: renaming
  * "Red" must not touch its stock, and carts and orders refer to these ids.
@@ -30,13 +33,13 @@ final class ProductOptions
     {
         $groups = $places = [];
         $rows = $this->run(
-            'SELECT po.id, po.name, ov.id AS value_id, ov.value, ov.price_modifier FROM product_options po
+            'SELECT po.id, po.name, po.image_id, ov.id AS value_id, ov.value, ov.price_modifier FROM product_options po
              LEFT JOIN product_option_values ov ON ov.product_option_id = po.id
              WHERE po.product_id = ? ORDER BY po.sort_order, po.id, ov.sort_order, ov.id',
             [$productId]
         )->fetchAll();
         foreach ($rows as $row) {
-            $groups[$row['id']] ??= ['id' => (int)$row['id'], 'name' => $row['name'], 'translations' => [], 'values' => []];
+            $groups[$row['id']] ??= ['id' => (int)$row['id'], 'name' => $row['name'], 'image' => $row['image_id'] !== null ? (int)$row['image_id'] : null, 'translations' => [], 'values' => []];
             if ($row['value_id'] !== null) {
                 $places[$row['value_id']] = [array_search($row['id'], array_keys($groups)), count($groups[$row['id']]['values'])];
                 $groups[$row['id']]['values'][] = ['id' => (int)$row['value_id'], 'value' => $row['value'], 'surcharge' => (float)$row['price_modifier'], 'translations' => []];
@@ -76,6 +79,7 @@ final class ProductOptions
         $text = fn ($value) => is_scalar($value) ? trim((string)$value) : '';
         $list = fn ($value) => is_array($value) ? $value : [];
         $id = fn ($value) => is_numeric($value) && $value > 0 ? (int)$value : null;
+        $image = fn ($value) => is_string($value) && preg_match('/^new:\d{1,3}$/', $value) ? $value : $id($value);
         $texts = fn ($value) => array_filter(array_map($text, $list($value)), fn ($t) => $t !== '');
 
         $groups = [];
@@ -85,7 +89,7 @@ final class ProductOptions
                 $surcharge = str_replace(',', '.', $text($value['surcharge'] ?? ''));
                 $values[] = ['id' => $id($value['id'] ?? null), 'value' => $text($value['value'] ?? ''), 'surcharge' => $surcharge === '' ? 0.0 : (is_numeric($surcharge) ? round((float)$surcharge, 2) : -1.0), 'translations' => $texts($value['translations'] ?? null)];
             }
-            $groups[] = ['id' => $id($group['id'] ?? null), 'name' => $text($group['name'] ?? ''), 'translations' => $texts($group['translations'] ?? null), 'values' => $values];
+            $groups[] = ['id' => $id($group['id'] ?? null), 'name' => $text($group['name'] ?? ''), 'image' => $image($group['image'] ?? null), 'translations' => $texts($group['translations'] ?? null), 'values' => $values];
         }
         $variants = [];
         foreach ($list($data['variants'] ?? null) as $variant) {
@@ -94,7 +98,7 @@ final class ProductOptions
                 'stock' => max(0, min(99999999, (int)$text($variant['stock'] ?? ''))),
                 'was' => is_numeric($variant['was'] ?? null) ? (int)$variant['was'] : null,
                 'sku' => $text($variant['sku'] ?? ''),
-                'image' => $id($variant['image'] ?? null),
+                'image' => $image($variant['image'] ?? null),
             ];
         }
         return ['groups' => $groups, 'variants' => $variants];
@@ -162,14 +166,16 @@ final class ProductOptions
     public function save(int $productId, array $options, ?int $adminId): void
     {
         $existing = array_column($this->load($productId)['groups'], null, 'id');
+        $images = $this->imageIds($productId);
         $kept = $valueIds = [];
         $from = $to = 0.0;
         foreach (self::matched($options['groups'], $existing, 'name') as $position => $group) {
             $id = $group['id'];
+            $columns = [$group['name'], self::known($group['image'] ?? null, $images), $position];
             if ($id !== null) {
-                $this->run('UPDATE product_options SET name = ?, sort_order = ? WHERE id = ?', [$group['name'], $position, $id]);
+                $this->run('UPDATE product_options SET name = ?, image_id = ?, sort_order = ? WHERE id = ?', [...$columns, $id]);
             } else {
-                $this->run('INSERT INTO product_options (product_id, name, sort_order) VALUES (?, ?, ?)', [$productId, $group['name'], $position]);
+                $this->run('INSERT INTO product_options (name, image_id, sort_order, product_id) VALUES (?, ?, ?, ?)', [...$columns, $productId]);
                 $id = (int)$this->pdo->lastInsertId();
             }
             $kept[] = $id;
@@ -190,6 +196,44 @@ final class ProductOptions
         foreach (array_diff(array_keys($existing), $kept) as $id) {
             $this->run('DELETE FROM product_options WHERE id = ?', [$id]); // its values go with it (foreign key)
         }
+    }
+
+    /**
+     * Links images uploaded together with the form, which only get their id
+     * after the options are saved.
+     *
+     * @param array            $options As given to save()
+     * @param array<int, int>  $ids     Number of the file => id of its image
+     */
+    public function withNewImages(int $productId, array $options, array $ids): void
+    {
+        $find = fn ($image) => is_string($image) ? $ids[(int)substr($image, 4)] ?? null : null;
+        $saved = $this->load($productId)['groups'];
+        foreach ($options['groups'] as $position => $group) {
+            if ($image = $find($group['image'] ?? null)) {
+                $this->run('UPDATE product_options SET image_id = ? WHERE id = ?', [$image, $saved[$position]['id']]);
+            }
+        }
+        $variants = array_column($this->variantRows($productId), 'id', 'value_ids');
+        foreach ($options['variants'] as $variant) {
+            $chosen = array_map(fn ($place, $group) => $saved[$group]['values'][$place]['id'] ?? 0, $variant['values'], array_keys($variant['values']));
+            sort($chosen);
+            if (($image = $find($variant['image'])) && isset($variants[implode(',', $chosen)])) {
+                $this->run('UPDATE product_variants SET image_id = ? WHERE id = ?', [$image, $variants[implode(',', $chosen)]]);
+            }
+        }
+    }
+
+    /** @return int[] The images of a product */
+    private function imageIds(int $productId): array
+    {
+        return array_map('intval', $this->run('SELECT id FROM product_images WHERE product_id = ?', [$productId])->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
+    /** The image's id, or null if it isn't one of these. */
+    private static function known(int|string|null $image, array $images): ?int
+    {
+        return is_numeric($image) && in_array((int)$image, $images, true) ? (int)$image : null;
     }
 
     /** Gives each row the id of the saved row it stands for: the one it names, else the one with the same text. */
@@ -253,7 +297,7 @@ final class ProductOptions
     {
         $rows = $this->variantRows($productId, 'FOR UPDATE');
         $existing = array_column($rows, null, 'value_ids');
-        $images = array_map('intval', $this->run('SELECT id FROM product_images WHERE product_id = ?', [$productId])->fetchAll(\PDO::FETCH_COLUMN));
+        $images = $this->imageIds($productId);
         $given = [];
         foreach ($variants as $variant) {
             $given[implode('-', $variant['values'])] ??= $variant;
@@ -278,7 +322,7 @@ final class ProductOptions
             $old = $existing[implode(',', $ids)] ?? null;
             // Nothing said about it (e.g. a page without JavaScript): leave it as it is
             $new = $given[implode('-', $places)] ?? ['stock' => (int)($old['stock_quantity'] ?? 0), 'was' => null, 'sku' => (string)($old['sku'] ?? ''), 'image' => $old['image_id'] ?? null];
-            $columns = [$new['sku'] !== '' ? $new['sku'] : null, in_array((int)$new['image'], $images, true) ? (int)$new['image'] : null, $position];
+            $columns = [$new['sku'] !== '' ? $new['sku'] : null, self::known($new['image'], $images), $position];
             if ($old) {
                 $id = (int)$old['id'];
                 $change = self::stockChange($new['stock'], $new['was'], (int)$old['stock_quantity']);

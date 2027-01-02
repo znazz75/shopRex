@@ -1656,4 +1656,7 @@ return [
     'admin.product_files.selection_too_large' => 'Zu groß: höchstens {size} je Datei, {all} für alles zusammen und {n} Dateien auf einmal.',
     'admin.product_edit.choose_again' => 'Bitte wählen Sie die Bilder und Dateien noch einmal aus. Der Browser merkt sie sich nach einem Fehler nicht.',
     'a11y.remove_file' => 'Auswahl entfernen',
+    'admin.product_edit.option_image' => 'Bild zu dieser Option',
+    'admin.product_edit.option_no_image' => 'kein Bild',
+    'admin.product_edit.option_image_hint' => 'Wählt ein Kunde bei dieser Option etwas aus, zeigt der Artikel dieses Bild. Ein Bild bei der Kombination geht vor.',
 ];

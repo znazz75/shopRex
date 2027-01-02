@@ -66,10 +66,10 @@ final class ProductImages
     }
 
     /** Adds images to a product; the first one it ever gets is its main image. @return string[] What went wrong */
-    public function add(int $productId, array $files, string $description = ''): array
+    public function add(int $productId, array $files, string $description = '', array &$ids = []): array
     {
         $errors = [];
-        foreach ($files as $file) {
+        foreach (array_values($files) as $number => $file) {
             try {
                 $stored = $this->store($file, 'product-' . $productId);
             } catch (\RuntimeException $e) {
@@ -81,6 +81,7 @@ final class ProductImages
             $last = $last->fetchColumn();
             $this->pdo->prepare('INSERT INTO product_images (product_id, image_path, description, sort_order, is_primary) VALUES (?, ?, ?, ?, ?)')
                 ->execute([$productId, $stored, mb_substr($description, 0, 255), $last === null ? 0 : (int)$last + 1, $last === null ? 1 : 0]);
+            $ids[$number] = (int)$this->pdo->lastInsertId();
         }
         return $errors;
     }

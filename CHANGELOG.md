@@ -12,8 +12,8 @@ The shop, the back office and the installer can be used with a screen reader,
 with the keyboard alone, and with enlarged text. The yardstick is WCAG 2.2,
 level AA, which the European standard EN 301 549 builds on.
 
-**Updating from 4.00:** copy the new files over the old ones. The database
-stays as it is.
+**Updating from 4.00:** copy the new files over the old ones, then start the
+database update in the back office (or run `bin/shoprex db:update`).
 
 ### Added
 
@@ -32,6 +32,9 @@ stays as it is.
   a template to check and complete. Existing shops don't get it, since an
   update must not publish a statement nobody has checked.
 - `tests/accessibility.php` checks about 100 pages.
+- **An image for an option**, such as "Color": the product page shows it when a
+  customer chooses something for that option. Options and combinations can also
+  be linked to images that are uploaded with the same form.
 - **Choosing images or files again adds them** to the ones already chosen, and
   each can be taken out again before saving. Before, the second choice replaced
   the first.

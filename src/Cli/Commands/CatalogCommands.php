@@ -233,7 +233,7 @@ final class CatalogCommands
         $form = $k->get("/admin/products/$id/edit");
         $options = $form['options'];
         return $form['product'] + [
-            'options' => array_map(fn ($group) => ['name' => $group['name'], 'values' => implode(', ', array_map(fn ($v) => self::join([$v['value']]) . ' [' . $v['id'] . ']' . ($v['surcharge'] ? sprintf(' %+.2f', $v['surcharge']) : ''), $group['values']))], $options['groups']),
+            'options' => array_map(fn ($group) => ['name' => $group['name'], 'image_id' => $group['image'], 'values' => implode(', ', array_map(fn ($v) => self::join([$v['value']]) . ' [' . $v['id'] . ']' . ($v['surcharge'] ? sprintf(' %+.2f', $v['surcharge']) : ''), $group['values']))], $options['groups']),
             'variants' => array_map(fn ($v) => ['combination' => self::combination($options['groups'], $v['values']), 'stock' => $v['stock'], 'sku' => $v['sku'], 'image_id' => $v['image']], $options['variants']),
             'translations' => array_values($form['productTranslations']),
             'files' => $k->rows('SELECT id, file_name, file_size, created_at FROM product_files WHERE product_id = ? ORDER BY id', [$id]),

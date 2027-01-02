@@ -118,6 +118,34 @@ $photo = function (string $name) use ($tmp): string {
     file_put_contents($file, substr_replace((string)file_get_contents($file), "\xFF\xE1" . pack('n', strlen($exif) + 2) . $exif, 2, 0));
     return $file;
 };
+// images linked to an option or a combination, saved and uploaded with the same form
+$data = $form();
+$options = json_decode($data['options_json'], true);
+$options['groups'][1]['image'] = 'new:1';
+$options['variants'][0]['image'] = 'new:0';
+$linked = $stocks();
+$boss->post($edit, ['options_json' => json_encode($options), 'images[0]' => new CURLFile($photo('eins.jpg')), 'images[1]' => new CURLFile($photo('zwei.jpg'))] + $data);
+$new = array_map(intval(...), $pdo->query("SELECT id FROM product_images WHERE product_id = $jacket ORDER BY id DESC LIMIT 2")->fetchAll(PDO::FETCH_COLUMN));
+$read = fn () => json_decode($form()['options_json'], true);
+same('new images linked to option and combination', [null, $new[0], $new[1], null], [$read()['groups'][0]['image'], $read()['groups'][1]['image'], $read()['variants'][0]['image'], $read()['variants'][1]['image']]);
+same('linking leaves the stock alone', $linked, $stocks());
+$place = array_search($new[0], array_map(intval(...), $pdo->query("SELECT id FROM product_images WHERE product_id = $jacket ORDER BY is_primary DESC, sort_order")->fetchAll(PDO::FETCH_COLUMN)), true);
+same('product page: only this option leads to its image', 1, substr_count($guest->get('/product/regenjacke')->body, ' data-slide="' . $place . '"') * substr_count($guest->body, ' data-slide='));
+$boss->post($edit, $form());
+same('kept when saving again', $new[0], $read()['groups'][1]['image']);
+$foreign = (int)row("SELECT COALESCE(MIN(id), 999999) n FROM product_images WHERE product_id <> $jacket")['n'];
+$options = $read();
+$options['groups'][0]['image'] = $foreign;
+$boss->post($edit, ['options_json' => json_encode($options)] + $form());
+same('no image of another product', null, $read()['groups'][0]['image']);
+$boss->post('/admin/products/' . $jacket . '/duplicate', ['csrf_token' => $boss->token()]);
+$copy = (int)row('SELECT MAX(id) n FROM products')['n'];
+check('a copy has its own image at the option', $copy !== $jacket && (int)row("SELECT COUNT(*) n FROM product_options o JOIN product_images i ON i.id = o.image_id AND i.product_id = o.product_id WHERE o.product_id = $copy")['n'] === 1);
+foreach ($new as $imageId) {
+    $boss->get("/admin/products/$jacket/images")->post("/admin/products/$jacket/images", ['action' => 'delete', 'image_id' => $imageId]);
+}
+same('deleted image: link gone, option stays', [2, null], [count($read()['groups']), $read()['groups'][1]['image']]);
+
 $boss->get("/admin/products/$jacket/images")->post("/admin/products/$jacket/images", ['action' => 'upload', 'images[0]' => new CURLFile($photo('a.jpg')), 'images[1]' => new CURLFile($photo('b.jpg'))]);
 $stored = $pdo->query("SELECT image_path FROM product_images WHERE product_id = $jacket ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
 same('two pictures at once', 2, count($stored));
