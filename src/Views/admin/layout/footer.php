@@ -15,6 +15,7 @@
   </main>
 </div>
 <div id="announcer" class="visually-hidden" role="status"></div>
+<script src="<?= rtrim(SITE_URL, '/') ?>/assets/js/file-choice.js"></script>
 <script src="<?= rtrim(SITE_URL, '/') ?>/assets/js/admin.js"></script>
 </body>
 </html>

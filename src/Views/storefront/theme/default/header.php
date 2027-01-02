@@ -51,7 +51,7 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
   <style>:root{--shop-accent: <?= e($theme['accent']) ?>;}</style>
   <?= themeStylesheetTag() ?>
 </head>
-<body data-texts="<?= e(json_encode(['error' => __('a11y.error')])) ?>" style="--required-note: '<?= e(__('a11y.required')) ?>';">
+<body data-texts="<?= e(json_encode(['error' => __('a11y.error'), 'remove' => __('a11y.remove_file')])) ?>" style="--required-note: '<?= e(__('a11y.required')) ?>';">
 <a class="skip-link" href="#main"><?= e(__('a11y.skip')) ?></a>
 <script src="<?= rtrim(SITE_URL, '/') ?>/assets/js/accessibility.js"></script>
 <header>

@@ -32,6 +32,9 @@ stays as it is.
   a template to check and complete. Existing shops don't get it, since an
   update must not publish a statement nobody has checked.
 - `tests/accessibility.php` checks about 100 pages.
+- **Choosing images or files again adds them** to the ones already chosen, and
+  each can be taken out again before saving. Before, the second choice replaced
+  the first.
 - **Files of a digital product** can be chosen right in the product form, also
   while creating it. Before, the product had to be saved without files first.
 

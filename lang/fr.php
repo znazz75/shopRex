@@ -1655,4 +1655,5 @@ return [
     'admin.product_files.choose_hint' => 'Plusieurs à la fois, {size} au maximum via le navigateur. Déposez les fichiers plus gros par FTP dans le dossier storage/incoming/ : ils seront alors proposés ici.',
     'admin.product_files.selection_too_large' => 'Trop volumineux : {size} par fichier au maximum, {all} pour l’ensemble et {n} fichiers à la fois.',
     'admin.product_edit.choose_again' => 'Veuillez choisir à nouveau les images et les fichiers. Le navigateur ne les conserve pas après une erreur.',
+    'a11y.remove_file' => 'Retirer de la sélection',
 ];

@@ -91,3 +91,4 @@
     <?php endforeach; ?>
   </div>
 </div>
+<script src="<?= rtrim(SITE_URL, '/') ?>/assets/js/file-choice.js"></script>

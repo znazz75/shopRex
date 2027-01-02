@@ -112,7 +112,7 @@ $availableLangs = getEnabledLanguages();
   <?php if ($favicon = faviconUrl()): ?><link rel="icon" href="<?= e($favicon) ?>"><?php endif; ?>
   <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/css/admin.css">
 </head>
-<body data-texts="<?= e(json_encode(['error' => __('a11y.error'), 'up' => __('a11y.move_up'), 'down' => __('a11y.move_down'), 'moved' => __('a11y.moved')])) ?>" style="--required-note: '<?= e(__('a11y.required')) ?>';">
+<body data-texts="<?= e(json_encode(['error' => __('a11y.error'), 'up' => __('a11y.move_up'), 'down' => __('a11y.move_down'), 'moved' => __('a11y.moved'), 'remove' => __('a11y.remove_file')])) ?>" style="--required-note: '<?= e(__('a11y.required')) ?>';">
 <a class="skip-link" href="#main"><?= e(__('a11y.skip')) ?></a>
 <script src="<?= rtrim(SITE_URL, '/') ?>/assets/js/accessibility.js"></script>
 <div class="admin-layout">

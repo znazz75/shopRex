@@ -1655,4 +1655,5 @@ return [
     'admin.product_files.choose_hint' => 'Mehrere auf einmal möglich, im Browser höchstens {size}. Größere Dateien per FTP in den Ordner storage/incoming/ legen, dann stehen sie hier zur Auswahl.',
     'admin.product_files.selection_too_large' => 'Zu groß: höchstens {size} je Datei, {all} für alles zusammen und {n} Dateien auf einmal.',
     'admin.product_edit.choose_again' => 'Bitte wählen Sie die Bilder und Dateien noch einmal aus. Der Browser merkt sie sich nach einem Fehler nicht.',
+    'a11y.remove_file' => 'Auswahl entfernen',
 ];

@@ -486,6 +486,8 @@ WCAG 2.2, level AA, for shop, back office and installer.
   (`$errors['email'] = ...`), then the error links to it.
 - `srOnly()` adds text only screen readers get: "Delete" in a row needs the
   name of the row. `newWindowHint()` goes into every `target="_blank"` link.
+- `assets/js/file-choice.js`: every `<input type="file" multiple>` collects files
+  over several choices. Loaded before `admin.js`, whose size check runs after it.
 - `assets/js/accessibility.js` is loaded right after `<body>`.
   `shopRex.announce(text)` has a change read out, `shopRex.moveButtons()` adds
   up and down to anything that can be dragged. Its texts are in

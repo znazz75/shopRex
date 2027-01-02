@@ -186,3 +186,10 @@ input, select, button { font-family: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
 }
+
+/* Files chosen for upload, see assets/js/file-choice.js */
+.chosen-files { list-style: none; margin: 8px 0; padding: 0; }
+.chosen-files:empty { display: none; }
+.chosen-files li { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.chosen-files span { overflow-wrap: anywhere; min-width: 0; }
+.chosen-files button { order: -1; flex: none; width: 28px; height: 28px; padding: 0; border: 1px solid #6b7280; border-radius: 6px; background: #fff; color: #b91c1c; font-size: 1.1rem; line-height: 1; cursor: pointer; }

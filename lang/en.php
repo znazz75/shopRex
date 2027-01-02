@@ -1660,4 +1660,5 @@ return [
     'admin.product_files.choose_hint' => 'Several at once are possible, {size} at most in the browser. Put bigger files into the folder storage/incoming/ by FTP, then they can be chosen here.',
     'admin.product_files.selection_too_large' => 'Too large: {size} per file at most, {all} for everything together, and {n} files at once.',
     'admin.product_edit.choose_again' => 'Please choose the images and files again. The browser does not remember them after an error.',
+    'a11y.remove_file' => 'Remove from selection',
 ];
