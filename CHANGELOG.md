@@ -6,7 +6,7 @@ Versioning follows this project's own convention (see
 [CONTRIBUTING.md](CONTRIBUTING.md#versioning), not semver): each release
 raises the version by `0.01`, a whole number marks a new architecture.
 
-## [4.00] - 2027-01-01
+## [4.00] - 2027-01-02
 
 **Earlier versions can't be updated to 4.00.** Install it in a new folder with
 a new, empty database; neither older databases nor the old folder structure
@@ -31,7 +31,6 @@ For customers:
   order or through a link by email, also without an account.
 - **Delivery time, base price** (per kg, litre, metre ...) and the **parcel
   number** with a link to the carrier.
-
 - **A better search:** words in any order, plurals, umlauts, typing errors,
   SKUs with or without hyphens, and values of options ("red"). The best matches
   come first, and the results can be sorted like every other list.
@@ -66,7 +65,6 @@ For the back office:
   preview of every change.
 - **Coupons** (per cent, amount, free shipping; period, minimum value, number
   of uses) and **approval of reviews**.
-
 - **Email to the shop** for every new order.
 - **The installer speaks English, German and French**, like the rest.
 - **Language of a new shop** is chosen during installation; menu and sample
@@ -75,7 +73,6 @@ For the back office:
 - **Shipping methods and tax rates** have a name for each language. An order,
   its emails and its invoice show the one in the customer's language.
 - **Address and tax number** of the shop, for invoices and emails.
-
 - **Mail server (SMTP)** in the settings, with a test email. Until now, only
   PHP's `mail()` was available.
 - **A better editor** for pages and email templates, with tables, images and an

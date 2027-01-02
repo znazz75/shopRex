@@ -52,7 +52,7 @@ build step: edit a file, reload the page.
 | Which security holes existed? | [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md), [docs/AUDIT-3.13.de.md](docs/AUDIT-3.13.de.md) (German) |
 | Style, versions, releases | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
-Condition at 4.00: both automatic tests pass (PHP 8.5, MySQL 8.4, Linux).
+Condition at 4.00: all four automatic tests pass (PHP 8.5, MySQL 8.4, Linux).
 Storefront and back office were checked in Edge, Chrome, Brave, Opera,
 Vivaldi, Firefox and WebKit at desktop and phone size.
 

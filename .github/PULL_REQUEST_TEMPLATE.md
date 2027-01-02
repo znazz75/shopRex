@@ -5,7 +5,7 @@
 ## Checklist
 
 - [ ] `php -l` passes on every changed file
-- [ ] `php tests/cli.php`, `php tests/web.php` and `php tests/catalog.php` pass (see [CONTRIBUTING.md](../CONTRIBUTING.md#tests))
+- [ ] `tests/cli.php`, `tests/web.php`, `tests/catalog.php` and `tests/parallel.php` pass (see [CONTRIBUTING.md](../CONTRIBUTING.md#tests))
 - [ ] Tested the relevant flow end-to-end in a browser
 - [ ] README.md and README.de.md updated if this changes documented behavior
 - [ ] New user-facing strings added to `lang/en.php`, `lang/de.php` and `lang/fr.php`

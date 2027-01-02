@@ -83,7 +83,7 @@ heading of the changelog, and the badge at the top of both READMEs.
 To publish a release:
 
 1. Set the version in those places and date the changelog entry.
-2. Both tests pass.
+2. All four tests pass, here and on GitHub.
 3. Tag the commit `vX.XX` and push the tag, then create a
    [release](../../releases) from it with the notes.
 
@@ -101,6 +101,6 @@ Please don't open a public issue for a vulnerability, see [SECURITY.md](SECURITY
 - Keep PRs focused - one feature/fix per PR.
 - Describe what changed and why in the PR description; link the issue if
   there is one.
-- Make sure `php -l` passes on every changed file, both tests pass and the
+- Make sure `php -l` passes on every changed file, all four tests pass and the
   relevant flow still works end-to-end in a browser. GitHub runs the tests on
   every pull request, with the oldest and the newest supported PHP version.
