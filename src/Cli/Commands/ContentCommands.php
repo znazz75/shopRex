@@ -10,6 +10,9 @@ use ShopRex\Cli\Kernel;
 /** Pages, menus, legal documents and email templates. */
 final class ContentCommands
 {
+    /** Options of the commands that write a newsletter */
+    private const NEWSLETTER = ['subject=' => 'Subject', 'content=' => 'The text, as HTML', 'language=' => 'Only for subscribers of this language ("" = all)'];
+
     /**
      * The commands for pages, menus, legal documents and emails.
      *
@@ -64,6 +67,14 @@ final class ContentCommands
             new Command('menu:delete', 'Delete a menu item', ['item'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/menus', ['delete_id' => $k->find('menu_items', $in->arg('item'))['id']])->report(), 'Delete this menu item'),
 
             // Legal documents. The PDF is either uploaded or made from a text.
+            new Command('newsletter:list', 'List the newsletters', [], [], fn (Input $in, Kernel $k) => CatalogCommands::pick($k->get('/admin/newsletter')['newsletters'], ['id', 'subject', 'language', 'sent_at', 'recipients', 'waiting'])),
+            new Command('newsletter:create', 'Write a newsletter; it is only sent with newsletter:send', [], self::NEWSLETTER, fn (Input $in, Kernel $k) => self::saveNewsletter($in, $k, null)),
+            new Command('newsletter:update', 'Change a newsletter that has not been sent - only what you pass', ['id'], self::NEWSLETTER, fn (Input $in, Kernel $k) => self::saveNewsletter($in, $k, $k->find('newsletters', $in->arg('id')))),
+            new Command('newsletter:test', 'Send a newsletter to one address only, to look at it', ['id', 'email'], [], fn (Input $in, Kernel $k) => self::saveNewsletter($in, $k, $k->find('newsletters', $in->arg('id')), 'test', $in->arg('email'))),
+            new Command('newsletter:send', 'Send a newsletter to all subscribers; cron:mails delivers it', ['id'], [], fn (Input $in, Kernel $k) => self::saveNewsletter($in, $k, $k->find('newsletters', $in->arg('id')), 'send'), 'Send this newsletter to all subscribers'),
+            new Command('newsletter:delete', 'Delete a newsletter; emails still waiting are not sent', ['id'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/newsletter', ['delete_id' => $k->find('newsletters', $in->arg('id'))['id']])->report(), 'Delete this newsletter'),
+            new Command('newsletter:subscribers', 'How many people get the newsletter, per language', [], [], fn (Input $in, Kernel $k) => $k->get('/admin/newsletter')['counts']),
+            new Command('newsletter:unsubscribe', 'Take an address off the newsletter', ['email'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/newsletter', ['remove_email' => $in->arg('email')])->report()),
             new Command('legal:list', 'List legal documents', [], [], fn (Input $in, Kernel $k) => CatalogCommands::pick($k->get('/admin/legal-documents')['documents'], ['id', 'type', 'language', 'title', 'source_mode', 'file_path', 'generated_pdf_path'])),
             new Command('legal:show', 'Show a legal document', ['document'], [], fn (Input $in, Kernel $k) => $k->find('legal_documents', $in->arg('document'))),
             new Command('legal:save', 'Create or replace a legal document (PDF)', ['type'], ['title=' => 'Title', 'text=' => 'Text to make a PDF from, e.g. --text=@terms.txt', 'file=' => 'Or: finished PDF file', 'lang=' => 'Language (default: the shop\'s)'], function (Input $in, Kernel $k) {
@@ -117,6 +128,23 @@ final class ContentCommands
                 return 'Handed over to the mail system. Whether it arrives is up to the mail servers.';
             }),
         ];
+    }
+
+    /**
+     * Saves a newsletter with the form of the back office, and tests or sends it if asked to.
+     *
+     * @param Input                     $in         Arguments and options of the command
+     * @param Kernel                    $k          Runs requests against the shop, see Cli\Kernel
+     * @param array<string, mixed>|null $newsletter Row from the newsletters table, null for a new one
+     * @param string                    $action     "test", "send" or empty for just saving
+     * @param string                    $testEmail  Where the test goes
+     * @return array<string, mixed>
+     */
+    private static function saveNewsletter(Input $in, Kernel $k, ?array $newsletter, string $action = '', string $testEmail = ''): array
+    {
+        $fields = $newsletter ? ['id' => $newsletter['id'], 'subject' => $newsletter['subject'], 'content' => $newsletter['content'], 'language' => (string)$newsletter['language']] : [];
+        $fields = $in->apply($fields, ['subject' => 'subject', 'content' => 'content', 'language' => 'language']);
+        return $k->submit('/admin/newsletter', $fields + ['action' => $action, 'test_email' => $testEmail])->report(['id' => (int)($newsletter['id'] ?? $k->lastId('newsletters'))]);
     }
 
     /**

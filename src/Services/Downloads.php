@@ -25,8 +25,9 @@ final class Downloads
      *
      * @param \PDO               $pdo      Connection to the database
      * @param SettingsRepository $settings The shop's settings
+     * @param LicenseKeys        $keys     License keys that are delivered together with the downloads
      */
-    public function __construct(private readonly \PDO $pdo, private readonly SettingsRepository $settings)
+    public function __construct(private readonly \PDO $pdo, private readonly SettingsRepository $settings, private readonly LicenseKeys $keys)
     {
     }
 
@@ -131,6 +132,7 @@ final class Downloads
         foreach ($this->files($productId) as $file) {
             $this->delete($productId, (int)$file['id']);
         }
+        $this->keys->deleteUnsold($productId);
     }
 
     /**
@@ -217,8 +219,75 @@ final class Downloads
         );
         $stmt->execute([$days, $days, self::newToken(), $onlyDigital, $onlyDigital, $order->id]);
         if ($stmt->rowCount() > 0) { // not already done by a payment notice arriving at the same moment
+            $this->keys->assign($order->id);
             $this->send($orderNumber);
         }
+    }
+
+    /**
+     * Adds license keys to a product. Orders that were waiting for one get it, and the customer an
+     * email.
+     *
+     * @param int    $productId Id of the product
+     * @param string $text      One key per line
+     * @return int Number of new keys
+     * @throws \RuntimeException with a message for the admin
+     */
+    public function addKeys(int $productId, string $text): int
+    {
+        $added = $this->keys->add($productId, $text);
+        foreach ($this->keys->waitingOrders($productId) as $orderNumber) {
+            if ($this->keys->assign(Order::findByNumber($orderNumber)->id)) {
+                $this->sendKeys($orderNumber);
+            }
+        }
+        return $added;
+    }
+
+    /**
+     * Gives an order keys that staff have made for it, and emails them to the customer.
+     *
+     * @param Order  $order  The order
+     * @param int    $itemId Id of the line in order_items
+     * @param string $text   One key per line
+     * @return bool Whether the email was sent
+     * @throws \RuntimeException with a message for the admin
+     */
+    public function giveKeys(Order $order, int $itemId, string $text): bool
+    {
+        if (!in_array($this->state($order), ['open', 'expired'], true)) {
+            throw new \RuntimeException(__('admin.order_downloads.not_open')); // e.g. not paid yet
+        }
+        $this->keys->give($order->id, $itemId, $text);
+        return $this->sendKeys($order->orderNumber);
+    }
+
+    /**
+     * Emails a customer the license keys that came after the downloads.
+     *
+     * @param string $orderNumber Number of the order
+     * @return bool Whether the email was sent
+     */
+    private function sendKeys(string $orderNumber): bool
+    {
+        $order = Order::findByNumber($orderNumber);
+        try {
+            return I18n::withLanguage($order->language, fn () => Mailer::sendLicenseKeys($order, $this->keysOf($order)));
+        } catch (\Throwable $e) {
+            error_log('License keys for ' . $orderNumber . ' not sent: ' . $e);
+            return false;
+        }
+    }
+
+    /**
+     * The license keys of an order, as long as it is valid. Unlike the files they don't expire.
+     *
+     * @param Order $order The order
+     * @return array<int, array{id: int, name: string, keys: string[], missing: int}>
+     */
+    public function keysOf(Order $order): array
+    {
+        return in_array($this->state($order), ['open', 'expired'], true) ? $this->keys->ofOrder($order->id) : [];
     }
 
     /**
@@ -234,7 +303,7 @@ final class Downloads
             return false;
         }
         try {
-            return I18n::withLanguage($order->language, fn () => Mailer::sendDownloads($order, $this->forOrder($order)));
+            return I18n::withLanguage($order->language, fn () => Mailer::sendDownloads($order, $this->forOrder($order), $this->keysOf($order)));
         } catch (\Throwable $e) {
             error_log('Download link for ' . $orderNumber . ' not sent: ' . $e);
             return false;

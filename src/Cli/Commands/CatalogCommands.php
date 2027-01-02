@@ -16,7 +16,7 @@ final class CatalogCommands
         'max-per-order' => 'max_order_quantity', 'min-per-order' => 'min_order_quantity', 'quantity-step' => 'quantity_step', 'weight' => 'weight_kg',
         'delivery-min' => 'delivery_days_min', 'delivery-max' => 'delivery_days_max', 'content' => 'content_amount', 'content-unit' => 'content_unit',
         'warranty-months' => 'statutory_warranty_months', 'manufacturer-warranty-months' => 'manufacturer_warranty_months',
-        'manufacturer-warranty-notes' => 'manufacturer_warranty_notes', 'battery' => 'contains_battery', 'hygiene' => 'is_hygiene_product', 'digital' => 'is_digital',
+        'manufacturer-warranty-notes' => 'manufacturer_warranty_notes', 'battery' => 'contains_battery', 'hygiene' => 'is_hygiene_product', 'digital' => 'is_digital', 'license' => 'license_mode',
         'price' => 'price_input', 'price-mode' => 'price_entry_mode', 'discount-type' => 'discount_type', 'discount' => 'discount_value',
     ];
     private const NUMBERS = ['stock' => true, 'low-stock' => true, 'max-per-order' => true, 'min-per-order' => true, 'quantity-step' => true, 'weight' => false, 'delivery-min' => true, 'delivery-max' => true, 'content' => false, 'warranty-months' => true, 'manufacturer-warranty-months' => true, 'price' => false, 'discount' => false];
@@ -81,6 +81,7 @@ final class CatalogCommands
             'battery' => 'Contains a battery',
             'hygiene' => 'Hygiene product (no right of withdrawal)',
             'digital' => 'Sold as a download, see file:add',
+            'license=none|pool|manual|generated' => 'License keys for a digital product, if switched on: from a stock (see license:add), made by you for each order (license:send) or made up by the shop',
         ];
         return [
             // Products: list, show, create, change, copy and delete
@@ -136,6 +137,32 @@ final class CatalogCommands
                 $file = $k->find('product_files', $in->arg('id'));
                 return $k->submit("/admin/products/{$file['product_id']}/files", ['action' => 'delete', 'file_id' => $file['id']])->report();
             }, 'Delete this file'),
+            // License keys of digital products
+            new Command('license:list', 'List the license keys of a product', ['product'], [], fn (Input $in, Kernel $k) => $k->get('/admin/license-keys/' . self::product($k, $in->arg('product'))['id'])['keys']),
+            new Command('license:products', 'List the products with license keys and how many are left', [], [], fn (Input $in, Kernel $k) => $k->get('/admin/license-keys')['products']),
+            new Command('license:add', 'Add license keys to a product; orders waiting for one get it by email', ['product'], ['key=*' => 'A key', 'file=' => 'Text file with one key per line'], function (Input $in, Kernel $k) {
+                $keys = implode("\n", (array)$in->get('key', []));
+                if ($in->has('file')) {
+                    $keys .= "\n" . file_get_contents(Kernel::file((string)$in->get('file'))['tmp_name']);
+                }
+                if (trim($keys) === '') {
+                    throw CliError::usage('Pass --key or --file.');
+                }
+                return $k->submit('/admin/license-keys/' . self::product($k, $in->arg('product'))['id'], ['license_keys' => $keys])->report();
+            }),
+            new Command('license:send', 'Enter license keys made for an order and email them to the customer', ['order'], ['key=*' => 'A key', 'item=' => 'Line of the order, if several lack keys'], function (Input $in, Kernel $k) {
+                $id = (int)OrderCommands::order($k, $in->arg('order'))['id'];
+                $lines = array_filter($k->get("/admin/orders/$id")['licenseKeys'], fn ($line) => $line['missing'] > 0 && (!$in->has('item') || $line['id'] === (int)$in->get('item')));
+                if (count($lines) !== 1) {
+                    throw new CliError($lines ? 'Several lines lack keys, pass --item: ' . implode(', ', array_map(fn ($line) => "{$line['id']} ({$line['name']})", $lines)) : 'This order lacks no license keys, or it is not paid yet.');
+                }
+                return $k->submit("/admin/orders/$id/license-keys", ['item_id' => reset($lines)['id'], 'license_keys' => implode("\n", (array)$in->get('key', []))])->report();
+            }),
+            new Command('license:waiting', 'List the orders that still lack license keys', [], [], fn (Input $in, Kernel $k) => $k->get('/admin/license-keys')['waiting']),
+            new Command('license:delete', 'Delete a license key that has not been sold', ['id'], [], function (Input $in, Kernel $k) {
+                $key = $k->find('product_license_keys', $in->arg('id'));
+                return $k->submit('/admin/license-keys/' . (int)$key['product_id'], ['delete_id' => $key['id']])->report();
+            }, 'Delete this license key'),
             // Images of a product
             new Command('image:list', 'List the images of a product', ['product'], [], fn (Input $in, Kernel $k) => self::pick($k->get('/admin/products/' . self::product($k, $in->arg('product'))['id'] . '/images')['images'], ['id', 'image_path', 'cropped_path', 'description', 'sort_order', 'is_primary'])),
             new Command('image:add', 'Add an image (jpg, png, webp, gif)', ['product', 'file'], ['description=' => 'Alternative text', 'primary' => 'Use as main image'], function (Input $in, Kernel $k) {
@@ -375,8 +402,8 @@ final class CatalogCommands
     }
 
     /**
-     * Adds tier prices and minimum quantities to the fields of the product form. They only work if
-     * the shop has switched them on, so without that the command says so.
+     * Adds tier prices and minimum quantities to the fields of the product form. These and license
+     * keys only work if the shop has switched them on, so without that the command says so.
      *
      * @param Input                     $in      Arguments and options of the command
      * @param Kernel                    $k       Runs requests against the shop, see Cli\Kernel
@@ -392,6 +419,9 @@ final class CatalogCommands
                 throw new CliError('Minimum quantities are switched off. See: setting:set b2b_minimums_enabled 1');
             }
             $fields += ['minimums_sent' => '1', 'min_order_quantity' => (string)($product['min_order_quantity'] ?? ''), 'quantity_step' => (string)($product['quantity_step'] ?? '')];
+        }
+        if ($in->has('license') && $in->get('license') !== 'none' && getSetting('license_keys_enabled', '0') !== '1') {
+            throw new CliError('License keys are switched off. See: setting:set license_keys_enabled 1');
         }
         if (!$in->has('tier-price')) {
             return $fields; // not sent, so the present ones stay
@@ -432,6 +462,7 @@ final class CatalogCommands
         $fields['contains_battery'] = $product['contains_battery'] ? '1' : '';
         $fields['is_hygiene_product'] = $product['is_hygiene_product'] ? '1' : '';
         $fields['is_digital'] = $product['is_digital'] ? '1' : '';
+        $fields['license_mode'] = $product['license_mode'];
         // The database writes "2027-01-31 08:00:00", a date field in a form "2027-01-31T08:00".
         foreach (self::DATES as $field) {
             $fields[$field] = $product[$field] ? str_replace(' ', 'T', substr($product[$field], 0, 16)) : '';

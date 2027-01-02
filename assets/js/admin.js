@@ -8,11 +8,11 @@
 // Each block only does something if its attribute is on the page, so this one
 // file serves them all.
 
-// <form data-confirm="Really delete?">: asks before the form is sent.
+// <form data-confirm="Really delete?">: asks before the form is sent. On a button: only for that one.
 // preventDefault() stops what the browser would do next, here sending it.
 document.addEventListener('DOMContentLoaded', function () {
   document.querySelectorAll('[data-confirm]').forEach(function (el) {
-    el.addEventListener('submit', function (e) {
+    el.addEventListener(el.tagName === 'FORM' ? 'submit' : 'click', function (e) {
       if (!confirm(el.getAttribute('data-confirm'))) {
         e.preventDefault();
       }
@@ -137,7 +137,7 @@ document.addEventListener('DOMContentLoaded', function () {
    */
   function toggle() {
     box.hidden = !digital.checked;
-    box.querySelectorAll('input').forEach(function (field) { field.disabled = !digital.checked; });
+    box.querySelectorAll('input, select, textarea').forEach(function (field) { field.disabled = !digital.checked; });
     check(document.getElementById('files'));
   }
   digital.addEventListener('change', toggle);

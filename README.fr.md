@@ -41,10 +41,17 @@ beaucoup de choses peuvent y être ajoutées.
 
 ### 1. Ce que shopRex a aussi
 
-- **Produits** avec variantes, images, remises, stock et téléchargements
+- **Produits** avec variantes, images, remises, stock, téléchargements et
+  clés de licence
 - **Catégories** imbriquées à volonté, recherche, filtres et tri
 - **Comptes clients** et commande sans compte, liste d'envies, avis et codes promo
-- **Paiement** par PayPal, carte bancaire (Stripe), virement et facture, avec remboursements
+- **Paiement** par PayPal, par carte bancaire, Klarna, Amazon Pay, prélèvement SEPA
+  et d'autres (Stripe), par virement, facture et en espèces, avec remboursements
+- **Vente à l'étranger** avec taux de TVA et frais de port par pays, et plusieurs
+  devises
+- **Clients professionnels** avec groupes, tarifs dégressifs, prix hors taxes,
+  quantités minimales, devis et **factures électroniques** (ZUGFeRD, XRechnung)
+- **Newsletter** avec adresses confirmées
 - **Modes de livraison**, aussi selon le poids, et plusieurs taux de TVA
 - **Gestion des commandes** avec bons de livraison et e-mails modifiables
 - **Comptes du personnel** avec rôles
@@ -83,16 +90,12 @@ connaissance aucun ne l'offre d'emblée sous cette forme :
   extensions et thèmes. Les adaptations se font dans le code source
 - **Interfaces :** pas d'API REST ou GraphQL, pas de connexion toute faite à un
   ERP, à des places de marché ou à des transporteurs
-- **D'autres moyens de paiement** comme Klarna ou Amazon Pay
-- **Vente internationale :** une seule devise, pas de taux de TVA par pays de
-  livraison
+- **Prestataires de paiement** autres que PayPal et Stripe
+- **Taux de change et contrôle des numéros de TVA automatiques :** les deux se font
+  à la main
 - **Plusieurs boutiques ou entrepôts** dans une même installation
-- **Prix par groupe de clients**, tarifs dégressifs et autres fonctions B2B
-- **Marketing :** pas de newsletter, pas de relance des paniers abandonnés, pas
-  de recommandations de produits, pas de chèques-cadeaux
-- **Abonnements** et clés de licence
-- **Factures électroniques** (XRechnung, ZUGFeRD) : les factures sont de simples
-  fichiers PDF
+- **Marketing :** pas de relance des paniers abandonnés, pas de recommandations de produits, pas de chèques-cadeaux
+- **Abonnements**
 - **Constructeur de pages :** il y a un éditeur de texte, mais pas de mise en
   page par assemblage de blocs
 - **Un audit de sécurité externe** et l'expérience de très grandes boutiques
@@ -108,9 +111,12 @@ connaissance aucun ne l'offre d'emblée sous cette forme :
 - Page produit avec choix des options (p. ex. taille, couleur) affichant prix, stock, référence et image de la combinaison choisie, « Ajouter au panier » tenant compte du stock, **galerie d'images** (carrousel Bootstrap + vignettes) avec une légende par image, et **badges de remise limitée dans le temps** avec la période affichée — voir [Remises et périodes de disponibilité](#remises-et-périodes-de-disponibilité)
 - **TVA configurable** — tous les prix sont TTC, de la liste des produits à la facture ; panier, caisse et facture indiquent la TVA comprise, par taux — voir [TVA](#tva)
 - Panier lié à la session (ajouter/modifier/retirer, contrôle du stock en direct) avec un **bouton « Continuer mes achats »** qui ramène au dernier produit consulté
-- Paiement par **PayPal**, **carte bancaire** (Stripe Checkout) ou **virement bancaire**
+- Paiement par **PayPal**, **carte bancaire**, Klarna, Amazon Pay, prélèvement SEPA, EPS, Bancontact, iDEAL, Przelewy24 et TWINT (Stripe Checkout), **virement**, facture, en espèces au retrait ou contre remboursement — voir [Paiements](#paiements)
+- **Pays et devise** du visiteur, avec la TVA et les frais de port correspondants — voir [Vente à l'étranger](#vente-à-létranger)
+- **Conditions générales** acceptées par les clients, à nouveau après un changement si vous le souhaitez
+- **Newsletter** avec confirmation par e-mail — voir [Newsletter](#newsletter)
 - Une **facture PDF** est produite lors de la commande, dans la langue du client, avec le détail de la TVA, envoyée en pièce jointe et conservée dans son compte — voir [Factures](#factures)
-- **Produits numériques** — des fichiers à télécharger après le paiement, sans stock ni livraison, avec un lien par e-mail — voir [Produits numériques](#produits-numériques)
+- **Produits numériques** — des fichiers à télécharger après le paiement, sans stock ni livraison, avec un lien par e-mail, et au besoin avec des **clés de licence** — voir [Produits numériques](#produits-numériques)
 - **Codes promo**, **liste d'envies**, **avis** des clients ayant reçu le produit (affichés après validation) et **« Commander à nouveau »** — voir [Codes promo et avis](#codes-promo-et-avis)
 - **Délai de livraison** et **prix de base** (par kg, litre, mètre ...) sur le produit, dans le panier et à la caisse ; le **numéro de colis** renvoie au transporteur
 - **Prête pour les moteurs de recherche** — descriptions, adresses canoniques, liens entre langues, données structurées, `sitemap.xml` ; images de produits réduites avec `srcset`
@@ -243,10 +249,10 @@ bin/shoprex setting:set default_language fr
 
 | Groupe | Pour |
 |---|---|
-| `product:` `file:` `image:` `category:` `stock:` | Catalogue, traductions, options, images, stock |
-| `order:` `invoice:` `withdrawal:` `rma:` `finance:` | Commandes (à la main ou par la caisse), factures, rétractations, réclamations, rapport annuel |
-| `customer:` `contact:` `admin:` | Clients, y compris export et suppression RGPD, messages, comptes administrateurs |
-| `page:` `menu:` `legal:` `email:` | Pages, menus, documents légaux, modèles d'e-mail, e-mail de test et journal des e-mails |
+| `product:` `file:` `license:` `image:` `category:` `stock:` | Catalogue, traductions, options, images, clés de licence, stock |
+| `order:` `quote:` `invoice:` `withdrawal:` `rma:` `finance:` | Commandes (à la main ou par la caisse), devis, factures, rétractations, réclamations, rapport annuel |
+| `customer:` `group:` `contact:` `admin:` | Clients, y compris export et suppression RGPD, groupes de clients, messages, comptes administrateurs |
+| `page:` `menu:` `newsletter:` `legal:` `email:` | Pages, menus, newsletter, documents légaux, modèles d'e-mail, e-mail de test et journal des e-mails |
 | `setting:` `maintenance:` `tax:` `shipping:` `numbering:` | Paramètres, ouverture et fermeture de la boutique, TVA, modes de livraison, numérotation |
 | `install` `doctor` `dashboard` `audit:` `cron:` `route:` | Installation, diagnostic, chiffres clés, journal d'audit, tâches quotidiennes, accès direct à toute page ou tout formulaire |
 
@@ -325,7 +331,7 @@ Définis dans `Core\Auth\AdminAuth` :
 | Rôle | Accès |
 |---|---|
 | **Super administrateur** | Tout : produits, catégories, stock, pages, menus, commandes (y compris leur annulation), finances, clients, paramètres, maintenance, livraison et gestion des autres comptes administrateurs |
-| **Gestionnaire** | Produits, codes promo, avis, catégories, stock, pages et menus, plus les **commandes** (voir, changer le statut, créer à la main et modifier les articles — mais ni annuler ni rembourser) — pas d'accès aux finances, clients, paramètres, livraison ni comptes administrateurs |
+| **Gestionnaire** | Produits, clés de licence, groupes de clients, devis, codes promo, avis, catégories, stock, pages, menus et newsletter, plus les **commandes** (voir, changer le statut, créer à la main et modifier les articles — mais ni annuler ni rembourser) — pas d'accès aux finances, clients, paramètres, livraison, pays et devises ni comptes administrateurs |
 | **Service client** | Voit les commandes sans les modifier et traite rétractations, réclamations sous garantie, messages de contact et avis |
 
 Gérez les comptes sous **Admin → Comptes administrateurs** (Super administrateur
@@ -630,9 +636,24 @@ fichier, le produit ne peut pas être acheté.
   `bin/shoprex file:add`. Un fichier remplacé fournit la nouvelle version aussi
   aux acheteurs précédents.
 
-Non compris : clés de licence, streaming et taux de TVA selon le pays du client.
-Ce dernier point peut être obligatoire pour les produits numériques vendus à des
-consommateurs d'autres pays de l'UE ; demandez conseil à votre expert-comptable.
+Les **clés de licence** s'activent sous **Admin → Paramètres → Autres fonctions**,
+puis se choisissent pour chaque produit numérique. Chaque pièce vendue reçoit la
+sienne :
+
+| D'où vient la clé | Ce qui se passe |
+|---|---|
+| Vos propres clés, en stock | Saisissez-les une par ligne, avec le produit ou sous **Admin → Clés de licence**. Après le paiement, le client en reçoit une. On ne peut pas en vendre plus qu'il n'y en a. |
+| Créées par vous pour chaque commande | Pour des clés issues de votre propre programme. Après le paiement, le client peut télécharger les fichiers aussitôt et lit que la clé suivra. La commande attend sur le tableau de bord ; saisissez la clé sur sa page, et la boutique l'envoie par e-mail. |
+| Générées par la boutique | Des clés aléatoires comme `K7PQM-2XH4D-9RTWA-BC6EF`. La boutique n'a pas de service auprès duquel votre programme pourrait les vérifier. |
+
+Le client trouve les clés dans l'e-mail, sur la page de la commande et derrière le
+lien de téléchargement. Une clé attribuée n'est jamais revendue, pas même après une
+annulation.
+
+Non compris : le streaming. Les produits numériques destinés à des consommateurs
+d'autres pays de l'UE peuvent exiger le taux de TVA de leur pays, voir
+[Vente à l'étranger](#vente-à-létranger) ; demandez conseil à votre
+expert-comptable.
 
 ## Fichiers CSV
 
@@ -690,6 +711,14 @@ Les moyens de paiement se trouvent dans `src/Payment/` (`PayPalGateway.php`/`Str
   principe pour `STRIPE_SECRET_KEY`/`STRIPE_PUBLISHABLE_KEY` : les paramètres de
   l'administration l'emportent sur les constantes. Sans vraies clés, la commande
   reste également en attente.
+- **Autres moyens via Stripe** — Klarna, Amazon Pay, prélèvement SEPA, EPS,
+  Bancontact, iDEAL, Przelewy24 et TWINT, chacun avec son réglage et désactivé au
+  départ. Ils doivent aussi être activés dans votre compte Stripe. Apple Pay et
+  Google Pay font partie de la carte bancaire. Un prélèvement prend des jours ;
+  d'ici là, la commande indique que la banque le traite.
+- **Espèces au retrait** et **contre remboursement** — sans prestataire, avec des
+  frais facultatifs. Le premier apparaît avec les modes de livraison marqués comme
+  retrait, le second avec tous les autres.
 - **Virement bancaire** — aucune API externe. La commande est créée « en
   attente », le client reçoit vos coordonnées bancaires par e-mail (**Admin →
   Paramètres → Coordonnées de la boutique**), et un administrateur la marque
@@ -706,6 +735,54 @@ bas) fait de même à intervalles réguliers.
 totalité ou en partie, ou lors de l'annulation. Si la réponse du prestataire
 s'est perdue, le remboursement est marqué comme ouvert et bloque les suivants
 jusqu'à ce que vous ayez vérifié chez lui et réglé le cas.
+
+## Vente à l'étranger
+
+Désactivée au départ, sous **Admin → Pays et devises** (Super administrateur) :
+
+- **Pays principal** de la boutique et **pays de livraison**, chacun taxé comme le
+  pays principal, avec ses propres taux, ou exonéré comme exportation.
+- **Prix à l'étranger :** soit ils restent identiques TTC, soit la TVA du pays
+  s'ajoute au prix hors taxes.
+- **Devises** avec un taux de change que vous tenez à jour. La commande garde sa
+  TVA, sa devise et son taux ; la comptabilité reste dans la devise de la boutique.
+- **Frais de port** par mode de livraison selon le poids (**Admin → Livraison**),
+  avec une liste de pays et un supplément pour chacun. Impossible de commander vers
+  un pays qu'aucun mode ne dessert.
+
+Les entreprises d'autres pays de l'UE achètent hors taxes dès que vous avez vérifié
+leur numéro de TVA. Quelles taxes s'appliquent, à partir de quel chiffre d'affaires
+et où les déclarer : demandez à votre expert-comptable.
+
+## Clients professionnels
+
+Chaque partie a son réglage sous **Admin → Paramètres → Clients professionnels**,
+toutes sont désactivées au départ :
+
+- **Comptes d'entreprise :** les clients s'inscrivent avec l'entreprise, le numéro
+  de TVA et une référence pour les factures. Un Super administrateur les accepte ou
+  les refuse sur la page du client, qui reçoit un e-mail. Les prix professionnels ne
+  s'appliquent qu'ensuite.
+- **Groupes de clients** avec une remise (**Admin → Groupes de clients**).
+- **Tarifs dégressifs**, pour tous ou un groupe, dans le formulaire du produit.
+- **Prix hors taxes** pour les groupes qui le veulent ; la TVA s'ajoute au panier.
+- **Quantités minimales**, unités d'emballage et montant minimal de commande.
+- **Devis :** les clients demandent un prix pour leur panier. Indiquez-le sous
+  **Admin → Devis**, et le client commande à ce prix.
+- **Factures électroniques**, voir [Factures](#factures).
+
+## Newsletter
+
+S'active sous **Admin → Paramètres → Autres fonctions**. Un formulaire apparaît
+alors en bas de chaque page. Toute adresse saisie reçoit d'abord un e-mail et
+n'entre dans la liste qu'après confirmation ; les adresses non confirmées sont
+supprimées après 7 jours.
+
+Rédigez vos newsletters sous **Admin → Newsletter**, pour tous les abonnés ou une
+langue, envoyez-vous d'abord un test, puis à tous. Elles partent petit à petit avec
+`cron:mails` ou le bouton du tableau de bord. Chacune contient un lien de
+désabonnement, qui fonctionne aussi comme bouton dans certains programmes de
+messagerie. Qui se désabonne est supprimé de la liste.
 
 ## Modèles d'e-mail
 
@@ -738,6 +815,11 @@ avec la liste des `{{token}}` affichée pendant la modification :
 | `invoice_resend` | Admin → Commandes → renvoyer la facture |
 | `payment_problem_notify_shop` | De l'argent est arrivé pour une commande annulée, en double ou avec un montant erroné - à la boutique |
 | `download_ready` | Les téléchargements d'une commande sont débloqués, ou le lien est renvoyé |
+| `license_keys` | Une commande reçoit des clés de licence après ses téléchargements |
+| `terms_changed` | Les conditions générales changent, si vous voulez cet e-mail |
+| `newsletter_confirm` / `newsletter` | Quelqu'un s'abonne / une newsletter est envoyée |
+| `company_request_notify_shop` / `company_approved` / `company_rejected` | Une entreprise s'inscrit - à la boutique / votre décision - au client |
+| `quote_request_notify_shop` / `quote_offered` / `quote_rejected` | Un client demande un devis - à la boutique / votre réponse - au client |
 | `payment_reminder` | Un rappel de paiement, à la main ou par la tâche quotidienne |
 | `contact_form_notify_shop` / `contact_form_confirmation` | Le formulaire de contact est envoyé - à la boutique / à l'expéditeur |
 | `withdrawal_request_received` / `withdrawal_request_notify_shop` | Une rétractation est envoyée - au client / à la boutique |
@@ -771,11 +853,21 @@ adresse de facturation, tableau des articles et, le cas échéant, détail de la
 TVA par taux - est produite par `Services\SimplePdf`, une fine couche au-dessus
 de tFPDF (inclus), avec une police intégrée.
 
+**Factures électroniques** (**Admin → Paramètres → Clients professionnels**,
+désactivées au départ) : la facture d'une entreprise est alors un fichier PDF/A-3
+contenant ses données en XML (ZUGFeRD / Factur-X, profil EN 16931). Si la référence
+du client est une Leitweg-ID, comme en ont les administrations allemandes, un
+fichier XRechnung s'y ajoute, dans l'e-mail et sous
+`/order/{orderNumber}/invoice.xml`. Les paramètres indiquent ce qui manque encore,
+comme l'adresse de la boutique ou un IBAN. Les fichiers suivent la norme et sont
+contrôlés par les tests de la boutique, mais pas avec le validateur officiel ;
+faites d'abord un essai avec votre destinataire.
+
 ## Protection des données (RGPD)
 
 - **Export** : chaque client peut télécharger en JSON tout ce que shopRex
-  conserve sur lui (profil, adresses, historique complet des commandes, liste
-  d'envies, avis) sous **Mon compte → Exporter mes données**
+  conserve sur lui (profil, adresses, historique complet des commandes, clés
+  de licence, devis, newsletter, liste d'envies, avis) sous **Mon compte → Exporter mes données**
   (`/account/export`) ; un administrateur peut faire de même pour n'importe quel
   client sous **Admin → Clients → [client] → Exporter les données (JSON)**. Les deux appellent le même
   `Services\GdprService::exportData()`.
@@ -820,8 +912,8 @@ de tFPDF (inclus), avec une police intégrée.
   ```bash
   */15 * * * * php /path/to/shopRex/bin/shoprex order:check-payments
   ```
-  Les e-mails à tous les clients, par exemple sur de nouvelles conditions
-  générales, sont envoyés petit à petit. Sans cette tâche, un bouton du tableau
+  Les e-mails à de nombreux destinataires, comme les newsletters ou les nouvelles
+  conditions générales, sont envoyés petit à petit. Sans cette tâche, un bouton du tableau
   de bord s'en charge :
   ```bash
   */10 * * * * php /path/to/shopRex/bin/shoprex cron:mails
@@ -909,6 +1001,7 @@ tests/cli.php          Test de bout en bout dans une copie temporaire avec sa pr
 tests/accessibility.php  Noms, titres, groupes et contraste pour lecteurs d'écran et clavier
 tests/catalog.php      Recherche, filtres, catégories, options, images et listes par HTTP
 tests/parallel.php     Plusieurs personnes au même moment, doubles clics
+tests/business.php     Paiements, pays, devises, clients professionnels, factures électroniques, newsletter, clés de licence
 tests/phpdoc.php       Chaque fonction est-elle décrite ? (sans base de données)
 tests/web.php          La même chose par HTTP : sessions, droits, caisse, paiement, tous les e-mails (Mailpit nécessaire)
 uploads/products/      Images de produits envoyées (originaux, versions recadrées et copies réduites dans thumbs/)

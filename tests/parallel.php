@@ -436,6 +436,17 @@ $anna->post("/admin/withdrawals/$id", ['status' => 'approved'] + $pageA);
 $ben->post("/admin/withdrawals/$id", ['status' => 'rejected'] + $pageB)->follow();
 check('withdrawal: two different decisions, the first counts', one("SELECT status FROM withdrawal_requests WHERE id = $id") === 'approved' && $ben->has('inzwischen von jemand anderem'));
 
+// The last license key
+ok('setting:set', 'license_keys_enabled', '1');
+$program = (int)ok('product:create', '--name=Programm', '--sku=PROG', '--price=10', '--status=active', '--digital', '--license=pool')['id'];
+ok('license:add', 'PROG', '--key=ONLY-ONE');
+$buyers = array_map(function () use ($into, $program, $address) {
+    $into($buyer = browser(), $program);
+    return $buyer->get('/checkout')->prepare('/checkout', $address + ['email' => 'gast@example.com', 'payment_method' => 'bank_transfer', 'download_consent' => '1']);
+}, [1, 2]);
+atOnce($buyers, "SELECT id FROM products WHERE id = $program FOR UPDATE");
+same('the last license key is sold once', 1, (int)one("SELECT COUNT(*) FROM order_items WHERE product_id = $program"));
+
 for ($i = 0; $i < 5; $i++) {
     $buy($lamp, 1, email: "mahnung$i@example.com");
 }

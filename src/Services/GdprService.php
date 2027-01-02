@@ -97,6 +97,11 @@ final class GdprService
                 'SELECT o.order_number, f.file_name, d.download_count, d.last_download_at FROM order_downloads d JOIN product_files f ON f.id = d.product_file_id
                  JOIN order_items i ON i.id = d.order_item_id JOIN orders o ON o.id = i.order_id WHERE o.customer_id = ? ORDER BY d.last_download_at', [$customerId]
             ),
+            'license_keys' => $this->rows(
+                'SELECT o.order_number, i.product_name, k.license_key, k.assigned_at FROM product_license_keys k JOIN order_items i ON i.id = k.order_item_id
+                 JOIN orders o ON o.id = i.order_id WHERE o.customer_id = ? ORDER BY k.id', [$customerId]
+            ),
+            'newsletter'  => $this->rows('SELECT language, created_at, confirmed_at FROM newsletter_subscribers WHERE email = ?', [$customer['email']]),
             'quotes'      => $this->rows(
                 'SELECT q.id, q.status, q.message, q.answer, q.valid_until, q.created_at, i.product_name, i.option_summary, i.quantity, i.price FROM quotes q
                  JOIN quote_items i ON i.quote_id = q.id WHERE q.customer_id = ? ORDER BY i.id', [$customerId]
@@ -159,6 +164,7 @@ final class GdprService
             $this->pdo->prepare("UPDATE rma_tickets SET defect_description = '', admin_notes = NULL, resolution_notes = NULL WHERE customer_id = ?")->execute([$customerId]);
             $this->pdo->prepare('DELETE FROM contact_messages WHERE customer_id = ? OR email = ?')->execute([$customerId, $email]);
             $this->pdo->prepare('DELETE FROM email_log WHERE recipient = ?')->execute([$email]);
+            $this->pdo->prepare('DELETE FROM newsletter_subscribers WHERE email = ?')->execute([$email]);
 
             // Addresses, wishlist and reviews go with the customer (foreign keys).
             $reviewed = array_column($this->rows('SELECT product_id FROM product_reviews WHERE customer_id = ?', [$customerId]), 'product_id');

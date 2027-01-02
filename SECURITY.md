@@ -30,6 +30,9 @@ Only the [latest release](../../releases/latest) gets fixes. Versions before
 
 - Whoever may edit pages in the back office can put any HTML and JavaScript into
   the shop.
+- Managers can send a newsletter with any HTML to all subscribers.
+- The links for downloads and for leaving the newsletter work without signing in:
+  who has the link has the access.
 - Whoever can run `bin/shoprex` on the server has full rights without signing in.
 
 What has been checked so far: [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) and

@@ -156,6 +156,12 @@ class Product extends Model
     // Sold as a download: no stock, no shipping (Services\Downloads).
     /** @var bool */
     public bool $isDigital = false;
+    /**
+     * Where its license keys come from, one of Services\LicenseKeys::MODES.
+     *
+     * @var string
+     */
+    public string $licenseMode = 'none';
     /** @var string|null */
     public ?string $createdAt = null;
     /** @var string|null */
@@ -308,15 +314,15 @@ class Product extends Model
     }
 
     /**
-     * How many pieces can be bought: with options, of all combinations together. A download only needs a file.
+     * How many pieces can be bought: with options, of all combinations together. A download needs a file or a license key.
      *
      * @return string
      */
     public static function availableStockSql(): string
     {
-        return '(CASE WHEN p.is_digital = 1 THEN (SELECT COUNT(*) FROM product_files WHERE product_id = p.id)
+        return "(CASE WHEN p.is_digital = 1 THEN (CASE p.license_mode WHEN 'pool' THEN " . \ShopRex\Services\LicenseKeys::availableSql('p.id') . " WHEN 'manual' THEN 1 WHEN 'generated' THEN 1 ELSE (SELECT COUNT(*) FROM product_files WHERE product_id = p.id) END)
             WHEN EXISTS (SELECT 1 FROM product_options WHERE product_id = p.id) THEN (SELECT COALESCE(SUM(stock_quantity), 0) FROM product_variants WHERE product_id = p.id)
-            ELSE p.stock_quantity END)';
+            ELSE p.stock_quantity END)";
     }
 
     /**

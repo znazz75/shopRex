@@ -49,14 +49,15 @@ final class Mailer
      * @param string|null $attachmentPath Path of the file to attach, null for none
      * @param string|null $attachmentName Name the recipient sees for the attached file
      * @param string|null $replyTo        Address that answers go to, null for the sender's
+     * @param string|null $unsubscribeUrl Where the reader can leave the newsletter, null for other emails
      * @return bool
      */
-    public static function send(?string $to, string $subject, string $htmlBody, string $template, ?int $orderId = null, ?string $attachmentPath = null, ?string $attachmentName = null, ?string $replyTo = null): bool
+    public static function send(?string $to, string $subject, string $htmlBody, string $template, ?int $orderId = null, ?string $attachmentPath = null, ?string $attachmentName = null, ?string $replyTo = null, ?string $unsubscribeUrl = null): bool
     {
         // Staff read the reason of a failure, not the customer whose language may be in use here
         $errorLanguage = $template === 'test' ? I18n::current() : (string)getSetting('default_language', 'en');
         try {
-            [$success, $error] = self::deliver((string)$to, $subject, $htmlBody, $attachmentPath, $attachmentName, $replyTo, $errorLanguage);
+            [$success, $error] = self::deliver((string)$to, $subject, $htmlBody, $attachmentPath, $attachmentName, $replyTo, $errorLanguage, $unsubscribeUrl);
         } catch (\Throwable $e) {
             [$success, $error] = [false, $e->getMessage()];
         }
@@ -134,9 +135,10 @@ final class Mailer
      * @param string|null $attachmentName Name the recipient sees for the attached file
      * @param string|null $replyTo        Address that answers go to, null for the sender's
      * @param string      $errorLanguage  Language for error messages
+     * @param string|null $unsubscribeUrl See send()
      * @return array{0: bool, 1: string|null}
      */
-    private static function deliver(string $to, string $subject, string $htmlBody, ?string $attachmentPath, ?string $attachmentName, ?string $replyTo, string $errorLanguage): array
+    private static function deliver(string $to, string $subject, string $htmlBody, ?string $attachmentPath, ?string $attachmentName, ?string $replyTo, string $errorLanguage, ?string $unsubscribeUrl = null): array
     {
         if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
             return [false, I18n::t('mail_error.no_recipient', [], $errorLanguage)];
@@ -162,6 +164,10 @@ final class Mailer
         $mail->MessageID = '<' . bin2hex(random_bytes(16)) . '@' . (substr((string)strrchr($from, '@'), 1) ?: 'localhost') . '>';
         // Asks holiday replies and the like not to answer.
         $mail->addCustomHeader('Auto-Submitted', 'auto-generated');
+        if ($unsubscribeUrl !== null) { // mail programs show a button for it then (RFC 8058)
+            $mail->addCustomHeader('List-Unsubscribe', "<$unsubscribeUrl>");
+            $mail->addCustomHeader('List-Unsubscribe-Post', 'List-Unsubscribe=One-Click');
+        }
         // Notifications to the shop carry the customer's address here, so
         // "reply" reaches the customer; everything else can be answered to
         // the shop.
@@ -235,6 +241,19 @@ final class Mailer
     private static function mailer(string $language): PHPMailer
     {
         $mail = new class (true) extends PHPMailer {
+            /**
+             * Leaves addresses in headers as they are. PHPMailer would encode long ones, and then
+             * mail programs don't find the button for leaving the newsletter.
+             *
+             * @param string $str      Value of the header
+             * @param string $position What kind of value it is
+             * @return string
+             */
+            public function encodeHeader($str, $position = 'text')
+            {
+                return preg_match('~^<https?://[!-;=?-\~]+>$~', $str) ? $str : parent::encodeHeader($str, $position);
+            }
+
             /**
              * Puts PHPMailer's error messages into the reader's language. $text is
              * a function that returns the text for a key.
@@ -713,6 +732,38 @@ final class Mailer
     }
 
     /**
+     * Asks whether an address that was entered for the newsletter is right.
+     *
+     * @param string $email    Where to send it
+     * @param string $language Language code, e.g. "de"
+     * @param string $url      Where to confirm it
+     * @return bool
+     */
+    public static function sendNewsletterConfirm(string $email, string $language, string $url): bool
+    {
+        $rendered = self::render('newsletter_confirm', $language, ['confirm_url' => e($url)]);
+        return self::send($email, $rendered['subject'], $rendered['html'], 'newsletter_confirm');
+    }
+
+    /**
+     * Sends a newsletter to one address.
+     *
+     * @param string               $email      Where to send it
+     * @param array<string, mixed> $newsletter Row from the newsletters table
+     * @param string               $language   Language code of the reader
+     * @param string|null          $url        Where the reader can leave, null for a test
+     * @return bool
+     */
+    public static function sendNewsletter(string $email, array $newsletter, string $language, ?string $url): bool
+    {
+        // Images and links of the shop need its full address: an email has none of its own.
+        $origin = (string)preg_replace('~^(https?://[^/]+).*$~', '$1', SITE_URL);
+        $content = (string)preg_replace('~\b(src|href)="/(?!/)~i', '$1="' . $origin . '/', (string)$newsletter['content']);
+        $rendered = self::render('newsletter', $newsletter['language'] ?? $language, ['newsletter_subject' => e($newsletter['subject']), 'newsletter_content' => $content, 'unsubscribe_url' => e($url ?? rtrim(SITE_URL, '/') . '/')]);
+        return self::send($email, $rendered['subject'], $rendered['html'], 'newsletter', unsubscribeUrl: $url);
+    }
+
+    /**
      * Sends a customer one of the templates that only need some values, in the customer's language.
      *
      * @param string                $template Key of the template
@@ -744,11 +795,13 @@ final class Mailer
      *
      * @param \ShopRex\Models\Order            $order Row from the orders table
      * @param array<int, array<string, mixed>> $files Services\Downloads::forOrder()
+     * @param array<int, array{id: int, name: string, keys: string[], missing: int}> $keys  Its license keys, from Services\Downloads::keysOf()
      * @return bool
      */
-    public static function sendDownloads(\ShopRex\Models\Order $order, array $files): bool
+    public static function sendDownloads(\ShopRex\Models\Order $order, array $files, array $keys = []): bool
     {
         $list = '<ul>' . implode('', array_map(fn ($f) => '<li>' . e(withColon($f['product_name'] . ($f['option_summary'] ? ' (' . $f['option_summary'] . ')' : ''))) . ' ' . e($f['file_name']) . ' (' . e(formatFileSize((int)$f['file_size'])) . ')</li>', $files)) . '</ul>';
+        $list .= self::keyList($keys);
         $rendered = self::render('download_ready', $order->language, [
             'customer_name'  => e(trim((string)$order->shippingName)),
             'order_number'   => e($order->orderNumber),
@@ -757,6 +810,40 @@ final class Mailer
             'download_terms' => e($order->downloadsUntil ? __('download.until', ['date' => I18n::formatLocalDate($order->downloadsUntil)]) : __('download.for_ever')),
         ]);
         return self::send((string)$order->customerEmail, $rendered['subject'], $rendered['html'], 'download_ready', (int)$order->id);
+    }
+
+    /**
+     * Sends the customer license keys that weren't there yet when the downloads were.
+     *
+     * @param \ShopRex\Models\Order $order The order
+     * @param array<int, array{id: int, name: string, keys: string[], missing: int}> $keys Services\Downloads::keysOf()
+     * @return bool
+     */
+    public static function sendLicenseKeys(\ShopRex\Models\Order $order, array $keys): bool
+    {
+        $rendered = self::render('license_keys', $order->language, [
+            'customer_name' => e(trim((string)$order->shippingName)),
+            'order_number'  => e($order->orderNumber),
+            'license_keys'  => self::keyList($keys),
+            'download_url'  => e(rtrim(SITE_URL, '/') . '/download/' . $order->downloadToken),
+        ]);
+        return self::send((string)$order->customerEmail, $rendered['subject'], $rendered['html'], 'license_keys', (int)$order->id);
+    }
+
+    /**
+     * The license keys of an order as HTML.
+     *
+     * @param array<int, array{id: int, name: string, keys: string[], missing: int}> $keys Services\Downloads::keysOf()
+     * @return string
+     */
+    private static function keyList(array $keys): string
+    {
+        $html = '';
+        foreach ($keys as $line) {
+            $html .= '<p><strong>' . e(withColon(__('license.keys_for', ['product' => $line['name']]))) . '</strong><br>' . implode('<br>', array_map(fn ($key) => '<code style="font-size:15px;">' . e($key) . '</code>', $line['keys']))
+                . ($line['missing'] ? ($line['keys'] ? '<br>' : '') . e(__('license.missing', ['n' => $line['missing']])) : '') . '</p>';
+        }
+        return $html;
     }
 
     /**

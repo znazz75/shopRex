@@ -195,9 +195,10 @@ final class OrderAdminController extends AdminCrudController
         $canRefund = AdminAuth::can('refunds');
         $downloadState = $this->downloads->state(Order::find($id));
         $downloadFiles = $this->downloads->forOrder(Order::find($id));
+        $licenseKeys = $this->downloads->keysOf(Order::find($id));
         $canEdit = AdminAuth::can('orders');
         $pageTitle = __('admin.order_view.title', ['number' => $order['order_number']]);
-        return $this->render('orders/show', compact('order', 'statuses', 'paymentStatuses', 'items', 'payments', 'invoice', 'products', 'shippingMethods', 'editLog', 'canDelete', 'refunds', 'refundable', 'canRefund', 'canEdit', 'downloadState', 'downloadFiles', 'pageTitle'));
+        return $this->render('orders/show', compact('order', 'statuses', 'paymentStatuses', 'items', 'payments', 'invoice', 'products', 'shippingMethods', 'editLog', 'canDelete', 'refunds', 'refundable', 'canRefund', 'canEdit', 'downloadState', 'downloadFiles', 'licenseKeys', 'pageTitle'));
     }
 
     /**
@@ -740,6 +741,34 @@ final class OrderAdminController extends AdminCrudController
             $this->flash('success', __('admin.order_downloads.sent'));
         } else {
             $this->flash('error', __('admin.mail_failed'));
+        }
+        return $this->redirect('/admin/orders/' . $id);
+    }
+
+    /**
+     * POST /admin/orders/{id}/license-keys: license keys that staff have made for this order
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
+    public function licenseKeys(Request $request): Response
+    {
+        if ($csrfFailure = $this->requireCsrf()) {
+            return $csrfFailure;
+        }
+        $id = (int)$request->routeParam('id', 0);
+        if (!$order = Order::find($id)) {
+            $this->flash('error', __('admin.order_view.not_found'));
+            return $this->redirect('/admin/orders');
+        }
+        try {
+            $isSent = $this->downloads->giveKeys($order, (int)$request->post('item_id', 0), (string)$request->post('license_keys', ''));
+            $this->flash($isSent ? 'success' : 'error', __($isSent ? 'admin.license_keys.sent' : 'admin.license_keys.not_sent'));
+        } catch (\RuntimeException $e) {
+            if (get_class($e) !== \RuntimeException::class) {
+                throw $e; // a database error is not for reading
+            }
+            $this->flash('error', $e->getMessage());
         }
         return $this->redirect('/admin/orders/' . $id);
     }

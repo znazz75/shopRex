@@ -58,6 +58,15 @@ database update in the back office (or run `bin/shoprex db:update`).
   their data as XML inside (ZUGFeRD / Factur-X, EN 16931). If the customer's
   reference is a Leitweg-ID, there is an XRechnung file as well.
 
+- **License keys** for digital products (off at first): from a stock you enter, made
+  by you for each order, or made up by the shop. Customers get them by email, on the
+  page of the order and behind the download link. With keys you make for each order,
+  the customer downloads at once, the order waits on the dashboard, and the shop
+  emails the key as soon as you enter it.
+- **Newsletter** (off at first): a form at the bottom of every page, confirmation by
+  email, sending to all or to one language, and a link to unsubscribe that mail
+  programs also show as a button.
+
 ### Changed
 
 - What was entered at the checkout stays if the order can't be placed.

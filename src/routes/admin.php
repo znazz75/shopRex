@@ -21,6 +21,8 @@ use ShopRex\Controllers\Admin\ContactAdminController;
 use ShopRex\Controllers\Admin\CouponAdminController;
 use ShopRex\Controllers\Admin\CustomerAdminController;
 use ShopRex\Controllers\Admin\CustomerGroupAdminController;
+use ShopRex\Controllers\Admin\LicenseKeyAdminController;
+use ShopRex\Controllers\Admin\NewsletterAdminController;
 use ShopRex\Controllers\Admin\QuoteAdminController;
 use ShopRex\Controllers\Admin\DashboardController;
 use ShopRex\Controllers\Admin\EmailTemplateAdminController;
@@ -100,6 +102,12 @@ return function (Router $router, Container $container): void {
     $router->get('/admin/pages', [PageAdminController::class, 'index'])->capability('pages');
     $router->post('/admin/pages', [PageAdminController::class, 'save'])->capability('pages');
 
+    $router->get('/admin/license-keys', [LicenseKeyAdminController::class, 'index'])->capability('license_keys');
+    $router->get('/admin/license-keys/{id}', [LicenseKeyAdminController::class, 'show'])->capability('license_keys');
+    $router->post('/admin/license-keys/{id}', [LicenseKeyAdminController::class, 'save'])->capability('license_keys');
+    $router->get('/admin/newsletter', [NewsletterAdminController::class, 'index'])->capability('newsletter');
+    $router->post('/admin/newsletter', [NewsletterAdminController::class, 'save'])->capability('newsletter');
+
     $router->get('/admin/customer-groups', [CustomerGroupAdminController::class, 'index'])->capability('customer_groups');
     $router->post('/admin/customer-groups', [CustomerGroupAdminController::class, 'save'])->capability('customer_groups');
     $router->get('/admin/quotes', [QuoteAdminController::class, 'index'])->capability('quotes');
@@ -133,6 +141,7 @@ return function (Router $router, Container $container): void {
     $router->post('/admin/orders/{id}', [OrderAdminController::class, 'save'])->capability('orders');
     $router->post('/admin/orders/{id}/items', [OrderAdminController::class, 'saveItems'])->capability('orders');
     $router->post('/admin/orders/{id}/resend-invoice', [OrderAdminController::class, 'resendInvoice'])->capability('orders_view');
+    $router->post('/admin/orders/{id}/license-keys', [OrderAdminController::class, 'licenseKeys'])->capability('license_keys');
     $router->post('/admin/orders/{id}/downloads', [OrderAdminController::class, 'downloads'])->capability('orders');
     $router->post('/admin/orders/{id}/send-payment-reminder', [OrderAdminController::class, 'sendPaymentReminderNow'])->capability('orders');
     // The one route in this whole feature NOT gated by the plain 'orders'

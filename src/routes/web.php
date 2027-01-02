@@ -23,6 +23,7 @@ use ShopRex\Controllers\Storefront\OrderController;
 use ShopRex\Controllers\Storefront\PageController;
 use ShopRex\Controllers\Storefront\ProductController;
 use ShopRex\Controllers\Storefront\ProfileController;
+use ShopRex\Controllers\Storefront\NewsletterController;
 use ShopRex\Controllers\Storefront\QuoteController;
 use ShopRex\Controllers\Storefront\RegionController;
 use ShopRex\Controllers\Storefront\RmaController;
@@ -65,6 +66,9 @@ return function (Router $router, Container $container): void {
     // HTML, see claude_architecture.md's security posture section.
     $router->get('/page/{slug}', [PageController::class, 'show'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
 
+    $router->post('/newsletter', [NewsletterController::class, 'subscribe']);
+    $router->get('/newsletter/{token}', [NewsletterController::class, 'show'])->duringMaintenance(Maintenance::OPEN_ALWAYS);
+    $router->post('/newsletter/{token}', [NewsletterController::class, 'answer'])->duringMaintenance(Maintenance::OPEN_ALWAYS);
     $router->post('/region', [RegionController::class, 'choose']);
     $router->get('/cart', [CartController::class, 'index']);
     // Single POST endpoint, action=add|update|remove.

@@ -314,6 +314,10 @@ final class CheckoutService
             // not at all, otherwise the database could end up with e.g. an
             // order that was charged for stock that was never actually
             // reserved.
+            $sellsKeys = (bool)array_filter($items, fn ($item) => $item['license_mode'] === 'pool');
+            if ($sellsKeys && !DbLock::take($this->pdo, 'license-sale', 20)) {
+                throw new CheckoutException(__('checkout.order_failed', ['reason' => __('checkout.try_again_later')]), '/cart');
+            }
             $this->pdo->beginTransaction();
             if ($coupon) {
                 // Locked, so that two customers can't both take the last one.
@@ -335,6 +339,9 @@ final class CheckoutService
             // actually close it, by making the decrement itself conditional
             // and re-checked via rowCount().
             foreach ($items as $item) {
+                if ($item['license_mode'] === 'pool') { // counted again, now that nobody else can take one
+                    $item['available_stock'] = (new LicenseKeys($this->pdo))->available((int)$item['product_id']);
+                }
                 if ($item['quantity'] > $item['available_stock']) {
                     throw new \RuntimeException($item['available_stock'] > 0
                         ? __('checkout.only_left', ['name' => $item['name'], 'n' => $item['available_stock']])
@@ -389,7 +396,9 @@ final class CheckoutService
             // undoes the whole transaction - no half-created order is ever
             // left behind - and is re-surfaced as a CheckoutException so the
             // controller can flash it and send the customer back to their cart.
-            $this->pdo->rollBack();
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
             if ($e instanceof CheckoutException) {
                 throw $e;
             }
@@ -401,6 +410,10 @@ final class CheckoutService
                 $reason = __('checkout.try_again_later');
             }
             throw new CheckoutException(__('checkout.order_failed', ['reason' => $reason]), '/cart');
+        } finally {
+            if (!empty($sellsKeys)) {
+                DbLock::release($this->pdo, 'license-sale');
+            }
         }
         return $orderNumber;
     }
@@ -416,8 +429,8 @@ final class CheckoutService
     private function insertItems(int $orderId, array $items): void
     {
         $itemStmt = $this->pdo->prepare(
-            'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, is_digital, quantity, unit_price, total_price, tax_rate_percent, discount_amount, tax_amount)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, is_digital, license_mode, quantity, unit_price, total_price, tax_rate_percent, discount_amount, tax_amount)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         foreach ($items as $item) {
             // product_variant_id/option_value_ids record which stock
@@ -431,7 +444,7 @@ final class CheckoutService
                 $orderId, $item['product_id'], $item['name'], $item['sku'], $item['option_label'],
                 $item['variant_id'] ?: null,
                 !empty($item['option_value_ids']) ? implode(',', $item['option_value_ids']) : null,
-                $item['is_digital'], $item['quantity'], $item['unit_price'], $item['line_total'],
+                $item['is_digital'], $item['license_mode'], $item['quantity'], $item['unit_price'], $item['line_total'],
                 $item['tax_rate'], $item['discount_amount'], $item['tax_amount'],
             ]);
         }

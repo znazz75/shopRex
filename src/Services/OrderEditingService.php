@@ -190,15 +190,15 @@ final class OrderEditingService
             // Items are saved with name, price and tax as they are now, so that the order stays the
             // same when a product changes.
             $itemStmt = $this->pdo->prepare(
-                'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, is_digital, quantity, unit_price, total_price, tax_rate_percent, tax_amount)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, is_digital, license_mode, quantity, unit_price, total_price, tax_rate_percent, tax_amount)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             foreach ($priced as $item) {
                 $itemStmt->execute([
                     $orderId, $item['product_id'], $item['name'], $item['sku'], $item['option_label'],
                     $item['variant_id'] ?: null,
                     !empty($item['option_value_ids']) ? implode(',', $item['option_value_ids']) : null,
-                    $item['is_digital'], $item['quantity'], $item['unit_price'], $item['line_total'],
+                    $item['is_digital'], $item['license_mode'], $item['quantity'], $item['unit_price'], $item['line_total'],
                     $item['tax_rate'], $item['tax_amount'],
                 ]);
             }
@@ -275,6 +275,9 @@ final class OrderEditingService
         }
 
         $order = Order::findByNumber($order->orderNumber);
+        if ($order->downloadsReleasedAt !== null) { // more pieces need more license keys
+            (new LicenseKeys($this->pdo))->assign($order->id);
+        }
 
         // Best-effort, outside the transaction - matches
         // CheckoutService::placeOrder()'s own posture on invoice
@@ -338,6 +341,7 @@ final class OrderEditingService
             }
             if ($sameArticle) {
                 $priced['is_digital'] = (int)$old['is_digital']; // decides whether stock was taken for it
+                $priced['license_mode'] = $old['license_mode'];
             }
             if ($old) {
                 $submittedIds[] = $existingId;
@@ -387,11 +391,11 @@ final class OrderEditingService
         }
 
         $insertStmt = $this->pdo->prepare(
-            'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, is_digital, quantity, unit_price, total_price, tax_rate_percent, discount_amount, tax_amount)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, is_digital, license_mode, quantity, unit_price, total_price, tax_rate_percent, discount_amount, tax_amount)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $updateStmt = $this->pdo->prepare(
-            'UPDATE order_items SET product_id=?, product_name=?, sku=?, option_summary=?, product_variant_id=?, option_value_ids=?, is_digital=?, quantity=?, unit_price=?, total_price=?, tax_rate_percent=?, discount_amount=?, tax_amount=? WHERE id=?'
+            'UPDATE order_items SET product_id=?, product_name=?, sku=?, option_summary=?, product_variant_id=?, option_value_ids=?, is_digital=?, license_mode=?, quantity=?, unit_price=?, total_price=?, tax_rate_percent=?, discount_amount=?, tax_amount=? WHERE id=?'
         );
 
         foreach ($finalLines as $line) {
@@ -402,7 +406,7 @@ final class OrderEditingService
             if ($line['order_item_id'] === null) {
                 $insertStmt->execute([
                     $order->id, $p['product_id'], $p['name'], $p['sku'], $p['option_label'],
-                    $p['variant_id'] ?: null, $optIdsStr, $p['is_digital'], $p['quantity'], $p['unit_price'], $p['line_total'], $p['tax_rate'], $p['discount_amount'], $p['tax_amount'],
+                    $p['variant_id'] ?: null, $optIdsStr, $p['is_digital'], $p['license_mode'], $p['quantity'], $p['unit_price'], $p['line_total'], $p['tax_rate'], $p['discount_amount'], $p['tax_amount'],
                 ]);
                 $stockDecrementItems[] = $p;
                 $summaryParts[] = __('admin.orders.log.added', ['qty' => $p['quantity'], 'name' => $p['name']]);
@@ -412,7 +416,7 @@ final class OrderEditingService
                 $newQty = $p['quantity'];
                 $updateStmt->execute([
                     $p['product_id'], $p['name'], $p['sku'], $p['option_label'], $p['variant_id'] ?: null, $optIdsStr,
-                    $p['is_digital'], $p['quantity'], $p['unit_price'], $p['line_total'], $p['tax_rate'], $p['discount_amount'], $p['tax_amount'], $line['order_item_id'],
+                    $p['is_digital'], $p['license_mode'], $p['quantity'], $p['unit_price'], $p['line_total'], $p['tax_rate'], $p['discount_amount'], $p['tax_amount'], $line['order_item_id'],
                 ]);
                 if (!$line['same_article']) {
                     // Swapped for something else: everything old goes back, everything new comes out.
@@ -664,6 +668,7 @@ final class OrderEditingService
             'variant_id'       => $variantId,
             'option_value_ids' => $optionValueIds,
             'is_digital'       => (int)$orderItemRow['is_digital'],
+            'license_mode'     => $orderItemRow['license_mode'],
         ];
     }
 

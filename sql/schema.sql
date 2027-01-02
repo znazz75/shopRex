@@ -165,6 +165,7 @@ CREATE TABLE products (
     is_hygiene_product TINYINT(1) NOT NULL DEFAULT 0,
     -- Sold as a download (product_files below): no stock, no shipping
     is_digital TINYINT(1) NOT NULL DEFAULT 0,
+    license_mode VARCHAR(10) NOT NULL DEFAULT 'none', -- or 'pool', 'manual', 'generated', see Services\LicenseKeys
     -- Kept up to date by Services\Reviews: approved reviews only
     rating_average DECIMAL(3,2) NULL,
     rating_count INT UNSIGNED NOT NULL DEFAULT 0,
@@ -427,16 +428,39 @@ CREATE TABLE terms_version_texts (
 ) ENGINE=InnoDB;
 ALTER TABLE customers ADD FOREIGN KEY (terms_version_id) REFERENCES terms_versions(id) ON DELETE SET NULL;
 
+-- The newsletter, see Services\Newsletter
+CREATE TABLE newsletter_subscribers (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(190) NOT NULL UNIQUE,
+    language VARCHAR(5) NOT NULL DEFAULT 'en',
+    token CHAR(32) NOT NULL UNIQUE, -- in the links for confirming and leaving
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    confirmed_at DATETIME NULL      -- only who has confirmed gets a newsletter
+) ENGINE=InnoDB;
+
+CREATE TABLE newsletters (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    subject VARCHAR(200) NOT NULL,
+    language VARCHAR(5) NULL,       -- for subscribers of this language; none: for all
+    content MEDIUMTEXT NOT NULL,
+    recipients INT UNSIGNED NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    sent_at DATETIME NULL           -- none: a draft
+) ENGINE=InnoDB;
+
 -- Emails to many people, sent bit by bit - see src/Services/MailQueue.php
 CREATE TABLE mail_queue (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     kind VARCHAR(20) NOT NULL,     -- what it is about, see Services\MailQueue::send()
     ref_id INT UNSIGNED NOT NULL,  -- e.g. id of the version of the terms
     customer_id INT UNSIGNED NULL,
+    subscriber_id INT UNSIGNED NULL, -- instead of a customer, for the newsletter
     attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uniq_mail_queue_customer (kind, ref_id, customer_id),
-    FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE
+    UNIQUE KEY uniq_mail_queue_subscriber (kind, ref_id, subscriber_id),
+    FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE,
+    FOREIGN KEY (subscriber_id) REFERENCES newsletter_subscribers(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
@@ -640,6 +664,7 @@ CREATE TABLE order_items (
     product_variant_id INT UNSIGNED NULL,
     option_value_ids VARCHAR(255) NULL,
     is_digital TINYINT(1) NOT NULL DEFAULT 0, -- as it was when sold
+    license_mode VARCHAR(10) NOT NULL DEFAULT 'none', -- the same
     quantity INT NOT NULL DEFAULT 1,
     unit_price DECIMAL(10,2) NOT NULL,
     total_price DECIMAL(10,2) NOT NULL,
@@ -722,6 +747,19 @@ CREATE TABLE order_downloads (
     PRIMARY KEY (order_item_id, product_file_id),
     FOREIGN KEY (order_item_id) REFERENCES order_items(id) ON DELETE CASCADE,
     FOREIGN KEY (product_file_id) REFERENCES product_files(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- License keys of digital products, see Services\LicenseKeys
+CREATE TABLE product_license_keys (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    product_id INT UNSIGNED NULL, -- none if the product was deleted after the key was sold
+    license_key VARCHAR(190) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    order_item_id INT UNSIGNED NULL,
+    assigned_at DATETIME NULL,    -- once given out, a key is never sold again
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_product_license_key (product_id, license_key),
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL,
+    FOREIGN KEY (order_item_id) REFERENCES order_items(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
@@ -1830,3 +1868,26 @@ INSERT IGNORE INTO email_templates (template_key, language, subject, body_html) 
      '<h2 style="margin-top:0;">Wir können Ihnen kein Angebot machen</h2><p>Hallo {{customer_name}}, leider können wir Ihnen zu Ihrer Anfrage {{quote_number}} kein Angebot machen.</p><p>{{answer}}</p>'),
     ('quote_rejected', 'fr', 'Votre demande de devis {{quote_number}}',
      '<h2 style="margin-top:0;">Nous ne pouvons pas vous faire d''offre</h2><p>Bonjour {{customer_name}}, nous ne pouvons malheureusement pas vous faire d''offre pour votre demande {{quote_number}}.</p><p>{{answer}}</p>');
+
+-- License keys and newsletter
+INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('license_keys_enabled', '0'), ('newsletter_enabled', '0');
+
+INSERT IGNORE INTO email_templates (template_key, language, subject, body_html) VALUES
+    ('license_keys', 'en', 'Your license key for order {{order_number}}',
+     '<h2 style="margin-top:0;">Here is your license key</h2><p>Hi {{customer_name}}, this is the license key for your order {{order_number}}. Please keep it in a safe place.</p>{{license_keys}}<p style="text-align:center;margin:24px 0;"><a href="{{download_url}}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Go to your downloads</a></p>'),
+    ('license_keys', 'de', 'Ihr Lizenzschlüssel zur Bestellung {{order_number}}',
+     '<h2 style="margin-top:0;">Hier ist Ihr Lizenzschlüssel</h2><p>Hallo {{customer_name}}, hier kommt der Lizenzschlüssel zu Ihrer Bestellung {{order_number}}. Bitte bewahren Sie ihn gut auf.</p>{{license_keys}}<p style="text-align:center;margin:24px 0;"><a href="{{download_url}}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Zu Ihren Downloads</a></p>'),
+    ('license_keys', 'fr', 'Votre clé de licence pour la commande {{order_number}}',
+     '<h2 style="margin-top:0;">Voici votre clé de licence</h2><p>Bonjour {{customer_name}}, voici la clé de licence de votre commande {{order_number}}. Conservez-la bien.</p>{{license_keys}}<p style="text-align:center;margin:24px 0;"><a href="{{download_url}}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Vers vos téléchargements</a></p>'),
+    ('newsletter_confirm', 'en', 'Please confirm: newsletter of {{shop_name}}',
+     '<h2 style="margin-top:0;">One more click</h2><p>Somebody entered this address for our newsletter. If that was you, please confirm it:</p><p style="text-align:center;margin:24px 0;"><a href="{{confirm_url}}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Confirm</a></p><p>Otherwise just ignore this email. You will not hear from us then, and the address is deleted.</p>'),
+    ('newsletter_confirm', 'de', 'Bitte bestätigen: Newsletter von {{shop_name}}',
+     '<h2 style="margin-top:0;">Noch ein Klick</h2><p>Diese Adresse wurde für unseren Newsletter eingetragen. Waren Sie das, bestätigen Sie es bitte:</p><p style="text-align:center;margin:24px 0;"><a href="{{confirm_url}}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Bestätigen</a></p><p>Falls nicht, ignorieren Sie diese E-Mail einfach. Sie hören dann nichts weiter von uns, und die Adresse wird gelöscht.</p>'),
+    ('newsletter_confirm', 'fr', 'Veuillez confirmer : newsletter de {{shop_name}}',
+     '<h2 style="margin-top:0;">Encore un clic</h2><p>Cette adresse a été inscrite à notre newsletter. Si c''était vous, veuillez le confirmer :</p><p style="text-align:center;margin:24px 0;"><a href="{{confirm_url}}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Confirmer</a></p><p>Sinon, ignorez simplement cet e-mail. Vous ne recevrez rien d''autre de notre part et l''adresse sera supprimée.</p>'),
+    ('newsletter', 'en', '{{newsletter_subject}}',
+     '{{newsletter_content}}<p style="color:#666;font-size:12px;border-top:1px solid #e5e7eb;margin-top:32px;padding-top:12px;">You get this email because you subscribed to our newsletter. <a href="{{unsubscribe_url}}">Unsubscribe</a></p>'),
+    ('newsletter', 'de', '{{newsletter_subject}}',
+     '{{newsletter_content}}<p style="color:#666;font-size:12px;border-top:1px solid #e5e7eb;margin-top:32px;padding-top:12px;">Sie erhalten diese E-Mail, weil Sie unseren Newsletter abonniert haben. <a href="{{unsubscribe_url}}">Abmelden</a></p>'),
+    ('newsletter', 'fr', '{{newsletter_subject}}',
+     '{{newsletter_content}}<p style="color:#666;font-size:12px;border-top:1px solid #e5e7eb;margin-top:32px;padding-top:12px;">Vous recevez cet e-mail car vous êtes abonné à notre newsletter. <a href="{{unsubscribe_url}}">Se désabonner</a></p>');

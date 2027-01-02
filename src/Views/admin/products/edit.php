@@ -362,6 +362,13 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
             <?php foreach ($incoming as $name): ?><label style="font-weight:normal;display:block;padding:4px 0;"><input type="checkbox" name="incoming[]" value="<?= e($name) ?>" style="width:auto;"> <?= e($name) ?></label><?php endforeach; ?>
           </div>
         <?php endif; ?>
+        <?php if (getSetting('license_keys_enabled', '0') === '1'): ?>
+        <div class="form-group" style="margin-top:16px;"><label for="license_mode"><?= e(__('admin.license_keys')) ?></label>
+          <select id="license_mode" name="license_mode"><?php foreach (\ShopRex\Services\LicenseKeys::MODES as $mode): ?><option value="<?= $mode ?>" <?= ($product['license_mode'] ?? 'none') === $mode ? 'selected' : '' ?>><?= e(__('admin.license_keys.mode_' . $mode)) ?></option><?php endforeach; ?></select>
+          <small style="color:var(--color-muted);display:block;"><?= e(__('admin.license_keys.hint')) ?></small></div>
+        <div class="form-group"><label for="license_keys"><?= e(__('admin.license_keys.one_per_line')) ?></label><textarea id="license_keys" name="license_keys" rows="4" style="font-family:monospace;"><?= e((string)($_POST['license_keys'] ?? '')) ?></textarea></div>
+        <?php if ($id): ?><p><a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/license-keys/<?= (int)$id ?>"><?= e(__('admin.license_keys.manage')) ?></a></p><?php endif; ?>
+        <?php endif; ?>
         <?php if ($id): ?><p style="margin:12px 0 0;"><a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$id ?>/files"><?= e(__('admin.product_edit.manage_files')) ?></a></p><?php endif; ?>
       </div>
     </div>

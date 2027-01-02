@@ -95,7 +95,7 @@ return function (bool $isAdmin = false): Container {
     $container->singleton(\ShopRex\Services\Quotes::class, fn (Container $c) => new \ShopRex\Services\Quotes($c->make(\PDO::class), $c->make(SettingsRepository::class), $c->make(TaxCalculator::class)));
     $container->singleton(\ShopRex\Services\Companies::class, fn (Container $c) => new \ShopRex\Services\Companies($c->make(\PDO::class), $c->make(SettingsRepository::class)));
     $container->singleton(\ShopRex\Services\Coupons::class, fn (Container $c) => new \ShopRex\Services\Coupons($c->make(\PDO::class)));
-    $container->singleton(\ShopRex\Services\Downloads::class, fn (Container $c) => new \ShopRex\Services\Downloads($c->make(\PDO::class), $c->make(SettingsRepository::class)));
+    $container->singleton(\ShopRex\Services\Downloads::class, fn (Container $c) => new \ShopRex\Services\Downloads($c->make(\PDO::class), $c->make(SettingsRepository::class), $c->make(\ShopRex\Services\LicenseKeys::class)));
     $container->singleton(\ShopRex\Services\Reviews::class, fn (Container $c) => new \ShopRex\Services\Reviews($c->make(\PDO::class), $c->make(SettingsRepository::class)));
 
     $container->singleton(\ShopRex\Services\FormState::class, fn (Container $c) => new \ShopRex\Services\FormState($c->make(\PDO::class)));
@@ -139,6 +139,8 @@ return function (bool $isAdmin = false): Container {
     // see Services\RateLimiter's docblock.
     $container->singleton('RateLimiter.contact', fn (Container $c) => new \ShopRex\Services\RateLimiter($c->make(\PDO::class), 'contact_message_attempts'));
     // Emails to many people, and the versions of the terms customers agree to
+    $container->singleton(\ShopRex\Services\LicenseKeys::class, fn (Container $c) => new \ShopRex\Services\LicenseKeys($c->make(\PDO::class)));
+    $container->singleton(\ShopRex\Services\Newsletter::class, fn (Container $c) => new \ShopRex\Services\Newsletter($c->make(\PDO::class), $c->make(SettingsRepository::class), $c->make(\ShopRex\Services\MailQueue::class)));
     $container->singleton(\ShopRex\Services\MailQueue::class, fn (Container $c) => new \ShopRex\Services\MailQueue($c->make(\PDO::class)));
     $container->singleton(\ShopRex\Services\Terms::class, fn (Container $c) => new \ShopRex\Services\Terms($c->make(\PDO::class), $c->make(SettingsRepository::class), $c->make(\ShopRex\Services\MailQueue::class)));
 

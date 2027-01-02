@@ -13,7 +13,7 @@ this folder.
 Claude Code loads [CLAUDE.md](CLAUDE.md) in every session, and that file brings
 both along. With another assistant, tell it to read them.
 
-Describes version 4.01 (January 2027). If the code disagrees with this
+Describes version 4.02 (January 2027). If the code disagrees with this
 file, the code is right: fix the file.
 
 ## Start here
@@ -52,12 +52,12 @@ build step: edit a file, reload the page.
 | Which security holes existed? | [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md), [docs/AUDIT-3.13.de.md](docs/AUDIT-3.13.de.md) (German) |
 | Style, versions, releases | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
-Condition at 4.01: all five automatic tests pass (PHP 8.5, MySQL 8.4, Linux).
+Condition at 4.02: all six automatic tests pass (PHP 8.5, MySQL 8.4, Linux).
 Storefront and back office were checked in Edge, Chrome, Brave, Opera,
 Vivaldi, Firefox and WebKit at desktop and phone size.
 
-**Not tested:** real payments (PayPal and Stripe only against a stand-in), a
-real iPhone, nginx, and the oldest versions named in the requirements. No
+**Not tested:** real payments (PayPal and Stripe only against a stand-in),
+e-invoices with the official validator, a real iPhone, nginx, and the oldest versions named in the requirements. No
 outside professional has audited the security.
 
 ## Local test shop

@@ -32,6 +32,7 @@ final class FormState
         'menu_item' => ['SELECT location, parent_id, label, link_type, link_value, open_new_tab, is_active FROM menu_items WHERE id = ?', 'SELECT * FROM menu_item_translations WHERE menu_item_id = ? ORDER BY language'],
         'shipping' => ['SELECT * FROM shipping_methods WHERE id = ?', 'SELECT * FROM shipping_weight_tiers WHERE shipping_method_id = ? ORDER BY up_to_weight_kg', 'SELECT country_code, surcharge FROM shipping_method_countries WHERE shipping_method_id = ? ORDER BY country_code', 'SELECT language, name FROM shipping_method_translations WHERE shipping_method_id = ? ORDER BY language'],
         'coupon' => ['SELECT * FROM coupons WHERE id = ?'],
+        'newsletter' => ['SELECT * FROM newsletters WHERE id = ?'],
         'customer_group' => ['SELECT * FROM customer_groups WHERE id = ?'],
         'company' => ['SELECT company_status, company, vat_id, vat_id_checked_at, buyer_reference, customer_group_id FROM customers WHERE id = ?'],
         'quote' => ['SELECT status, valid_until, answer FROM quotes WHERE id = ?', 'SELECT id, price FROM quote_items WHERE quote_id = ? ORDER BY id'],

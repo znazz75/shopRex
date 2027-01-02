@@ -36,10 +36,16 @@ our knowledge. The other systems keep changing, and much can be added to them.
 
 ### 1. What shopRex has as well
 
-- **Products** with variants, images, discounts, stock and downloads
+- **Products** with variants, images, discounts, stock, downloads and license keys
 - **Categories** nested as deeply as you like, search, filters and sorting
 - **Customer accounts** and guest checkout, wishlist, reviews and coupons
-- **Payment** by PayPal, credit card (Stripe), bank transfer and invoice, with refunds
+- **Payment** by PayPal, by credit card, Klarna, Amazon Pay, SEPA direct debit and
+  more (Stripe), by bank transfer, invoice and cash, with refunds
+- **Selling abroad** with tax rates and shipping costs per country, and several
+  currencies
+- **Business customers** with groups, tier prices, prices without VAT, minimum
+  quantities, quotes and **e-invoices** (ZUGFeRD, XRechnung)
+- **Newsletter** with confirmed addresses
 - **Shipping methods**, also by weight, and several tax rates
 - **Order management** with delivery notes and editable emails
 - **Staff accounts** with roles
@@ -76,15 +82,12 @@ has it in this form out of the box:
   You adapt the shop in its source code
 - **Interfaces:** no REST or GraphQL API, no ready-made connection to ERP
   systems, marketplaces or shipping carriers
-- **More payment methods** such as Klarna or Amazon Pay
-- **International selling:** one currency only, no tax rates per country of
-  delivery
+- **Payment providers** other than PayPal and Stripe
+- **Exchange rates and VAT ID checks by themselves:** both are done by hand
 - **Several shops or warehouses** in one installation
-- **Prices for customer groups**, volume discounts and other B2B functions
-- **Marketing:** no newsletter, no reminder of abandoned carts, no product
+- **Marketing:** no reminder of abandoned carts, no product
   recommendations, no gift cards
-- **Subscriptions** and license keys
-- **E-invoices** (XRechnung, ZUGFeRD): invoices are PDF files only
+- **Subscriptions**
 - **A page builder:** there is a text editor, but no clicking together of layouts
 - **A security audit by outsiders** and experience with very large shops
 
@@ -99,9 +102,12 @@ has it in this form out of the box:
 - Product detail page with option selection (e.g. Size, Color) that shows price, stock, SKU and image of the chosen combination, stock-aware "Add to cart", a **multi-image gallery** (Bootstrap carousel + thumbnails) with a per-image caption, and **time-limited discount badges** with the date range shown — see [Discounts & availability windows](#discounts--availability-windows)
 - **Configurable VAT** — all prices include tax, from the product list to the invoice; cart, checkout and invoice state the tax contained, per rate — see [VAT](#vat)
 - Session-based shopping cart (add/update/remove, live stock checks) with a **"Continue Shopping" button** that returns to the last product you viewed
-- Checkout with **PayPal**, **credit card** (Stripe Checkout), or **online bank transfer**
+- Checkout with **PayPal**, **credit card**, Klarna, Amazon Pay, SEPA direct debit, EPS, Bancontact, iDEAL, Przelewy24 and TWINT (Stripe Checkout), **bank transfer**, invoice, cash on pickup or on delivery - see [Payments](#payments)
+- **Country and currency** of the visitor, with the right taxes and shipping costs - see [Selling abroad](#selling-abroad)
+- **Terms and conditions** that customers agree to, again when they change if you like
+- **Newsletter** with double opt-in - see [Newsletter](#newsletter)
 - A **PDF invoice** is generated at checkout, in the customer's language, with a VAT breakdown, emailed as an attachment, and stored in their account — see [Invoices](#invoices)
-- **Digital products** — files to download after payment, without stock or shipping, with a link by email — see [Digital products](#digital-products)
+- **Digital products** — files to download after payment, without stock or shipping, with a link by email, and with **license keys** if you like — see [Digital products](#digital-products)
 - **Coupon codes**, a **wishlist**, **reviews** by customers who received the product (shown after approval), and **"Order again"** — see [Coupons and reviews](#coupons-and-reviews)
 - **Delivery time** and **base price** (per kg, litre, metre ...) on product, cart and checkout; the **parcel number** links to the carrier
 - **Ready for search engines** — descriptions, canonical addresses, language links, structured data, `sitemap.xml`; reduced product images with `srcset`
@@ -130,6 +136,7 @@ has it in this form out of the box:
 - **Tax Rates** — multiple VAT rates with one marked default; toggle VAT on/off entirely — see [VAT](#vat)
 - **Pages** — rich-text editor (SunEditor) with tables and an HTML view for the CMS pages above
 - **Menus** — drag-to-reorder (SortableJS) management of the main nav and footer submenu, with custom-URL/category/page link types and nesting for dropdowns
+- **Business customers**, switched on one by one: company accounts, customer groups, tier prices, prices without VAT, minimum quantities, quotes, e-invoices - see [Business customers](#business-customers)
 - **Email Templates** — edit the shared header/footer and every email's subject/body, per language, with a token reference — see [Email templates](#email-templates)
 - **Settings** — shop details, bank transfer details, default items-per-page, default language, VAT toggle, data-retention period, and the frontend theme switcher
 - Financial management (revenue dashboard, revenue by month/payment method, transaction ledger, a **printable annual report** of all paid orders in a chosen year — real orders only) — Super Admin only
@@ -228,10 +235,10 @@ bin/shoprex setting:set default_language de
 
 | Group | For |
 |---|---|
-| `product:` `file:` `image:` `category:` `stock:` | Catalog, translations, options, images, stock |
-| `order:` `invoice:` `withdrawal:` `rma:` `finance:` | Orders (by hand or through the checkout), invoices, withdrawals, defects, annual report |
-| `customer:` `contact:` `admin:` | Customers including GDPR export/deletion, messages, back-office accounts |
-| `page:` `menu:` `legal:` `email:` | Pages, menus, legal documents, email templates, test email and email log |
+| `product:` `file:` `license:` `image:` `category:` `stock:` | Catalog, translations, options, images, license keys, stock |
+| `order:` `quote:` `invoice:` `withdrawal:` `rma:` `finance:` | Orders (by hand or through the checkout), quotes, invoices, withdrawals, defects, annual report |
+| `customer:` `group:` `contact:` `admin:` | Customers, customer groups including GDPR export/deletion, messages, back-office accounts |
+| `page:` `menu:` `newsletter:` `legal:` `email:` | Pages, menus, newsletter, legal documents, email templates, test email and email log |
 | `setting:` `maintenance:` `tax:` `shipping:` `numbering:` | Settings, opening and closing the shop, VAT, shipping methods, number ranges |
 | `install` `doctor` `dashboard` `audit:` `cron:` `route:` | Setup, health check, key figures, audit log, daily jobs, direct access to any page or form |
 
@@ -304,7 +311,7 @@ Defined in `Core\Auth\AdminAuth`:
 | Role | Access |
 |---|---|
 | **Super Admin** | Everything: products, categories, inventory, pages, menus, orders (including cancelling one), finance, customers, settings, maintenance, shipping, and managing other admin accounts |
-| **Manager** | Products, coupons, reviews, categories, inventory, pages, and menus, plus **orders** (view, change status, manually create, and edit an order's line items — but not cancel or refund one) — no access to finance, customers, settings, shipping, or admin accounts |
+| **Manager** | Products, license keys, customer groups, quotes, coupons, reviews, categories, inventory, pages, menus, and the newsletter, plus **orders** (view, change status, manually create, and edit an order's line items — but not cancel or refund one) — no access to finance, customers, settings, shipping, countries and currencies, or admin accounts |
 | **Customer service** | Sees orders without changing them, and handles withdrawals, warranty claims, contact messages and reviews |
 
 Manage admin accounts under **Admin → Admin Accounts** (Super Admin only,
@@ -598,9 +605,22 @@ product can't be bought.
   office, or added with `bin/shoprex file:add`. Replacing a file gives the new
   version to earlier buyers too.
 
-Not included: license keys, streaming, and a tax rate depending on the
-customer's country. The latter can be required for digital products sold to
-consumers in other EU countries; please ask your tax adviser.
+**License keys** are switched on in **Admin → Settings → More functions**, and
+then chosen for each digital product. Every piece sold gets a key of its own:
+
+| Where the key comes from | What happens |
+|---|---|
+| Your own keys, from a stock | Enter them one per line, with the product or under **Admin → License Keys**. Once paid, the customer gets one. No more can be sold than there are. |
+| Made by you for each order | For keys from a program of your own. Once paid, the customer can download the files at once and reads that the key follows. The order waits on the dashboard; enter the key on its page, and the shop emails it. |
+| Made up by the shop | Random keys like `K7PQM-2XH4D-9RTWA-BC6EF`. The shop has no service at which your program could check them. |
+
+The customer finds the keys in the email, on the page of the order and behind the
+download link. A key that was given out is never sold again, not even after a
+cancellation.
+
+Not included: streaming. Digital products for consumers in other EU countries can
+need the tax rate of their country, see [Selling abroad](#selling-abroad); please
+ask your tax adviser.
 
 ## CSV files
 
@@ -656,6 +676,14 @@ Gateway integration points live in `src/Payment/` (`PayPalGateway.php`/`StripeGa
   admin-settings-overrides-constants pattern for
   `STRIPE_SECRET_KEY`/`STRIPE_PUBLISHABLE_KEY`. Same pending-order fallback
   applies without real keys.
+- **Other methods through Stripe** — Klarna, Amazon Pay, SEPA direct debit, EPS,
+  Bancontact, iDEAL, Przelewy24 and TWINT, each with a switch in the settings and
+  off at first. They must be switched on in your Stripe account too. Apple Pay and
+  Google Pay belong to the credit card. A direct debit takes days; until then the
+  order says that the bank is working on it.
+- **Cash on pickup** and **cash on delivery** — without a provider, with an
+  optional fee. The first one appears with shipping methods marked as pickup, the
+  second one with all others.
 - **Bank transfer** — no external API. The order is created as "pending",
   the customer is emailed your bank details (**Admin → Settings → Shop
   Details**), and an admin marks the order "paid" in **Admin → Orders** once
@@ -670,6 +698,52 @@ webhooks `order:check-payments` (see below) does the same on a schedule.
 **Refunds:** on the order page (Super Admin), in full or in part, or while
 cancelling. If a provider's answer got lost, the refund is marked as open and
 blocks further ones until you have looked it up there and settled it.
+
+## Selling abroad
+
+Off at first, under **Admin → Countries & Currencies** (Super Admin):
+
+- **Main country** of the shop and the **countries it delivers to**, each taxed
+  like the main country, with tax rates of its own, or tax-free as an export.
+- **Prices abroad** either stay the same including tax, or the tax of the country
+  is added to the net price.
+- **Currencies** with an exchange rate you maintain. The order keeps its tax,
+  currency and rate, and the books stay in the shop's own currency.
+- **Shipping costs** per method by weight (**Admin → Shipping**), with a list of
+  countries and an extra charge for each. Nothing can be ordered to a country that
+  no method delivers to.
+
+Companies in other EU countries buy tax-free once you have checked their VAT ID.
+Which taxes apply, from which turnover and where to report them, is a question for
+your tax adviser.
+
+## Business customers
+
+Each part has its own switch in **Admin → Settings → Business customers**, all off
+at first:
+
+- **Company accounts:** customers register with company, VAT ID and a reference for
+  invoices. A Super Admin approves or declines them on the customer's page, and the
+  customer gets an email. Business prices only apply after that.
+- **Customer groups** with a discount (**Admin → Customer Groups**).
+- **Tier prices**, for everybody or one group, in the product form.
+- **Prices without VAT** for groups that want them; the VAT is added in the cart.
+- **Minimum quantities**, packaging units and a minimum order value.
+- **Quotes:** customers ask for a price for their cart. Name one under **Admin →
+  Quotes**, and the customer orders at it.
+- **E-invoices**, see [Invoices](#invoices).
+
+## Newsletter
+
+Switched on in **Admin → Settings → More functions**. Then there is a form at the
+bottom of every page. Whoever enters an address gets an email first and is only on
+the list after confirming it; addresses nobody confirms are deleted after 7 days.
+
+Write newsletters under **Admin → Newsletter**, for all subscribers or one
+language, send one to yourself first, then to everybody. They go out bit by bit
+with `cron:mails` or the button on the dashboard. Every one has a link to
+unsubscribe, which also works as the button some mail programs show. Who
+unsubscribes is deleted from the list.
 
 ## Email templates
 
@@ -703,6 +777,11 @@ reference shown while editing each one:
 | `invoice_resend` | Admin → Orders → resend the invoice |
 | `payment_problem_notify_shop` | Money arrived for a cancelled order, twice or with the wrong amount - to the shop |
 | `download_ready` | The downloads of an order are released, or the link is sent again |
+| `license_keys` | License keys are given to an order after its downloads |
+| `terms_changed` | The terms and conditions change, if you want that email |
+| `newsletter_confirm` / `newsletter` | Somebody subscribes / a newsletter is sent |
+| `company_request_notify_shop` / `company_approved` / `company_rejected` | A company registers - to the shop / your decision - to the customer |
+| `quote_request_notify_shop` / `quote_offered` / `quote_rejected` | A customer asks for a quote - to the shop / your answer - to the customer |
 | `payment_reminder` | A payment reminder, by hand or by the daily job |
 | `contact_form_notify_shop` / `contact_form_confirmation` | The contact form is submitted - to the shop / to the sender |
 | `withdrawal_request_received` / `withdrawal_request_notify_shop` | A withdrawal is submitted - to the customer / to the shop |
@@ -735,10 +814,19 @@ itemized table, and a VAT breakdown grouped by rate when applicable - is
 rendered with `Services\SimplePdf`, a thin layer over the included tFPDF with an
 embedded font.
 
+**E-invoices** (**Admin → Settings → Business customers**, off at first): the
+invoice of a company is then a PDF/A-3 file with its data as XML inside (ZUGFeRD /
+Factur-X, profile EN 16931). If the customer's reference for invoices is a
+Leitweg-ID, as German authorities have it, there is an XRechnung file as well, in
+the email and at `/order/{orderNumber}/invoice.xml`. The settings name what is
+still missing, like the address of the shop or an IBAN. The files are made after
+the standard and checked by the shop's own tests, but not with the official
+validator; try one with your recipient first.
+
 ## Data protection (GDPR)
 
 - **Export**: any customer can download everything shopRex holds on them
-  (profile, addresses, full order history, wishlist, reviews) as JSON from **My Account →
+  (profile, addresses, full order history, license keys, quotes, newsletter, wishlist, reviews) as JSON from **My Account →
   Export My Data** (`/account/export`); an admin can
   do the same for any customer from **Admin → Customers → [customer] →
   Export Data** (Admin → Customers → Export Data).
@@ -781,7 +869,7 @@ embedded font.
   ```bash
   */15 * * * * php /path/to/shopRex/bin/shoprex order:check-payments
   ```
-  Emails to all customers, for example about new terms and conditions, are sent
+  Emails to many people, such as newsletters or new terms and conditions, are sent
   bit by bit. Without this job there is a button on the dashboard:
   ```bash
   */10 * * * * php /path/to/shopRex/bin/shoprex cron:mails
@@ -862,6 +950,7 @@ themes/                 Installable layout packages (see Frontend theme below) -
                        PHP templates themselves live under src/Views/storefront/theme/<key>/)
 tests/cli.php          End-to-end test in a temporary copy with its own database
 tests/accessibility.php  Names, headings, groups and contrast for screen readers and keyboard
+tests/business.php     Payment methods, countries, currencies, business customers, e-invoices, newsletter, license keys
 tests/catalog.php      Search, filters, categories, options, images and lists over HTTP
 tests/parallel.php     Several people at the same moment, double clicks
 tests/phpdoc.php       Every function described? (needs no database)
@@ -923,7 +1012,7 @@ the server settings and the limits of the test.
   deleting them outright, and does not retroactively edit already-generated
   invoice PDFs - see [Data protection (GDPR)](#data-protection-gdpr) for
   the reasoning and where to adjust it if your retention obligations differ.
-- `tests/cli.php` (command line), `tests/web.php`, `tests/catalog.php`, `tests/accessibility.php` and `tests/parallel.php`
+- `tests/cli.php` (command line), `tests/web.php`, `tests/catalog.php`, `tests/accessibility.php`, `tests/parallel.php` and `tests/business.php`
   (HTTP, emails through Mailpit) test the shop end to end, in a temporary copy with its own
   database - see
   [CONTRIBUTING.md](CONTRIBUTING.md#tests). JavaScript and the real

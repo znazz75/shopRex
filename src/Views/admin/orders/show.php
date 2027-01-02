@@ -4,6 +4,7 @@
  * customer/shipping info, line items, payment history, and a small form
  * to update its status/payment-status/admin notes.
  *
+ * @var array<int, array{id: int, name: string, keys: string[], missing: int}> $licenseKeys See Services\Downloads::keysOf()
  * @var array<string, mixed> $order The order row itself - customer_email, shipping_*, subtotal/shipping_cost/tax_total/total, status, payment_status, admin_notes, is_test_order, etc.
  * @var string[] $statuses Every possible order status value, for the "Order Status" dropdown (looked up via 'admin.orders.status_'.$s, same keys as the orders list page's filter).
  * @var string[] $paymentStatuses Every possible payment status value, for the "Payment Status" dropdown (looked up via 'admin.order_view.pay_status_'.$s).
@@ -121,7 +122,19 @@
     <?php endforeach; ?>
     </tbody>
   </table></div>
-  <?php else: ?><div class="flash flash-error"><?= e(__('admin.product_files.none_yet')) ?></div><?php endif; ?>
+  <?php elseif (!$licenseKeys && $downloadState === 'open'): ?><div class="flash flash-error"><?= e(__('admin.product_files.none_yet')) ?></div><?php endif; ?>
+  <?php foreach ($licenseKeys as $line): ?>
+    <p><strong><?= e(withColon(__('license.keys_for', ['product' => $line['name']]))) ?></strong> <?= implode(', ', array_map(fn ($key) => '<code>' . e($key) . '</code>', $line['keys'])) ?>
+      <?php if ($line['missing']): ?><span class="badge badge-cancelled"><?= e(__('admin.license_keys.missing', ['n' => $line['missing']])) ?></span><?php endif; ?></p>
+    <?php if ($line['missing'] && \ShopRex\Core\Auth\AdminAuth::can('license_keys')): ?>
+    <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/license-keys">
+      <?= csrfField() ?><input type="hidden" name="item_id" value="<?= $line['id'] ?>">
+      <div class="form-group"><label for="license_keys_<?= $line['id'] ?>"><?= e(__('admin.license_keys.for_order', ['product' => $line['name']])) ?></label>
+        <textarea id="license_keys_<?= $line['id'] ?>" name="license_keys" rows="<?= min(6, $line['missing'] + 1) ?>" required style="font-family:monospace;"></textarea></div>
+      <button class="btn" type="submit"><?= e(__('admin.license_keys.send')) ?><?= srOnly($line['name']) ?></button>
+    </form>
+    <?php endif; ?>
+  <?php endforeach; ?>
   <?php if ($canEdit && in_array($downloadState, ['open', 'expired'], true)): ?>
   <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/downloads" style="margin-top:14px;">
     <?= csrfField() ?>

@@ -180,6 +180,7 @@
     <?php if ($product->stockQuantity <= 0 && empty($options)): ?>
       <p><span class="badge bg-secondary"><?= e(__('shop.out_of_stock')) ?></span></p>
     <?php elseif ($delivery = deliveryTimeText($product->toArray())): ?>
+      <?php if ($product->isDigital && $product->licenseMode === 'manual'): ?><p class="small"><i class="bi bi-key me-1" aria-hidden="true"></i><?= e(__('license.follows')) ?></p><?php endif; ?>
       <p class="small"><i class="bi bi-<?= $product->isDigital ? 'download' : 'truck' ?> me-1" aria-hidden="true"></i><?= e($delivery) ?></p>
     <?php endif; ?>
 

@@ -414,13 +414,14 @@ final class Cart
     {
         $lang = $lang ?? I18n::current();
         $stmt = $this->pdo->prepare(
-            'SELECT p.id, p.sku, p.name, p.slug, p.price, p.tax_rate_id, p.discount_type, p.discount_value, p.discount_starts_at, p.discount_ends_at, p.stock_quantity, p.weight_kg, p.max_order_quantity, p.min_order_quantity, p.quantity_step, p.delivery_days_min, p.delivery_days_max, p.content_amount, p.content_unit, p.contains_battery, p.is_digital,
+            "SELECT p.id, p.sku, p.name, p.slug, p.price, p.tax_rate_id, p.discount_type, p.discount_value, p.discount_starts_at, p.discount_ends_at, p.stock_quantity, p.weight_kg, p.max_order_quantity, p.min_order_quantity, p.quantity_step, p.delivery_days_min, p.delivery_days_max, p.content_amount, p.content_unit, p.contains_battery, p.is_digital, p.license_mode,
+                    CASE WHEN p.license_mode = 'pool' THEN " . \ShopRex\Services\LicenseKeys::availableSql('p.id') . " ELSE 0 END AS free_keys,
                     EXISTS (SELECT 1 FROM product_files WHERE product_id = p.id) AS has_files,
                     p.status, p.available_from, p.available_until,
                     (SELECT rate FROM tax_rates WHERE id = p.tax_rate_id) AS tax_rate_percent,
                     (SELECT image_path FROM product_images WHERE product_id = p.id ORDER BY is_primary DESC, sort_order ASC LIMIT 1) AS primary_image,
                     (SELECT cropped_path FROM product_images WHERE product_id = p.id ORDER BY is_primary DESC, sort_order ASC LIMIT 1) AS primary_cropped_image
-             FROM products p WHERE p.id = ?'
+             FROM products p WHERE p.id = ?"
         );
         $stmt->execute([$productId]);
         $product = $stmt->fetch();
@@ -479,7 +480,8 @@ final class Cart
         }
 
         if ($product['is_digital']) {
-            $availableStock = PHP_INT_MAX;
+            // A download never runs out, license keys that the shop has bought do.
+            $availableStock = $product['license_mode'] === 'pool' ? (int)$product['free_keys'] : PHP_INT_MAX;
         }
 
         // Never let a (mis-scoped or otherwise unexpected) negative
@@ -498,7 +500,7 @@ final class Cart
             // office may also put e.g. an archived product into an order.
             'purchasable'        => $product['status'] === 'active'
                 && Product::isRowCurrentlyAvailable($product)
-                && (!$product['is_digital'] || $product['has_files'])
+                && (!$product['is_digital'] || $product['has_files'] || $product['license_mode'] !== 'none')
                 && $this->isCompleteSelection($productId, $optionValueIds, $variant),
             'option_value_ids'   => $optionValueIds,
             'variant_id'         => $variantId,
@@ -520,6 +522,7 @@ final class Cart
             'content_unit'       => $product['content_unit'],
             'contains_battery'   => (bool)$product['contains_battery'],
             'is_digital'         => (int)$product['is_digital'],
+            'license_mode'       => $product['is_digital'] ? $product['license_mode'] : 'none',
             'max_order_quantity' => $product['max_order_quantity'] !== null && $netPrice === null ? (int)$product['max_order_quantity'] : null,
             'min_order_quantity' => $hasMinimums ? max(1, (int)$product['min_order_quantity']) : 1,
             'quantity_step'      => $hasMinimums ? max(1, (int)$product['quantity_step']) : 1,

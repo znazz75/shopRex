@@ -32,6 +32,8 @@ final class SettingsAdminController extends AdminCrudController
 {
     /** The functions for business customers, each with a switch of its own. */
     public const B2B = ['b2b_companies_enabled', 'b2b_groups_enabled', 'b2b_tier_prices_enabled', 'b2b_net_prices_enabled', 'b2b_minimums_enabled', 'b2b_quotes_enabled', 'einvoice_enabled'];
+    /** Further functions that not every shop needs. */
+    public const EXTRAS = ['newsletter_enabled', 'license_keys_enabled'];
 
     /** What the big form saves besides fieldMeta() and legalFieldMeta(). Without the secrets: nothing about them may appear on the page, not even a fingerprint. */
     private const OTHER_FIELDS = [
@@ -58,6 +60,8 @@ final class SettingsAdminController extends AdminCrudController
         'b2b_minimums_enabled' => 'admin.settings.b2b_minimums',
         'b2b_quotes_enabled' => 'admin.settings.b2b_quotes',
         'einvoice_enabled' => 'admin.settings.einvoice',
+        'license_keys_enabled' => 'admin.settings.license_keys',
+        'newsletter_enabled' => 'admin.settings.newsletter',
         'gdpr_inactivity_months' => 'admin.settings.gdpr_months_label',
         'audit_log_days' => 'admin.settings.audit_log_days',
         'email_log_days' => 'admin.settings.email_log_days',
@@ -455,7 +459,7 @@ final class SettingsAdminController extends AdminCrudController
         }
         $save('terms_consent_enabled', $request->post('terms_consent_enabled') ? '1' : '0');
         $save('reviews_enabled', $request->post('reviews_enabled') ? '1' : '0');
-        foreach (self::B2B as $key) {
+        foreach ([...self::B2B, ...self::EXTRAS] as $key) {
             $save($key, $request->post($key) ? '1' : '0');
         }
         $vatEnabled = $request->post('vat_enabled') ? '1' : '0';

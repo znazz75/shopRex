@@ -42,10 +42,17 @@ sich dort nachrüsten.
 
 ### 1. Was shopRex ebenfalls hat
 
-- **Artikel** mit Varianten, Bildern, Rabatten, Lagerbestand und Downloads
+- **Artikel** mit Varianten, Bildern, Rabatten, Lagerbestand, Downloads und
+  Lizenzschlüsseln
 - **Kategorien** in beliebiger Tiefe, Suche, Filter und Sortierung
 - **Kundenkonten** und Bestellen als Gast, Merkliste, Bewertungen und Gutscheine
-- **Bezahlen** per PayPal, Kreditkarte (Stripe), Überweisung und Rechnung, mit Erstattungen
+- **Bezahlen** per PayPal, per Kreditkarte, Klarna, Amazon Pay, SEPA-Lastschrift
+  und mehr (Stripe), per Überweisung, Rechnung und bar, mit Erstattungen
+- **Verkauf ins Ausland** mit Steuersätzen und Versandkosten je Land und mehreren
+  Währungen
+- **Firmenkunden** mit Kundengruppen, Staffelpreisen, Nettopreisen, Mindestmengen,
+  Angeboten und **E-Rechnung** (ZUGFeRD, XRechnung)
+- **Newsletter** mit bestätigten Adressen
 - **Versandarten**, auch nach Gewicht, und mehrere Steuersätze
 - **Bestellverwaltung** mit Lieferscheinen und anpassbaren E-Mails
 - **Mitarbeiterkonten** mit Rollen
@@ -81,14 +88,12 @@ Wissens in keinem so von Haus aus:
   Designs. Anpassungen macht man im Quellcode
 - **Schnittstellen:** keine REST- oder GraphQL-API, keine fertige Anbindung an
   Warenwirtschaft, Marktplätze oder Versanddienste
-- **Weitere Zahlungsarten** wie Klarna oder Amazon Pay
-- **Internationaler Verkauf:** nur eine Währung, keine Steuersätze je Lieferland
+- **Zahlungsanbieter** außer PayPal und Stripe
+- **Automatische Wechselkurse und USt-IdNr.-Prüfung:** beides geschieht von Hand
 - **Mehrere Shops oder Lager** in einer Installation
-- **Preise für Kundengruppen**, Staffelpreise und weitere B2B-Funktionen
-- **Marketing:** kein Newsletter, keine Erinnerung an vergessene Warenkörbe,
+- **Marketing:** keine Erinnerung an vergessene Warenkörbe,
   keine Artikelempfehlungen, keine Geschenkgutscheine
-- **Abos** und Lizenzschlüssel
-- **E-Rechnung** (XRechnung, ZUGFeRD): Rechnungen gibt es nur als PDF
+- **Abos**
 - **Baukasten für Seiten:** Es gibt einen Texteditor, aber kein
   Zusammenklicken von Layouts
 - **Sicherheitsprüfung durch Außenstehende** und Erfahrung mit sehr großen Shops
@@ -104,9 +109,12 @@ Wissens in keinem so von Haus aus:
 - Produktdetailseite mit Optionsauswahl (z. B. Größe, Farbe), bestandsbewusstem „In den Warenkorb", einer **Mehrbild-Galerie** (Bootstrap-Carousel + Vorschaubilder) mit Bildunterschrift je Bild, und **zeitlich begrenzten Rabatt-Badges** mit angezeigtem Datumsbereich — siehe [Rabatte & Verfügbarkeitszeiträume](#rabatte--verfügbarkeitszeiträume)
 - **Konfigurierbare MwSt.** — alle Preise enthalten die Steuer, von der Artikelliste bis zur Rechnung; Warenkorb, Kasse und Rechnung nennen die enthaltene Steuer je Satz — siehe [MwSt.](#mwst)
 - Sitzungsbasierter Warenkorb (hinzufügen/ändern/entfernen, Live-Bestandsprüfung) mit einem **„Weiter einkaufen"-Button**, der zum zuletzt angesehenen Produkt zurückführt
-- Kasse mit **PayPal**, **Kreditkarte** (Stripe Checkout) oder **Vorkasse per Überweisung**
+- Kasse mit **PayPal**, **Kreditkarte**, Klarna, Amazon Pay, SEPA-Lastschrift, EPS, Bancontact, iDEAL, Przelewy24 und TWINT (Stripe Checkout), **Überweisung**, Rechnung, Barzahlung bei Abholung oder Nachnahme — siehe [Zahlungen](#zahlungen)
+- **Land und Währung** des Besuchers, mit den passenden Steuern und Versandkosten — siehe [Verkauf ins Ausland](#verkauf-ins-ausland)
+- **AGB**, denen Kunden zustimmen, auf Wunsch nach Änderungen erneut
+- **Newsletter** mit Bestätigung per E-Mail — siehe [Newsletter](#newsletter)
 - Eine **PDF-Rechnung** wird an der Kasse erzeugt, in der Sprache des Kunden, mit MwSt.-Aufschlüsselung, als E-Mail-Anhang versendet und im Kundenkonto gespeichert — siehe [Rechnungen](#rechnungen)
-- **Digitale Artikel** — Dateien zum Herunterladen nach der Zahlung, ohne Bestand und Versand, mit Link per E-Mail — siehe [Digitale Artikel](#digitale-artikel)
+- **Digitale Artikel** — Dateien zum Herunterladen nach der Zahlung, ohne Bestand und Versand, mit Link per E-Mail, auf Wunsch mit **Lizenzschlüssel** — siehe [Digitale Artikel](#digitale-artikel)
 - **Gutscheincodes**, ein **Merkzettel**, **Bewertungen** von Kunden, die den Artikel erhalten haben (sichtbar nach Freigabe), und **„Nochmal bestellen“** — siehe [Gutscheine und Bewertungen](#gutscheine-und-bewertungen)
 - **Lieferzeit** und **Grundpreis** (je kg, Liter, Meter ...) bei Artikel, Warenkorb und Kasse; die **Sendungsnummer** führt zum Versender
 - **Für Suchmaschinen vorbereitet** — Beschreibungen, eindeutige Adressen, Verweise zwischen den Sprachen, strukturierte Daten, `sitemap.xml`; verkleinerte Artikelbilder mit `srcset`
@@ -238,10 +246,10 @@ bin/shoprex setting:set default_language de
 
 | Gruppe | Wofür |
 |---|---|
-| `product:` `file:` `image:` `category:` `stock:` | Katalog, Übersetzungen, Optionen, Bilder, Lager |
-| `order:` `invoice:` `withdrawal:` `rma:` `finance:` | Bestellungen (von Hand oder über die Kasse), Rechnungen, Widerrufe, Defekte, Jahresbericht |
-| `customer:` `contact:` `admin:` | Kunden samt DSGVO-Export/-Löschung, Nachrichten, Backend-Konten |
-| `page:` `menu:` `legal:` `email:` | Seiten, Menüs, Rechtsdokumente, E-Mail-Vorlagen, Test-E-Mail und E-Mail-Protokoll |
+| `product:` `file:` `license:` `image:` `category:` `stock:` | Katalog, Übersetzungen, Optionen, Bilder, Lizenzschlüssel, Lager |
+| `order:` `quote:` `invoice:` `withdrawal:` `rma:` `finance:` | Bestellungen (von Hand oder über die Kasse), Angebote, Rechnungen, Widerrufe, Defekte, Jahresbericht |
+| `customer:` `group:` `contact:` `admin:` | Kunden samt DSGVO-Export/-Löschung, Kundengruppen, Nachrichten, Backend-Konten |
+| `page:` `menu:` `newsletter:` `legal:` `email:` | Seiten, Menüs, Newsletter, Rechtsdokumente, E-Mail-Vorlagen, Test-E-Mail und E-Mail-Protokoll |
 | `setting:` `maintenance:` `tax:` `shipping:` `numbering:` | Einstellungen, Shop öffnen und schließen, MwSt., Versandarten, Nummernkreise |
 | `install` `doctor` `dashboard` `audit:` `cron:` `route:` | Installation, Prüfung, Kennzahlen, Audit-Protokoll, tägliche Aufgaben, direkter Zugriff auf jede Seite und jedes Formular |
 
@@ -322,7 +330,7 @@ Definiert in `Core\Auth\AdminAuth`:
 | Rolle | Zugriff |
 |---|---|
 | **Super Admin** | Alles: Produkte, Kategorien, Lager, Seiten, Menüs, Bestellungen (einschließlich Stornieren), Finanzen, Kunden, Einstellungen, Versand, und Verwaltung anderer Admin-Konten |
-| **Manager** | Produkte, Gutscheine, Bewertungen, Kategorien, Lager, Seiten und Menüs, plus **Bestellungen** (ansehen, Status ändern, manuell anlegen und Artikel einer Bestellung bearbeiten — aber nicht stornieren oder erstatten) — kein Zugriff auf Finanzen, Kunden, Einstellungen, Versand oder Admin-Konten |
+| **Manager** | Produkte, Lizenzschlüssel, Kundengruppen, Angebote, Gutscheine, Bewertungen, Kategorien, Lager, Seiten, Menüs und Newsletter, plus **Bestellungen** (ansehen, Status ändern, manuell anlegen und Artikel einer Bestellung bearbeiten — aber nicht stornieren oder erstatten) — kein Zugriff auf Finanzen, Kunden, Einstellungen, Versand, Länder und Währungen oder Admin-Konten |
 | **Kundendienst** | Sieht Bestellungen, ohne sie zu ändern, und bearbeitet Widerrufe, Garantiefälle, Kontaktnachrichten und Bewertungen |
 
 Admin-Konten verwalten unter **Admin → Admin-Konten** (nur Super Admin,
@@ -642,9 +650,23 @@ Versand nur die Ware. Ohne Datei kann der Artikel nicht gekauft werden.
   Backoffice auswählen, oder mit `bin/shoprex file:add` hinzufügen. Wird eine
   Datei ersetzt, bekommen auch frühere Käufer die neue Fassung.
 
-Nicht enthalten: Lizenzschlüssel, Streaming und ein Steuersatz je nach Land des
-Kunden. Letzterer kann bei digitalen Artikeln für Verbraucher in anderen
-EU-Ländern vorgeschrieben sein; bitte frage deine Steuerberatung.
+**Lizenzschlüssel** schaltest du unter **Admin → Einstellungen → Weitere
+Funktionen** ein und wählst sie dann je digitalem Artikel. Jedes verkaufte Stück
+bekommt einen eigenen:
+
+| Woher der Schlüssel kommt | Was geschieht |
+|---|---|
+| Eigene Schlüssel auf Vorrat | Einer pro Zeile, beim Artikel oder unter **Admin → Lizenzschlüssel**. Nach der Zahlung bekommt der Kunde einen davon. Es lassen sich nicht mehr verkaufen, als da sind. |
+| Je Bestellung von dir erstellt | Für Schlüssel aus deinem eigenen Programm. Nach der Zahlung kann der Kunde die Dateien sofort herunterladen und liest, dass der Schlüssel folgt. Die Bestellung wartet auf der Übersicht; trage den Schlüssel auf ihrer Seite ein, und der Shop schickt ihn per E-Mail. |
+| Vom Shop erzeugt | Zufällige Schlüssel wie `K7PQM-2XH4D-9RTWA-BC6EF`. Einen Dienst, bei dem dein Programm sie prüfen könnte, hat der Shop nicht. |
+
+Der Kunde findet die Schlüssel in der E-Mail, auf der Seite der Bestellung und
+hinter dem Download-Link. Ein vergebener Schlüssel wird nie wieder verkauft, auch
+nicht nach einer Stornierung.
+
+Nicht enthalten: Streaming. Digitale Artikel für Verbraucher in anderen EU-Ländern
+können den Steuersatz ihres Landes brauchen, siehe
+[Verkauf ins Ausland](#verkauf-ins-ausland); bitte frage deine Steuerberatung.
 
 ## CSV-Dateien
 
@@ -710,6 +732,14 @@ Die Anbindungspunkte der Zahlungsanbieter liegen in `src/Payment/`
   Dasselbe Muster „Admin-Einstellung überschreibt Konstante" für
   `STRIPE_SECRET_KEY`/`STRIPE_PUBLISHABLE_KEY`. Derselbe
   Pending-Bestellung-Fallback gilt ohne echte Schlüssel.
+- **Weitere Zahlungsarten über Stripe** — Klarna, Amazon Pay, SEPA-Lastschrift,
+  EPS, Bancontact, iDEAL, Przelewy24 und TWINT, jede mit eigenem Schalter in den
+  Einstellungen und anfangs aus. Sie müssen auch im Stripe-Konto eingeschaltet
+  sein. Apple Pay und Google Pay gehören zur Kreditkarte. Eine Lastschrift dauert
+  Tage; bis dahin steht bei der Bestellung, dass die Bank sie bearbeitet.
+- **Barzahlung bei Abholung** und **Nachnahme** — ohne Anbieter, auf Wunsch mit
+  Gebühr. Die erste erscheint bei Versandarten, die als Abholung gekennzeichnet
+  sind, die zweite bei allen anderen.
 - **Überweisung** — keine externe API. Die Bestellung wird als „pending"
   angelegt, dem Kunden werden Ihre Bankdaten per E-Mail geschickt
   (**Admin → Einstellungen → Shop-Details**), und ein Admin markiert die
@@ -727,6 +757,53 @@ daraufhin selbst beim Anbieter nach. Ohne Webhooks erledigt das
 beim Stornieren. Ging die Antwort des Anbieters verloren, gilt die Erstattung
 als offen und sperrt weitere, bis Sie dort nachgesehen und sie abgeschlossen
 haben.
+
+## Verkauf ins Ausland
+
+Anfangs aus, unter **Admin → Länder & Währungen** (Super Admin):
+
+- **Hauptland** des Shops und die **Länder, in die versendet wird**, jedes mit den
+  Steuern des Hauptlands, mit eigenen Steuersätzen oder steuerfrei als Ausfuhr.
+- **Preise im Ausland** bleiben entweder samt Steuer gleich, oder die Steuer des
+  Landes kommt auf den Nettopreis.
+- **Währungen** mit einem Wechselkurs, den Sie pflegen. Die Bestellung behält
+  Steuer, Währung und Kurs; die Buchhaltung bleibt in der Währung des Shops.
+- **Versandkosten** je Versandart nach Gewicht (**Admin → Versand**), mit einer
+  Länderliste und einem Zuschlag je Land. In ein Land, in das keine Versandart
+  liefert, kann niemand bestellen.
+
+Firmen in anderen EU-Ländern kaufen steuerfrei, sobald Sie ihre USt-IdNr. geprüft
+haben. Welche Steuern gelten, ab welchem Umsatz und wo sie zu melden sind, klären
+Sie bitte mit Ihrer Steuerberatung.
+
+## Firmenkunden
+
+Jeder Teil hat einen eigenen Schalter unter **Admin → Einstellungen → Firmenkunden
+(B2B)**, anfangs sind alle aus:
+
+- **Firmenkonten:** Kunden registrieren sich mit Firma, USt-IdNr. und einer Referenz
+  für Rechnungen. Ein Super Admin gibt sie auf der Kundenseite frei oder lehnt sie
+  ab, der Kunde bekommt eine E-Mail. Erst danach gelten Firmenpreise.
+- **Kundengruppen** mit Rabatt (**Admin → Kundengruppen**).
+- **Staffelpreise**, für alle oder eine Gruppe, im Artikelformular.
+- **Nettopreise** für Gruppen, die sie wollen; die MwSt. kommt im Warenkorb dazu.
+- **Mindestmengen**, Verpackungseinheiten und ein Mindestbestellwert.
+- **Angebote:** Kunden fragen einen Preis für ihren Warenkorb an. Nennen Sie ihn
+  unter **Admin → Angebote**, und der Kunde bestellt dazu.
+- **E-Rechnung**, siehe [Rechnungen](#rechnungen).
+
+## Newsletter
+
+Eingeschaltet unter **Admin → Einstellungen → Weitere Funktionen**. Dann steht unten
+auf jeder Seite ein Formular. Wer eine Adresse einträgt, bekommt zuerst eine E-Mail
+und steht erst nach der Bestätigung auf der Liste; unbestätigte Adressen werden nach
+7 Tagen gelöscht.
+
+Schreiben Sie Newsletter unter **Admin → Newsletter**, für alle Abonnenten oder eine
+Sprache, schicken Sie ihn zuerst sich selbst, dann allen. Er geht nach und nach
+hinaus, mit `cron:mails` oder der Schaltfläche auf der Übersicht. Jeder hat einen
+Link zum Abmelden, der auch als Schaltfläche in manchen Mailprogrammen
+funktioniert. Wer sich abmeldet, wird aus der Liste gelöscht.
 
 ## E-Mail-Vorlagen
 
@@ -761,6 +838,11 @@ mit einer Referenz der `{{Platzhalter}}` beim Bearbeiten jeder Vorlage:
 | `invoice_resend` | Admin → Bestellungen → Rechnung erneut senden |
 | `payment_problem_notify_shop` | Geld für eine stornierte Bestellung, doppelt oder mit falschem Betrag eingegangen ist - an den Shop |
 | `download_ready` | Die Downloads einer Bestellung sind freigegeben, oder der Link wird erneut gesendet |
+| `license_keys` | Eine Bestellung bekommt Lizenzschlüssel erst nach ihren Downloads |
+| `terms_changed` | Die AGB ändern sich, wenn Sie diese E-Mail wollen |
+| `newsletter_confirm` / `newsletter` | Jemand abonniert den Newsletter / ein Newsletter wird gesendet |
+| `company_request_notify_shop` / `company_approved` / `company_rejected` | Eine Firma registriert sich - an den Shop / Ihre Entscheidung - an den Kunden |
+| `quote_request_notify_shop` / `quote_offered` / `quote_rejected` | Ein Kunde fragt ein Angebot an - an den Shop / Ihre Antwort - an den Kunden |
 | `payment_reminder` | Eine Zahlungserinnerung, von Hand oder durch die tägliche Aufgabe |
 | `contact_form_notify_shop` / `contact_form_confirmation` | Das Kontaktformular wird abgeschickt - an den Shop / an den Absender |
 | `withdrawal_request_received` / `withdrawal_request_notify_shop` | Ein Widerruf wird eingereicht - an den Kunden / an den Shop |
@@ -799,10 +881,20 @@ sofern zutreffend - wird mit `Services\SimplePdf`
 gerendert, einer dünnen Schicht über dem mitgelieferten tFPDF mit eingebetteter
 Schriftart.
 
+**E-Rechnung** (**Admin → Einstellungen → Firmenkunden (B2B)**, anfangs aus): Die
+Rechnung einer Firma ist dann eine PDF/A-3-Datei mit ihren Daten als XML darin
+(ZUGFeRD / Factur-X, Profil EN 16931). Ist die Rechnungsreferenz des Kunden eine
+Leitweg-ID, wie sie deutsche Behörden haben, gibt es zusätzlich eine
+XRechnung-Datei, in der E-Mail und unter `/order/{orderNumber}/invoice.xml`. Die
+Einstellungen nennen, was noch fehlt, etwa die Anschrift des Shops oder eine IBAN.
+Die Dateien sind nach der Norm gebaut und von den eigenen Tests geprüft, aber nicht
+mit dem amtlichen Prüfprogramm; probieren Sie zuerst eine mit Ihrem Empfänger aus.
+
 ## Datenschutz (DSGVO)
 
 - **Export**: jeder Kunde kann alles, was shopRex über ihn gespeichert hat
-  (Profil, Adressen, vollständige Bestellhistorie), als JSON unter **Mein
+  (Profil, Adressen, vollständige Bestellhistorie, Lizenzschlüssel, Angebote,
+  Newsletter, Merkliste, Bewertungen), als JSON unter **Mein
   Konto → Meine Daten exportieren** herunterladen
   (`/account/export`); ein Admin kann dasselbe für
   jeden Kunden unter **Admin → Kunden → [Kunde] → Daten exportieren**
@@ -853,7 +945,7 @@ Schriftart.
   ```bash
   */15 * * * * php /path/to/shopRex/bin/shoprex order:check-payments
   ```
-  E-Mails an alle Kunden, zum Beispiel über neue AGB, werden nach und nach
+  E-Mails an viele, etwa Newsletter oder neue AGB, werden nach und nach
   verschickt. Ohne diesen Job gibt es dafür eine Schaltfläche auf der Übersicht:
   ```bash
   */10 * * * * php /path/to/shopRex/bin/shoprex cron:mails
@@ -942,6 +1034,7 @@ tests/cli.php          Test des ganzen Shops in einer Wegwerf-Kopie mit eigener 
 tests/accessibility.php  Namen, Überschriften, Gruppen und Kontrast für Screenreader und Tastatur
 tests/catalog.php      Suche, Filter, Kategorien, Optionen, Bilder und Listen über HTTP
 tests/parallel.php     Mehrere Personen im selben Moment, Doppelklicks
+tests/business.php     Zahlungsarten, Länder, Währungen, Firmenkunden, E-Rechnung, Newsletter, Lizenzschlüssel
 tests/phpdoc.php       Ist jede Funktion beschrieben? (braucht keine Datenbank)
 tests/web.php          Dasselbe über HTTP: Sitzungen, Rechte, Kasse, Zahlung, alle E-Mails (braucht Mailpit)
 uploads/products/      Hochgeladene Produktbilder (Originale + erzeugte zugeschnittene Derivate)
@@ -1010,7 +1103,7 @@ Tests stehen in [docs/LOAD_TEST.md](docs/LOAD_TEST.md) (Englisch).
   rückwirkend - siehe [Datenschutz (DSGVO)](#datenschutz-dsgvo) für die
   Begründung und wo das anzupassen ist, falls Ihre
   Aufbewahrungspflichten abweichen.
-- `tests/cli.php` (Kommandozeile), `tests/web.php`, `tests/catalog.php`, `tests/accessibility.php` und `tests/parallel.php`
+- `tests/cli.php` (Kommandozeile), `tests/web.php`, `tests/catalog.php`, `tests/accessibility.php`, `tests/parallel.php` und `tests/business.php`
   (HTTP, E-Mails über Mailpit) testen den Shop von Anfang bis Ende, in einer Wegwerf-Kopie mit
   eigener Datenbank - siehe
   [CONTRIBUTING.md](CONTRIBUTING.md#tests). JavaScript und die echten

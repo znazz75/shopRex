@@ -71,6 +71,7 @@ final class OrderController extends Controller
         $order = Order::findByNumber($order->orderNumber);
         $downloadState = $downloads->state($order);
         $downloadFiles = $downloads->forOrder($order);
+        $licenseKeys = $downloads->keysOf($order);
         $items = $order->items();
 
         $invoiceStmt = $this->pdo->prepare('SELECT * FROM invoices WHERE order_id = ? LIMIT 1');
@@ -87,7 +88,7 @@ final class OrderController extends Controller
         }
         $pageTitle = $justOrdered ? __('order.confirmation_title') : __('order.heading', ['number' => $order->orderNumber]);
 
-        return $this->render('order/confirmation', compact('order', 'items', 'invoiceExists', 'hasXml', 'paymentCancelled', 'justOrdered', 'downloadState', 'downloadFiles', 'pageTitle'));
+        return $this->render('order/confirmation', compact('order', 'items', 'invoiceExists', 'hasXml', 'paymentCancelled', 'justOrdered', 'downloadState', 'downloadFiles', 'licenseKeys', 'pageTitle'));
     }
 
     /**

@@ -93,7 +93,11 @@ final class ProductController extends Controller
         $downloads = $this->container->make(Downloads::class);
         $downloadFiles = $product->isDigital ? $downloads->files($product->id) : [];
         if ($product->isDigital) { // never runs out, but can't be sold before it has a file
-            $product->stockQuantity = $downloadFiles ? 99 : 0;
+            $product->stockQuantity = match ($product->licenseMode) {
+                'pool' => min(99, $this->container->make(Cart::class)->priceLine($product->id, 1, [])['available_stock']), // only as many as there are keys
+                'manual', 'generated' => 99,
+                default => $downloadFiles ? 99 : 0,
+            };
         }
         $productArray = $this->translations->applyToProduct($product->toArray());
         // Re-fill so every typed property (name/short_description/

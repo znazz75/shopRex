@@ -16,7 +16,7 @@ use ShopRex\Services\SettingsRepository;
 final class SettingCommands
 {
     private const SECRET = ['paypal_client_secret', 'stripe_secret_key', 'smtp_password'];
-    private const SWITCHES = ['vat_enabled', 'terms_consent_enabled', 'b2b_companies_enabled', 'b2b_groups_enabled', 'b2b_tier_prices_enabled', 'b2b_net_prices_enabled', 'b2b_minimums_enabled', 'b2b_quotes_enabled', 'einvoice_enabled', 'reviews_enabled', 'payment_reminder_auto_send'];
+    private const SWITCHES = ['vat_enabled', 'terms_consent_enabled', 'b2b_companies_enabled', 'b2b_groups_enabled', 'b2b_tier_prices_enabled', 'b2b_net_prices_enabled', 'b2b_minimums_enabled', 'b2b_quotes_enabled', 'einvoice_enabled', 'newsletter_enabled', 'license_keys_enabled', 'reviews_enabled', 'payment_reminder_auto_send'];
     /** Smallest value the shop works with - see SettingsAdminController::save() for the first two. */
     private const NUMBERS = ['delivery_days_min' => 0, 'delivery_days_max' => 0, 'download_limit' => 0, 'download_days' => 0, 'gdpr_inactivity_months' => 4, 'audit_log_days' => 1, 'email_log_days' => 7, 'payment_reminder_days' => 1, 'smtp_port' => 1, 'withdrawal_period_days' => 0, 'assumed_delivery_days_after_shipment' => 0];
 

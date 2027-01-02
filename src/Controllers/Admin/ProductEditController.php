@@ -13,6 +13,7 @@ use ShopRex\Services\I18n;
 use ShopRex\Services\ProductImages;
 use ShopRex\Services\ProductOptions;
 use ShopRex\Services\SettingsRepository;
+use ShopRex\Services\LicenseKeys;
 use ShopRex\Services\TierPrices;
 use ShopRex\Services\TaxCalculator;
 use ShopRex\Services\TranslationOverlay;
@@ -216,9 +217,10 @@ final class ProductEditController extends AdminCrudController
                 }
                 if ($values['is_digital']) {
                     $this->addFiles($productId, $request);
+                    $this->addKeys($productId, $request);
                 }
                 $this->flash('success', __('admin.product_edit.flash_saved'));
-                if ($values['is_digital'] && $values['status'] === 'active' && !$this->container->make(Downloads::class)->files($productId)) {
+                if ($values['is_digital'] && $values['status'] === 'active' && !$this->container->make(Downloads::class)->files($productId) && ($values['license_mode'] ?? 'none') === 'none') {
                     $this->flash('error', __('admin.product_files.none_yet'));
                 }
                 return $this->redirect('/admin/products/' . $productId . '/edit');
@@ -269,6 +271,28 @@ final class ProductEditController extends AdminCrudController
                 }
                 $this->flash('error', (is_string($file) ? $file : $file['name']) . ': ' . $e->getMessage());
             }
+        }
+    }
+
+    /**
+     * Adds the license keys that were entered in the form of a digital product.
+     *
+     * @param int     $productId Id of the product
+     * @param Request $request   The request being answered
+     * @return void
+     */
+    private function addKeys(int $productId, Request $request): void
+    {
+        if (trim((string)$request->post('license_keys', '')) === '') {
+            return;
+        }
+        try {
+            $this->container->make(Downloads::class)->addKeys($productId, (string)$request->post('license_keys'));
+        } catch (\RuntimeException $e) {
+            if (get_class($e) !== \RuntimeException::class) {
+                throw $e; // a database error is not for reading
+            }
+            $this->flash('error', $e->getMessage());
         }
     }
 
@@ -349,6 +373,7 @@ final class ProductEditController extends AdminCrudController
             'contains_battery'             => $request->post('contains_battery') ? 1 : 0,
             'is_hygiene_product'           => $request->post('is_hygiene_product') ? 1 : 0,
             'is_digital'                   => $request->post('is_digital') ? 1 : 0,
+            ...($request->post('license_mode') !== null ? ['license_mode' => in_array($request->post('license_mode'), LicenseKeys::MODES, true) ? $request->post('license_mode') : 'none'] : []),
         ], $enteredPrice];
     }
 

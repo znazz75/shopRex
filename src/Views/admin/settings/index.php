@@ -290,6 +290,14 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
   </div>
 
   <div class="card">
+    <h2 style="margin-top:0;"><?= e(__('admin.settings.extras_heading')) ?></h2>
+    <?php foreach (\ShopRex\Controllers\Admin\SettingsAdminController::EXTRAS as $key): $text = 'admin.settings.' . substr($key, 0, -strlen('_enabled')); ?>
+    <div class="form-group"><label><input type="checkbox" name="<?= $key ?>" value="1" style="width:auto;" <?= ($current[$key] ?? '0') === '1' ? 'checked' : '' ?>> <?= e(__($text)) ?></label>
+      <small style="color:var(--color-muted);display:block;"><?= e(__($text . '_hint')) ?></small></div>
+    <?php endforeach; ?>
+  </div>
+
+  <div class="card">
     <h2 style="margin-top:0;"><?= e(__('admin.settings.gdpr_heading')) ?></h2>
     <p style="color:var(--color-muted);font-size:0.8125rem;">
       <?= e(__('admin.settings.gdpr_hint')) ?>

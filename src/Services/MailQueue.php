@@ -44,6 +44,20 @@ final class MailQueue
     }
 
     /**
+     * Notes a newsletter for everybody who has confirmed that they want it.
+     *
+     * @param int         $newsletterId Id of the newsletter
+     * @param string|null $language     Only for subscribers of this language, null for all
+     * @return int Number of emails added
+     */
+    public function addSubscribers(int $newsletterId, ?string $language): int
+    {
+        $stmt = $this->pdo->prepare("INSERT IGNORE INTO mail_queue (kind, ref_id, subscriber_id) SELECT 'newsletter', ?, id FROM newsletter_subscribers WHERE confirmed_at IS NOT NULL AND (? IS NULL OR language = ?)");
+        $stmt->execute([$newsletterId, $language, $language]);
+        return $stmt->rowCount();
+    }
+
+    /**
      * How many emails are still waiting.
      *
      * @return int
@@ -101,6 +115,12 @@ final class MailQueue
      */
     private function send(array $row): bool
     {
+        if ($row['kind'] === 'newsletter') {
+            $stmt = $this->pdo->prepare('SELECT s.email, s.language AS reads_in, s.token, n.* FROM newsletter_subscribers s JOIN newsletters n ON n.id = ? WHERE s.id = ?');
+            $stmt->execute([$row['ref_id'], $row['subscriber_id']]);
+            $newsletter = $stmt->fetch();
+            return $newsletter && Mailer::sendNewsletter($newsletter['email'], $newsletter, $newsletter['reads_in'], Newsletter::url($newsletter['token']));
+        }
         $stmt = $this->pdo->prepare('SELECT * FROM customers WHERE id = ?');
         $stmt->execute([$row['customer_id']]);
         $customer = $stmt->fetch();

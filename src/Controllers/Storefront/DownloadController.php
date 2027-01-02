@@ -24,7 +24,7 @@ final class DownloadController extends Controller
         }
         $downloads = $this->container->make(Downloads::class);
         return $this->render('order/downloads', [
-            'order' => $order, 'downloadState' => $downloads->state($order), 'downloadFiles' => $downloads->forOrder($order),
+            'order' => $order, 'downloadState' => $downloads->state($order), 'downloadFiles' => $downloads->forOrder($order), 'licenseKeys' => $downloads->keysOf($order),
             'pageTitle' => __('download.title'), 'noIndex' => true,
         ])->withHeader('Cache-Control', 'private, no-store');
     }

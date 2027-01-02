@@ -45,7 +45,7 @@ There is no build step or package manager.
   `php tests/parallel.php` (20 seconds): several people at the same moment,
   double clicks, forms that are out of date. `php tests/accessibility.php`
   (5 seconds): the HTML of about 100 pages.
-  Shared setup is in `tests/shop.php` and `tests/http.php`; run all five next
+  Shared setup is in `tests/shop.php` and `tests/http.php`; run all six next
   to each other.
 - **Drive the shop without a browser**: `bin/shoprex` (`help` lists all
   commands, `--json` for parsing, `route:call` for any page or form).
@@ -134,7 +134,8 @@ object's behavior earns its keep — Order, Cart, CustomerRequest — is one
 used).
 
 **`Core\Auth\AdminAuth`**: three roles, `super_admin` (everything),
-`manager` (products/coupons/reviews/categories/inventory/pages/menus, and orders
+`manager` (products/license keys/customer groups/quotes/coupons/reviews/categories/
+inventory/pages/menus/newsletter, and orders
 except cancelling and refunding) and `support` (sees orders; withdrawals, warranty
 claims, messages, reviews).
 `AdminAuth::CAPABILITIES` maps a capability string to which roles have
@@ -472,6 +473,31 @@ may have them.
   first. Don't read files of customers into memory.
 - `WithdrawalRequest::EXCLUSION` is the one rule for what can't be withdrawn
   from; a download is excluded only with consent *and* after its release.
+
+**License keys** (`Services\LicenseKeys`, `products.license_mode`, copied to
+`order_items`): "pool" keys come from a stock, "manual" ones are entered by staff on
+the page of the order, "generated" ones are made up. `release()` calls `assign()`;
+what is missing then shows up in `waitingOrders()`. Selling from a stock takes the
+`DbLock` "license-sale" before the transaction, giving keys out takes "license-keys".
+
+## Countries, currencies and business customers
+
+All of it is off in a new shop, and then nothing may look different.
+
+- `Services\Market` knows country, currency and tax treatment of the visitor. Prices
+  are stored net in the shop's currency and converted at the very end. An order
+  keeps `currency`, `exchange_rate`, `tax_treatment` and `shows_net`; everything
+  about an existing order reads those, never the visitor's.
+- `Cart::priceLine()` is the one place where a price is made: product, options,
+  discount, customer group, tier price, quote.
+- A setting that switches a function on goes into `SettingsAdminController::B2B` or
+  `EXTRAS`, `SettingCommands::SWITCHES` and both SQL files; the menu entry names it as
+  third value.
+- `Services\EInvoice` writes the XML, `Services\ArchivePdf` puts it into a PDF/A-3.
+  The sums are those of the order; the rounding of each line is explained there.
+- `Services\MailQueue` sends to many people. A new kind needs a branch in `send()`.
+- `Services\Newsletter`: nobody is on the list without `confirmed_at`. The token in
+  the link is the whole proof, so its POST has no CSRF check (mail programs send it).
 
 ## Audit log
 
