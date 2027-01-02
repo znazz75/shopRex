@@ -1298,6 +1298,11 @@ preg_match('/data-sort-url="([^"]+)" data-sort-fields="([^"]+)"/', $boss->body, 
 $fields = json_decode(html_entity_decode($sort[2] ?? '', ENT_QUOTES), true);
 $ids = array_column($pdo->query("SELECT id FROM menu_items WHERE location = 'main' AND parent_id IS NULL ORDER BY sort_order, id")->fetchAll(PDO::FETCH_ASSOC), 'id');
 $boss->post(substr($sort[1] ?? '', strlen($base)) ?: '/x', $fields + ['ids' => array_reverse($ids)]);
+$home = (int)row("SELECT id FROM menu_items WHERE link_type = 'custom' AND link_value = '' ORDER BY id LIMIT 1")['id'];
+$entry = ['id' => $home, 'language' => 'en', 'location' => 'main', 'label' => 'Start here', 'link_type' => 'custom', 'link_value' => '', 'is_active' => '1'];
+same('menu: the link to the home page can be edited', 302, $boss->get("/admin/menus?edit=$home&lang=en")->post('/admin/menus', $entry)->status);
+check('menu: and still leads there', browser()->get('/?lang=en')->has('Start here') && row("SELECT link_value v FROM menu_items WHERE id = $home")['v'] === '');
+same('menu: a category or page has to be chosen', 200, $boss->get('/admin/menus')->post('/admin/menus', ['id' => '', 'link_type' => 'page', 'label' => 'X'] + $entry)->status);
 same('menu: sorting with what the page sends', [200, array_reverse($ids)], [$boss->status, array_column($pdo->query("SELECT id FROM menu_items WHERE location = 'main' AND parent_id IS NULL ORDER BY sort_order, id")->fetchAll(PDO::FETCH_ASSOC), 'id')]);
 $pages = ['/', '/cart', '/admin/pages', '/admin/menus', '/admin/settings', '/admin/email-templates?key=order_confirmation&lang=de', '/admin/products/' . $lamp . '/images'];
 same('no page loads anything from other servers', [], array_values(array_filter($pages, fn ($path) => preg_match('~(?:src|href)="(?:https?:)?//(?!127\.0\.0\.1)[^"]*\.(?:js|css|woff2?|png|svg)~', $boss->get($path)->body) || $boss->status !== 200)));

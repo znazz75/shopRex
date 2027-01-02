@@ -127,7 +127,7 @@ final class MenuAdminController extends AdminCrudController
         if ($isDefaultLangSave && $label === '') {
             $errors[] = __('admin.menus.label_required');
         }
-        if ($linkValue === '') {
+        if ($linkValue === '' && $linkType !== 'custom') { // an empty address is the home page
             $errors[] = __('admin.menus.link_target_required');
         }
         if ($id && $parentId === $id) {

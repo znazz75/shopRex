@@ -163,6 +163,7 @@ All of it also works on the command line.
     the same category, registration or withdrawal sent twice at once led to an
     error page.
   - The audit log could name the wrong record.
+- The menu item "Home" could not be saved: "A link target is required".
 - **Gross prices are met exactly:** 9.99 could turn into 9.98.
 - Hard to read colors in the dark and the Ocean scheme, and fields and buttons
   without a name for screen readers.

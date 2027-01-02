@@ -321,7 +321,7 @@ foreach ([
     ['/admin/tax-rates?edit=' . one('SELECT MIN(id) FROM tax_rates'), '/admin/tax-rates', 'name', 'Voll'],
     ["/admin/shipping?edit=$shipping", '/admin/shipping', 'name', 'Paket'],
     ['/admin/pages?edit=' . one("SELECT id FROM pages WHERE language = 'de' LIMIT 1"), '/admin/pages', 'title', 'Neuer Titel'],
-    ['/admin/menus?edit=' . one("SELECT MIN(id) FROM menu_items WHERE link_type = 'page'"), '/admin/menus', 'label', 'Start'],
+    ['/admin/menus?edit=' . one('SELECT MIN(id) FROM menu_items'), '/admin/menus', 'label', 'Start'],
     ['/admin/admins?edit=' . one("SELECT id FROM admin_users WHERE username = 'boss'"), '/admin/admins', 'email', 'chef@example.com'],
     ['/admin/email-templates?key=order_confirmation&lang=de', '/admin/email-templates', 'subject', 'Danke {{order_number}}'],
     ['/admin/legal-documents?type=terms&lang=de', '/admin/legal-documents', 'title', 'AGB'],
