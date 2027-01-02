@@ -96,6 +96,13 @@ final class WithdrawalAdminController extends AdminCrudController
         // POST value if something unexpected arrives.
         $newStatus = in_array($request->post('status', ''), self::STATUSES, true) ? $request->post('status') : $withdrawal->status;
         $adminNotes = trim((string)$request->post('admin_notes', ''));
+        [$merged, $conflict] = $this->merge($request->post('seen'), ['status' => $newStatus, 'admin_notes' => $adminNotes], ['status' => $withdrawal->status, 'admin_notes' => $withdrawal->adminNotes], ['status' => __('common.status'), 'admin_notes' => __('admin.order_view.admin_notes')]);
+        if ($conflict) {
+            $this->flash('error', $conflict);
+            return $this->redirect('/admin/withdrawals/' . $id);
+        }
+        $newStatus = $merged['status'];
+        $adminNotes = (string)$merged['admin_notes'];
 
         // transitionTo() is the shared base-class behavior (CustomerRequest)
         // that both WithdrawalRequest and RmaTicket use - it writes the new

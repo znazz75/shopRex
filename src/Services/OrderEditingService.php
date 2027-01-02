@@ -29,6 +29,7 @@ final class OrderEditingService
         private readonly Cart $cart,
         private readonly OrderStockService $stock,
         private readonly NumberSequenceService $sequences,
+        private readonly FormState $forms,
     ) {
     }
 
@@ -188,6 +189,49 @@ final class OrderEditingService
      */
     public function applyLineItemChanges(Order $order, array $post, ?int $adminId): Order
     {
+        $this->pdo->beginTransaction();
+        try {
+            // First the order, then read: otherwise two edits at the same time
+            // (or an edit and a cancellation) would both start from the old
+            // quantities and move the stock twice. Always the order before the
+            // products, like cancelAndRestock(), so they can't block each other.
+            $this->pdo->prepare('SELECT id FROM orders WHERE id = ? FOR UPDATE')->execute([$order->id]);
+            $order = Order::find($order->id);
+            if ($this->forms->outdated('order_items', $post['seen'] ?? null, $order->id)) {
+                throw new \RuntimeException(__('admin.orders.edit.outdated'));
+            }
+            $this->changeLineItems($order, $post, $adminId);
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        $order = Order::findByNumber($order->orderNumber);
+
+        // Best-effort, outside the transaction - matches
+        // CheckoutService::placeOrder()'s own posture on invoice
+        // generation (logged on failure, never fatal to the edit itself).
+        // See class docblock for the "reuses the same invoice number"
+        // caveat.
+        $invoiceStmt = $this->pdo->prepare('SELECT id FROM invoices WHERE order_id = ?');
+        $invoiceStmt->execute([$order->id]);
+        if ($invoiceStmt->fetchColumn()) {
+            try {
+                InvoiceGenerator::generateForOrder($order->toRow(), $order->items(), $this->sequences);
+            } catch (\Throwable $e) {
+                error_log('Invoice regeneration failed for order ' . $order->orderNumber . ' after an admin edit: ' . $e->getMessage());
+            }
+        }
+
+        return $order;
+    }
+
+    /** The part of applyLineItemChanges() inside its transaction; $order is locked and up to date. */
+    private function changeLineItems(Order $order, array $post, ?int $adminId): void
+    {
         if ($order->status === 'cancelled') {
             // Its goods are back in stock already.
             throw new \RuntimeException(__('admin.orders.edit.cancelled'));
@@ -255,150 +299,121 @@ final class OrderEditingService
         $stockRestockItems = [];
         $summaryParts = [];
 
-        $this->pdo->beginTransaction();
-        try {
-            $this->stock->lock([
-                ...array_map(fn ($row) => $this->toStockShape($row), [...$removedRows, ...array_filter(array_column($finalLines, 'old'))]),
-                ...array_column($finalLines, 'priced'),
-            ], $this->pdo);
-            foreach ($removedRows as $row) {
-                $this->pdo->prepare('DELETE FROM order_items WHERE id = ?')->execute([(int)$row['id']]);
-                $stockRestockItems[] = $this->toStockShape($row);
-                $summaryParts[] = __('admin.orders.log.removed', ['qty' => $row['quantity'], 'name' => $row['product_name']]);
-            }
+        $this->stock->lock([
+            ...array_map(fn ($row) => $this->toStockShape($row), [...$removedRows, ...array_filter(array_column($finalLines, 'old'))]),
+            ...array_column($finalLines, 'priced'),
+        ], $this->pdo);
+        foreach ($removedRows as $row) {
+            $this->pdo->prepare('DELETE FROM order_items WHERE id = ?')->execute([(int)$row['id']]);
+            $stockRestockItems[] = $this->toStockShape($row);
+            $summaryParts[] = __('admin.orders.log.removed', ['qty' => $row['quantity'], 'name' => $row['product_name']]);
+        }
 
-            $insertStmt = $this->pdo->prepare(
-                'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, is_digital, quantity, unit_price, total_price, tax_rate_percent, discount_amount, tax_amount)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            );
-            $updateStmt = $this->pdo->prepare(
-                'UPDATE order_items SET product_id=?, product_name=?, sku=?, option_summary=?, product_variant_id=?, option_value_ids=?, is_digital=?, quantity=?, unit_price=?, total_price=?, tax_rate_percent=?, discount_amount=?, tax_amount=? WHERE id=?'
-            );
+        $insertStmt = $this->pdo->prepare(
+            'INSERT INTO order_items (order_id, product_id, product_name, sku, option_summary, product_variant_id, option_value_ids, is_digital, quantity, unit_price, total_price, tax_rate_percent, discount_amount, tax_amount)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        $updateStmt = $this->pdo->prepare(
+            'UPDATE order_items SET product_id=?, product_name=?, sku=?, option_summary=?, product_variant_id=?, option_value_ids=?, is_digital=?, quantity=?, unit_price=?, total_price=?, tax_rate_percent=?, discount_amount=?, tax_amount=? WHERE id=?'
+        );
 
-            foreach ($finalLines as $line) {
-                $p = $line['priced'];
-                $newSubtotal += $p['line_total'];
-                $optIdsStr = !empty($p['option_value_ids']) ? implode(',', $p['option_value_ids']) : null;
+        foreach ($finalLines as $line) {
+            $p = $line['priced'];
+            $newSubtotal += $p['line_total'];
+            $optIdsStr = !empty($p['option_value_ids']) ? implode(',', $p['option_value_ids']) : null;
 
-                if ($line['order_item_id'] === null) {
-                    $insertStmt->execute([
-                        $order->id, $p['product_id'], $p['name'], $p['sku'], $p['option_label'],
-                        $p['variant_id'] ?: null, $optIdsStr, $p['is_digital'], $p['quantity'], $p['unit_price'], $p['line_total'], $p['tax_rate'], $p['discount_amount'], $p['tax_amount'],
-                    ]);
+            if ($line['order_item_id'] === null) {
+                $insertStmt->execute([
+                    $order->id, $p['product_id'], $p['name'], $p['sku'], $p['option_label'],
+                    $p['variant_id'] ?: null, $optIdsStr, $p['is_digital'], $p['quantity'], $p['unit_price'], $p['line_total'], $p['tax_rate'], $p['discount_amount'], $p['tax_amount'],
+                ]);
+                $stockDecrementItems[] = $p;
+                $summaryParts[] = __('admin.orders.log.added', ['qty' => $p['quantity'], 'name' => $p['name']]);
+            } else {
+                $old = $line['old'];
+                $oldQty = (int)$old['quantity'];
+                $newQty = $p['quantity'];
+                $updateStmt->execute([
+                    $p['product_id'], $p['name'], $p['sku'], $p['option_label'], $p['variant_id'] ?: null, $optIdsStr,
+                    $p['is_digital'], $p['quantity'], $p['unit_price'], $p['line_total'], $p['tax_rate'], $p['discount_amount'], $p['tax_amount'], $line['order_item_id'],
+                ]);
+                if (!$line['same_article']) {
+                    // Swapped for something else: everything old goes back, everything new comes out.
+                    $stockRestockItems[] = $this->toStockShape($old);
                     $stockDecrementItems[] = $p;
-                    $summaryParts[] = __('admin.orders.log.added', ['qty' => $p['quantity'], 'name' => $p['name']]);
-                } else {
-                    $old = $line['old'];
-                    $oldQty = (int)$old['quantity'];
-                    $newQty = $p['quantity'];
-                    $updateStmt->execute([
-                        $p['product_id'], $p['name'], $p['sku'], $p['option_label'], $p['variant_id'] ?: null, $optIdsStr,
-                        $p['is_digital'], $p['quantity'], $p['unit_price'], $p['line_total'], $p['tax_rate'], $p['discount_amount'], $p['tax_amount'], $line['order_item_id'],
-                    ]);
-                    if (!$line['same_article']) {
-                        // Swapped for something else: everything old goes back, everything new comes out.
-                        $stockRestockItems[] = $this->toStockShape($old);
-                        $stockDecrementItems[] = $p;
-                        $summaryParts[] = __('admin.orders.log.removed', ['qty' => $oldQty, 'name' => $old['product_name']]);
-                        $summaryParts[] = __('admin.orders.log.added', ['qty' => $newQty, 'name' => $p['name']]);
-                    } elseif ($newQty > $oldQty) {
-                        $delta = $p;
-                        $delta['quantity'] = $newQty - $oldQty;
-                        $stockDecrementItems[] = $delta;
-                        $summaryParts[] = __('admin.orders.log.qty_changed', ['name' => $p['name'], 'old' => $oldQty, 'new' => $newQty]);
-                    } elseif ($newQty < $oldQty) {
-                        $deltaShape = $this->toStockShape($old);
-                        $deltaShape['quantity'] = $oldQty - $newQty;
-                        $stockRestockItems[] = $deltaShape;
-                        $summaryParts[] = __('admin.orders.log.qty_changed', ['name' => $p['name'], 'old' => $oldQty, 'new' => $newQty]);
-                    }
+                    $summaryParts[] = __('admin.orders.log.removed', ['qty' => $oldQty, 'name' => $old['product_name']]);
+                    $summaryParts[] = __('admin.orders.log.added', ['qty' => $newQty, 'name' => $p['name']]);
+                } elseif ($newQty > $oldQty) {
+                    $delta = $p;
+                    $delta['quantity'] = $newQty - $oldQty;
+                    $stockDecrementItems[] = $delta;
+                    $summaryParts[] = __('admin.orders.log.qty_changed', ['name' => $p['name'], 'old' => $oldQty, 'new' => $newQty]);
+                } elseif ($newQty < $oldQty) {
+                    $deltaShape = $this->toStockShape($old);
+                    $deltaShape['quantity'] = $oldQty - $newQty;
+                    $stockRestockItems[] = $deltaShape;
+                    $summaryParts[] = __('admin.orders.log.qty_changed', ['name' => $p['name'], 'old' => $oldQty, 'new' => $newQty]);
                 }
             }
+        }
 
-            if ($stockRestockItems) {
-                $this->stock->restockForItems($stockRestockItems, $order->orderNumber, $order->isTestOrder, $this->pdo, 'adjustment');
-            }
-            if ($stockDecrementItems) {
-                $this->stock->decrementForItems($stockDecrementItems, $order->orderNumber, $order->isTestOrder, $this->pdo, 'sale');
-            }
+        if ($stockRestockItems) {
+            $this->stock->restockForItems($stockRestockItems, $order->orderNumber, $order->isTestOrder, $this->pdo, 'adjustment');
+        }
+        if ($stockDecrementItems) {
+            $this->stock->decrementForItems($stockDecrementItems, $order->orderNumber, $order->isTestOrder, $this->pdo, 'sale');
+        }
 
-            $shippingCost = $order->shippingCost;
-            $shippingMethodId = $order->shippingMethodId;
-            $shippingMethodName = $order->shippingMethodName;
-            $newShippingMethodId = array_key_exists('shipping_method_id', $post) ? ((int)$post['shipping_method_id'] ?: null) : $shippingMethodId;
-            if (!needsShipping(array_column($finalLines, 'priced'))) {
-                $newShippingMethodId = null;
-            }
-            if ($newShippingMethodId !== $shippingMethodId) {
-                if ($newShippingMethodId === null) {
+        $shippingCost = $order->shippingCost;
+        $shippingMethodId = $order->shippingMethodId;
+        $shippingMethodName = $order->shippingMethodName;
+        $newShippingMethodId = array_key_exists('shipping_method_id', $post) ? ((int)$post['shipping_method_id'] ?: null) : $shippingMethodId;
+        if (!needsShipping(array_column($finalLines, 'priced'))) {
+            $newShippingMethodId = null;
+        }
+        if ($newShippingMethodId !== $shippingMethodId) {
+            if ($newShippingMethodId === null) {
+                $shippingCost = 0.0;
+                $shippingMethodName = null;
+            } else {
+                $methodStmt = $this->pdo->prepare('SELECT name FROM shipping_methods WHERE id = ? AND is_active = 1');
+                $methodStmt->execute([$newShippingMethodId]);
+                $name = $methodStmt->fetchColumn();
+                if ($name !== false) {
+                    [$weightKg, $totalQty] = Cart::parcel(array_column($finalLines, 'priced'));
+                    $shippingCost = $order->couponType === 'shipping' ? 0.0 : $this->cart->calculateShippingForMethod($newShippingMethodId, $weightKg, $newSubtotal, $totalQty);
+                    $shippingMethodName = $name;
+                } else {
+                    $newShippingMethodId = null;
                     $shippingCost = 0.0;
                     $shippingMethodName = null;
-                } else {
-                    $methodStmt = $this->pdo->prepare('SELECT name FROM shipping_methods WHERE id = ? AND is_active = 1');
-                    $methodStmt->execute([$newShippingMethodId]);
-                    $name = $methodStmt->fetchColumn();
-                    if ($name !== false) {
-                        [$weightKg, $totalQty] = Cart::parcel(array_column($finalLines, 'priced'));
-                        $shippingCost = $order->couponType === 'shipping' ? 0.0 : $this->cart->calculateShippingForMethod($newShippingMethodId, $weightKg, $newSubtotal, $totalQty);
-                        $shippingMethodName = $name;
-                    } else {
-                        $newShippingMethodId = null;
-                        $shippingCost = 0.0;
-                        $shippingMethodName = null;
-                    }
                 }
-                $shippingMethodId = $newShippingMethodId;
             }
-
-            $newSubtotal = round($newSubtotal, 2);
-            ['total' => $newTotal, 'tax_total' => $newTax, 'shipping_tax' => $shippingTax] = Cart::totals(array_column($finalLines, 'priced'), $shippingCost);
-
-            $this->pdo->prepare('UPDATE orders SET subtotal=?, discount_total=?, shipping_cost=?, shipping_tax=?, shipping_method_id=?, shipping_method_name=?, tax_total=?, total=? WHERE id=?')
-                ->execute([$newSubtotal, $newDiscount, $shippingCost, $shippingTax, $shippingMethodId, $shippingMethodName, $newTax, $newTotal, $order->id]);
-
-            // What is still to be paid (a payment already made keeps its amount).
-            $this->pdo->prepare('UPDATE payments SET amount = ? WHERE order_id = ? AND status = "pending"')->execute([$newTotal, $order->id]);
-
-            // Keeps the finance ledger internally consistent with the live
-            // order total for an already-paid order (see class docblock -
-            // this is a deliberate, confirmed design choice: line-item
-            // edits ARE allowed on paid orders, with this reconciling entry
-            // as the safeguard).
-            if ($order->paymentStatus === 'paid' && !$order->isTestOrder && abs($newTotal - $oldTotal) >= 0.01) {
-                $this->pdo->prepare('INSERT INTO transactions (order_id, type, amount, note, created_by) VALUES (?, "adjustment", ?, "finance.note.items_edited", ?)')
-                    ->execute([$order->id, round($newTotal - $oldTotal, 2), $adminId]);
-            }
-
-            $summary = $summaryParts ? implode('; ', $summaryParts) : __('admin.orders.log.no_changes');
-            $this->pdo->prepare('INSERT INTO order_edit_log (order_id, admin_id, action, summary) VALUES (?, ?, "items_edited", ?)')
-                ->execute([$order->id, $adminId, $summary]);
-
-            $this->pdo->commit();
-        } catch (\Throwable $e) {
-            if ($this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
-            }
-            throw $e;
+            $shippingMethodId = $newShippingMethodId;
         }
 
-        $order = Order::findByNumber($order->orderNumber);
+        $newSubtotal = round($newSubtotal, 2);
+        ['total' => $newTotal, 'tax_total' => $newTax, 'shipping_tax' => $shippingTax] = Cart::totals(array_column($finalLines, 'priced'), $shippingCost);
 
-        // Best-effort, outside the transaction - matches
-        // CheckoutService::placeOrder()'s own posture on invoice
-        // generation (logged on failure, never fatal to the edit itself).
-        // See class docblock for the "reuses the same invoice number"
-        // caveat.
-        $invoiceStmt = $this->pdo->prepare('SELECT id FROM invoices WHERE order_id = ?');
-        $invoiceStmt->execute([$order->id]);
-        if ($invoiceStmt->fetchColumn()) {
-            try {
-                InvoiceGenerator::generateForOrder($order->toRow(), $order->items(), $this->sequences);
-            } catch (\Throwable $e) {
-                error_log('Invoice regeneration failed for order ' . $order->orderNumber . ' after an admin edit: ' . $e->getMessage());
-            }
+        $this->pdo->prepare('UPDATE orders SET subtotal=?, discount_total=?, shipping_cost=?, shipping_tax=?, shipping_method_id=?, shipping_method_name=?, tax_total=?, total=? WHERE id=?')
+            ->execute([$newSubtotal, $newDiscount, $shippingCost, $shippingTax, $shippingMethodId, $shippingMethodName, $newTax, $newTotal, $order->id]);
+
+        // What is still to be paid (a payment already made keeps its amount).
+        $this->pdo->prepare('UPDATE payments SET amount = ? WHERE order_id = ? AND status = "pending"')->execute([$newTotal, $order->id]);
+
+        // Keeps the finance ledger internally consistent with the live
+        // order total for an already-paid order (see class docblock -
+        // this is a deliberate, confirmed design choice: line-item
+        // edits ARE allowed on paid orders, with this reconciling entry
+        // as the safeguard).
+        if ($order->paymentStatus === 'paid' && !$order->isTestOrder && abs($newTotal - $oldTotal) >= 0.01) {
+            $this->pdo->prepare('INSERT INTO transactions (order_id, type, amount, note, created_by) VALUES (?, "adjustment", ?, "finance.note.items_edited", ?)')
+                ->execute([$order->id, round($newTotal - $oldTotal, 2), $adminId]);
         }
 
-        return $order;
+        $summary = $summaryParts ? implode('; ', $summaryParts) : __('admin.orders.log.no_changes');
+        $this->pdo->prepare('INSERT INTO order_edit_log (order_id, admin_id, action, summary) VALUES (?, ?, "items_edited", ?)')
+            ->execute([$order->id, $adminId, $summary]);
     }
 
     /**

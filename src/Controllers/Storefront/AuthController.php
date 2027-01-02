@@ -168,7 +168,15 @@ final class AuthController extends Controller
             $passwordHash = password_hash($password, PASSWORD_DEFAULT);
             $customerNumber = $this->sequences->next('customer');
             $stmt = $this->pdo->prepare('INSERT INTO customers (customer_number, first_name, last_name, email, password_hash, language) VALUES (?, ?, ?, ?, ?, ?)');
-            $stmt->execute([$customerNumber, $firstName, $lastName, $email, $passwordHash, I18n::current()]);
+            try {
+                $stmt->execute([$customerNumber, $firstName, $lastName, $email, $passwordHash, I18n::current()]);
+            } catch (\PDOException $e) {
+                if (($e->errorInfo[1] ?? 0) !== 1062) {
+                    throw $e;
+                }
+                // Sent twice at the same moment: the other one was faster
+                return $this->render('auth/register', ['errors' => [__('validation.email_already_exists')], 'pageTitle' => __('nav.create_account')]);
+            }
             $newCustomerId = (int)$this->pdo->lastInsertId();
             // Same session-fixation defenses as login() - a freshly
             // registered account is a fresh authentication event too.

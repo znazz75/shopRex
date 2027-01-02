@@ -114,7 +114,15 @@ final class WithdrawalController extends Controller
 
         $reason = mb_substr(trim((string)$request->post('reason', '')), 0, 2000);
         $customer = $order->customerId !== null ? ['id' => $order->customerId] : null;
-        $withdrawal = WithdrawalRequest::createFor($order, $customer, $reason, array_keys($chosen), $this->pdo, $this->settings, $this->sequences);
+        try {
+            $withdrawal = WithdrawalRequest::createFor($order, $customer, $reason, array_keys($chosen), $this->pdo, $this->settings, $this->sequences);
+        } catch (\PDOException $e) {
+            if (($e->errorInfo[1] ?? 0) !== 1062) {
+                throw $e;
+            }
+            $this->flash('error', __('withdrawal.already_submitted')); // in another window, a moment ago
+            return $this->redirect($back);
+        }
         $this->notify($order, $withdrawal, $chosen, $reason);
         $this->flash('success', __('withdrawal.submitted'));
         return $this->redirect($back);

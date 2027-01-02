@@ -58,7 +58,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/withdrawals/' . (int)$withdrawal->id;
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.withdrawal_view.manage')) ?></h2>
   <form method="post" action="<?= e($base) ?>">
-    <?= csrfField() ?>
+    <?= csrfField() . seenFields(['status' => $withdrawal->status, 'admin_notes' => $withdrawal->adminNotes]) ?>
     <div class="form-grid">
       <div class="form-group">
         <label for="status"><?= e(__('common.status')) ?></label>

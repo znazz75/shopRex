@@ -19,7 +19,7 @@
 <div class="card">
   <h2 style="margin-top:0;"><?= $editAdmin && !empty($editAdmin['id']) ? e(__('admin.admins.edit_title')) : e(__('admin.admins.add_title')) ?></h2>
   <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/admins">
-    <?= csrfField() ?>
+    <?= csrfField() . seenField('admin', $editAdmin['id'] ?? null) ?>
     <input type="hidden" name="id" value="<?= e($editAdmin['id'] ?? '') ?>">
     <div class="form-grid">
       <div class="form-group"><label for="username"><?= e(__('admin.username')) ?></label><input type="text" id="username" name="username" required value="<?= e($editAdmin['username'] ?? '') ?>"></div>

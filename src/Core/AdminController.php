@@ -2,6 +2,7 @@
 
 namespace ShopRex\Core;
 
+use ShopRex\Services\FormState;
 use ShopRex\Core\Auth\AdminAuth;
 
 /**
@@ -34,5 +35,37 @@ abstract class AdminController extends Controller
         // without a ->capability() call by mistake.
         AdminAuth::requireLogin();
         $this->admin = AdminAuth::current();
+    }
+
+    /**
+     * For the list of errors: was the record changed or deleted while its form
+     * was open (seenField() in the view)? The form is shown again with the
+     * input and the new fingerprint, so saving once more overwrites knowingly.
+     *
+     * @return string[]
+     */
+    protected function outdated(string $what, int|string|null ...$key): array
+    {
+        $outdated = $key[0] && $this->container->make(FormState::class)->outdated($what, $this->request->post('seen'), ...$key);
+        return $outdated ? [__('admin.form.outdated')] : [];
+    }
+
+    /**
+     * For forms with independent fields (seenFields() in the view): merges what was
+     * edited here into the current record. See FormState::merge().
+     *
+     * @param array<string, string> $labels By field
+     * @return array{0: array, 1: ?string} The values to save, and a message about fields that were also changed by somebody else
+     */
+    protected function merge(mixed $seen, array $posted, array $current, array $labels): array
+    {
+        [$values, $conflicts] = FormState::merge($seen, $posted, $current);
+        if (!$conflicts) {
+            return [$values, null];
+        }
+        // Long texts would be lost otherwise: there is nowhere else to copy them from
+        $notes = array_filter(array_intersect_key($posted, array_flip($conflicts), ['admin_notes' => 1, 'resolution_notes' => 1]));
+        return [$values, trim(__('admin.form.conflict', ['fields' => implode(', ', array_map(fn ($field) => $labels[$field] ?? $field, $conflicts))])
+            . ($notes ? ' ' . __('admin.form.conflict_note', ['note' => implode(' / ', $notes)]) : ''))];
     }
 }

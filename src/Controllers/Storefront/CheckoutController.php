@@ -197,12 +197,10 @@ final class CheckoutController extends Controller
      * no verification - it just passes $gateway/$orderNumber/token/
      * $sessionId straight through to
      * Services\CheckoutService::handleCapture(), which is what actually
-     * enforces that only the identifier stored on THIS order's own
-     * `payments` row (never the query string's token/session_id directly)
-     * is used to ask the gateway "was this really paid, and for the right
-     * amount?" before marking anything paid. See
-     * Payment\PayPalGateway::capture() / Payment\CreditCardGateway::capture()
-     * for exactly how that binding works and what attack it prevents.
+     * enforces that the token/session_id of the query string belongs to a
+     * payment the shop has started for THIS order (`payment_attempts`), and
+     * asks the gateway "was this really paid, and for the right amount?"
+     * before marking anything paid.
      * GET /checkout/capture - gateway return URL.
      */
     public function capture(Request $request): Response
@@ -224,6 +222,9 @@ final class CheckoutController extends Controller
         // order's real, server-verified payment_status ended up being
         // (handleCapture() only marks it paid when verification passed),
         // rather than this response claiming success/failure itself.
+        if ($order->status === 'cancelled') {
+            $this->flash('error', __($order->paymentStatus === 'paid' || $order->paymentProblem ? 'order.cancelled_but_paid' : 'order.cancelled_not_charged'));
+        }
         return $this->redirect('/order/' . urlencode($order->orderNumber));
     }
 

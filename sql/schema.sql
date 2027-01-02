@@ -494,6 +494,9 @@ CREATE TABLE orders (
     -- for delivery date, since the app doesn't track real carrier
     -- delivery confirmation.
     shipped_at DATETIME NULL,
+    -- Money arrived that doesn't fit the order (Services\CheckoutService::ask()):
+    -- after it was cancelled, a second time, or not the right amount
+    payment_problem ENUM('cancelled','twice','amount') NULL,
     tracking_carrier VARCHAR(20) NULL, -- key of Models\Order::CARRIERS
     tracking_number VARCHAR(100) NULL,
     -- Digital products (Services\Downloads). download_consent_at: when the
@@ -579,6 +582,17 @@ CREATE TABLE payments (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
     INDEX idx_payments_transaction (transaction_id)
+) ENGINE=InnoDB;
+
+-- Every payment ever started at PayPal/Stripe. payments.transaction_id is the
+-- newest or the paid one; the customer may still have the page of an earlier
+-- one open.
+CREATE TABLE payment_attempts (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    transaction_id VARCHAR(190) NOT NULL UNIQUE,
+    order_id INT UNSIGNED NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- Money sent back through PayPal/Stripe (Services\RefundService). The row is
@@ -727,7 +741,7 @@ CREATE TABLE email_templates (
 -- ------------------------------------------------------------
 CREATE TABLE invoices (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    order_id INT UNSIGNED NOT NULL,
+    order_id INT UNSIGNED NOT NULL UNIQUE,
     invoice_number VARCHAR(32) NOT NULL UNIQUE,
     language VARCHAR(5) NOT NULL DEFAULT 'en',
     pdf_path VARCHAR(255) NOT NULL,
@@ -882,6 +896,14 @@ INSERT INTO email_templates (template_key, language, subject, body_html) VALUES
      '<h2 style="margin-top:0;">Neue Bestellung</h2><p><a href="{{order_url}}">{{order_number}}</a></p><p>{{shipping_address}}<br>{{customer_email}}</p><p><strong>Zahlung:</strong> {{payment_method}}</p>{{customer_notes}}{{order_items_table}}'),
     ('order_notify_shop', 'fr', 'Nouvelle commande {{order_number}} de {{customer_name}}',
      '<h2 style="margin-top:0;">Nouvelle commande</h2><p><a href="{{order_url}}">{{order_number}}</a></p><p>{{shipping_address}}<br>{{customer_email}}</p><p><strong>Paiement:</strong> {{payment_method}}</p>{{customer_notes}}{{order_items_table}}'),
+
+    -- Services\CheckoutService::reportProblem()
+    ('payment_problem_notify_shop', 'en', 'Please check the payment of order {{order_number}}',
+     '<h2 style="margin-top:0;">Please check this payment</h2><p>{{problem}}</p><p>Order: <a href="{{order_url}}">{{order_number}}</a></p>'),
+    ('payment_problem_notify_shop', 'de', 'Bitte Zahlung zur Bestellung {{order_number}} prüfen',
+     '<h2 style="margin-top:0;">Bitte prüfen Sie diese Zahlung</h2><p>{{problem}}</p><p>Bestellung: <a href="{{order_url}}">{{order_number}}</a></p>'),
+    ('payment_problem_notify_shop', 'fr', 'Veuillez vérifier le paiement de la commande {{order_number}}',
+     '<h2 style="margin-top:0;">Veuillez vérifier ce paiement</h2><p>{{problem}}</p><p>Commande : <a href="{{order_url}}">{{order_number}}</a></p>'),
 
     -- Services\Downloads::send()
     ('download_ready', 'en', 'Your downloads from {{shop_name}} order {{order_number}}',

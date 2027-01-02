@@ -1,0 +1,55 @@
+<?php
+
+namespace ShopRex\Core;
+
+/**
+ * A form sent twice (double click, impatient reload) does its work once: the
+ * second request gets the answer of the first. Recognized by the field
+ * "once", which is different each time a page is shown, together with
+ * everything else that was sent - so going back, changing something and
+ * sending the form again still works.
+ *
+ * Requests of one browser wait for each other (session lock), so the first
+ * answer is known by then. In the back office csrfField() includes the field;
+ * in the shop, forms that need it call onceField().
+ */
+final class FormOnce
+{
+    private const KEY = 'forms_sent';
+    private const KEEP = 30;
+    private ?string $value = null;
+
+    public function __construct(private readonly Session $session)
+    {
+    }
+
+    public function field(): string
+    {
+        $this->value ??= bin2hex(random_bytes(8));
+        return '<input type="hidden" name="once" value="' . $this->value . '">';
+    }
+
+    public function earlierAnswer(Request $request): ?Response
+    {
+        $location = ($key = self::key($request)) ? ((array)$this->session->get(self::KEY, []))[$key] ?? null : null;
+        return $location !== null ? Response::redirect($location) : null;
+    }
+
+    /** Only answers that lead to another page: a form shown again (errors) has a new "once" anyway. */
+    public function remember(Request $request, Response $response): void
+    {
+        $location = $response->header('Location');
+        if ($location !== null && ($key = self::key($request))) {
+            $this->session->set(self::KEY, array_slice((array)$this->session->get(self::KEY, []) + [$key => $location], -self::KEEP, null, true));
+        }
+    }
+
+    private static function key(Request $request): ?string
+    {
+        if ($request->method() !== 'POST' || !is_string($request->post('once')) || $request->post('once') === '') {
+            return null;
+        }
+        $files = array_map(fn ($file) => [$file['name'] ?? null, $file['size'] ?? null], $_FILES);
+        return hash('sha256', serialize([$request->path(), $_POST, $files]));
+    }
+}

@@ -24,7 +24,7 @@
   <?php /* Heading text switches between "Add" and "Edit" based on which mode the shared form is in. */ ?>
   <h2 style="margin-top:0;"><?= !empty($editRate['id']) ? e(__('admin.tax_rates.edit_title')) : e(__('admin.tax_rates.add_title')) ?></h2>
   <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/tax-rates" class="form-grid">
-    <?= csrfField() ?>
+    <?= csrfField() . seenField('tax_rate', $editRate['id'] ?? null) ?>
     <?php /* Empty "id" = create a new rate; a real id = update the existing one with that id. */ ?>
     <input type="hidden" name="id" value="<?= e($editRate['id'] ?? '') ?>">
     <div class="form-group"><label for="name"><?= e(__('admin.products.name')) ?></label><input type="text" id="name" name="name" required placeholder="<?= e(__('admin.tax_rates.name_placeholder')) ?>" value="<?= e($editRate['name'] ?? '') ?>"></div>

@@ -25,6 +25,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/numbering';
     <div class="card">
       <h2 style="margin-top:0;"><?= e(__('admin.numbering.type_' . $type)) ?></h2>
       <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.numbering.type_' . $type . '_hint')) ?></p>
+      <?= seenFields(array_intersect_key($saved[$type] ?? [], array_flip(['prefix', 'suffix', 'date_format', 'padding', 'start_value', 'increment', 'next_value', 'reset_on_date_change'])), "seen[$type]") ?>
       <div class="form-grid">
         <div class="form-group">
           <label for="prefix_<?= e($type) ?>"><?= e(__('admin.numbering.prefix')) ?></label>

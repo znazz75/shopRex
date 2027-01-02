@@ -48,3 +48,19 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 });
+
+// A second click on the same button while the answer is still on its way: the
+// form is sent once. (The server recognizes it too, see src/Core/FormOnce.php.)
+document.addEventListener('submit', function (e) {
+  var form = e.target;
+  if (e.defaultPrevented || form.method !== 'post' || form.target === '_blank') return;
+  if (form.dataset.sent) {
+    e.preventDefault();
+    return;
+  }
+  form.dataset.sent = '1';
+  setTimeout(function () { delete form.dataset.sent; }, 3000);
+});
+window.addEventListener('pageshow', function () {
+  document.querySelectorAll('form[data-sent]').forEach(function (form) { delete form.dataset.sent; });
+});

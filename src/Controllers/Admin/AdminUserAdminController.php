@@ -145,6 +145,7 @@ final class AdminUserAdminController extends AdminCrudController
             }
         }
 
+        $errors = [...$errors, ...$this->outdated('admin', $id)];
         if (!$errors) {
             try {
                 if ($id) {

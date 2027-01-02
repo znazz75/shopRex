@@ -4,6 +4,7 @@ namespace ShopRex\Core;
 
 use ShopRex\Core\Auth\AdminAuth;
 use ShopRex\Services\AuditLogService;
+use ShopRex\Support\DbLock;
 
 /**
  * The "customizable router" - adding a new page anywhere in the app is one
@@ -32,6 +33,9 @@ final class Router
     private array $routes = [];
 
     /** @var (\Closure(?Route): ?Response)|null */
+    /** How long a change in the back office waits for somebody else's in the same section. */
+    private const LOCK_SECONDS = 10;
+
     private ?\Closure $guard = null;
 
     public function __construct(private readonly Container $container)
@@ -140,13 +144,26 @@ final class Router
                 return AdminAuth::denyResponse();
             }
 
-            $response = $route->invoke($this->container, $request, $params);
-
-            if ($log) {
-                $failed = $response->status() >= 400 || $response->hasErrors || $this->container->make(FlashBag::class)->reportedFailure();
-                $log->record($entry, $failed ? 'failed' : 'ok');
+            $once = $this->container->make(FormOnce::class);
+            if ($earlier = $once->earlierAnswer($request)) {
+                return $earlier;
             }
-
+            $lock = $isAdmin && $request->method() === 'POST' ? self::lockFor($route->pattern) : null;
+            if ($lock !== null && !DbLock::take($this->container->make(\PDO::class), $lock, self::LOCK_SECONDS)) {
+                return Response::error(__('admin.form.busy'), 503);
+            }
+            try {
+                $response = $route->invoke($this->container, $request, $params);
+                if ($log) {
+                    $failed = $response->status() >= 400 || $response->hasErrors || $this->container->make(FlashBag::class)->reportedFailure();
+                    $log->record($entry, $failed ? 'failed' : 'ok', $response->header('Location'));
+                }
+            } finally {
+                if ($lock !== null) {
+                    DbLock::release($this->container->make(\PDO::class), $lock);
+                }
+            }
+            $once->remember($request, $response);
             return $response;
         }
 
@@ -157,5 +174,22 @@ final class Router
         // If some route's path matched but none accepted this method, that's
         // a 405; if nothing matched the path at all, it's a plain 404.
         return $pathMatchedAnyMethod ? Response::methodNotAllowed() : Response::notFound();
+    }
+
+    /**
+     * Changes in one section of the back office happen one after the other, so
+     * what a controller has just checked (name still free, another Super Admin
+     * left, ...) is still true when it writes. Orders lock their own rows
+     * instead: customers change them too, and a refund or an email to 200
+     * customers must not make everybody else wait.
+     */
+    private static function lockFor(string $pattern): ?string
+    {
+        $section = explode('/', $pattern)[2] ?? '';
+        if (in_array($section, ['', 'orders', 'account', 'login', 'logout', 'forgot-password', 'reset-password', 'update'], true)
+            || in_array($pattern, ['/admin/settings/test-email', '/admin/settings/gdpr-cleanup'], true)) {
+            return null;
+        }
+        return 'admin-' . ($section === 'images' ? 'products' : $section);
     }
 }

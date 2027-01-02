@@ -69,7 +69,11 @@
 <?php endif; ?>
 
 <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/checkout">
-  <?= csrfField() ?>
+  <?= csrfField() . onceField() ?>
+  <?php // What the customer agrees to: if a price changes before they order, they see the new one first ?>
+  <input type="hidden" name="seen_total[0]" value="<?= $total ?>">
+  <?php foreach ($shippingMethods as $method): ?><input type="hidden" name="seen_total[<?= (int)$method['id'] ?>]" value="<?= $method['total'] ?>"><?php endforeach; ?>
+
   <div class="row g-4">
     <div class="col-lg-8">
       <fieldset class="card mb-4">

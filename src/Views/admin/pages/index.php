@@ -47,7 +47,7 @@
 <div class="card">
   <h2 style="margin-top:0;"><?= !empty($editPage['id']) ? e(__('admin.pages.edit_title')) : e(__('admin.pages.add_title')) ?> (<?= e($availableLangs[$lang]) ?>)</h2>
   <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/pages" id="pageForm">
-    <?= csrfField() ?>
+    <?= csrfField() . seenField('page', $editPage['id'] ?? null) ?>
     <input type="hidden" name="id" value="<?= e($editPage['id'] ?? '') ?>">
     <input type="hidden" name="language" value="<?= e($lang) ?>">
     <div class="form-grid">

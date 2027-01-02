@@ -41,7 +41,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/email-templates';
       <?= e(__('admin.email_templates.available_tokens')) ?> <?php foreach ($templateKeys[$editKey]['tokens'] as $t): ?><code>{{<?= e($t) ?>}}</code> <?php endforeach; ?>
     </p>
     <form method="post" action="<?= e($base) ?>" id="templateForm">
-      <?= csrfField() ?>
+      <?= csrfField() . seenField('email_template', $editKey, $lang) ?>
       <input type="hidden" name="template_key" value="<?= e($editKey) ?>">
       <input type="hidden" name="language" value="<?= e($lang) ?>">
       <?php /* Not every template has a customizable subject (e.g. some emails' subject is fixed/computed) - only rendered when this template's metadata says it has one. */ ?>

@@ -68,3 +68,7 @@ jobs:
       - name: Search, categories and products
         if: always()
         run: php tests/catalog.php
+
+      - name: Several people at the same time
+        if: always()
+        run: php tests/parallel.php

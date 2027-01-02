@@ -29,6 +29,32 @@ use ShopRex\Support\Upload;
  */
 final class SettingsAdminController extends AdminCrudController
 {
+    /** What the big form saves besides fieldMeta() and legalFieldMeta(). Without the secrets: nothing about them may appear on the page, not even a fingerprint. */
+    private const OTHER_FIELDS = [
+        'paypal_client_id' => 'admin.settings.paypal_client_id',
+        'stripe_publishable_key' => 'admin.settings.stripe_publishable_key',
+        'paypal_mode' => 'admin.settings.paypal_mode',
+        'smtp_host' => 'admin.settings.smtp_host',
+        'smtp_port' => 'admin.settings.smtp_port',
+        'smtp_encryption' => 'admin.settings.smtp_encryption',
+        'smtp_user' => 'admin.settings.smtp_user',
+        'site_theme' => 'admin.settings.frontend_layout',
+        'site_theme_package' => 'admin.settings.layout_heading',
+        'items_per_page_default' => 'admin.settings.default_items_per_page',
+        'default_language' => 'admin.settings.default_language',
+        'enabled_languages' => 'admin.settings.enabled_languages',
+        'reviews_enabled' => 'admin.settings.reviews_enabled',
+        'vat_enabled' => 'admin.settings.enable_vat',
+        'payment_method_paypal_enabled' => 'admin.settings.enable_paypal',
+        'payment_method_credit_card_enabled' => 'admin.settings.enable_credit_card',
+        'payment_method_bank_transfer_enabled' => 'admin.settings.enable_bank_transfer',
+        'gdpr_inactivity_months' => 'admin.settings.gdpr_months_label',
+        'audit_log_days' => 'admin.settings.audit_log_days',
+        'email_log_days' => 'admin.settings.email_log_days',
+        'payment_reminder_days' => 'admin.settings.payment_reminder_days_label',
+        'payment_reminder_auto_send' => 'admin.settings.payment_reminder_auto_send_label',
+    ];
+
     /** Raw PDO handle - used here to read the settings table directly for display, bypassing SettingsRepository's cache (see its constructor comment below for why that distinction matters on this page). */
     private readonly \PDO $pdo;
     /** The write path for every setting saved on this page - a shared, cache-invalidating-on-write instance (see claude_architecture.md's "Settings" section and this class's docblock for the staleness gotcha it fixes). */
@@ -106,6 +132,10 @@ final class SettingsAdminController extends AdminCrudController
             return $csrfFailure;
         }
         $result = $this->gdpr->runInactivityCleanup();
+        if (isset($result['already_running'])) {
+            $this->flash('error', __('admin.settings.cleanup_running'));
+            return $this->redirect('/admin/settings');
+        }
         $this->flash('success', __('admin.settings.gdpr_cleanup_result', ['warned' => $result['warned'], 'deleted' => $result['deleted']]));
         return $this->redirect('/admin/settings');
     }
@@ -245,12 +275,17 @@ final class SettingsAdminController extends AdminCrudController
         // Core shop info fields all have seeded rows in sql/schema.sql,
         // so plain UPDATE (::update()) is enough - no risk of "no row to
         // update" since install.php already inserted one for each key.
+        // Collected first, then written in one go: see below
+        $wanted = [];
+        $save = function (string $key, string $value) use (&$wanted): void {
+            $wanted[$key] = $value;
+        };
         foreach (array_keys($this->fieldMeta()) as $key) {
-            $this->settings->update($key, trim((string)$request->post($key, '')));
+            $save($key, trim((string)$request->post($key, '')));
         }
         // Not seeded rows (same reasoning as the payment keys below), upsert.
         foreach (array_keys($this->legalFieldMeta()) as $key) {
-            $this->settings->upsert($key, trim((string)$request->post($key, '')));
+            $save($key, trim((string)$request->post($key, '')));
         }
 
         $paymentTextFields = ['paypal_client_id', 'stripe_publishable_key'];
@@ -260,48 +295,43 @@ final class SettingsAdminController extends AdminCrudController
         // update() - update() would silently do nothing if the row doesn't
         // exist yet.
         foreach ($paymentTextFields as $key) {
-            $this->settings->upsert($key, trim((string)$request->post($key, '')));
+            $save($key, trim((string)$request->post($key, '')));
         }
         // Secret fields never round-trip their stored value back into the
         // form, so a blank submission means "unchanged", not "clear it".
         foreach ($paymentSecretFields as $key) {
             $val = trim((string)$request->post($key, ''));
             if ($val !== '') {
-                $this->settings->upsert($key, $val);
+                $save($key, $val);
             }
         }
 
-        // Mail server. A password belongs to its server: with another one (or
-        // none), the saved password is dropped instead of being sent there.
         $smtpHost = trim((string)$request->post('smtp_host', ''));
         $smtpPassword = (string)$request->post('smtp_password', '');
-        if ($smtpPassword !== '' || $smtpHost !== (string)$this->settings->get('smtp_host', '')) {
-            $this->settings->upsert('smtp_password', $smtpHost === '' ? '' : $smtpPassword);
-        }
         $smtpPort = (int)$request->post('smtp_port', 587);
-        $this->settings->upsert('smtp_host', $smtpHost);
-        $this->settings->upsert('smtp_port', (string)($smtpPort >= 1 && $smtpPort <= 65535 ? $smtpPort : 587));
-        $this->settings->upsert('smtp_encryption', in_array($request->post('smtp_encryption'), ['ssl', 'none'], true) ? $request->post('smtp_encryption') : 'tls');
-        $this->settings->upsert('smtp_user', trim((string)$request->post('smtp_user', '')));
+        $save('smtp_host', $smtpHost);
+        $save('smtp_port', (string)($smtpPort >= 1 && $smtpPort <= 65535 ? $smtpPort : 587));
+        $save('smtp_encryption', in_array($request->post('smtp_encryption'), ['ssl', 'none'], true) ? $request->post('smtp_encryption') : 'tls');
+        $save('smtp_user', trim((string)$request->post('smtp_user', '')));
 
         $paypalMode = $request->post('paypal_mode') === 'live' ? 'live' : 'sandbox';
-        $this->settings->upsert('paypal_mode', $paypalMode);
+        $save('paypal_mode', $paypalMode);
 
         // Color theme (accent color scheme) - whitelisted against
         // Support\ColorThemes; falls back to 'default' rather than
         // rejecting the save outright if an unknown/tampered value arrives.
         $theme = array_key_exists($request->post('site_theme', ''), ColorThemes::ALL) ? $request->post('site_theme') : 'default';
-        $this->settings->update('site_theme', $theme);
+        $save('site_theme', $theme);
 
         // Theme *package* (structurally different storefront layout) -
         // whitelisted against the storefront ThemeManager's real list of
         // installed packages, since this value later drives which
         // src/Views/storefront/theme/<key>/ directory gets required().
         $themePackage = array_key_exists($request->post('site_theme_package', ''), $this->themes->availablePackages()) ? $request->post('site_theme_package') : 'default';
-        $this->settings->upsert('site_theme_package', $themePackage);
+        $save('site_theme_package', $themePackage);
 
         $perPage = in_array($request->post('items_per_page_default', ''), \ShopRex\Services\PerPageResolver::OPTIONS, true) ? $request->post('items_per_page_default') : '20';
-        $this->settings->update('items_per_page_default', $perPage);
+        $save('items_per_page_default', $perPage);
 
         // Languages - computed from the submitted checkboxes directly
         // rather than re-reading it back via SettingsRepository (which
@@ -324,50 +354,68 @@ final class SettingsAdminController extends AdminCrudController
         // - otherwise fall back to the first enabled one so the site never
         // ends up defaulting to a language nobody can see.
         $lang = in_array($request->post('default_language', ''), $submittedLangs, true) ? $request->post('default_language') : $submittedLangs[0];
-        DefaultLanguage::change($this->pdo, (string)$this->settings->get('default_language', 'en'), $lang);
-        $this->settings->update('default_language', $lang);
-        $this->settings->upsert('enabled_languages', implode(',', $submittedLangs));
+        $save('default_language', $lang);
+        $save('enabled_languages', implode(',', $submittedLangs));
 
-        $this->settings->update('reviews_enabled', $request->post('reviews_enabled') ? '1' : '0');
+        $save('reviews_enabled', $request->post('reviews_enabled') ? '1' : '0');
         $vatEnabled = $request->post('vat_enabled') ? '1' : '0';
-        $this->settings->update('vat_enabled', $vatEnabled);
+        $save('vat_enabled', $vatEnabled);
 
         // Each payment method's on/off toggle - unchecked checkboxes are
         // simply absent from $_POST, so `$request->post($key)` being falsy
         // means "off" here.
         foreach (['payment_method_paypal_enabled', 'payment_method_credit_card_enabled', 'payment_method_bank_transfer_enabled'] as $key) {
-            $this->settings->update($key, $request->post($key) ? '1' : '0');
+            $save($key, $request->post($key) ? '1' : '0');
         }
 
         // Clamped to a 4-month minimum so a typo/mistake here can't make
         // the GDPR cleanup job start deleting customer accounts almost
         // immediately.
         $gdprMonths = max(4, (int)$request->post('gdpr_inactivity_months', 24));
-        $this->settings->update('gdpr_inactivity_months', (string)$gdprMonths);
-        $this->settings->update('audit_log_days', (string)min(AuditLogService::MAX_DAYS, max(1, (int)$request->post('audit_log_days', AuditLogService::DEFAULT_DAYS))));
-        $this->settings->update('email_log_days', (string)min(Mailer::LOG_MAX_DAYS, max(Mailer::LOG_MIN_DAYS, (int)$request->post('email_log_days', Mailer::LOG_DAYS))));
+        $save('gdpr_inactivity_months', (string)$gdprMonths);
+        $save('audit_log_days', (string)min(AuditLogService::MAX_DAYS, max(1, (int)$request->post('audit_log_days', AuditLogService::DEFAULT_DAYS))));
+        $save('email_log_days', (string)min(Mailer::LOG_MAX_DAYS, max(Mailer::LOG_MIN_DAYS, (int)$request->post('email_log_days', Mailer::LOG_DAYS))));
 
         // Clamped to a 1-day minimum, same defensive reasoning as GDPR's
         // month floor just above.
         $reminderDays = max(1, (int)$request->post('payment_reminder_days', 7));
-        $this->settings->update('payment_reminder_days', (string)$reminderDays);
-        $this->settings->update('payment_reminder_auto_send', $request->post('payment_reminder_auto_send') ? '1' : '0');
+        $save('payment_reminder_days', (string)$reminderDays);
+        $save('payment_reminder_auto_send', $request->post('payment_reminder_auto_send') ? '1' : '0');
 
-        $this->flash('success', __('admin.settings.flash_saved'));
+        // Only what was edited here is written: somebody else may have saved
+        // other settings while this page was open.
+        $current = $this->current();
+        [$values, $conflict] = $this->merge($request->post('seen'), $wanted, $current, $this->fieldMeta() + $this->legalFieldMeta() + array_map(__(...), self::OTHER_FIELDS));
+        // Mail server. A password belongs to its server: with another one (or
+        // none), the saved password is dropped instead of being sent there.
+        if ($smtpPassword !== '' || $values['smtp_host'] !== (string)($current['smtp_host'] ?? '')) {
+            $values['smtp_password'] = $values['smtp_host'] === '' ? '' : $smtpPassword;
+        }
+        $languages = explode(',', (string)$values['enabled_languages']);
+        if (!in_array($values['default_language'], $languages, true)) {
+            $values['default_language'] = $languages[0];
+        }
+        DefaultLanguage::change($this->pdo, $current['default_language'] ?? 'en', $values['default_language']);
+        foreach ($values as $key => $value) {
+            if (($current[$key] ?? null) !== $value) {
+                $this->settings->upsert($key, $value);
+            }
+        }
+
+        $conflict ? $this->flash('error', $conflict . ' ' . __('admin.settings.rest_saved')) : $this->flash('success', __('admin.settings.flash_saved'));
         return $this->redirect('/admin/settings');
+    }
+
+    /** @return array<string, ?string> Every setting as saved */
+    private function current(): array
+    {
+        return array_column($this->pdo->query('SELECT setting_key, setting_value FROM settings')->fetchAll(), 'setting_value', 'setting_key');
     }
 
     /** Builds and renders the settings form, pre-filled with whatever's currently saved - shared by index() (no error) and the various save*() methods (re-rendered with validation errors on a failed submit). */
     private function form(?string $siteUrlError): Response
     {
-        $current = [];
-        // Reads the settings table directly via raw PDO instead of looping
-        // SettingsRepository::get() per key - one query for every setting
-        // at once, which is both simpler and cheaper than N individual
-        // cached lookups for a form that needs to display all of them.
-        foreach ($this->pdo->query('SELECT setting_key, setting_value FROM settings')->fetchAll() as $row) {
-            $current[$row['setting_key']] = $row['setting_value'];
-        }
+        $current = $this->current();
 
         $fields = $this->fieldMeta();
         $legalFields = $this->legalFieldMeta();
@@ -383,6 +431,6 @@ final class SettingsAdminController extends AdminCrudController
         return $this->render('settings/index', compact(
             'current', 'fields', 'legalFields', 'paymentTextFields', 'paymentSecretFields', 'availableThemePackages',
             'activeThemePackageKey', 'colorThemes', 'allAvailableLangsForForm', 'enabledLangsForForm', 'perPageOptions', 'siteUrlError'
-        ) + ['pageTitle' => __('admin.settings')]);
+        ) + ['seen' => array_intersect_key($current, $fields + $legalFields + self::OTHER_FIELDS), 'pageTitle' => __('admin.settings')]);
     }
 }

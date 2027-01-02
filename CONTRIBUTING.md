@@ -44,6 +44,7 @@ docs corrections, and translations don't need this step.
 SHOPREX_TEST_DB_USER=root SHOPREX_TEST_DB_PASS=secret php tests/cli.php
 SHOPREX_TEST_DB_USER=root SHOPREX_TEST_DB_PASS=secret php tests/web.php
 SHOPREX_TEST_DB_USER=root SHOPREX_TEST_DB_PASS=secret php tests/catalog.php
+SHOPREX_TEST_DB_USER=root SHOPREX_TEST_DB_PASS=secret php tests/parallel.php
 ```
 
 `tests/cli.php` copies the project to a temporary folder, installs it into a
@@ -59,7 +60,8 @@ starts [Mailpit](https://mailpit.axllent.org) and a stand-in for PayPal and
 Stripe on free local ports and checks every email that arrives; set
 `SHOPREX_TEST_MAILS=folder` to keep the emails and look at them.
 `tests/catalog.php` covers search, filters, categories, options, images and the
-product lists the same way. All three can run at the same time.
+product lists the same way, `tests/parallel.php` what several people do at the
+same moment and double clicks. All four can run at the same time.
 
 ## Adding a language
 

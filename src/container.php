@@ -25,6 +25,7 @@ use ShopRex\Core\Registry;
 use ShopRex\Core\Session;
 use ShopRex\Core\Csrf;
 use ShopRex\Core\FlashBag;
+use ShopRex\Core\FormOnce;
 use ShopRex\Core\Renderer;
 use ShopRex\Core\ThemeManager;
 use ShopRex\Services\CategoryTreeService;
@@ -55,7 +56,8 @@ return function (bool $isAdmin = false): Container {
     $container->singleton(\PDO::class, fn () => \ShopRex\Core\Database::getConnection());
 
     $container->singleton(Session::class, fn () => new Session());
-    $container->singleton(Csrf::class, fn (Container $c) => new Csrf($c->make(Session::class)));
+    $container->singleton(Csrf::class, fn (Container $c) => new Csrf($c->make(Session::class), $isAdmin ? $c->make(FormOnce::class) : null));
+    $container->singleton(FormOnce::class, fn (Container $c) => new FormOnce($c->make(Session::class)));
     $container->singleton(FlashBag::class, fn (Container $c) => new FlashBag($c->make(Session::class)));
 
     $container->singleton(SettingsRepository::class, fn (Container $c) => new SettingsRepository($c->make(\PDO::class)));
@@ -88,6 +90,7 @@ return function (bool $isAdmin = false): Container {
     $container->singleton(\ShopRex\Services\Downloads::class, fn (Container $c) => new \ShopRex\Services\Downloads($c->make(\PDO::class), $c->make(SettingsRepository::class)));
     $container->singleton(\ShopRex\Services\Reviews::class, fn (Container $c) => new \ShopRex\Services\Reviews($c->make(\PDO::class), $c->make(SettingsRepository::class)));
 
+    $container->singleton(\ShopRex\Services\FormState::class, fn (Container $c) => new \ShopRex\Services\FormState($c->make(\PDO::class)));
     $container->singleton(PaymentSettings::class, fn (Container $c) => new PaymentSettings($c->make(SettingsRepository::class)));
     $container->singleton(PaymentGatewayFactory::class, fn (Container $c) => new PaymentGatewayFactory($c->make(PaymentSettings::class)));
 
@@ -112,7 +115,8 @@ return function (bool $isAdmin = false): Container {
         $c->make(\PDO::class),
         $c->make(Cart::class),
         $c->make(\ShopRex\Services\OrderStockService::class),
-        $c->make(\ShopRex\Services\NumberSequenceService::class)
+        $c->make(\ShopRex\Services\NumberSequenceService::class),
+        $c->make(\ShopRex\Services\FormState::class)
     ));
 
     // This instance limits logins, registrations and password resets, the

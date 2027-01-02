@@ -2,6 +2,8 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Support\DbLock;
+
 /**
  * Customer-data export/erasure (GDPR "right to access"/"right to
  * erasure") plus the inactivity-cleanup sweep that automatically erases
@@ -165,6 +167,18 @@ final class GdprService
      * bin/shoprex cron:gdpr or on demand from Admin -> Settings.
      */
     public function runInactivityCleanup(): array
+    {
+        if (!DbLock::take($this->pdo, 'cron-gdpr', 0)) {
+            return ['warned' => 0, 'deleted' => 0, 'already_running' => true, 'checked_at' => date('c')]; // one warning per customer is enough
+        }
+        try {
+            return $this->warnAndDelete();
+        } finally {
+            DbLock::release($this->pdo, 'cron-gdpr');
+        }
+    }
+
+    private function warnAndDelete(): array
     {
         // Admin-configurable "how many months of inactivity before we start
         // the deletion process" - floored at 4 months since the process

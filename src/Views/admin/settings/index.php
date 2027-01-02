@@ -70,7 +70,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
 
 <?php /* Everything below, down to the closing </form> near the bottom, is ONE form that saves every setting card together in a single POST. */ ?>
 <form method="post" action="<?= e($base) ?>" id="settingsForm">
-  <?= csrfField() ?>
+  <?= csrfField() . seenFields($seen) ?>
 
   <?php /* THEME PACKAGE picker (structurally different storefront layouts, e.g. a completely different homepage/header arrangement - not just colors). See this file's top docblock for why $availableThemePackages comes from the storefront-flavored ThemeManager binding even though this is an admin screen. */ ?>
   <div class="card">

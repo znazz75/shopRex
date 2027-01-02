@@ -38,7 +38,7 @@
   <?php /* Same form serves both "add" and "edit" - only the heading text and the hidden "id" field differ based on whether $editCategory is set. */ ?>
   <h2 style="margin-top:0;"><?= !empty($editCategory['id']) ? e(__('admin.categories.edit_title')) : e(__('admin.categories.add_title')) ?></h2>
   <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/categories" enctype="multipart/form-data">
-    <?= csrfField() ?>
+    <?= csrfField() . seenField('category', $editCategory['id'] ?? null) ?>
     <?php /* Empty "id" value means the controller treats this submission as a create; a non-empty one means update. */ ?>
     <input type="hidden" name="id" value="<?= e($editCategory['id'] ?? '') ?>">
     <input type="hidden" name="language" value="<?= e($lang) ?>">

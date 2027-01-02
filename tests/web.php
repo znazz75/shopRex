@@ -1173,6 +1173,7 @@ same('signing in to the back office works', 200, browser()->get('/admin/login')-
 ok('order:show', $own['order_number']);
 
 ok('maintenance:set', 'off');
+$pdo->exec('UPDATE orders SET payment_problem = NULL'); // from the payments above
 $boss->get('/admin');
 same('open again, cart kept, no reminder', [200, true, false], [browser()->get('/')->status, $shopper->get('/cart')->has('Lampe'), $boss->has('flash-error')]);
 $boss->get('/admin/maintenance');
@@ -1204,7 +1205,7 @@ foreach (mails() as $mail) {
     $all[$key][$language] = $mail['Subject'];
 }
 $incomplete = array_filter($all, fn ($languages) => count(array_unique($languages)) < 3);
-same(count($all) . ' emails exist in three languages', [20, []], [count($all), $incomplete]);
+same(count($all) . ' emails exist in three languages', [21, []], [count($all), $incomplete]);
 $html = mailApi('message/' . $mail['ID'] . '/html-check');
 check('email programs support the layout (' . round($html['Total']['Supported'] ?? 0) . ' %)', ($html['Total']['Supported'] ?? 0) > 80, $html['Total'] ?? null);
 

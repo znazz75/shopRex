@@ -21,7 +21,7 @@
 <div class="card">
   <h2 style="margin-top:0;"><?= !empty($editMethod['id']) ? e(__('admin.shipping.edit_title')) : e(__('admin.shipping.add_title')) ?></h2>
   <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/shipping" id="shippingForm">
-    <?= csrfField() ?>
+    <?= csrfField() . seenField('shipping', $editMethod['id'] ?? null) ?>
     <input type="hidden" name="id" value="<?= e($editMethod['id'] ?? '') ?>">
     <div class="form-grid">
       <div class="form-group"><label for="name"><?= e(__('admin.shipping.method_name')) ?></label><input type="text" id="name" name="name" required placeholder="<?= e(__('admin.shipping.method_name_placeholder')) ?>" value="<?= e($editMethod['name'] ?? '') ?>"></div>

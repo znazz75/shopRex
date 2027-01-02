@@ -8,11 +8,13 @@
 
 use ShopRex\Core\Csrf;
 use ShopRex\Core\FlashBag;
+use ShopRex\Core\FormOnce;
 use ShopRex\Core\Registry;
 use ShopRex\Core\Renderer;
 use ShopRex\Models\Cart;
 use ShopRex\Services\CategoryTreeService;
 use ShopRex\Services\DiscountCalculator;
+use ShopRex\Services\FormState;
 use ShopRex\Services\I18n;
 use ShopRex\Services\MenuTreeService;
 use ShopRex\Services\SettingsRepository;
@@ -90,6 +92,28 @@ function languageSwitchUrl(string $code): string
 function csrfField(): string
 {
     return Registry::container()->make(Csrf::class)->field();
+}
+
+/** Hidden field that makes a double click on "submit" count once - see Core\FormOnce. Part of csrfField() in the back office. */
+function onceField(): string
+{
+    return Registry::container()->make(FormOnce::class)->field();
+}
+
+/** Hidden fingerprint of the record a form shows - see Services\FormState. Nothing for a new record. */
+function seenField(string $what, int|string|null ...$key): string
+{
+    return $key[0] ? '<input type="hidden" name="seen" value="' . Registry::container()->make(FormState::class)->of($what, ...array_map(fn ($part) => is_numeric($part) ? (int)$part : $part, $key)) . '">' : '';
+}
+
+/** The same for a form whose fields are independent of each other: one fingerprint per field. */
+function seenFields(array $values, string $name = 'seen'): string
+{
+    $html = '';
+    foreach (FormState::fields($values) as $field => $hash) {
+        $html .= '<input type="hidden" name="' . e($name . '[' . $field . ']') . '" value="' . $hash . '">';
+    }
+    return $html;
 }
 
 /** Returns the raw CSRF token string (not wrapped in an <input> tag) - used where the token is needed outside a plain HTML form, e.g. an AJAX request header. */

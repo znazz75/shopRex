@@ -152,6 +152,7 @@ final class MenuAdminController extends AdminCrudController
             }
         }
 
+        $errors = [...$errors, ...$this->outdated('menu_item', $id)];
         if (!$errors) {
             if ($isDefaultLangSave) {
                 // Only the default-language save touches menu_items.label

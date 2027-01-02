@@ -38,7 +38,9 @@ There is no build step or package manager.
   seconds, needs `mailpit` in the PATH): sessions, permissions, cart,
   checkout, mocked PayPal/Stripe and every email. `php tests/catalog.php`
   (5 seconds): search, filters, categories, options, images, product lists.
-  Shared setup is in `tests/shop.php` and `tests/http.php`; run all three next
+  `php tests/parallel.php` (20 seconds): several people at the same moment,
+  double clicks, forms that are out of date.
+  Shared setup is in `tests/shop.php` and `tests/http.php`; run all four next
   to each other.
 - **Drive the shop without a browser**: `bin/shoprex` (`help` lists all
   commands, `--json` for parsing, `route:call` for any page or form).
@@ -251,16 +253,18 @@ CMS pages (`pages` table) use a third pattern again — one
 whole row per (slug, language).
 
 **Payment gateways** (`Payment\*`): one `PaymentGateway` interface
-(`start()`), a `CapturableGateway` interface (`capture()`) implemented
+(`start()`), a `CapturableGateway` interface (`check()`, `close()`) implemented
 only by PayPal/CreditCard, plus `TestGateway` for `is_test_account`
 customers (no network calls, auto-completes).
 `Controllers\Storefront\CheckoutController::capture()` (`GET
-/checkout/capture`) is the PayPal/Stripe return-URL handler — it only
-ever captures using the transaction_id/session_id already stored on that
-order's `payments` row (never a client-supplied query value) and verifies
-the captured amount matches the order total before marking anything
-paid; don't reintroduce trusting the URL directly, see
-`docs/SECURITY_AUDIT.md` finding #2 for why.
+/checkout/capture`) is the PayPal/Stripe return-URL handler — the id in the
+URL only counts if it is one of that order's `payment_attempts`, and the
+amount has to match the order total before anything is marked paid; don't
+reintroduce trusting the URL directly, see `docs/SECURITY_AUDIT.md`
+finding #2 for why. Everything that asks a provider goes through
+`Services\CheckoutService::ask()`: it takes no money for a cancelled or paid
+order and sets `orders.payment_problem` (email, dashboard, order page) if some
+arrived anyway.
 
 **Cart** (`Models\Cart`, instance-based, held in the `Container`):
 session-based (`$_SESSION['cart']`), rehydrated from the DB on every
@@ -395,6 +399,29 @@ same class/table pattern as login throttling). `Models\LegalDocument`
 content-sniffed, same posture as product image uploads — see
 `docs/SECURITY_AUDIT.md` finding #6) or one generated from typed text via
 `Services\PdfDocumentGenerator` (with `SimplePdf`), downloadable at `/legal/{type}`.
+
+## Several people at the same time
+
+`tests/parallel.php` covers all of this.
+
+- **Orders**: lock the order row first, then read it, then lock the products
+  (`OrderEditingService`, `OrderAdminController::change()`). Never the other
+  way round, or two requests block each other. Never write a status that was
+  read before the lock.
+- **Sections of the back office**: `Core\Router::lockFor()` lets POSTs to the
+  same section run one after the other (`Support\DbLock`, MySQL `GET_LOCK`), so
+  a check like "name still free" holds until the write. Orders are excluded:
+  they lock rows. Slow actions (emails) need an exception there.
+- **Forms open for a while** (`Services\FormState`): `seenField('coupon', $id)`
+  in the view and `$this->outdated('coupon', $id)` among the errors refuse an
+  overwrite once; `seenFields($values)` and `$this->merge()` are for
+  independent fields and write only the edited ones. A new edit form needs one
+  of the two. Without `seen` (command line) nothing is compared. Never put
+  secrets into `seenFields()`.
+- **Double clicks** (`Core\FormOnce`): part of `csrfField()` in the back office,
+  `onceField()` in shop forms. It repeats the first answer if that was a
+  redirect, so a successful POST must redirect.
+- **Daily jobs** take a `DbLock` with a timeout of 0.
 
 ## Money: refunds, notifications, coupons
 

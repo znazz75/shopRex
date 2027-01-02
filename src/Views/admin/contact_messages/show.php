@@ -27,7 +27,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/contact-messages/' . (int)$message['id'];
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.contact_message_view.manage')) ?></h2>
   <form method="post" action="<?= e($base) ?>">
-    <?= csrfField() ?>
+    <?= csrfField() . seenFields(array_intersect_key($message, ['status' => 1, 'admin_notes' => 1])) ?>
     <div class="form-grid">
       <div class="form-group">
         <label for="status"><?= e(__('common.status')) ?></label>

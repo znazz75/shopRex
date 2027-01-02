@@ -103,53 +103,20 @@ final class CreditCardGateway implements PaymentGateway, CapturableGateway, Refu
     }
 
     /**
-     * Confirms that money actually changed hands for THIS order and only
-     * this order, then hands back the result for CheckoutController/
-     * CheckoutService to act on.
-     *
-     * SECURITY (docs/SECURITY_AUDIT.md finding #2): $storedIdentifier is
-     * the Stripe Checkout Session id that was saved on THIS shop order's
-     * `payments` row back when start() created it; $submitted is whatever
-     * the `session_id` query parameter says on the browser's return from
-     * Stripe - i.e. attacker-controlled input, since it arrives via a
-     * plain GET redirect with no CSRF protection possible. The only thing
-     * this method ever uses to talk to Stripe is $storedIdentifier -
-     * $submitted is used *exclusively* to check it matches, never passed
-     * to Stripe itself. Without this check, an attacker could pay for a
-     * cheap order of their own, get a real/valid Stripe session id back,
-     * then replay that real session id against someone else's (or their
-     * own more expensive) order number to get it marked paid without
-     * paying for it. Any mismatch, or a missing stored identifier, fails
-     * closed via CaptureResult::failure() - it never falls back to
-     * trusting $submitted.
-     */
-    public function capture(?string $storedIdentifier, ?string $submitted, float $orderTotal, string $currency): CaptureResult
-    {
-        // SECURITY (docs/SECURITY_AUDIT.md finding #2): only ever capture
-        // using the Stripe Checkout Session id THIS order's payment was
-        // created with, never whatever session_id happens to be in the URL.
-        if (!$storedIdentifier || $submitted !== $storedIdentifier) {
-            return CaptureResult::failure();
-        }
-
-        return $this->check($storedIdentifier, $orderTotal, $currency);
-    }
-
-    /**
      * Looks up the Checkout Session directly at Stripe (read-only) and
      * decides whether this order has been paid.
      */
-    public function check(string $storedIdentifier, float $orderTotal, string $currency): CaptureResult
+    public function check(string $identifier, float $orderTotal, string $currency, bool $capture = true): CaptureResult
     {
         $session = HttpClient::json(
-            $this->settings->stripeApiBase() . '/v1/checkout/sessions/' . urlencode($storedIdentifier),
+            $this->settings->stripeApiBase() . '/v1/checkout/sessions/' . urlencode($identifier),
             basicAuth: $this->settings->stripeSecretKey() . ':'
         ) ?? [];
         $raw = (string)json_encode($session);
         if (($session['payment_status'] ?? '') !== 'paid') {
             // An order edited after this attempt began needs a new one, since this one asks for the wrong amount.
             $open = ($session['status'] ?? '') === 'open' && abs(($session['amount_total'] ?? 0) / self::unitsPer($currency) - $orderTotal) < 0.01;
-            return new CaptureResult(false, $storedIdentifier, $raw, $open ? ($session['url'] ?? null) : null);
+            return new CaptureResult(false, $identifier, $raw, $open ? ($session['url'] ?? null) : null);
         }
 
         // Paid - but only amount AND currency of this order settle it. A
@@ -157,9 +124,18 @@ final class CreditCardGateway implements PaymentGateway, CapturableGateway, Refu
         $amount = ($session['amount_total'] ?? 0) / self::unitsPer($currency);
         $success = abs($amount - $orderTotal) < 0.01 && strcasecmp((string)($session['currency'] ?? ''), $currency) === 0;
         if (!$success) {
-            error_log("Stripe payment $storedIdentifier needs a look: $amount " . ($session['currency'] ?? '?') . ", expected $orderTotal $currency");
+            error_log("Stripe payment $identifier needs a look: $amount " . ($session['currency'] ?? '?') . ", expected $orderTotal $currency");
         }
-        return new CaptureResult($success, $storedIdentifier, $raw, needsReview: !$success);
+        return new CaptureResult($success, $identifier, $raw, needsReview: !$success);
+    }
+
+    public function close(string $identifier): void
+    {
+        $address = $this->settings->stripeApiBase() . '/v1/checkout/sessions/' . urlencode($identifier);
+        $auth = $this->settings->stripeSecretKey() . ':';
+        if ((HttpClient::json($address, basicAuth: $auth)['status'] ?? '') === 'open') {
+            HttpClient::json($address . '/expire', basicAuth: $auth, body: ''); // refused if it is paid right now: the webhook reports that
+        }
     }
 
     public function refund(string $storedIdentifier, float $amount, string $currency, string $key): RefundResult

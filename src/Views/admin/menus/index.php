@@ -46,7 +46,7 @@
 <div class="card">
   <h2 style="margin-top:0;"><?= !empty($editItem['id']) ? e(__('admin.menus.edit_title')) : e(__('admin.menus.add_title')) ?></h2>
   <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/menus">
-    <?= csrfField() ?>
+    <?= csrfField() . seenField('menu_item', $editItem['id'] ?? null) ?>
     <input type="hidden" name="id" value="<?= e($editItem['id'] ?? '') ?>">
     <input type="hidden" name="language" value="<?= e($lang) ?>">
     <div class="form-grid">

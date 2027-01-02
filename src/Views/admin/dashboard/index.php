@@ -28,6 +28,9 @@
  */
 ?>
 <div class="page-header"><h1><?= e(__('admin.dashboard')) ?></h1></div>
+<?php foreach ($paymentProblems as $problem): ?>
+  <div class="flash flash-error"><a href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$problem['id'] ?>"><?= e($problem['order_number']) ?></a>: <?= e(__('admin.payment_problem.' . $problem['payment_problem'])) ?></div>
+<?php endforeach; ?>
 <?php if ($failedEmails && adminCan(currentAdmin(), 'settings')): ?>
   <div class="flash flash-error"><?= e(__('admin.dashboard.failed_emails', ['n' => $failedEmails])) ?> <a href="<?= rtrim(SITE_URL, '/') ?>/admin/settings#email"><?= e(__('admin.dashboard.failed_emails_settings')) ?></a></div>
 <?php endif; ?>

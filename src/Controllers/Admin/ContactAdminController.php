@@ -55,7 +55,7 @@ final class ContactAdminController extends AdminCrudController
         // acknowledged" convention as a normal inbox; a further explicit
         // status change (replied/closed) still needs the form below.
         if ($message['status'] === 'new') {
-            $this->pdo->prepare('UPDATE contact_messages SET status = ? WHERE id = ?')->execute(['read', $id]);
+            $this->pdo->prepare('UPDATE contact_messages SET status = ? WHERE id = ? AND status = ?')->execute(['read', $id, 'new']);
             $message['status'] = 'read';
         }
 
@@ -85,6 +85,13 @@ final class ContactAdminController extends AdminCrudController
         // into the status column.
         $status = in_array($request->post('status', ''), $statuses, true) ? $request->post('status') : $message['status'];
         $adminNotes = trim((string)$request->post('admin_notes', ''));
+        [$merged, $conflict] = $this->merge($request->post('seen'), ['status' => $status, 'admin_notes' => $adminNotes], $message, ['status' => __('common.status'), 'admin_notes' => __('admin.order_view.admin_notes')]);
+        if ($conflict) {
+            $this->flash('error', $conflict);
+            return $this->redirect('/admin/contact-messages/' . $id);
+        }
+        $status = $merged['status'];
+        $adminNotes = (string)$merged['admin_notes'];
 
         // Empty notes are stored as NULL rather than an empty string, so "no
         // notes" is represented one consistent way in the database.

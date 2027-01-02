@@ -9,6 +9,7 @@ use ShopRex\Payment\CaptureResult;
 use ShopRex\Payment\FreeOrderGateway;
 use ShopRex\Payment\PaymentGatewayFactory;
 use ShopRex\Payment\TestGateway;
+use ShopRex\Support\DbLock;
 // InvoiceGenerator/Mailer are unqualified below - both already live in
 // this same ShopRex\Services namespace, so no `use` import is needed.
 
@@ -52,6 +53,12 @@ final class CheckoutService
         $shipping = $this->checkedShipping($input['shipping_method_id']);
         if ($cart['coupon_problem']) {
             $this->dropCoupon($cart['coupon_problem']);
+        }
+
+        $seen = $post['seen_total'][$shipping['id'] ?? 0] ?? null; // on the page the customer has just agreed to
+        $total = Cart::totals($cart['items'], $shipping['cost'])['total'];
+        if (is_numeric($seen) && abs((float)$seen - $total) >= 0.01) {
+            throw new CheckoutException(__('checkout.total_changed', ['old' => formatPrice((float)$seen), 'new' => formatPrice($total)]));
         }
 
         $order = Order::findByNumber($this->store($cart, $input, $shipping, $customer));
@@ -325,12 +332,8 @@ final class CheckoutService
         // "pending" with no external call at all.
         $result = $gateway->start($order->toRow(), $order->items());
 
-        // Records the gateway's own transaction/session identifier on the
-        // payments row - this is the value handleCapture() later trusts
-        // instead of anything a return-URL query parameter claims (see
-        // handleCapture()'s docblock and docs/SECURITY_AUDIT.md finding #2).
         if (!empty($result['transaction_id'])) {
-            $this->pdo->prepare('UPDATE payments SET transaction_id = ? WHERE order_id = ?')->execute([$result['transaction_id'], $order->id]);
+            $this->remember($order, $result['transaction_id']);
         }
 
         // Some methods (bank transfer, TestGateway, or a gateway configured
@@ -388,22 +391,68 @@ final class CheckoutService
         if (!$order->canPayOnline()) {
             return null;
         }
-        $earlier = $this->checkPayment($order);
-        if ($earlier?->success) {
+        // Two tabs at once: the second one continues what the first has started
+        $lock = 'pay-' . $order->id;
+        if (!DbLock::take($this->pdo, $lock, 20)) {
             return null;
         }
-        if ($earlier?->continueUrl) {
-            return $earlier->continueUrl;
+        try {
+            $earlier = $this->checkPayment($order);
+            if ($earlier?->success) {
+                return null;
+            }
+            if ($earlier?->continueUrl) {
+                return $earlier->continueUrl;
+            }
+            if ($earlier?->needsReview) {
+                return null; // money has already moved
+            }
+            $this->closePayments($order);
+            $result = $this->gateways->make($order->paymentMethod)->start($order->toRow(), $order->items());
+            if (empty($result['transaction_id']) || empty($result['redirect_url'])) {
+                return null;
+            }
+            $this->remember($order, $result['transaction_id']);
+            return $result['redirect_url'];
+        } finally {
+            DbLock::release($this->pdo, $lock);
         }
-        if ($earlier?->needsReview) {
-            return null; // money has already moved
+    }
+
+    /**
+     * Notes the provider's id of a payment that was just started: the values
+     * ask() trusts, instead of anything a return URL claims (see
+     * docs/SECURITY_AUDIT.md finding #2). Earlier ones are kept, because the
+     * customer may still have their payment page open.
+     */
+    private function remember(Order $order, string $identifier): void
+    {
+        $this->pdo->prepare('UPDATE payments SET transaction_id = ? WHERE order_id = ?')->execute([$identifier, $order->id]);
+        if (in_array($order->paymentMethod, ['paypal', 'credit_card'], true) && !$order->isTestOrder) {
+            $this->pdo->prepare('INSERT INTO payment_attempts (transaction_id, order_id) VALUES (?, ?)')->execute([$identifier, $order->id]);
         }
-        $result = $this->gateways->make($order->paymentMethod)->start($order->toRow(), $order->items());
-        if (empty($result['transaction_id']) || empty($result['redirect_url'])) {
-            return null;
+    }
+
+    /** @return string[] Newest first */
+    private function attempts(Order $order): array
+    {
+        $stmt = $this->pdo->prepare('SELECT transaction_id FROM payment_attempts WHERE order_id = ? ORDER BY id DESC');
+        $stmt->execute([$order->id]);
+        return $stmt->fetchAll(\PDO::FETCH_COLUMN);
+    }
+
+    private function gatewayFor(Order $order): ?CapturableGateway
+    {
+        $gateway = in_array($order->paymentMethod, ['paypal', 'credit_card'], true) && !$order->isTestOrder ? $this->gateways->make($order->paymentMethod) : null;
+        return $gateway instanceof CapturableGateway ? $gateway : null;
+    }
+
+    /** The order was cancelled, changed or paid otherwise: nobody shall pay on a page that is still open. */
+    public function closePayments(Order $order): void
+    {
+        if ($gateway = $this->gatewayFor($order)) {
+            array_map($gateway->close(...), $this->attempts($order));
         }
-        $this->pdo->prepare('UPDATE payments SET transaction_id = ? WHERE order_id = ?')->execute([$result['transaction_id'], $order->id]);
-        return $result['redirect_url'];
     }
 
     /**
@@ -412,17 +461,72 @@ final class CheckoutService
      */
     public function checkPayment(Order $order): ?CaptureResult
     {
-        [$identifier, $currency] = $this->storedPayment($order);
-        $gateway = in_array($order->paymentMethod, ['paypal', 'credit_card'], true) ? $this->gateways->make($order->paymentMethod) : null;
-        if (!$gateway instanceof CapturableGateway || !$identifier || $order->isTestOrder || !in_array($order->paymentStatus, ['pending', 'failed'], true)) {
+        $gateway = $this->gatewayFor($order);
+        if (!$gateway || !in_array($order->paymentStatus, ['pending', 'failed'], true)) {
             return null;
         }
-        $result = $gateway->check($identifier, (float)$order->total, $currency);
+        $answer = null;
+        foreach ($this->attempts($order) as $identifier) {
+            $result = $this->ask($gateway, $order, $identifier);
+            if ($result->success) {
+                return $result;
+            }
+            if (!$answer || ($result->needsReview && !$answer->needsReview)) {
+                $answer = $result;
+            }
+        }
+        return $answer;
+    }
+
+    /**
+     * Asks the provider about one payment of this order and records what has
+     * arrived. Nothing is collected for an order that is cancelled or paid by
+     * now. If money came in nevertheless, or not the right amount, the shop
+     * is told (Order::PAYMENT_PROBLEMS).
+     */
+    private function ask(CapturableGateway $gateway, Order $order, string $identifier): CaptureResult
+    {
+        $isOpen = in_array($order->paymentStatus, ['pending', 'failed'], true);
+        $result = $gateway->check($identifier, (float)$order->total, $this->storedPayment($order)[1], capture: $isOpen && $order->status !== 'cancelled');
+        if (!$isOpen) {
+            if ($result->success || $result->needsReview) {
+                $this->reportProblem($order, 'twice');
+            }
+            return $result;
+        }
         if ($result->success) {
             $order->markPaid($result->transactionId, $result->rawResponse, $this->pdo);
+            if ($this->storedPayment($order)[0] !== $identifier) {
+                $this->reportProblem($order, 'twice'); // another attempt was faster
+            } elseif ($order->status === 'cancelled') {
+                $this->reportProblem($order, 'cancelled');
+            }
             $this->downloads->release($order->orderNumber);
+        } elseif ($result->needsReview) {
+            $this->reportProblem($order, 'amount');
         }
         return $result;
+    }
+
+    /** Shown on the dashboard and the order page until somebody has dealt with it; the email is only sent once. */
+    private function reportProblem(Order $order, string $problem): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE orders SET payment_problem = ? WHERE id = ? AND NOT (payment_problem <=> ?)');
+        $stmt->execute([$problem, $order->id, $problem]);
+        $order->paymentProblem = $problem;
+        if ($stmt->rowCount() === 0) {
+            return;
+        }
+        error_log("shopRex: payment of order {$order->orderNumber} needs a look ($problem)");
+        try {
+            I18n::withLanguage(Mailer::shopLanguage(), fn () => Mailer::notifyShop('payment_problem_notify_shop', [
+                'order_number' => e($order->orderNumber),
+                'problem' => e(__('admin.payment_problem.' . $problem)),
+                'order_url' => e(rtrim(SITE_URL, '/') . '/admin/orders/' . $order->id),
+            ], null, $order->id));
+        } catch (\Throwable $e) {
+            error_log('shopRex: notice about the payment of ' . $order->orderNumber . ' not sent: ' . $e);
+        }
     }
 
     /**
@@ -455,11 +559,16 @@ final class CheckoutService
     /** A webhook named this payment. Returns false if the provider couldn't be asked about it. */
     public function paymentReported(string $method, string $identifier): bool
     {
-        $stmt = $this->pdo->prepare('SELECT order_id FROM payments WHERE transaction_id = ? AND payment_method = ?');
-        $stmt->execute([$identifier, $method]);
+        $stmt = $this->pdo->prepare('SELECT order_id FROM payment_attempts WHERE transaction_id = ?');
+        $stmt->execute([$identifier]);
         $order = Order::find((int)$stmt->fetchColumn());
-        $result = $order ? $this->checkPayment($order) : null;
-        return !$result || $result->success || $result->needsReview || (array)json_decode($result->rawResponse, true) !== [];
+        $gateway = $order && $order->paymentMethod === $method ? $this->gatewayFor($order) : null;
+        $isOpen = $order && in_array($order->paymentStatus, ['pending', 'failed'], true);
+        if (!$gateway || (!$isOpen && $this->storedPayment($order)[0] === $identifier)) {
+            return true; // not ours, or known already
+        }
+        $result = $this->ask($gateway, $order, $identifier);
+        return $result->success || $result->needsReview || (array)json_decode($result->rawResponse, true) !== [];
     }
 
     /** @return array{0: ?string, 1: string} The provider's id of this order's payment and its currency, both as recorded by the shop. */
@@ -472,61 +581,24 @@ final class CheckoutService
     }
 
     /**
-     * The customer comes back from PayPal/Stripe. That the payment belongs to
-     * this order is checked by each CapturableGateway::capture()
-     * (Payment\PayPalGateway, Payment\CreditCardGateway).
+     * The customer comes back from PayPal/Stripe. Everything in the address is
+     * under the visitor's control (docs/SECURITY_AUDIT.md finding #2), so it
+     * only says which order and which payment to look at: that payment must be
+     * one this shop has started for this very order, and the provider is asked
+     * whether the order's total has been paid with it.
      */
     public function handleCapture(string $gatewayName, string $orderNumber, ?string $submittedToken, ?string $submittedSessionId): Order
     {
-        // $orderNumber comes straight from the gateway return URL's query
-        // string, so it's attacker-controllable - see docs/SECURITY_AUDIT.md
-        // finding #2. That's fine BY ITSELF because nothing below trusts the
-        // URL for anything except "which order to look up"; what actually
-        // gets captured/verified is tied to $storedIdentifier, read from the
-        // database row that was written at placeOrder() time, not from the
-        // URL.
         $order = Order::findByNumber($orderNumber);
         if (!$order) {
             throw new \RuntimeException('Order not found.');
         }
-
-        // The gateway transaction/session ID that THIS order's own start()
-        // call actually stored - the only value that gets passed to
-        // capture() as the trusted "what to verify against" identifier.
-        [$storedIdentifier, $currency] = $this->storedPayment($order);
-
-        // The URL must name the method this order was placed with, and a
-        // reload of the return page must not capture anything again.
-        $gateway = null;
-        $submitted = null;
-        if ($gatewayName === $order->paymentMethod && in_array($order->paymentStatus, ['pending', 'failed'], true)) {
-            if ($gatewayName === 'paypal') {
-                $gateway = $this->gateways->make('paypal');
-                $submitted = $submittedToken;
-            } elseif ($gatewayName === 'credit_card') {
-                $gateway = $this->gateways->make('credit_card');
-                $submitted = $submittedSessionId;
-            }
+        $submitted = $gatewayName === 'paypal' ? $submittedToken : $submittedSessionId;
+        // A reload of the return page must not ask for anything again
+        $isOpen = in_array($order->paymentStatus, ['pending', 'failed'], true);
+        if ($isOpen && $gatewayName === $order->paymentMethod && in_array($submitted, $this->attempts($order), true) && $gateway = $this->gatewayFor($order)) {
+            $this->ask($gateway, $order, $submitted);
         }
-
-        // Only PayPal/CreditCard implement CapturableGateway (bank
-        // transfer/invoice have nothing to "capture" - they're already
-        // pending and settled manually) - this check both narrows the type
-        // and skips capture entirely for methods that don't support it.
-        if ($gateway instanceof CapturableGateway) {
-            // capture() is where the actual fix for finding #2 lives: it
-            // verifies $submitted (the attacker-controllable query value)
-            // against $storedIdentifier (the trusted, server-recorded
-            // value) AND that the captured amount matches $order->total,
-            // before ever reporting success - see PayPalGateway::capture()/
-            // CreditCardGateway::capture().
-            $captureResult = $gateway->capture($storedIdentifier, $submitted, (float)$order->total, $currency);
-            if ($captureResult->success) {
-                $order->markPaid($captureResult->transactionId, $captureResult->rawResponse, $this->pdo);
-                $this->downloads->release($order->orderNumber);
-            }
-        }
-
         return $order;
     }
 

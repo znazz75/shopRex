@@ -69,6 +69,9 @@ if ($path === '/v1/oauth2/token') {
     $answer = $stripe($all[$p['id']] = $p);
 } elseif (preg_match('~^/v1/checkout/sessions/(\w+)$~', $path, $m) && isset($all[$m[1]])) {
     $answer = $stripe($all[$m[1]]);
+} elseif (preg_match('~^/v1/checkout/sessions/(\w+)/expire$~', $path, $m) && ($all[$m[1]]['status'] ?? '') === 'open') {
+    $all[$m[1]]['status'] = 'expired';
+    $answer = $stripe($all[$m[1]]);
 } elseif ($path === '/v1/refunds' || preg_match('~^/v2/payments/captures/CAP(\w+)/refund$~', $path, $m)) {
     $amount = $path === '/v1/refunds' ? $_POST['amount'] / 100 : json_decode(file_get_contents('php://input'), true)['amount']['value'];
     $id = $m[1] ?? substr($_POST['payment_intent'], 3);

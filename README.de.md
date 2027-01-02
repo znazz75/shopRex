@@ -671,6 +671,7 @@ mit einer Referenz der `{{Platzhalter}}` beim Bearbeiten jeder Vorlage:
 | `registration_welcome` | Ein Kunde sich registriert |
 | `password_reset` | Anfrage „Passwort vergessen" (`/forgot-password` / `/reset-password`) |
 | `invoice_resend` | Admin → Bestellungen → Rechnung erneut senden |
+| `payment_problem_notify_shop` | Geld für eine stornierte Bestellung, doppelt oder mit falschem Betrag eingegangen ist - an den Shop |
 | `download_ready` | Die Downloads einer Bestellung sind freigegeben, oder der Link wird erneut gesendet |
 | `payment_reminder` | Eine Zahlungserinnerung, von Hand oder durch die tägliche Aufgabe |
 | `contact_form_notify_shop` / `contact_form_confirmation` | Das Kontaktformular wird abgeschickt - an den Shop / an den Absender |
@@ -772,6 +773,11 @@ Schriftart.
   ist weiterhin jederzeit möglich). Testbestellungen (`is_test_order`) sind
   davon nie betroffen.
 
+- **Nebeneinander arbeiten:** Hat jemand anderes einen Datensatz geändert,
+  während Sie das Formular offen hatten, fragt der Shop, bevor er die Änderung
+  überschreibt. Doppelklicks zählen einmal. Trifft eine Zahlung für eine
+  stornierte Bestellung, doppelt oder mit falschem Betrag ein, steht das auf der
+  Übersicht, und der Shop bekommt eine E-Mail.
 - **Protokoll der Mitarbeiter** (**Admin → Audit-Log**, nur Super Admin):
   welches Konto wann was an welchem Vorgang getan hat und ob es geklappt hat;
   auch Exporte und Versuche, etwas nicht Erlaubtes zu öffnen. Erfasst werden
@@ -841,6 +847,7 @@ themes/                 Installierbare Layout-Pakete (siehe Frontend-Theme oben)
                        style.css (die PHP-Vorlagen selbst liegen unter src/Views/storefront/theme/<key>/)
 tests/cli.php          Test des ganzen Shops in einer Wegwerf-Kopie mit eigener Datenbank
 tests/catalog.php      Suche, Filter, Kategorien, Optionen, Bilder und Listen über HTTP
+tests/parallel.php     Mehrere Personen im selben Moment, Doppelklicks
 tests/web.php          Dasselbe über HTTP: Sitzungen, Rechte, Kasse, Zahlung, alle E-Mails (braucht Mailpit)
 uploads/products/      Hochgeladene Produktbilder (Originale + erzeugte zugeschnittene Derivate)
 storage/invoices/      Erzeugte Rechnungs-PDFs (nie über den Browser erreichbar, siehe Sicherheit)
@@ -908,7 +915,7 @@ Tests stehen in [docs/LOAD_TEST.md](docs/LOAD_TEST.md) (Englisch).
   rückwirkend - siehe [Datenschutz (DSGVO)](#datenschutz-dsgvo) für die
   Begründung und wo das anzupassen ist, falls Ihre
   Aufbewahrungspflichten abweichen.
-- `tests/cli.php` (Kommandozeile), `tests/web.php` und `tests/catalog.php`
+- `tests/cli.php` (Kommandozeile), `tests/web.php`, `tests/catalog.php` und `tests/parallel.php`
   (HTTP, E-Mails über Mailpit) testen den Shop von Anfang bis Ende, in einer Wegwerf-Kopie mit
   eigener Datenbank - siehe
   [CONTRIBUTING.md](CONTRIBUTING.md#tests). JavaScript und die echten

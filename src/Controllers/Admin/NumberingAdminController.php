@@ -102,22 +102,38 @@ final class NumberingAdminController extends AdminCrudController
             ];
         }
 
+        // Customers use up numbers all the time: a counter that wasn't edited here keeps running
+        $this->pdo->beginTransaction();
+        $current = array_column($this->pdo->query('SELECT * FROM number_sequences ORDER BY type FOR UPDATE')->fetchAll(), null, 'type');
+        $labels = [];
+        foreach (array_keys(reset($rows)) as $field) {
+            $labels[$field] = __('admin.numbering.' . $field);
+        }
+        $merged = [];
+        foreach ($rows as $type => $row) {
+            [$merged[$type], $conflict] = $this->merge($request->post('seen')[$type] ?? null, $row, $current[$type], $labels);
+            if ($conflict) {
+                $errors[] = __('admin.numbering.type_' . $type) . ': ' . $conflict . ' ' . __('admin.form.save_again');
+            }
+        }
         if (!$errors) {
             $stmt = $this->pdo->prepare(
                 'UPDATE number_sequences SET prefix=?, suffix=?, date_format=?, padding=?, start_value=?, increment=?, next_value=?, reset_on_date_change=? WHERE type=?'
             );
-            foreach ($rows as $type => $row) {
+            foreach ($merged as $type => $row) {
                 $stmt->execute([
                     $row['prefix'], $row['suffix'], $row['date_format'], $row['padding'],
                     $row['start_value'], $row['increment'], $row['next_value'], $row['reset_on_date_change'], $type,
                 ]);
             }
+            $this->pdo->commit();
             $this->flash('success', __('admin.numbering.flash_saved'));
             return $this->redirect('/admin/numbering');
         }
 
         // Re-render with the submitted (not-yet-saved) values so the admin
         // doesn't lose their edits on a validation error.
+        $this->pdo->rollBack();
         return $this->render('numbering/index', $this->viewData($errors, $rows));
     }
 
@@ -138,6 +154,7 @@ final class NumberingAdminController extends AdminCrudController
         foreach ($stmt->fetchAll() as $row) {
             $sequences[$row['type']] = $row;
         }
+        $saved = $sequences;
         // Overlay any just-submitted (not-yet-persisted) values from a
         // failed save so the form re-shows exactly what the admin typed.
         foreach ($overrideRows as $type => $row) {
@@ -147,6 +164,7 @@ final class NumberingAdminController extends AdminCrudController
         return [
             'errors' => $errors,
             'sequences' => $sequences,
+            'saved' => $saved, // what the form is compared with when it is sent
             'types' => self::TYPES,
             'pageTitle' => __('admin.numbering'),
         ];

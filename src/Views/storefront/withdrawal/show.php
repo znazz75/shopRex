@@ -58,7 +58,7 @@
       <p class="text-secondary"><?= e($deadline ? __('withdrawal.deadline_note', ['date' => formatLocalDate($deadline->format('Y-m-d H:i:s'))]) : __('withdrawal.not_shipped')) ?></p>
 
       <form method="post">
-        <?= csrfField() ?>
+        <?= csrfField() . onceField() ?>
         <div class="mb-3">
           <?php // Hygiene-flagged items get a disabled, unchecked checkbox
                 // plus an explanatory note instead of a real form field, so

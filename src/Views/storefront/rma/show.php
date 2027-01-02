@@ -57,7 +57,7 @@
             <p class="text-secondary small mb-0"><?= e(__('rma.not_eligible')) ?></p>
           <?php else: ?>
             <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/account/orders/<?= urlencode($order->orderNumber) ?>/rma" enctype="multipart/form-data">
-              <?= csrfField() ?>
+              <?= csrfField() . onceField() ?>
               <input type="hidden" name="order_item_id" value="<?= (int)$item['id'] ?>">
               <div class="mb-2">
                 <label class="form-label"><?= e(__('rma.claim_type')) ?></label><br>

@@ -81,6 +81,7 @@ final class TaxRateAdminController extends AdminCrudController
             $errors[] = __('admin.tax_rates.rate_range');
         }
 
+        $errors = [...$errors, ...$this->outdated('tax_rate', $id)];
         if (!$errors) {
             // Transaction: clearing the old default, writing the new/updated
             // row, and (if needed) re-picking a default all need to succeed

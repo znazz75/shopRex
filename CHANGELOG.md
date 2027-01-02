@@ -141,6 +141,28 @@ All of it also works on the command line.
   statutory and the manufacturer's warranty with its notes, and that a product
   contains a battery, with a link to the page about returning it. The battery
   notice also appears in the cart and at the checkout.
+- **Several people at the same time**, or one person clicking twice:
+  - A form of the back office that was open for a while no longer undoes what
+    somebody else changed. Products, categories, coupons, pages, templates and
+    so on ask before they overwrite; orders, settings, number formats, messages
+    and returns only save the fields that were edited.
+  - A note saved on an order page could set an order back to "unpaid" that had
+    been paid meanwhile, and the number formats could set the invoice counter
+    back, so that the next orders got no invoice. Numbers in use are skipped.
+  - Two people changing or cancelling the same order moved its stock twice.
+  - Customers who pay an order that has just been cancelled are no longer
+    charged. If money arrives after all, twice or with the wrong amount, the
+    shop gets an email, and the dashboard and the order page say so.
+  - Cancelled, changed and paid orders close their payment page at Stripe, and
+    a payment on an earlier page is recognized.
+  - A price that changes while somebody is at the checkout is shown to them
+    before they order.
+  - Double clicks no longer create a second phone order, message or warranty
+    claim, and daily jobs started twice no longer send reminders twice.
+  - Two Super Admins could take each other's role away until none was left, and
+    the same category, registration or withdrawal sent twice at once led to an
+    error page.
+  - The audit log could name the wrong record.
 - **Gross prices are met exactly:** 9.99 could turn into 9.98.
 - Hard to read colors in the dark and the Ocean scheme, and fields and buttons
   without a name for screen readers.
@@ -163,6 +185,7 @@ All of it also works on the command line.
 
 - All tests run on GitHub for every pull request, with the oldest and the
   newest supported PHP version and with MySQL and MariaDB.
+- `tests/parallel.php` tests what happens at the same moment.
 - A test compares an updated database with a new one, another one the version
   numbers in all places.
 - [SECURITY.md](SECURITY.md) says how to report a vulnerability in private.

@@ -106,6 +106,7 @@ export SHOPREX_TEST_DB_USER=shoprex_dev SHOPREX_TEST_DB_PASS='choose-a-password'
 php tests/cli.php
 php tests/web.php
 php tests/catalog.php
+php tests/parallel.php
 ```
 
 They work on a throwaway copy with its own database and never touch your
@@ -115,10 +116,9 @@ shop. They are independent and can run at the same time.
 
 1. **Look first.** Find the route in `src/routes/web.php` or
    `src/routes/admin.php` and follow it: controller, service or model, view.
-2. **Write the failing check** in `tests/cli.php`, `tests/web.php` or
-   `tests/catalog.php`, then
-   the change. Confirm that the check really fails without it.
-3. `php -l` on every PHP file you touched, then both tests.
+2. **Write the failing check** in `tests/cli.php`, `tests/web.php`,
+   `tests/catalog.php` or `tests/parallel.php`, then the change. Confirm that the check really fails without it.
+3. `php -l` on every PHP file you touched, then all tests.
 4. **Look at it in a browser**, on desktop and at about 375 px width. The
    tests do not see layout or JavaScript.
 5. Add a `CHANGELOG.md` entry under the version that isn't published yet, and

@@ -38,7 +38,7 @@
             // controller (e.g. "message required", or rate-limited). ?>
       <?php foreach ($errors as $error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endforeach; ?>
       <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/contact">
-        <?= csrfField() ?>
+        <?= csrfField() . onceField() ?>
         <!-- Honeypot - hidden from real visitors via CSS, left blank; a
              bot filling every field blind trips it (see ContactController). -->
         <div style="position:absolute;left:-9999px;" aria-hidden="true">

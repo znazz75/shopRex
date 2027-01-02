@@ -2,6 +2,8 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Support\DbLock;
+
 /**
  * Sends a "your order is still unpaid" reminder email a configurable
  * number of days after an order is placed (Admin -> Settings -> Payment
@@ -48,6 +50,18 @@ final class PaymentReminderService
      * is later toggled on/off; the cron can just run daily regardless.
      */
     public function runAutomaticReminders(): array
+    {
+        if (!DbLock::take($this->pdo, 'cron-reminders', 0)) {
+            return ['checked_at' => date('c'), 'already_running' => true, 'checked' => 0, 'sent' => 0];
+        }
+        try {
+            return $this->sendDueReminders();
+        } finally {
+            DbLock::release($this->pdo, 'cron-reminders');
+        }
+    }
+
+    private function sendDueReminders(): array
     {
         $checkedAt = date('c');
         if ($this->settings->get('payment_reminder_auto_send', '0') !== '1') {

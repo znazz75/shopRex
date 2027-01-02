@@ -102,6 +102,7 @@ final class LegalDocumentAdminController extends AdminCrudController
             $lang = 'en';
         }
 
+        $errors = [...$errors, ...$this->outdated('legal_document', $type, $lang)];
         $doc = new LegalDocument();
         $doc->type = $type;
         $doc->language = $lang;

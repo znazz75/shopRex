@@ -22,7 +22,8 @@ namespace ShopRex\Core;
  */
 final class Csrf
 {
-    public function __construct(private readonly Session $session)
+    /** $once is given in the back office, where every form also counts only once (Core\FormOnce). */
+    public function __construct(private readonly Session $session, private readonly ?FormOnce $once = null)
     {
     }
 
@@ -49,7 +50,7 @@ final class Csrf
     /** Builds the actual hidden <input> HTML that forms embed so the token gets submitted back with the form. */
     public function field(): string
     {
-        return '<input type="hidden" name="csrf_token" value="' . htmlspecialchars($this->token(), ENT_QUOTES, 'UTF-8') . '">';
+        return '<input type="hidden" name="csrf_token" value="' . htmlspecialchars($this->token(), ENT_QUOTES, 'UTF-8') . '">' . $this->once?->field();
     }
 
     /**

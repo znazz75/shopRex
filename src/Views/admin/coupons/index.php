@@ -15,7 +15,7 @@ $number = fn ($value) => $value === null || $value === '' ? '' : (is_numeric($va
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__(!empty($edit['id']) ? 'admin.coupons.edit' : 'admin.coupons.add')) ?></h2>
   <form method="post" action="<?= $base ?>">
-    <?= csrfField() ?>
+    <?= csrfField() . seenField('coupon', $edit['id'] ?? null) ?>
     <input type="hidden" name="id" value="<?= e((string)($edit['id'] ?? '')) ?>">
     <div class="form-grid">
       <div class="form-group"><label for="code"><?= e(__('coupon.code')) ?></label><input type="text" id="code" name="code" required maxlength="40" value="<?= e($edit['code'] ?? '') ?>"></div>

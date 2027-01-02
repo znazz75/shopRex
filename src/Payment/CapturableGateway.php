@@ -12,31 +12,26 @@ namespace ShopRex\Payment;
  * InvoiceGateway/TestGateway never redirect out, so there's nothing to
  * capture, and PHP interfaces let CheckoutController check
  * `instanceof CapturableGateway` instead of every gateway needing a no-op
- * capture() method.
+ * method.
  *
- * $storedIdentifier is the value already saved on this order's `payments`
- * row (the PayPal order id, or the Stripe Checkout Session id) -
- * $submitted is whatever the gateway's return-URL query string handed
- * back. Binding capture to $storedIdentifier and only ever *comparing*
- * against $submitted (never substituting it in) is the fix for
- * docs/SECURITY_AUDIT.md finding #2: trusting $submitted directly would
- * let anyone pay for a different, real order of their own and then replay
- * that real token/session id against an unrelated order number, marking
- * it paid for free.
+ * SECURITY (docs/SECURITY_AUDIT.md finding #2): $identifier must come from
+ * the payment_attempts table and belong to the order in question, never
+ * straight from a URL. Otherwise anyone could pay for a cheap order of their
+ * own and then use that real payment id to have another order marked paid.
+ * Services\CheckoutService sees to that.
  */
 interface CapturableGateway
 {
     /**
-     * Verifies that the payment identified by $storedIdentifier (never
-     * $submitted - see the class docblock's security note) really was
-     * completed with the gateway, and that the amount actually paid matches
-     * $orderTotal, before the caller is allowed to mark the order paid.
-     * Returns a CaptureResult rather than throwing so a failed/mismatched
-     * capture is just "not successful", not an exception the caller has to
-     * catch.
+     * Asks the provider how far a payment this shop started has got. It is
+     * only reported as a success if exactly $orderTotal has been paid.
+     *
+     * @param bool $capture Take the money if the customer has agreed to the
+     *                      payment but the shop has to collect it (PayPal).
+     *                      False for an order that is cancelled or paid already.
      */
-    public function capture(?string $storedIdentifier, ?string $submitted, float $orderTotal, string $currency): CaptureResult;
+    public function check(string $identifier, float $orderTotal, string $currency, bool $capture = true): CaptureResult;
 
-    /** Same verification without a browser coming back: asks the provider about a payment this shop started earlier. $storedIdentifier must come from the payments table. */
-    public function check(string $storedIdentifier, float $orderTotal, string $currency): CaptureResult;
+    /** This payment is no longer wanted (order cancelled, changed or paid otherwise): makes sure that its payment page can't be used any more. */
+    public function close(string $identifier): void;
 }

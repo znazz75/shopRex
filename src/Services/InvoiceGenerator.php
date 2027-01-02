@@ -2,6 +2,8 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Support\DbLock;
+
 /**
  * Builds a VAT-aware PDF invoice for an order, in the order's language.
  * Saved under storage/invoices/ (never directly web-accessible - see
@@ -30,6 +32,20 @@ final class InvoiceGenerator
         // found, rather than allocating a fresh sequence number (and a
         // fresh gap) on every retry - only a genuinely new order (no
         // invoices row yet) consumes a new number.
+        // A second call for the same order waits, and then finds the number of the first
+        $lock = 'invoice-' . $order['id'];
+        if (!DbLock::take(db(), $lock, 20)) {
+            throw new \RuntimeException('The invoice is being generated already.');
+        }
+        try {
+            return self::generate($order, $items, $sequences, $language);
+        } finally {
+            DbLock::release(db(), $lock);
+        }
+    }
+
+    private static function generate(array $order, array $items, NumberSequenceService $sequences, string $language): array
+    {
         $existingStmt = db()->prepare('SELECT invoice_number FROM invoices WHERE order_id = ?');
         $existingStmt->execute([$order['id']]);
         $invoiceNumber = $existingStmt->fetchColumn();

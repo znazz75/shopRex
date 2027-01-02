@@ -96,6 +96,8 @@ final class DashboardController extends AdminCrudController
         // Nobody notices an email that wasn't sent, so say it here.
         $failedEmails = (int)$this->pdo->query("SELECT COUNT(*) FROM email_log WHERE status = 'failed' AND created_at > NOW() - INTERVAL 7 DAY")->fetchColumn();
 
+        $paymentProblems = AdminAuth::can('orders') ? $this->pdo->query('SELECT id, order_number, payment_problem FROM orders WHERE payment_problem IS NOT NULL ORDER BY id DESC LIMIT 10')->fetchAll() : [];
+
         // Requests waiting for an answer, for whoever may handle them
         $waiting = [];
         foreach (['withdrawals' => "withdrawal_requests WHERE status IN ('submitted', 'under_review')", 'rma_tickets' => "rma_tickets WHERE status IN ('submitted', 'under_review')", 'contact_messages' => "contact_messages WHERE status = 'new'", 'reviews' => "product_reviews WHERE status = 'pending'"] as $capability => $from) {
@@ -106,6 +108,7 @@ final class DashboardController extends AdminCrudController
 
         return $this->render('dashboard/index', [
             'waiting' => $waiting,
+            'paymentProblems' => $paymentProblems,
             'failedEmails' => $failedEmails,
             'isSuperAdmin' => $isSuperAdmin, 'productCount' => $productCount, 'lowStockCount' => $lowStockCount,
             'lowStock' => $lowStock, 'revenueToday' => $revenueToday, 'revenueMonth' => $revenueMonth,

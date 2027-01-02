@@ -13,6 +13,11 @@ namespace ShopRex\Services;
  */
 final class NumberSequenceService
 {
+    private const USED_IN = [
+        'customer' => ['customers', 'customer_number'], 'invoice' => ['invoices', 'invoice_number'],
+        'rma_ticket' => ['rma_tickets', 'rma_number'], 'withdrawal_request' => ['withdrawal_requests', 'withdrawal_number'],
+    ];
+
     public function __construct(private readonly \PDO $pdo)
     {
     }
@@ -68,12 +73,20 @@ final class NumberSequenceService
                 $issued = (int)$seq['start_value'];
             }
 
+            // The counter was set back in the back office: skip what is taken
+            $format = fn (int $n) => $seq['prefix'] . $datePart . str_pad((string)$n, (int)$seq['padding'], '0', STR_PAD_LEFT) . $seq['suffix'];
+            [$table, $column] = self::USED_IN[$type];
+            $taken = $this->pdo->prepare("SELECT 1 FROM $table WHERE $column = ?");
+            for ($taken->execute([$format($issued)]); $taken->fetchColumn(); $taken->execute([$format($issued)])) {
+                $issued += (int)$seq['increment'];
+            }
+
             $next = $issued + (int)$seq['increment'];
             $this->pdo->prepare('UPDATE number_sequences SET next_value = ?, current_period_key = ? WHERE type = ?')
                 ->execute([$next, $datePart, $type]);
             $this->pdo->commit();
 
-            return $seq['prefix'] . $datePart . str_pad((string)$issued, (int)$seq['padding'], '0', STR_PAD_LEFT) . $seq['suffix'];
+            return $format($issued);
         } catch (\Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();

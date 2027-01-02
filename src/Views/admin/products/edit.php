@@ -37,7 +37,7 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
 <?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
 
 <form method="post" action="<?= e($actionUrl) ?>" enctype="multipart/form-data">
-  <?= csrfField() ?>
+  <?= csrfField() . seenField('product', $product['id'] ?? null) ?>
   <div class="card">
     <div class="form-group"><label for="sku"><?= e(__('admin.dashboard.sku')) ?></label><input type="text" id="sku" name="sku" required value="<?= e($product['sku'] ?? '') ?>"></div>
 

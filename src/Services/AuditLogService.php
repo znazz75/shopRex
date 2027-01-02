@@ -76,7 +76,7 @@ final class AuditLogService
     }
 
     /** Does nothing when nobody is signed in. $entry comes from prepare(). */
-    public function record(array $entry, string $result): void
+    public function record(array $entry, string $result, ?string $location = null): void
     {
         $admin = AdminAuth::current();
         if (!$admin) {
@@ -84,7 +84,8 @@ final class AuditLogService
         }
         if ($entry['action'] === 'create' && $result === 'ok' && !$entry['id'] && isset(self::SUBJECTS[$entry['section']])) {
             $table = strtok(self::SUBJECTS[$entry['section']][0], ' ');
-            $entry['id'] = (int)$this->pdo->query("SELECT MAX(id) FROM $table")->fetchColumn();
+            // Orders are also created by customers at any moment, but lead to their page; the other sections are locked (Core\Router)
+            $entry['id'] = preg_match('~/admin/' . $entry['section'] . '/(\d+)~', (string)$location, $m) ? (int)$m[1] : (int)$this->pdo->query("SELECT MAX(id) FROM $table")->fetchColumn();
             $entry['subject'] = $this->subject($entry['section'], $entry['id']);
         }
         $this->pdo->prepare('INSERT INTO admin_action_log (admin_id, username, role, section, action, record_id, subject, result) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')

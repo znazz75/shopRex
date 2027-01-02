@@ -99,6 +99,14 @@ final class RmaAdminController extends AdminCrudController
         $newStatus = in_array($request->post('status', ''), self::STATUSES, true) ? $request->post('status') : $ticket->status;
         $adminNotes = trim((string)$request->post('admin_notes', ''));
         $resolutionNotes = trim((string)$request->post('resolution_notes', ''));
+        [$merged, $conflict] = $this->merge($request->post('seen'), ['status' => $newStatus, 'admin_notes' => $adminNotes, 'resolution_notes' => $resolutionNotes], ['status' => $ticket->status, 'admin_notes' => $ticket->adminNotes, 'resolution_notes' => $ticket->resolutionNotes], ['status' => __('common.status'), 'admin_notes' => __('admin.order_view.admin_notes'), 'resolution_notes' => __('admin.rma_view.resolution_notes')]);
+        if ($conflict) {
+            $this->flash('error', $conflict);
+            return $this->redirect('/admin/rma-tickets/' . $id);
+        }
+        $newStatus = $merged['status'];
+        $adminNotes = (string)$merged['admin_notes'];
+        $resolutionNotes = (string)$merged['resolution_notes'];
 
         // transitionTo() is the shared CustomerRequest behavior (also used by
         // WithdrawalRequest) that records the status change plus which admin

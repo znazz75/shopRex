@@ -139,7 +139,7 @@ final class RefundService
                 ->execute([$orderId, -round($entry, 2), $adminId]);
         }
         if ($all) {
-            $this->pdo->prepare('UPDATE orders SET payment_status = "refunded" WHERE id = ? AND payment_status = "paid"')->execute([$orderId]);
+            $this->pdo->prepare('UPDATE orders SET payment_status = "refunded", payment_problem = IF(payment_problem = "cancelled", NULL, payment_problem) WHERE id = ? AND payment_status = "paid"')->execute([$orderId]);
             $this->pdo->prepare('UPDATE payments SET status = "refunded" WHERE order_id = ?')->execute([$orderId]);
         }
         $this->pdo->prepare('INSERT INTO order_edit_log (order_id, admin_id, action, summary) VALUES (?, ?, "refunded", ?)')

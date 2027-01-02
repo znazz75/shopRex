@@ -87,6 +87,7 @@ final class CategoryAdminController extends AdminCrudController
             __('admin.categories.duplicate_name') => $this->isTaken($ownName, $values['parent_id'], $id),
         ]));
 
+        $errors = [...$errors, ...$this->outdated('category', $id)];
         $image = $current['image_path'] ?? null;
         $upload = ProductImages::uploads($request->file('image'))[0] ?? null;
         if ($upload && !$errors) {

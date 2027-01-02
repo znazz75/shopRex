@@ -1,0 +1,113 @@
+<?php
+
+namespace ShopRex\Services;
+
+/**
+ * Keeps a back-office form that was open for a while from undoing what
+ * somebody else (or a customer) changed in the meantime. The form carries a
+ * fingerprint of what it showed, in the field "seen":
+ *
+ * - seenField() in the view and outdated() in the controller, for a record
+ *   with many fields that belong together: saving is refused once, with the
+ *   input kept.
+ * - seenFields() and merge(), for independent fields: only the ones that were
+ *   edited here are written.
+ *
+ * A request without "seen" (the command line) isn't checked.
+ */
+final class FormState
+{
+    /** What the forms show. A "?" each for the parts of the key. */
+    private const QUERIES = [
+        'product' => [
+            'SELECT * FROM products WHERE id = ?',
+            'SELECT * FROM product_translations WHERE product_id = ? ORDER BY language',
+            'SELECT o.name, o.sort_order, t.language, t.name AS text FROM product_options o LEFT JOIN product_option_translations t ON t.product_option_id = o.id WHERE o.product_id = ? ORDER BY o.sort_order, o.id, t.language',
+            'SELECT v.value, v.price_modifier, v.sort_order, t.language, t.value AS text FROM product_options o JOIN product_option_values v ON v.product_option_id = o.id
+             LEFT JOIN product_option_value_translations t ON t.product_option_value_id = v.id WHERE o.product_id = ? ORDER BY o.sort_order, o.id, v.sort_order, v.id, t.language',
+            'SELECT sku, image_id, sort_order FROM product_variants WHERE product_id = ? ORDER BY sort_order, id',
+        ],
+        'category' => ['SELECT * FROM categories WHERE id = ?', 'SELECT * FROM category_translations WHERE category_id = ? ORDER BY language'],
+        'menu_item' => ['SELECT location, parent_id, label, link_type, link_value, open_new_tab, is_active FROM menu_items WHERE id = ?', 'SELECT * FROM menu_item_translations WHERE menu_item_id = ? ORDER BY language'],
+        'shipping' => ['SELECT * FROM shipping_methods WHERE id = ?', 'SELECT * FROM shipping_weight_tiers WHERE shipping_method_id = ? ORDER BY up_to_weight_kg'],
+        'coupon' => ['SELECT * FROM coupons WHERE id = ?'],
+        'tax_rate' => ['SELECT * FROM tax_rates WHERE id = ?'],
+        'page' => ['SELECT * FROM pages WHERE id = ?'],
+        'admin' => ['SELECT id, username, email, role, status FROM admin_users WHERE id = ?'],
+        'email_template' => ['SELECT subject, body_html FROM email_templates WHERE template_key = ? AND language = ?'],
+        'legal_document' => ['SELECT * FROM legal_documents WHERE type = ? AND language = ?'],
+        'order_items' => ['SELECT status, shipping_method_id FROM orders WHERE id = ?', 'SELECT id, product_id, option_value_ids, quantity FROM order_items WHERE order_id = ? ORDER BY id'],
+    ];
+
+    /** Changes without anybody editing the record, or is checked on its own (stock). */
+    private const VOLATILE = ['stock_quantity' => 1, 'rating_average' => 1, 'rating_count' => 1, 'surcharge_from' => 1, 'surcharge_to' => 1, 'created_at' => 1, 'updated_at' => 1];
+
+    public function __construct(private readonly \PDO $pdo)
+    {
+    }
+
+    public function of(string $what, int|string ...$key): string
+    {
+        return $this->read($what, $key)[0];
+    }
+
+    /** Was the record changed or deleted since the form with this "seen" was opened? */
+    public function outdated(string $what, mixed $seen, int|string ...$key): bool
+    {
+        if (!is_string($seen) || $seen === '') {
+            return false;
+        }
+        [$now, $exists] = $this->read($what, $key);
+        return !hash_equals($now, $seen) || (!$exists && is_int($key[0]));
+    }
+
+    /** @return array{0: string, 1: bool} Fingerprint and whether there is such a record */
+    private function read(string $what, array $key): array
+    {
+        $all = [];
+        foreach (self::QUERIES[$what] as $i => $sql) {
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($key);
+            foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+                // Translations and the like are written anew with every save; only order lines are known by their id
+                $all[$i][] = array_diff_key($row, self::VOLATILE, $what === 'order_items' ? [] : ['id' => 1]);
+            }
+        }
+        return [self::hash((string)json_encode($all)), isset($all[0])];
+    }
+
+    /** @param array<string, mixed> $values @return array<string, string> Fingerprint of each field */
+    public static function fields(array $values): array
+    {
+        return array_map(self::hash(...), $values);
+    }
+
+    /**
+     * For each posted field: its value if it was edited in the form, else the
+     * current one.
+     *
+     * @return array{0: array<string, mixed>, 1: string[]} The values to save and the fields that were
+     *         changed here and elsewhere, to different values (they keep the current one)
+     */
+    public static function merge(mixed $seen, array $posted, array $current): array
+    {
+        $conflicts = [];
+        foreach (is_array($seen) ? array_intersect_key($posted, $seen) : [] as $field => $value) {
+            $was = is_string($seen[$field]) ? $seen[$field] : '';
+            $now = $current[$field] ?? null;
+            if (self::hash($value) === $was) {
+                $posted[$field] = $now;
+            } elseif (self::hash($now) !== $was && self::hash($now) !== self::hash($value)) {
+                $posted[$field] = $now;
+                $conflicts[] = $field;
+            }
+        }
+        return [$posted, $conflicts];
+    }
+
+    private static function hash(mixed $value): string
+    {
+        // Browsers send line breaks as \r\n, and the shop trims what it saves
+        return substr(hash('sha256', trim(str_replace("\r\n", "\n", (string)$value))), 0, 20);
+    }
+}

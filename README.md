@@ -614,6 +614,7 @@ reference shown while editing each one:
 | `registration_welcome` | A customer registers |
 | `password_reset` | Forgot-password request (`/forgot-password` / `/reset-password`) |
 | `invoice_resend` | Admin → Orders → resend the invoice |
+| `payment_problem_notify_shop` | Money arrived for a cancelled order, twice or with the wrong amount - to the shop |
 | `download_ready` | The downloads of an order are released, or the link is sent again |
 | `payment_reminder` | A payment reminder, by hand or by the daily job |
 | `contact_form_notify_shop` / `contact_form_confirmation` | The contact form is submitted - to the shop / to the sender |
@@ -700,6 +701,10 @@ embedded font.
   second manual send is still always allowed). Test orders
   (`is_test_order`) are never touched by any of this.
 
+- **Working side by side:** if somebody else changed a record while you had its
+  form open, the shop asks before it overwrites the change. Double clicks count
+  once. If a payment arrives for a cancelled order, twice or with the wrong
+  amount, the dashboard says so and the shop gets an email.
 - **Audit log of staff** (**Admin → Audit Log**, Super Admin only): which
   account did what and when, on which record, and whether it worked; also
   exports and attempts to open something not allowed. It records staff only,
@@ -765,6 +770,7 @@ themes/                 Installable layout packages (see Frontend theme below) -
                        PHP templates themselves live under src/Views/storefront/theme/<key>/)
 tests/cli.php          End-to-end test in a temporary copy with its own database
 tests/catalog.php      Search, filters, categories, options, images and lists over HTTP
+tests/parallel.php     Several people at the same moment, double clicks
 tests/web.php          The same over HTTP: sessions, permissions, checkout, payment, all emails (needs Mailpit)
 uploads/products/      Uploaded product images (originals, cropped versions, and smaller copies in thumbs/)
 storage/invoices/      Generated invoice PDFs (never web-accessible, see Security)
@@ -823,7 +829,7 @@ the server settings and the limits of the test.
   deleting them outright, and does not retroactively edit already-generated
   invoice PDFs - see [Data protection (GDPR)](#data-protection-gdpr) for
   the reasoning and where to adjust it if your retention obligations differ.
-- `tests/cli.php` (command line), `tests/web.php` and `tests/catalog.php`
+- `tests/cli.php` (command line), `tests/web.php`, `tests/catalog.php` and `tests/parallel.php`
   (HTTP, emails through Mailpit) test the shop end to end, in a temporary copy with its own
   database - see
   [CONTRIBUTING.md](CONTRIBUTING.md#tests). JavaScript and the real

@@ -51,7 +51,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/rma-tickets/' . (int)$ticket->id;
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.rma_view.manage')) ?></h2>
   <form method="post" action="<?= e($base) ?>">
-    <?= csrfField() ?>
+    <?= csrfField() . seenFields(['status' => $ticket->status, 'admin_notes' => $ticket->adminNotes, 'resolution_notes' => $ticket->resolutionNotes]) ?>
     <div class="form-grid">
       <div class="form-group">
         <label for="status"><?= e(__('common.status')) ?></label>

@@ -44,6 +44,9 @@
     <?php endif; ?>
   <?php endif; ?>
 </div>
+<?php if ($order['payment_problem']): ?>
+  <div class="flash flash-error"><?= e(__('admin.payment_problem.' . $order['payment_problem'])) ?></div>
+<?php endif; ?>
 
 <?php /* Extra, more prominent warning banner (beyond the small badge in the heading) reminding the admin this order used TestGateway and never touched real stock/finance figures - see claude_architecture.md's "Test accounts" section. */ ?>
 <?php if ($order['is_test_order']): ?>
@@ -130,7 +133,7 @@
     <div class="flash flash-info"><?= e(__('admin.orders.edit.invoice_warning')) ?></div>
   <?php endif; ?>
   <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/items">
-    <?= csrfField() ?>
+    <?= csrfField() . seenField('order_items', (int)$order['id']) ?>
     <div class="form-group">
       <label for="edit_shipping_method_id"><?= e(__('checkout.shipping_method')) ?></label>
       <select id="edit_shipping_method_id" name="shipping_method_id">
@@ -216,7 +219,7 @@
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.order_view.update_order')) ?></h2>
   <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>">
-    <?= csrfField() ?>
+    <?= csrfField() . seenFields(array_intersect_key($order, array_flip(['status', 'payment_status', 'admin_notes', 'tracking_carrier', 'tracking_number']))) ?>
     <div class="form-grid">
       <div class="form-group">
         <label for="status"><?= e(__('admin.order_view.order_status')) ?></label>
@@ -252,6 +255,11 @@
       <label for="admin_notes"><?= e(__('admin.order_view.admin_notes')) ?></label>
       <textarea id="admin_notes" name="admin_notes" rows="3"><?= e($order['admin_notes'] ?? '') ?></textarea>
     </div>
+    <?php if ($order['payment_problem']): ?>
+    <div class="form-group">
+      <label><input type="checkbox" name="payment_checked" value="<?= e($order['payment_problem']) ?>" style="width:auto;"> <?= e(__('admin.payment_problem.done')) ?></label>
+    </div>
+    <?php endif; ?>
     <?php /* Unchecked by default (no "checked" attribute or value passed in) - saving a status change is silent unless the admin explicitly opts in to emailing the customer about it. */ ?>
     <div class="form-group">
       <label><input type="checkbox" name="notify_customer" value="1" style="width:auto;"> <?= e(__('admin.order_view.notify_customer')) ?></label>

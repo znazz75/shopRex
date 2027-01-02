@@ -59,6 +59,7 @@ final class CouponAdminController extends AdminCrudController
         if (!$isDate($row['starts_at']) || !$isDate($row['ends_at']) || ($row['starts_at'] && $row['ends_at'] && $row['ends_at'] < $row['starts_at'])) {
             $errors[] = __('admin.coupons.bad_dates');
         }
+        $errors = [...$errors, ...$this->outdated('coupon', $id)];
         if (!$errors) {
             $double = $pdo->prepare('SELECT 1 FROM coupons WHERE code = ? AND id <> ?');
             $double->execute([$row['code'], $id]);

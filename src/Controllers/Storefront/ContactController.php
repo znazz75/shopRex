@@ -39,7 +39,7 @@ final class ContactController extends Controller
     {
         $customer = CustomerAuth::current();
         return $this->render('contact/show', [
-            'errors' => [], 'sent' => false,
+            'errors' => [], 'sent' => $request->get('sent') === '1',
             'name' => trim(($customer['first_name'] ?? '') . ' ' . ($customer['last_name'] ?? '')),
             'email' => $customer['email'] ?? '',
             'pageTitle' => __('contact.title'),
@@ -65,9 +65,7 @@ final class ContactController extends Controller
         // a bot filling every field blind does. Silently pretend success
         // rather than telling an attacker what tripped.
         if (trim((string)$request->post('website', '')) !== '') {
-            return $this->render('contact/show', [
-                'errors' => [], 'sent' => true, 'name' => '', 'email' => '', 'pageTitle' => __('contact.title'),
-            ]);
+            return $this->redirect('/contact?sent=1');
         }
 
         $name = trim((string)$request->post('name', ''));
@@ -138,8 +136,6 @@ final class ContactController extends Controller
         $confirmation = Mailer::render('contact_form_confirmation', $lang, ['name' => e($name)]);
         Mailer::send($email, $confirmation['subject'], $confirmation['html'], 'contact_form_confirmation');
 
-        return $this->render('contact/show', [
-            'errors' => [], 'sent' => true, 'name' => '', 'email' => '', 'pageTitle' => __('contact.title'),
-        ]);
+        return $this->redirect('/contact?sent=1');
     }
 }

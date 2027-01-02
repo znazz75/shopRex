@@ -127,7 +127,7 @@ final class ProductEditController extends AdminCrudController
         } else { // not sent, which doesn't mean "delete them all"
             $options = $id ? $productOptions->load($id) : ['groups' => [], 'variants' => []];
         }
-        $errors = [...$this->problems($values, $enteredPrice, $id), ...$productOptions->problems($options, $id, $values['sku'])];
+        $errors = [...$this->outdated('product', $id), ...$this->problems($values, $enteredPrice, $id), ...$productOptions->problems($options, $id, $values['sku'])];
 
         if (!$errors) {
             $this->pdo->beginTransaction();

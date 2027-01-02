@@ -129,6 +129,7 @@ final class ShippingAdminController extends AdminCrudController
             $errors[] = __('admin.shipping.extra_step_kg_positive');
         }
 
+        $errors = [...$errors, ...$this->outdated('shipping', $id)];
         if (!$errors) {
             // Transaction: the method row and its tier rows must both
             // succeed or both roll back together, so a mid-save failure

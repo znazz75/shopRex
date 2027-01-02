@@ -38,6 +38,7 @@ final class EmailTemplateAdminController extends AdminCrudController
             '_footer'                  => ['label' => __('admin.email_templates.key_footer'), 'tokens' => ['shop_name', 'shop_details'], 'has_subject' => false],
             'order_confirmation'       => ['label' => __('admin.email_templates.key_order_confirmation'), 'tokens' => ['shop_name', 'customer_name', 'order_number', 'order_items_table', 'bank_transfer_details', 'legal_info'], 'has_subject' => true],
             'order_notify_shop'        => ['label' => __('admin.email_templates.key_order_notify_shop'), 'tokens' => ['shop_name', 'order_number', 'customer_name', 'customer_email', 'shipping_address', 'payment_method', 'customer_notes', 'order_items_table', 'order_url'], 'has_subject' => true],
+            'payment_problem_notify_shop' => ['label' => __('admin.email_templates.key_payment_problem_notify_shop'), 'tokens' => ['shop_name', 'order_number', 'problem', 'order_url'], 'has_subject' => true],
             'download_ready'           => ['label' => __('admin.email_templates.key_download_ready'), 'tokens' => ['shop_name', 'customer_name', 'order_number', 'download_files', 'download_url', 'download_terms'], 'has_subject' => true],
             'invoice_resend'           => ['label' => __('admin.email_templates.key_invoice_resend'), 'tokens' => ['shop_name', 'customer_name', 'order_number', 'invoice_number'], 'has_subject' => true],
             'order_status_update'      => ['label' => __('admin.email_templates.key_order_status_update'), 'tokens' => ['shop_name', 'order_number', 'status', 'tracking', 'admin_notes'], 'has_subject' => true],
@@ -94,6 +95,13 @@ final class EmailTemplateAdminController extends AdminCrudController
             $current = $stmt->fetch() ?: ['template_key' => $editKey, 'language' => $lang, 'subject' => '', 'body_html' => ''];
         }
 
+        return $this->page($lang, $editKey, $current);
+    }
+
+    private function page(string $lang, ?string $editKey, ?array $current, array $errors = []): Response
+    {
+        $availableLangs = I18n::enabledLanguages();
+        $templateKeys = $this->templateKeysMeta();
         // [template_key][language] => whether somebody changed it
         $existing = [];
         foreach ($this->pdo->query('SELECT template_key, language, is_customized FROM email_templates')->fetchAll() as $row) {
@@ -107,7 +115,7 @@ final class EmailTemplateAdminController extends AdminCrudController
             'editKey'        => $editKey,
             'current'        => $current,
             'existing'       => $existing,
-            'errors'         => [],
+            'errors'         => $errors,
             'pageTitle'      => __('admin.email_templates'),
         ]);
     }
@@ -136,6 +144,9 @@ final class EmailTemplateAdminController extends AdminCrudController
 
         $subject = trim((string)$request->post('subject', ''));
         $body = (string)$request->post('body_html', '');
+        if ($errors = $this->outdated('email_template', $key, $postLang)) {
+            return $this->page($postLang, $key, ['template_key' => $key, 'language' => $postLang, 'subject' => $subject, 'body_html' => $body], $errors);
+        }
         // "Upsert" - one query either creates the first override for this
         // key/language pair or overwrites the existing one, keyed on
         // (template_key, language) presumably being a unique constraint in

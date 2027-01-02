@@ -101,6 +101,8 @@ class Order extends Model
     // Stamped the first time an admin transitions this order to
     // 'shipped'; used by WithdrawalRequest::calculateDeadline().
     public ?string $shippedAt = null;
+    // Money arrived that doesn't fit the order, and nobody has dealt with it yet - one of PAYMENT_PROBLEMS
+    public ?string $paymentProblem = null;
     public ?string $trackingCarrier = null;
     public ?string $trackingNumber = null;
     // Digital products - see Services\Downloads and the comment in sql/schema.sql
@@ -225,14 +227,15 @@ class Order extends Model
         // Only a new order moves on to "processing". One that is already
         // shipped stays shipped, and a cancelled one stays cancelled: its
         // goods are back in stock and may have been sold to somebody else.
-        $stmt = $pdo->prepare('UPDATE orders SET status = IF(status = "pending", "processing", status), payment_status = "paid" WHERE id = ? AND payment_status != "paid"');
+        $stmt = $pdo->prepare('UPDATE orders SET status = IF(status = "pending", "processing", status), payment_status = "paid", payment_problem = IF(payment_problem = "amount", NULL, payment_problem) WHERE id = ? AND payment_status != "paid"');
         $stmt->execute([$this->id]);
         $lostRace = $stmt->rowCount() === 0;
-        $statusStmt = $pdo->prepare('SELECT status FROM orders WHERE id = ?');
+        $statusStmt = $pdo->prepare('SELECT status, total FROM orders WHERE id = ?');
         $statusStmt->execute([$this->id]);
         // Keeps this in-memory object's fields in sync with the database, so
         // the caller can use them without re-fetching.
-        $this->status = (string)$statusStmt->fetchColumn();
+        $now = $statusStmt->fetch();
+        $this->status = (string)$now['status'];
         $this->paymentStatus = 'paid';
         if ($lostRace) {
             // Another concurrent call is already writing (or has written)
@@ -240,21 +243,26 @@ class Order extends Model
             // write them a second time.
             return;
         }
-        if ($this->status === 'cancelled') {
-            error_log("Order {$this->orderNumber} was paid after it had been cancelled - please refund the payment.");
-        }
+        // $this->total is what the provider confirmed. If the order was edited
+        // while it was asked, the order's total is another one by now.
+        $paid = (float)$this->total;
+        $this->total = (float)$now['total'];
         // COALESCE(?, transaction_id) keeps the existing transaction_id if
         // this call didn't provide a new one (e.g. a gateway path that
         // confirms payment without returning a fresh id), rather than
         // overwriting a real id with NULL.
         $pdo->prepare(
-            'UPDATE payments SET status = "completed", transaction_id = COALESCE(?, transaction_id), gateway_response = ? WHERE order_id = ?'
-        )->execute([$transactionId, $gatewayResponse, $this->id]);
+            'UPDATE payments SET status = "completed", amount = ?, transaction_id = COALESCE(?, transaction_id), gateway_response = ? WHERE order_id = ?'
+        )->execute([$paid, $transactionId, $gatewayResponse, $this->id]);
 
         // Test orders never touch the financial ledger.
         if (!$this->isTestOrder) {
             $pdo->prepare('INSERT INTO transactions (order_id, type, amount, note) VALUES (?, "sale", ?, "finance.note.payment_captured")')
-                ->execute([$this->id, $this->total]);
+                ->execute([$this->id, $paid]);
+            if (abs($this->total - $paid) >= 0.01) {
+                $pdo->prepare('INSERT INTO transactions (order_id, type, amount, note) VALUES (?, "adjustment", ?, "finance.note.items_edited")')
+                    ->execute([$this->id, round($this->total - $paid, 2)]);
+            }
         }
     }
 }

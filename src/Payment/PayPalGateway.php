@@ -108,52 +108,18 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway, Refundab
     }
 
     /**
-     * Confirms that money actually changed hands for THIS order and only
-     * this order, then hands back the result for CheckoutController/
-     * CheckoutService to act on.
-     *
-     * SECURITY (docs/SECURITY_AUDIT.md finding #2): $storedIdentifier is
-     * the PayPal order id that was saved on THIS shop order's `payments`
-     * row back when start() created it; $submitted is whatever the
-     * `token` query parameter says on the browser's return from PayPal -
-     * i.e. attacker-controlled input, since it arrives via a plain GET
-     * redirect with no CSRF protection possible. The only thing this
-     * method ever uses to talk to PayPal is $storedIdentifier - $submitted
-     * is used *exclusively* to check it matches, never passed to PayPal
-     * itself. Without this check, an attacker could pay for a cheap order
-     * of their own, get a real/valid PayPal token back, then replay that
-     * real token against someone else's (or their own more expensive)
-     * order number to get it marked paid without paying for it. Any
-     * mismatch, or a missing stored identifier, fails closed via
-     * CaptureResult::failure() - it never falls back to trusting
-     * $submitted.
-     */
-    public function capture(?string $storedIdentifier, ?string $submitted, float $orderTotal, string $currency): CaptureResult
-    {
-        // SECURITY (docs/SECURITY_AUDIT.md finding #2): only ever capture
-        // using the PayPal order id THIS order's payment was created for -
-        // a $submitted token that doesn't match it is ignored, never
-        // substituted in.
-        if (!$storedIdentifier || $submitted !== $storedIdentifier) {
-            return CaptureResult::failure();
-        }
-
-        return $this->check($storedIdentifier, $orderTotal, $currency);
-    }
-
-    /**
      * Asks PayPal how far this payment has got, and captures it if the
      * customer has approved it. Used on the customer's return as well as
      * later (payment page left open, browser closed too early).
      */
-    public function check(string $storedIdentifier, float $orderTotal, string $currency): CaptureResult
+    public function check(string $identifier, float $orderTotal, string $currency, bool $capture = true): CaptureResult
     {
         $token = $this->getAccessToken();
         if (!$token) {
             return CaptureResult::failure();
         }
         $data = HttpClient::json(
-            $this->settings->paypalApiBase() . '/v2/checkout/orders/' . urlencode($storedIdentifier),
+            $this->settings->paypalApiBase() . '/v2/checkout/orders/' . urlencode($identifier),
             ['Authorization: Bearer ' . $token]
         ) ?? [];
         $status = $data['status'] ?? '';
@@ -161,16 +127,16 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway, Refundab
         // wrong amount, so it is neither continued nor captured.
         $asked = $data['purchase_units'][0]['amount']['value'] ?? null;
         if ($status !== 'COMPLETED' && (!is_numeric($asked) || abs((float)$asked - $orderTotal) >= 0.01)) {
-            return new CaptureResult(false, $storedIdentifier, (string)json_encode($data));
+            return new CaptureResult(false, $identifier, (string)json_encode($data));
         }
         if (in_array($status, ['CREATED', 'PAYER_ACTION_REQUIRED'], true)) {
-            return new CaptureResult(false, $storedIdentifier, (string)json_encode($data), $this->approveUrl($data));
+            return new CaptureResult(false, $identifier, (string)json_encode($data), $this->approveUrl($data));
         }
-        if ($status === 'APPROVED') {
-            $data = $this->capturePayPalOrder($storedIdentifier, $token);
+        if ($status === 'APPROVED' && $capture) {
+            $data = $this->capturePayPalOrder($identifier, $token);
         }
         if (($data['status'] ?? '') !== 'COMPLETED') {
-            return new CaptureResult(false, $storedIdentifier, (string)json_encode($data));
+            return new CaptureResult(false, $identifier, (string)json_encode($data));
         }
 
         // PayPal says the order is completed. It only counts as paid if the
@@ -185,9 +151,9 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway, Refundab
             && strcasecmp((string)($capture['amount']['currency_code'] ?? ''), $currency) === 0;
         $success = $matches && ($capture['status'] ?? '') === 'COMPLETED';
         if (!$success) {
-            error_log("PayPal payment $storedIdentifier needs a look: " . ($capture['status'] ?? '?') . ' ' . json_encode($capture['amount'] ?? null) . ", expected $orderTotal $currency");
+            error_log("PayPal payment $identifier needs a look: " . ($capture['status'] ?? '?') . ' ' . json_encode($capture['amount'] ?? null) . ", expected $orderTotal $currency");
         }
-        return new CaptureResult($success, $storedIdentifier, (string)json_encode($data), needsReview: !$success);
+        return new CaptureResult($success, $identifier, (string)json_encode($data), needsReview: !$success);
     }
 
     /**
@@ -204,6 +170,11 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway, Refundab
             ['Content-Type: application/json', 'Authorization: Bearer ' . $token, 'PayPal-Request-Id: capture-' . $paypalOrderId],
             body: '{}'
         ) ?? [];
+    }
+
+    /** Nothing to do: without the shop's capture, PayPal never moves any money. */
+    public function close(string $identifier): void
+    {
     }
 
     public function refund(string $storedIdentifier, float $amount, string $currency, string $key): RefundResult
