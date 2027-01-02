@@ -382,7 +382,8 @@ cart, `orders`, `order_items`, coupons, invoices - includes tax.
 `Services\TaxCalculator` is the only place that calculates it: `breakdown()`
 for a cart, `ofOrder()` for a stored order, `contained()` for one amount.
 
-**Default language**: products, categories, options and menu items carry
+**Default language**: products, categories, options, menu items, shipping methods and
+tax rates carry
 their text in it, the `*_translations` tables hold the others.
 `Services\DefaultLanguage::change()` swaps them.
 
