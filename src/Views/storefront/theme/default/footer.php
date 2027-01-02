@@ -49,8 +49,8 @@ $shopEmail = getSetting('shop_email', ADMIN_EMAIL);
           <?= csrfField() ?>
           <div class="d-none" aria-hidden="true"><label for="newsletter_website">Website</label><input type="text" id="newsletter_website" name="website" tabindex="-1" autocomplete="off"></div>
           <label class="form-label small" for="newsletter_email"><?= e(__('newsletter.email')) ?></label>
-          <div class="input-group input-group-sm"><input class="form-control" type="email" id="newsletter_email" name="email" required maxlength="190" autocomplete="email"><button class="btn btn-light" type="submit"><?= e(__('newsletter.subscribe')) ?></button></div>
-          <p class="small mt-1 mb-0"><?= e(__('newsletter.hint')) ?></p>
+          <div class="input-group input-group-sm mb-2"><input class="form-control" type="email" id="newsletter_email" name="email" required maxlength="190" autocomplete="email"><button class="btn btn-light" type="submit"><?= e(__('newsletter.subscribe')) ?></button></div>
+          <?php $consentId = 'newsletter_footer'; $consentRequired = true; require __DIR__ . '/../../newsletter/consent.php'; ?>
         </form>
         <?php endif; ?>
       </div>

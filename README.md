@@ -735,15 +735,21 @@ at first:
 
 ## Newsletter
 
-Switched on in **Admin → Settings → More functions**. Then there is a form at the
-bottom of every page. Whoever enters an address gets an email first and is only on
-the list after confirming it; addresses nobody confirms are deleted after 7 days.
+Switched on in **Admin → Settings → More functions**. Then people can
+subscribe at the bottom of every page, when registering and in their account. They
+have to tick a box to agree, which is never ticked beforehand, and then confirm with
+the link in an email; addresses nobody confirms are deleted after 7 days.
+
+Customers unsubscribe with the link in every newsletter, without signing in, or under
+**My Account → My details**. That works even while the newsletter is switched off;
+nothing is sent then. If a customer changes the email address of the account, the
+newsletter goes to the new one.
 
 Write newsletters under **Admin → Newsletter**, for all subscribers or one
 language, send one to yourself first, then to everybody. They go out bit by bit
-with `cron:mails` or the button on the dashboard. Every one has a link to
-unsubscribe, which also works as the button some mail programs show. Who
-unsubscribes is deleted from the list.
+with `cron:mails` or the button on the dashboard. The link to
+unsubscribe is added even if the email template has none, and also works as the button
+some mail programs show. Who unsubscribes is deleted from the list.
 
 ## Email templates
 

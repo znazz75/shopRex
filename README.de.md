@@ -794,16 +794,21 @@ Jeder Teil hat einen eigenen Schalter unter **Admin → Einstellungen → Firmen
 
 ## Newsletter
 
-Eingeschaltet unter **Admin → Einstellungen → Weitere Funktionen**. Dann steht unten
-auf jeder Seite ein Formular. Wer eine Adresse einträgt, bekommt zuerst eine E-Mail
-und steht erst nach der Bestätigung auf der Liste; unbestätigte Adressen werden nach
-7 Tagen gelöscht.
+Eingeschaltet unter **Admin → Einstellungen → Weitere Funktionen**. Dann kann man
+sich unten auf jeder Seite, bei der Registrierung und im Kundenkonto anmelden. Dazu
+muss man mit einem Häkchen einwilligen, das nie vorab gesetzt ist, und danach den Link
+in einer E-Mail bestätigen; unbestätigte Adressen werden nach 7 Tagen gelöscht.
+
+Abbestellen können Kunden über den Link in jedem Newsletter, ohne Anmeldung, oder im
+Konto unter **Meine Daten**. Das geht auch, solange der Newsletter ausgeschaltet ist;
+gesendet wird dann nichts. Ändert ein Kunde die E-Mail-Adresse seines Kontos, geht der
+Newsletter an die neue.
 
 Schreiben Sie Newsletter unter **Admin → Newsletter**, für alle Abonnenten oder eine
 Sprache, schicken Sie ihn zuerst sich selbst, dann allen. Er geht nach und nach
-hinaus, mit `cron:mails` oder der Schaltfläche auf der Übersicht. Jeder hat einen
-Link zum Abmelden, der auch als Schaltfläche in manchen Mailprogrammen
-funktioniert. Wer sich abmeldet, wird aus der Liste gelöscht.
+hinaus, mit `cron:mails` oder der Schaltfläche auf der Übersicht. Der Link zum
+Abmelden kommt auch dann dazu, wenn er in der E-Mail-Vorlage fehlt, und funktioniert
+auch als Schaltfläche in manchen Mailprogrammen. Wer sich abmeldet, wird aus der Liste gelöscht.
 
 ## E-Mail-Vorlagen
 

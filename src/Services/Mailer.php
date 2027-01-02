@@ -760,6 +760,12 @@ final class Mailer
         $origin = (string)preg_replace('~^(https?://[^/]+).*$~', '$1', SITE_URL);
         $content = (string)preg_replace('~\b(src|href)="/(?!/)~i', '$1="' . $origin . '/', (string)$newsletter['content']);
         $rendered = self::render('newsletter', $newsletter['language'] ?? $language, ['newsletter_subject' => e($newsletter['subject']), 'newsletter_content' => $content, 'unsubscribe_url' => e($url ?? rtrim(SITE_URL, '/') . '/')]);
+        // Nobody may get a newsletter without a way out, even if somebody has deleted the link
+        // from the template.
+        if ($url !== null && !str_contains($rendered['html'], e($url))) {
+            $link = '<p style="font-size:12px;text-align:center;"><a href="' . e($url) . '">' . e(I18n::t('newsletter.leave', [], $newsletter['language'] ?? $language)) . '</a></p>';
+            $rendered['html'] = str_contains($rendered['html'], '</body>') ? str_replace('</body>', $link . '</body>', $rendered['html']) : $rendered['html'] . $link;
+        }
         return self::send($email, $rendered['subject'], $rendered['html'], 'newsletter', unsubscribeUrl: $url);
     }
 

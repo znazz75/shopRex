@@ -10,6 +10,7 @@ use ShopRex\Core\Response;
 use ShopRex\Services\Companies;
 use ShopRex\Services\AddressBook;
 use ShopRex\Services\Mailer;
+use ShopRex\Services\Newsletter;
 use ShopRex\Services\RateLimiter;
 
 /**
@@ -207,6 +208,7 @@ final class ProfileController extends Controller
             return $this->render('account/confirm_email', ['token' => '', 'customer' => null, 'pageTitle' => __('profile.confirm_title')]);
         }
         $this->pdo->prepare('UPDATE customers SET email = pending_email, pending_email = NULL, pending_email_token = NULL, pending_email_expires_at = NULL, password_reset_token = NULL WHERE id = ?')->execute([$customer['id']]);
+        $this->container->make(Newsletter::class)->move($customer['email'], $customer['pending_email']);
         Mailer::sendEmailChanged($customer);
         $this->flash('success', __('profile.email_changed', ['email' => $customer['pending_email']]));
         return $this->redirect(CustomerAuth::check() ? '/account/profile' : '/login');
@@ -350,7 +352,9 @@ final class ProfileController extends Controller
      */
     private function page(array $errors): Response
     {
+        $newsletter = $this->container->make(Newsletter::class);
         return $this->render('account/profile', [
+            'newsletterStatus' => $newsletter->isEnabled() ? $newsletter->status(CustomerAuth::current()['email']) : null,
             'customer' => CustomerAuth::current(), 'addresses' => $this->addresses->all($this->customerId()),
             'errors' => $errors, 'pageTitle' => __('profile.title'),
         ]);

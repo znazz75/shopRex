@@ -11,6 +11,7 @@ use ShopRex\Core\Response;
 use ShopRex\Services\Companies;
 use ShopRex\Services\I18n;
 use ShopRex\Services\Mailer;
+use ShopRex\Services\Newsletter;
 use ShopRex\Services\NumberSequenceService;
 use ShopRex\Services\RateLimiter;
 use ShopRex\Services\Terms;
@@ -148,7 +149,7 @@ final class AuthController extends Controller
      */
     private function registerPage(array $errors, array $old): Response
     {
-        return $this->render('auth/register', ['errors' => $errors, 'old' => $old, 'termsRequired' => $this->container->make(Terms::class)->isRequired(), 'companiesEnabled' => $this->container->make(Companies::class)->isEnabled(), 'pageTitle' => __('nav.create_account')]);
+        return $this->render('auth/register', ['errors' => $errors, 'old' => $old, 'newsletterEnabled' => $this->container->make(Newsletter::class)->isEnabled(), 'termsRequired' => $this->container->make(Terms::class)->isRequired(), 'companiesEnabled' => $this->container->make(Companies::class)->isEnabled(), 'pageTitle' => __('nav.create_account')]);
     }
 
     /**
@@ -251,6 +252,12 @@ final class AuthController extends Controller
             CustomerAuth::login(['id' => $newCustomerId, 'password_hash' => $passwordHash]);
             $this->flash('success', __('auth.welcome', ['name' => $firstName]));
             Mailer::sendRegistrationWelcome($newCustomerId);
+            // The address could be somebody else's, so it has to be confirmed by email as well
+            $newsletter = $this->container->make(Newsletter::class);
+            if ($request->post('newsletter_consent') && $newsletter->isEnabled()) {
+                $newsletter->subscribe($email, I18n::current());
+                $this->flash('success', __('newsletter.check_mail'));
+            }
             return $this->redirect('/account');
         }
 

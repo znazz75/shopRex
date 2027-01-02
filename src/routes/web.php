@@ -120,6 +120,7 @@ return function (Router $router, Container $container): void {
     $router->get('/account/email/confirm', [ProfileController::class, 'confirmEmail'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->post('/account/email/confirm', [ProfileController::class, 'changeEmail'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->post('/account/company', [ProfileController::class, 'saveCompany'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
+    $router->post('/account/newsletter', [NewsletterController::class, 'saveAccount'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->get('/account/quotes', [QuoteController::class, 'index'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->get('/account/quotes/{id}', [QuoteController::class, 'show'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
     $router->post('/account/quotes/{id}', [QuoteController::class, 'answer']);

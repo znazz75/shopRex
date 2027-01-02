@@ -2,6 +2,7 @@
 
 namespace ShopRex\Controllers\Storefront;
 
+use ShopRex\Core\Auth\CustomerAuth;
 use ShopRex\Core\Controller;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
@@ -32,20 +33,64 @@ final class NewsletterController extends Controller
         if (!$isProgram && (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190)) {
             return $this->page(null, __('validation.valid_email_required'));
         }
-        // The email goes to any address that is entered, so nobody may cause many of them.
+        if (!$isProgram && !$request->post('newsletter_consent')) {
+            return $this->page(null, __('newsletter.consent_required'));
+        }
+        if (!$isProgram && !$this->request($email)) {
+            return $this->page(null, __('auth.too_many_attempts'));
+        }
+        // The same answer for everybody: whether an address is on the list is private.
+        return $this->page(null, '', __('newsletter.check_mail'));
+    }
+
+    /**
+     * POST /account/newsletter: subscribing and leaving for somebody who is signed in.
+     *
+     * @param Request $request The request being answered
+     * @return Response
+     */
+    public function saveAccount(Request $request): Response
+    {
+        if ($stop = $this->requireCustomerLogin() ?? $this->requireCsrf()) {
+            return $stop;
+        }
+        $newsletter = $this->container->make(Newsletter::class);
+        $email = mb_strtolower(CustomerAuth::current()['email']);
+        // Leaving always works, even if the newsletter has been switched off in the meantime.
+        if ($request->post('action') === 'leave') {
+            $newsletter->remove($email);
+            $this->flash('success', __('newsletter.left'));
+        } elseif (!$newsletter->isEnabled()) {
+            return $this->redirect('/account/profile');
+        } elseif (!$request->post('newsletter_consent')) {
+            $this->flash('error', __('newsletter.consent_required'));
+        } elseif (!$this->request($email)) {
+            $this->flash('error', __('auth.too_many_attempts'));
+        } else {
+            $this->flash('success', __('newsletter.check_mail'));
+        }
+        return $this->redirect('/account/profile');
+    }
+
+    /**
+     * Sends the email for confirming an address. It goes to any address that is entered, so nobody
+     * may cause many of them.
+     *
+     * @param string $email Email address, checked
+     * @return bool False if there were too many
+     */
+    private function request(string $email): bool
+    {
         $limiter = $this->container->make('RateLimiter.contact');
         $address = $limiter->addressIdentifier('newsletter');
         $account = $limiter->identifierFor("newsletter:$email");
         if ($limiter->tooManyAttempts($account, 3, 60) || $limiter->tooManyAttempts($address, 10, 60)) {
-            return $this->page(null, __('auth.too_many_attempts'));
+            return false;
         }
-        if (!$isProgram) {
-            $limiter->recordFailedAttempt($account);
-            $limiter->recordFailedAttempt($address);
-            $newsletter->subscribe($email, I18n::current());
-        }
-        // The same answer for everybody: whether an address is on the list is private.
-        return $this->page(null, '', __('newsletter.check_mail'));
+        $limiter->recordFailedAttempt($account);
+        $limiter->recordFailedAttempt($address);
+        $this->container->make(Newsletter::class)->subscribe($email, I18n::current());
+        return true;
     }
 
     /**
@@ -57,7 +102,11 @@ final class NewsletterController extends Controller
      */
     public function show(Request $request): Response
     {
-        $subscriber = $this->container->make(Newsletter::class)->find((string)$request->routeParam('token', ''));
+        $newsletter = $this->container->make(Newsletter::class);
+        $subscriber = $newsletter->find((string)$request->routeParam('token', ''));
+        if ($subscriber && $subscriber['confirmed_at'] === null && !$newsletter->isEnabled()) {
+            return $this->page(null, __('newsletter.switched_off'));
+        }
         return $this->page($subscriber, $subscriber ? '' : __('newsletter.unknown'));
     }
 
@@ -77,6 +126,9 @@ final class NewsletterController extends Controller
             return $this->page(null, '', __('newsletter.left'));
         }
         if ($request->post('action') === 'confirm') {
+            if (!$newsletter->isEnabled()) {
+                return $this->page(null, __('newsletter.switched_off'));
+            }
             $newsletter->confirm((int)$subscriber['id']);
             return $this->page(null, '', __('newsletter.confirmed'));
         }

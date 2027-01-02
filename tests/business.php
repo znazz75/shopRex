@@ -527,7 +527,10 @@ check('no newsletter in a new shop', !$guest->get('/')->has('newsletter_email') 
 ok('setting:set', 'newsletter_enabled', '1');
 $sub = browser();
 mails();
-$sub->get('/?lang=de')->post('/newsletter', ['email' => 'Nele@example.com']);
+check('the box for the consent is empty', $sub->get('/?lang=de')->has('id="newsletter_footer" name="newsletter_consent" value="1" required>'));
+$sub->post('/newsletter', ['email' => 'nele@example.com']);
+check('nothing without the consent', $sub->has('setzen Sie das Häkchen') && mails() === [] && (int)row('SELECT COUNT(*) n FROM newsletter_subscribers')['n'] === 0);
+$sub->get('/?lang=de')->post('/newsletter', ['email' => 'Nele@example.com', 'newsletter_consent' => '1']);
 check('subscribed: look into your inbox', $sub->has('sehen Sie in Ihr Postfach'), $sub->body);
 $mail = mailTo('nele@example.com', 'Bitte bestätigen');
 preg_match('~/newsletter/([0-9a-f]{32})~', $mail['HTML'], $m);
@@ -539,7 +542,7 @@ $boss->get('/admin/newsletter')->post('/admin/newsletter', ['subject' => 'Erster
 check('nobody gets one without confirming', $boss->has('0 E-Mails warten') || $boss->has('an 0 Adressen'), $boss->body);
 check('confirmed', $sub->get($link)->post($link, ['action' => 'confirm'])->has('Sie sind angemeldet') && $boss->get('/admin/newsletter')->has('Abonnenten: 1'));
 mails();
-$sub->get('/')->post('/newsletter', ['email' => 'nele@example.com']);
+$sub->get('/')->post('/newsletter', ['email' => 'nele@example.com', 'newsletter_consent' => '1']);
 check('a second time: the same answer, no email', $sub->has('sehen Sie in Ihr Postfach') && mails() === []);
 same('only managers and above', [200, 302], [$helper->get('/admin/newsletter')->status, browser()->get('/admin/newsletter')->status]);
 $helper->get('/admin/newsletter')->post('/admin/newsletter', ['subject' => '', 'content' => '<p></p>']);
@@ -561,6 +564,62 @@ check('which works without a visit', browser()->send($link, 'List-Unsubscribe=On
 check('twice does no harm', browser()->get($link)->has('gilt nicht mehr'));
 $pdo->exec("INSERT INTO newsletter_subscribers (email, token, created_at) VALUES ('alt@example.com', REPEAT('a', 32), NOW() - INTERVAL 8 DAY)");
 same('who never confirms is forgotten', 1, ok('cron:gdpr')['newsletter_addresses_deleted']);
+// In the customer's account
+$account = fn (string $email) => row("SELECT confirmed_at IS NOT NULL AS is_on FROM newsletter_subscribers WHERE email = '$email'")['is_on'] ?? null;
+$join = function (string $name, array $more = []): object {
+    $new = browser()->get('/register?lang=de');
+    return $new->post('/register', ['first_name' => $name, 'last_name' => 'Test', 'email' => strtolower($name) . '@example.com', 'password' => 'long-password', 'terms' => '1'] + $more)->follow();
+};
+check('registering: may be ticked, but need not be', browser()->get('/register')->has('id="newsletter_register" name="newsletter_consent" value="1" >'));
+mails();
+$olga = $join('Olga');
+same('without the tick there is no newsletter', null, $account('olga@example.com'));
+check('the account shows it', $olga->get('/account/profile')->has('Sie erhalten den Newsletter nicht'));
+$olga->post('/account/newsletter', ['action' => 'subscribe'])->follow();
+check('the account wants the consent too', $olga->has('setzen Sie das Häkchen') && $account('olga@example.com') === null);
+$paul = $join('Paul', ['newsletter_consent' => '1']);
+same('with the tick it still has to be confirmed', 0, (int)$account('paul@example.com'));
+$subjects = array_map(fn ($mail) => explode(' ', $mail['Subject'])[0], array_filter(mails(), fn ($mail) => $mail['To'][0]['Address'] === 'paul@example.com'));
+sort($subjects);
+same('with an email of its own', ['Bitte', 'Willkommen'], $subjects);
+$m = ['/newsletter/' . row("SELECT token FROM newsletter_subscribers WHERE email = 'paul@example.com'")['token']];
+check('which the account says', $paul->get('/account/profile')->has('erst, wenn Sie den Link darin bestätigen'));
+ok('setting:set', 'newsletter_enabled', '0');
+check('switched off: nowhere to subscribe', !$paul->get('/account/profile')->has('newsletter_consent') && !browser()->get('/register')->has('newsletter_consent') && !browser()->get('/')->has('newsletter_consent'));
+check('nor to confirm', browser()->get($m[0] . '?lang=de')->has('Zurzeit gibt es keinen Newsletter') && browser()->post($m[0] . '?lang=de', ['action' => 'confirm'])->has('Zurzeit gibt es keinen Newsletter') && (int)$account('paul@example.com') === 0);
+$olga->get('/account/profile')->post('/account/newsletter', ['action' => 'subscribe', 'newsletter_consent' => '1']);
+same('nor with a form from before', null, $account('olga@example.com'));
+ok('setting:set', 'newsletter_enabled', '1');
+browser()->post($m[0], ['action' => 'confirm']);
+check('confirmed in the account', (int)$account('paul@example.com') === 1 && $paul->get('/account/profile')->has('Sie erhalten den Newsletter an paul@example.com'));
+// A template without the link for leaving, and a pause
+$pdo->exec("CREATE TABLE template_copy AS SELECT * FROM email_templates WHERE template_key = 'newsletter'");
+$pdo->exec("UPDATE email_templates SET body_html = '{{newsletter_content}}' WHERE template_key = 'newsletter'");
+$id = (string)ok('newsletter:create', '--subject=Sommer', '--content=<p>Warm</p>')['id'];
+ok('newsletter:send', $id, '--yes');
+ok('setting:set', 'newsletter_enabled', '0');
+mails();
+same('switched off: what is waiting stays where it is', ['sent' => 0, 'failed' => 0, 'waiting' => 0], ok('cron:mails'));
+ok('setting:set', 'newsletter_enabled', '1');
+same('and goes out afterwards', 1, ok('cron:mails')['sent']);
+$mail = mailTo('paul@example.com', 'Sommer');
+check('the link for leaving is there even if the template has none', str_contains($mail['HTML'], $base . $m[0]) && str_contains($mail['HTML'], 'Abmelden'), $mail['HTML']);
+$pdo->exec("UPDATE email_templates t JOIN template_copy c ON c.template_key = t.template_key AND c.language = t.language SET t.body_html = c.body_html");
+$pdo->exec('DROP TABLE template_copy');
+// A new email address takes the newsletter along
+$paul->get('/account/profile')->post('/account/email', ['email' => 'paul.neu@example.com', 'current_password' => 'long-password']);
+preg_match('~/account/email/confirm\?token=(\w+)~', mailTo('paul.neu@example.com', 'E-Mail-Adresse')['Text'], $c);
+browser()->get($c[0])->post('/account/email/confirm', ['token' => $c[1]]);
+same('a new address takes it along', [null, 1], [$account('paul@example.com'), (int)$account('paul.neu@example.com')]);
+// Leaving: with the link from the email, and in the account even if it is switched off meanwhile
+check('the link from the email leads to the button', browser()->get($m[0] . '?lang=de')->has('>Abmelden</button>'));
+ok('setting:set', 'newsletter_enabled', '0');
+check('and works while it is switched off', browser()->post($m[0] . '?lang=de', ['action' => 'leave'])->has('Sie sind abgemeldet') && $account('paul.neu@example.com') === null);
+ok('setting:set', 'newsletter_enabled', '1');
+$pdo->exec("INSERT INTO newsletter_subscribers (email, token, confirmed_at) VALUES ('olga@example.com', REPEAT('d', 32), NOW())");
+$olga->get('/account/profile')->post('/account/newsletter', ['action' => 'leave'])->follow();
+check('left in the account', $olga->has('Sie sind abgemeldet') && $olga->has('Sie erhalten den Newsletter nicht') && $account('olga@example.com') === null);
+same('not without signing in', 302, browser()->get('/login')->post('/account/newsletter', ['action' => 'leave'])->status);
 ok('setting:set', 'newsletter_enabled', '0');
 ok('setting:set', 'license_keys_enabled', '0');
 

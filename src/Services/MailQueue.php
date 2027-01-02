@@ -12,6 +12,9 @@ use ShopRex\Support\DbLock;
  */
 final class MailQueue
 {
+    /** Newsletters wait while the shop has switched them off. */
+    private const MAY_GO = "(kind <> 'newsletter' OR (SELECT setting_value FROM settings WHERE setting_key = 'newsletter_enabled') = '1')";
+
     /** How many emails one run sends if nothing else is asked for. */
     public const PORTION = 200;
     /** After this many failures an email is given up; the reason is in the email log. */
@@ -64,7 +67,7 @@ final class MailQueue
      */
     public function waiting(): int
     {
-        return (int)$this->pdo->query('SELECT COUNT(*) FROM mail_queue')->fetchColumn();
+        return (int)$this->pdo->query('SELECT COUNT(*) FROM mail_queue WHERE ' . self::MAY_GO)->fetchColumn();
     }
 
     /**
@@ -85,7 +88,7 @@ final class MailQueue
         $result = ['sent' => 0, 'failed' => 0];
         try {
             // What failed before comes last, so that it doesn't hold up the others.
-            $stmt = $this->pdo->prepare('SELECT * FROM mail_queue ORDER BY attempts, id LIMIT ' . max(1, $limit));
+            $stmt = $this->pdo->prepare('SELECT * FROM mail_queue WHERE ' . self::MAY_GO . ' ORDER BY attempts, id LIMIT ' . max(1, $limit));
             $stmt->execute();
             foreach ($stmt->fetchAll() as $row) {
                 if (time() >= $end) {

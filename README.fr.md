@@ -773,16 +773,21 @@ toutes sont désactivées au départ :
 
 ## Newsletter
 
-S'active sous **Admin → Paramètres → Autres fonctions**. Un formulaire apparaît
-alors en bas de chaque page. Toute adresse saisie reçoit d'abord un e-mail et
-n'entre dans la liste qu'après confirmation ; les adresses non confirmées sont
-supprimées après 7 jours.
+S'active sous **Admin → Paramètres → Autres fonctions**. On peut alors
+s'abonner en bas de chaque page, à l'inscription et dans son compte. Il faut donner son
+accord en cochant une case, jamais cochée d'avance, puis confirmer avec le lien reçu par
+e-mail ; les adresses non confirmées sont supprimées après 7 jours.
+
+Les clients se désabonnent avec le lien présent dans chaque newsletter, sans se
+connecter, ou dans leur compte sous **Mes informations**. Cela fonctionne même quand la
+newsletter est désactivée ; rien n'est alors envoyé. Si un client change l'adresse e-mail
+de son compte, la newsletter part à la nouvelle adresse.
 
 Rédigez vos newsletters sous **Admin → Newsletter**, pour tous les abonnés ou une
 langue, envoyez-vous d'abord un test, puis à tous. Elles partent petit à petit avec
-`cron:mails` ou le bouton du tableau de bord. Chacune contient un lien de
-désabonnement, qui fonctionne aussi comme bouton dans certains programmes de
-messagerie. Qui se désabonne est supprimé de la liste.
+`cron:mails` ou le bouton du tableau de bord. Le lien de
+désabonnement est ajouté même s'il manque dans le modèle d'e-mail, et fonctionne aussi
+comme bouton dans certains programmes de messagerie. Qui se désabonne est supprimé de la liste.
 
 ## Modèles d'e-mail
 

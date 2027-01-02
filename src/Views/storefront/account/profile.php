@@ -4,6 +4,7 @@
  *
  * @var array<string, mixed> $customer The signed-in customer's row.
  * @var array<int, array<string, mixed>> $addresses Saved addresses, the default one first.
+ * @var string|null $newsletterStatus From Services\Newsletter::status(), null if the shop has none
  * @var string[] $errors Validation errors of the submitted form.
  */
 $base = rtrim(SITE_URL, '/') . '/account';
@@ -56,6 +57,20 @@ $base = rtrim(SITE_URL, '/') . '/account';
         <?php $values = $customer; require __DIR__ . '/company_fields.php'; ?>
         <p class="small text-secondary"><?= e(__('company.approval_hint')) ?></p>
         <button class="btn btn-primary" type="submit"><?= e(__('common.save')) ?></button>
+      </form>
+    </div></div>
+  </div>
+  <?php endif; ?>
+  <?php if ($newsletterStatus !== null): ?>
+  <div class="col-lg-6">
+    <div class="card h-100"><div class="card-body">
+      <h2 class="h5"><?= e(__('newsletter.title')) ?></h2>
+      <p class="text-break"><?= e(__('newsletter.status_' . $newsletterStatus, ['email' => $customer['email']])) ?></p>
+      <form method="post" action="<?= $base ?>/newsletter">
+        <?= csrfField() ?>
+        <?php if ($newsletterStatus !== 'on') { $consentId = 'newsletter_profile'; $consentRequired = true; require __DIR__ . '/../newsletter/consent.php'; } ?>
+        <?php if ($newsletterStatus !== 'on'): ?><button class="btn btn-primary" type="submit" name="action" value="subscribe"><?= e(__('newsletter.subscribe')) ?></button><?php endif; ?>
+        <?php if ($newsletterStatus !== 'off'): // formnovalidate: leaving needs no consent ?><button class="btn btn-outline-secondary" type="submit" name="action" value="leave" formnovalidate><?= e(__('newsletter.leave')) ?></button><?php endif; ?>
       </form>
     </div></div>
   </div>

@@ -70,6 +70,36 @@ final class Newsletter
     }
 
     /**
+     * Whether an address is on the list. Only for showing it to its owner.
+     *
+     * @param string $email Email address
+     * @return string "on", "waiting" for the confirmation, or "off"
+     */
+    public function status(string $email): string
+    {
+        $stmt = $this->pdo->prepare('SELECT confirmed_at IS NOT NULL FROM newsletter_subscribers WHERE email = ?');
+        $stmt->execute([$email]);
+        $confirmed = $stmt->fetchColumn();
+        return $confirmed === false ? 'off' : ($confirmed ? 'on' : 'waiting');
+    }
+
+    /**
+     * A customer has a new, confirmed email address: the newsletter goes there from now on, and
+     * the old address is off the list. If the new one is on it already, that entry stays.
+     *
+     * @param string $old Address until now
+     * @param string $new New address
+     * @return void
+     */
+    public function move(string $old, string $new): void
+    {
+        $this->pdo->prepare('UPDATE IGNORE newsletter_subscribers SET email = ? WHERE email = ?')->execute([$new, $old]);
+        if (strcasecmp($old, $new) !== 0) {
+            $this->remove($old);
+        }
+    }
+
+    /**
      * Puts an address on the list.
      *
      * @param int $id Id of the subscriber

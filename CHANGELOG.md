@@ -21,8 +21,17 @@ needs write access to the new folder `storage/logs/`.
 - Names, addresses, emails, IP addresses, bank details, order numbers, form contents,
   passwords and keys are taken out before anything is saved, now also in the log of
   the web server. Entries are deleted after 30 days.
+- **Newsletter:** whoever subscribes has to agree by ticking a box, and confirms by
+  email as before. Customers can also subscribe when registering and in their account,
+  and unsubscribe there. All of it only while the newsletter is switched on;
+  unsubscribing always works.
 
 ### Changed
+
+- While the newsletter is switched off, emails still waiting are not sent, and links to
+  confirm do nothing.
+- The link to unsubscribe is added even if it was removed from the email template.
+- A customer's new email address takes the newsletter along; it used to go to the old one.
 
 - The tests on GitHub only run when somebody starts them there.
 
