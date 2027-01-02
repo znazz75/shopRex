@@ -71,6 +71,7 @@ final class AdminAuth
         // Shipping cost configuration is financial/checkout-affecting, same
         // trust level as 'settings' - Super Admin only.
         'shipping'         => ['super_admin'],
+        'markets'          => ['super_admin'], // countries with their taxes, and currencies
         // New in All conservatively Super Admin only, matching the
         // existing default for anything order/customer/finance-adjacent.
         'withdrawals'      => ['super_admin', 'support'],

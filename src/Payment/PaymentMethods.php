@@ -27,7 +27,7 @@ final class PaymentMethods
      */
     public const ALL = [
         'bank_transfer'    => ['icon' => 'bi-bank', 'default' => true],
-        'paypal'           => ['icon' => 'bi-paypal', 'provider' => 'paypal', 'default' => true],
+        'paypal'           => ['icon' => 'bi-paypal', 'provider' => 'paypal', 'default' => true, 'currencies' => ['AUD', 'BRL', 'CAD', 'CHF', 'CZK', 'DKK', 'EUR', 'GBP', 'HKD', 'HUF', 'ILS', 'JPY', 'MXN', 'MYR', 'NOK', 'NZD', 'PHP', 'PLN', 'SEK', 'SGD', 'THB', 'TWD', 'USD']],
         'credit_card'      => ['icon' => 'bi-credit-card', 'provider' => 'stripe', 'stripe' => 'card', 'default' => true],
         'klarna'           => ['icon' => 'bi-bag-check', 'provider' => 'stripe', 'stripe' => 'klarna', 'currencies' => ['EUR', 'GBP', 'CHF', 'USD', 'DKK', 'NOK', 'SEK', 'PLN', 'CZK', 'RON', 'CAD', 'AUD', 'NZD']],
         'sepa_debit'       => ['icon' => 'bi-arrow-left-right', 'provider' => 'stripe', 'stripe' => 'sepa_debit', 'currencies' => ['EUR']],

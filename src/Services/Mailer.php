@@ -412,7 +412,7 @@ final class Mailer
             $rows .= '<tr style="border-bottom:1px solid #e5e7eb;">'
                 . '<td style="padding:8px 4px;">' . e($item['product_name']) . $option . '</td>'
                 . '<td style="padding:8px 4px;">' . (int)$item['quantity'] . '</td>'
-                . '<td style="padding:8px 4px;text-align:right;">' . formatPrice((float)$item['total_price']) . '</td>'
+                . '<td style="padding:8px 4px;text-align:right;">' . formatPrice((float)$item['total_price'], $order['currency']) . '</td>'
                 . '</tr>';
         }
 
@@ -421,7 +421,7 @@ final class Mailer
         $shippingLabel = e(__('common.shipping')) . (!empty($order['shipping_method_name']) ? ' (' . e($order['shipping_method_name']) . ')' : '');
 
         $taxes = '';
-        foreach (taxLines(TaxCalculator::ofOrder($order, $items)['rates']) as $label => $amount) {
+        foreach (taxLines(TaxCalculator::ofOrder($order, $items)['rates'], $order['currency']) as $label => $amount) {
             $taxes .= '<tr style="color:#666;font-size:13px;"><td>' . e($label) . '</td><td style="text-align:right;">' . $amount . '</td></tr>';
         }
 
@@ -429,10 +429,10 @@ final class Mailer
             . '<thead><tr style="text-align:left;border-bottom:2px solid #e5e7eb;"><th scope="col" style="padding:8px 4px;">' . e(__('order.item')) . '</th><th scope="col" style="padding:8px 4px;">' . e(__('common.quantity')) . '</th><th scope="col" style="padding:8px 4px;text-align:right;">' . e(__('common.price')) . '</th></tr></thead>'
             . '<tbody>' . $rows . '</tbody></table>'
             . '<table role="presentation" style="width:100%;margin-top:12px;">'
-            . '<tr><td>' . e(__('common.subtotal')) . '</td><td style="text-align:right;">' . formatPrice((float)$order['subtotal']) . '</td></tr>'
-            . ($order['coupon_code'] ? '<tr><td>' . e(__('coupon.discount', ['code' => $order['coupon_code']])) . '</td><td style="text-align:right;">' . ((float)$order['discount_total'] > 0 ? '-' . formatPrice((float)$order['discount_total']) : e(__('coupon.free_shipping'))) . '</td></tr>' : '')
-            . (needsShipping($items) ? '<tr><td>' . $shippingLabel . '</td><td style="text-align:right;">' . formatPrice((float)$order['shipping_cost']) . '</td></tr>' : '')
-            . '<tr style="font-weight:bold;font-size:16px;"><td style="padding-top:8px;">' . e(__('common.total')) . '</td><td style="text-align:right;padding-top:8px;">' . formatPrice((float)$order['total']) . '</td></tr>'
+            . '<tr><td>' . e(__('common.subtotal')) . '</td><td style="text-align:right;">' . formatPrice((float)$order['subtotal'], $order['currency']) . '</td></tr>'
+            . ($order['coupon_code'] ? '<tr><td>' . e(__('coupon.discount', ['code' => $order['coupon_code']])) . '</td><td style="text-align:right;">' . ((float)$order['discount_total'] > 0 ? '-' . formatPrice((float)$order['discount_total'], $order['currency']) : e(__('coupon.free_shipping'))) . '</td></tr>' : '')
+            . (needsShipping($items) ? '<tr><td>' . $shippingLabel . '</td><td style="text-align:right;">' . formatPrice((float)$order['shipping_cost'], $order['currency']) . '</td></tr>' : '')
+            . '<tr style="font-weight:bold;font-size:16px;"><td style="padding-top:8px;">' . e(__('common.total')) . '</td><td style="text-align:right;padding-top:8px;">' . formatPrice((float)$order['total'], $order['currency']) . '</td></tr>'
             . $taxes . '</table>';
     }
 
@@ -474,12 +474,12 @@ final class Mailer
         $bankDetails = '';
         if ($order['payment_method'] === 'bank_transfer') {
             $bankDetails = '<div style="background:#f3f4f6;border-radius:6px;padding:16px;margin-top:12px;">'
-                . '<p style="margin:0 0 8px;font-weight:bold;">' . e(__('order.bank_transfer_instructions', ['amount' => formatPrice((float)$order['total'])])) . '</p>'
+                . '<p style="margin:0 0 8px;font-weight:bold;">' . e(__('order.bank_transfer_instructions', ['amount' => formatPrice((float)$order['total'], $order['currency'])])) . '</p>'
                 . '<p style="margin:0;">' . e(withColon(__('order.bank_account_holder'))) . ' ' . e(getSetting('bank_account_holder', BANK_ACCOUNT_HOLDER)) . '<br>' . e(withColon(__('order.bank_iban'))) . ' ' . e(getSetting('bank_iban', BANK_IBAN))
                 . '<br>' . e(withColon(__('order.bank_bic'))) . ' ' . e(getSetting('bank_bic', BANK_BIC)) . '<br>' . e(withColon(__('order.bank_name'))) . ' ' . e(getSetting('bank_name', BANK_NAME)) . '<br>' . e(withColon(__('order.bank_reference'))) . ' ' . e($order['order_number']) . '<br><br>' . e(__(needsShipping($items) ? 'order.will_ship_on_payment' : 'order.download_on_payment')) . '</p></div>';
         } elseif (in_array($order['payment_method'], ['invoice', 'cash_on_pickup', 'cash_on_delivery'], true)) {
             $bankDetails = '<div style="background:#f3f4f6;border-radius:6px;padding:16px;margin-top:12px;">'
-                . '<p style="margin:0;">' . e(__('order.' . $order['payment_method'] . '_instructions', ['amount' => formatPrice((float)$order['total'])])) . '</p></div>';
+                . '<p style="margin:0;">' . e(__('order.' . $order['payment_method'] . '_instructions', ['amount' => formatPrice((float)$order['total'], $order['currency'])])) . '</p></div>';
         }
 
         $rendered = self::render('order_confirmation', $lang, [
@@ -562,7 +562,7 @@ final class Mailer
             'customer_name'    => e(trim($order['shipping_name'] ?? '')),
             'order_number'     => $order['order_number'],
             'order_date'       => I18n::formatLocalDate((string)$order['created_at'], false, $lang),
-            'order_total'      => formatPrice((float)$order['total']),
+            'order_total'      => formatPrice((float)$order['total'], $order['currency']),
             'days_since_order' => $daysSinceOrder,
         ]);
         return self::send($order['customer_email'], $rendered['subject'], $rendered['html'], 'payment_reminder', (int)$order['id']);

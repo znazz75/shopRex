@@ -9,6 +9,7 @@
  * free-shipping override once an order crosses a value/quantity
  * threshold.
  *
+ * @var array<string, array{name: string, chosen: bool, surcharge: string}> $countries Countries to choose from, empty if the shop only sells at home
  * @var string[] $errors Validation error messages to show above the form.
  * @var array<string, mixed>|null $editMethod The shipping method being edited, or null when the form is in "create new" mode.
  * @var array<string, string> $otherLanguages Languages of the shop besides its own, code => label
@@ -75,6 +76,22 @@
         <div class="form-group"><label for="free_shipping_min_quantity"><?= e(__('admin.shipping.free_min_qty')) ?></label><input type="number" min="1" id="free_shipping_min_quantity" name="free_shipping_min_quantity" value="<?= e($editMethod['free_shipping_min_quantity'] ?? '') ?>"></div>
       </div>
     </fieldset>
+
+    <?php if ($countries): // Admin -> Countries & Currencies ?>
+    <fieldset>
+      <legend><?= e(__('admin.shipping.countries')) ?></legend>
+      <p style="color:var(--color-muted);font-size:0.8125rem;margin-top:0;"><?= e(__('admin.shipping.countries_hint')) ?></p>
+      <input type="hidden" name="countries_sent" value="1">
+      <div class="form-grid">
+      <?php foreach ($countries as $code => $country): ?>
+        <div class="form-group">
+          <label><input type="checkbox" name="countries[<?= e($code) ?>][chosen]" value="1" style="width:auto;" <?= $country['chosen'] ? 'checked' : '' ?>> <?= e($country['name']) ?></label>
+          <input type="number" step="0.01" min="0" name="countries[<?= e($code) ?>][surcharge]" aria-label="<?= e($country['name'] . ': ' . __('admin.shipping.surcharge')) ?>" placeholder="<?= e(__('admin.shipping.surcharge')) ?>" value="<?= (float)$country['surcharge'] > 0 ? e($country['surcharge']) : '' ?>">
+        </div>
+      <?php endforeach; ?>
+      </div>
+    </fieldset>
+    <?php endif; ?>
 
     <button class="btn" type="submit"><?= e(__('admin.shipping.save')) ?></button>
     <?php if (!empty($editMethod['id'])): ?><a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/shipping"><?= e(__('common.cancel')) ?></a><?php endif; ?>

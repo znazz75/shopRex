@@ -34,6 +34,7 @@ final class CheckoutService
      * @param Coupons               $coupons   Checks and applies coupons
      * @param Downloads             $downloads The files of digital products
      * @param Terms                 $terms     The versions of the terms customers agree to
+     * @param Market                $market    Who is buying, where, and in which currency
      */
     public function __construct(
         private readonly \PDO $pdo,
@@ -45,6 +46,7 @@ final class CheckoutService
         private readonly Coupons $coupons,
         private readonly Downloads $downloads,
         private readonly Terms $terms,
+        private readonly Market $market,
     ) {
     }
 
@@ -62,8 +64,12 @@ final class CheckoutService
      */
     public function placeOrder(array $post, ?array $customer): PlaceOrderResult
     {
+        $country = $this->checkedCountry($post['shipping_country'] ?? '');
         $cart = $this->checkedCart();
         $input = $this->checkedInput($post, $customer);
+        // By its code if it is known. Where the shop only sells at home, people write what they like.
+        $input['shipping_country_code'] = $country ?? Countries::codeOf($input['shipping_country']);
+        $input['shipping_country'] = $country ? Countries::name($country) : $input['shipping_country'];
         // Without it the customer could download the files and still withdraw.
         $input['download_consent'] = (bool)array_filter(array_column($cart['items'], 'is_digital'));
         if ($input['download_consent'] && empty($post['download_consent'])) {
@@ -96,6 +102,32 @@ final class CheckoutService
         $this->finish($order);
 
         return new PlaceOrderResult($order, $result['redirect_url'] ?? null, !empty($result['failed']));
+    }
+
+    /**
+     * The country the customer has chosen, if the shop sells abroad. Tax and shipping depend on it,
+     * so if it isn't the one the page was made for, the customer sees the new sums first.
+     *
+     * @param mixed $submitted From the form: a code, or a name when it comes from the command line
+     * @return string|null Two letters, null if the shop only sells at home
+     * @throws CheckoutException
+     */
+    private function checkedCountry(mixed $submitted): ?string
+    {
+        if (!$this->market->isInternational()) {
+            return null;
+        }
+        $country = Countries::codeOf(is_string($submitted) ? $submitted : '');
+        if ($country === null || !isset($this->market->countries()[$country])) {
+            throw new CheckoutException(__('checkout.no_delivery', ['country' => $country ? Countries::name($country) : (is_string($submitted) ? $submitted : '')]));
+        }
+        if ($country !== $this->market->country()) {
+            $this->market->choose($country, null);
+            if (PHP_SAPI !== 'cli') {
+                throw new CheckoutException(__('checkout.country_changed', ['country' => Countries::name($country)]));
+            }
+        }
+        return $country;
     }
 
     /**
@@ -152,7 +184,7 @@ final class CheckoutService
         // Settings -> Payment Methods), and invoice must have been
         // explicitly granted to this specific logged-in customer (Admin ->
         // Customers -> [customer] -> Payment).
-        $paymentMethodAllowed = in_array($paymentMethod, $this->settings->paymentMethodsFor($customer, getSetting('currency', 'EUR')), true);
+        $paymentMethodAllowed = in_array($paymentMethod, $this->settings->paymentMethodsFor($customer, $this->market->currency()), true);
         if (!$email || !$paymentMethodAllowed) {
             throw new CheckoutException(__('checkout.missing_fields'));
         }
@@ -202,7 +234,8 @@ final class CheckoutService
             // Only an active shipping method may be used - a posted ID that
             // doesn't match one (or was deactivated meanwhile) counts as
             // "no shipping method chosen" and is handled below.
-            $name = $this->cart->shippingMethodName($id);
+            $offered = array_column($this->cart->getActiveShippingMethods(), 'id');
+            $name = in_array($id, array_map('intval', $offered), true) ? $this->cart->shippingMethodName($id) : null;
             if ($name === null) {
                 $id = null;
             } else {
@@ -219,9 +252,13 @@ final class CheckoutService
         if ($id === null && $this->cart->getActiveShippingMethods() !== []) {
             throw new CheckoutException(__('checkout.shipping_method_required'));
         }
+        // None for this country is something else than none at all.
+        if ($id === null && $this->market->isInternational() && $this->pdo->query('SELECT 1 FROM shipping_methods WHERE is_active = 1 LIMIT 1')->fetchColumn()) {
+            throw new CheckoutException(__('checkout.no_delivery', ['country' => Countries::name($this->market->country())]));
+        }
         $method = array_column($this->cart->getActiveShippingMethods(), null, 'id')[$id ?? 0] ?? null;
         $this->checkDelivery($paymentMethod, !empty($method['is_pickup']));
-        $fee = $this->settings->paymentFee($paymentMethod);
+        $fee = $this->market->shipping($this->settings->paymentFee($paymentMethod));
         return ['id' => $id, 'name' => $name, 'cost' => round($cost + $fee, 2), 'fee' => $fee];
     }
 
@@ -301,15 +338,16 @@ final class CheckoutService
 
             $stmt = $this->pdo->prepare(
                 'INSERT INTO orders (order_number, customer_id, guest_email, status, payment_method, payment_status, is_test_order, language,
-                                      subtotal, coupon_code, coupon_type, coupon_value, discount_total, shipping_cost, shipping_tax, shipping_method_id, shipping_method_name, tax_total, total,
-                                      shipping_name, shipping_address1, shipping_address2, shipping_city, shipping_postal_code, shipping_country,
+                                      subtotal, coupon_code, coupon_type, coupon_value, discount_total, shipping_cost, shipping_tax, shipping_method_id, shipping_method_name, tax_total, total, currency, exchange_rate, tax_treatment, company, vat_id, buyer_reference,
+                                      shipping_name, shipping_address1, shipping_address2, shipping_city, shipping_postal_code, shipping_country, shipping_country_code,
                                       billing_same_as_shipping, customer_notes, terms_version_id, download_consent_at)
-                 VALUES (?, ?, ?, "pending", ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, IF(? = 1, NOW(), NULL))'
+                 VALUES (?, ?, ?, "pending", ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, IF(? = 1, NOW(), NULL))'
             );
             $stmt->execute([
                 $orderNumber, $customer['id'] ?? null, $input['email'], $input['payment_method'], $isTestOrder ? 1 : 0, I18n::current(),
                 $cart['subtotal'], $coupon['code'] ?? null, $coupon['type'] ?? null, $coupon['value'] ?? 0, $cart['discount'], $shipping['cost'], $shippingTax, $shipping['id'], $shipping['name'], $taxTotal, $total,
-                $input['shipping_name'], $input['shipping_address1'], $input['shipping_address2'], $input['shipping_city'], $input['shipping_postal_code'], $input['shipping_country'],
+                $this->market->currency(), $this->market->exchangeRate(), $this->market->taxTreatment(), ...Companies::forOrder($customer),
+                $input['shipping_name'], $input['shipping_address1'], $input['shipping_address2'], $input['shipping_city'], $input['shipping_postal_code'], $input['shipping_country'], $input['shipping_country_code'],
                 $input['customer_notes'], $input['terms_version_id'], $input['download_consent'] ? 1 : 0,
             ]);
             // lastInsertId() reads back the auto-increment ID the order row
@@ -332,7 +370,7 @@ final class CheckoutService
             $paymentStmt = $this->pdo->prepare(
                 'INSERT INTO payments (order_id, payment_method, amount, currency, status) VALUES (?, ?, ?, ?, "pending")'
             );
-            $paymentStmt->execute([$orderId, $input['payment_method'], $total, $this->settings->get('currency', 'EUR')]);
+            $paymentStmt->execute([$orderId, $input['payment_method'], $total, $this->market->currency()]);
 
             $this->pdo->commit();
         } catch (\Throwable $e) {

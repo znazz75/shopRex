@@ -352,6 +352,7 @@ final class SettingsAdminController extends AdminCrudController
         // update" since install.php already inserted one for each key.
         // Collected first, then written in one go: see below
         $wanted = [];
+        $currencyBefore = strtoupper((string)$this->settings->get('currency', 'EUR'));
         $save = function (string $key, string $value) use (&$wanted): void {
             $wanted[$key] = $value;
         };
@@ -432,6 +433,10 @@ final class SettingsAdminController extends AdminCrudController
         $save('default_language', $lang);
         $save('enabled_languages', implode(',', $submittedLangs));
 
+        // The exchange rates belong to the old currency.
+        if (strtoupper(trim((string)$request->post('currency', ''))) !== $currencyBefore && $this->pdo->exec('DELETE FROM currencies')) {
+            $this->flash('error', __('admin.markets.rates_removed'));
+        }
         $save('terms_consent_enabled', $request->post('terms_consent_enabled') ? '1' : '0');
         $save('reviews_enabled', $request->post('reviews_enabled') ? '1' : '0');
         $vatEnabled = $request->post('vat_enabled') ? '1' : '0';

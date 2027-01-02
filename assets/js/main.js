@@ -71,6 +71,13 @@ document.addEventListener('DOMContentLoaded', function () {
       });
     }
     form.addEventListener('change', function (event) {
+      // Another country: tax and shipping change, so the page is made anew. The server keeps what was
+      // entered.
+      if (event.target.dataset.country && event.target.value !== event.target.dataset.country) {
+        form.noValidate = true;
+        form.submit();
+        return;
+      }
       if (event.target.name === 'shipping_method_id' || event.target.name === 'payment_method') updateCheckout();
     });
     updateCheckout();

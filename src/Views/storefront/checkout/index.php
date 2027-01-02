@@ -62,6 +62,10 @@
  * @var array<int, array<string, mixed>> $addresses The customer's saved addresses
  * @var array<string, mixed>|null $coupon The coupon that was entered, null if there is none
  * @var float $discount What the coupon takes off
+ * @var array<string, string> $entered What to fill in, by the name of the field
+ * @var array<string, string> $countries Countries to choose from (code => name), empty if the shop only sells at home
+ * @var string $country The chosen country
+ * @var bool $noDelivery Whether nothing can be sent to that country
  * @var bool $termsRequired Whether the customer has to tick a box for the terms
  * @var array<string, string> $legalLinks Links for the consent text: type of document => address
  * @var array<int|string, array{gross: float, tax: float}> $taxes Tax contained in the total, by rate
@@ -73,6 +77,8 @@
 <?php if ($cancelled): ?>
   <div class="alert alert-danger"><?= e(__('checkout.cancelled')) ?></div>
 <?php endif; ?>
+
+<?php if ($noDelivery): ?><div class="alert alert-danger" role="alert"><?= e(__('checkout.no_delivery', ['country' => $countries[$country] ?? ''])) ?></div><?php endif; ?>
 
 <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/checkout">
   <?= csrfField() . onceField() ?>
@@ -88,7 +94,7 @@
           <legend class="h5"><?= e(__('checkout.contact')) ?></legend>
           <div class="mb-3">
             <label class="form-label" for="email"><?= e(__('common.email')) ?></label>
-            <input class="form-control" type="email" id="email" name="email" autocomplete="email" required value="<?= e($customer['email'] ?? '') ?>">
+            <input class="form-control" type="email" id="email" name="email" autocomplete="email" required value="<?= e($entered['email']) ?>">
           </div>
         </fieldset>
       </div>
@@ -96,13 +102,12 @@
       <div class="card mb-4">
         <fieldset class="card-body">
           <legend class="h5"><?= e(__(needsShipping($items) ? 'checkout.shipping_address' : 'checkout.billing_address')) ?></legend>
-          <?php $saved = $addresses[0] ?? []; // the default address ?>
           <?php if (count($addresses) > 1): ?>
           <div class="mb-3">
             <label class="form-label" for="saved_address"><?= e(__('profile.addresses')) ?></label>
             <select class="form-select" id="saved_address" autocomplete="off">
               <?php foreach ($addresses as $a): ?>
-                <option value="<?= e(json_encode(['shipping_name' => $a['full_name'], 'shipping_address1' => $a['address_line1'], 'shipping_address2' => (string)$a['address_line2'], 'shipping_postal_code' => $a['postal_code'], 'shipping_city' => $a['city'], 'shipping_country' => $a['country']])) ?>"><?= e("{$a['full_name']}, {$a['address_line1']}, {$a['postal_code']} {$a['city']}") ?></option>
+                <option value="<?= e(json_encode(['shipping_name' => $a['full_name'], 'shipping_address1' => $a['address_line1'], 'shipping_address2' => (string)$a['address_line2'], 'shipping_postal_code' => $a['postal_code'], 'shipping_city' => $a['city'], 'shipping_country' => $countries ? (\ShopRex\Services\Countries::codeOf($a['country']) ?? $country) : $a['country']])) ?>"><?= e("{$a['full_name']}, {$a['address_line1']}, {$a['postal_code']} {$a['city']}") ?></option>
               <?php endforeach; ?>
             </select>
           </div>
@@ -110,6 +115,7 @@
             document.getElementById('saved_address').addEventListener('change', function () {
               var values = JSON.parse(this.value);
               Object.keys(values).forEach(function (id) { document.getElementById(id).value = values[id]; });
+              document.getElementById('shipping_country').dispatchEvent(new Event('change', { bubbles: true }));
             });
           </script>
           <?php endif; ?>
@@ -117,29 +123,35 @@
             <div class="col-md-6">
               <label class="form-label" for="shipping_name"><?= e(__('checkout.full_name')) ?></label>
               <input class="form-control" type="text" id="shipping_name" name="shipping_name" autocomplete="name" required
-                     value="<?= e($saved['full_name'] ?? trim(($customer['first_name'] ?? '') . ' ' . ($customer['last_name'] ?? ''))) ?>">
+                     value="<?= e($entered['shipping_name']) ?>">
             </div>
             <div class="col-md-6">
               <label class="form-label" for="shipping_country"><?= e(__('checkout.country')) ?></label>
-              <input class="form-control" type="text" id="shipping_country" name="shipping_country" autocomplete="country-name" required value="<?= e($saved['country'] ?? (getSetting('default_country', '') ?: __('checkout.default_country'))) ?>">
+              <?php if ($countries): ?>
+              <select class="form-select" id="shipping_country" name="shipping_country" autocomplete="country" required data-country="<?= e($country) ?>">
+                <?php foreach ($countries as $code => $name): ?><option value="<?= e($code) ?>" <?= $code === $country ? 'selected' : '' ?>><?= e($name) ?></option><?php endforeach; ?>
+              </select>
+              <?php else: ?>
+              <input class="form-control" type="text" id="shipping_country" name="shipping_country" autocomplete="country-name" required value="<?= e($entered['shipping_country']) ?>">
+              <?php endif; ?>
             </div>
           </div>
           <div class="mb-3">
             <label class="form-label" for="shipping_address1"><?= e(__('checkout.address1')) ?></label>
-            <input class="form-control" type="text" id="shipping_address1" name="shipping_address1" autocomplete="address-line1" required value="<?= e($saved['address_line1'] ?? '') ?>">
+            <input class="form-control" type="text" id="shipping_address1" name="shipping_address1" autocomplete="address-line1" required value="<?= e($entered['shipping_address1']) ?>">
           </div>
           <div class="mb-3">
             <label class="form-label" for="shipping_address2"><?= e(__('checkout.address2')) ?></label>
-            <input class="form-control" type="text" id="shipping_address2" name="shipping_address2" autocomplete="address-line2" value="<?= e($saved['address_line2'] ?? '') ?>">
+            <input class="form-control" type="text" id="shipping_address2" name="shipping_address2" autocomplete="address-line2" value="<?= e($entered['shipping_address2']) ?>">
           </div>
           <div class="row g-3">
             <div class="col-md-6">
               <label class="form-label" for="shipping_postal_code"><?= e(__('checkout.postal_code')) ?></label>
-              <input class="form-control" type="text" id="shipping_postal_code" name="shipping_postal_code" autocomplete="postal-code" required value="<?= e($saved['postal_code'] ?? '') ?>">
+              <input class="form-control" type="text" id="shipping_postal_code" name="shipping_postal_code" autocomplete="postal-code" required value="<?= e($entered['shipping_postal_code']) ?>">
             </div>
             <div class="col-md-6">
               <label class="form-label" for="shipping_city"><?= e(__('checkout.city')) ?></label>
-              <input class="form-control" type="text" id="shipping_city" name="shipping_city" autocomplete="address-level2" required value="<?= e($saved['city'] ?? '') ?>">
+              <input class="form-control" type="text" id="shipping_city" name="shipping_city" autocomplete="address-level2" required value="<?= e($entered['shipping_city']) ?>">
             </div>
           </div>
           <?php if ($customer): ?>
@@ -198,7 +210,7 @@
                 $label = __('checkout.' . $method);
                 ?>
                 <label class="list-group-item payment-option d-flex gap-2">
-                  <input class="form-check-input flex-shrink-0" type="radio" name="payment_method" value="<?= e($method) ?>" <?= $i === 0 ? 'checked' : '' ?>>
+                  <input class="form-check-input flex-shrink-0" type="radio" name="payment_method" value="<?= e($method) ?>" <?= ($entered['payment_method'] ?? '') === $method || ($i === 0 && !in_array($entered['payment_method'] ?? '', $availablePaymentMethods, true)) ? 'checked' : '' ?>>
                   <span><i class="bi <?= $icon ?> me-1" aria-hidden="true"></i> <?= e($label) ?><?php if ($method === 'cash_on_delivery' && $paymentFee > 0): ?> <span class="text-secondary">(+ <?= formatPrice($paymentFee) ?>)</span><?php endif; ?></span>
                 </label>
               <?php endforeach; ?>
@@ -229,7 +241,7 @@
 
       <div class="mb-3">
         <label class="form-label" for="customer_notes"><?= e(__('checkout.order_notes')) ?></label>
-        <textarea class="form-control" id="customer_notes" name="customer_notes" rows="3"></textarea>
+        <textarea class="form-control" id="customer_notes" name="customer_notes" rows="3"><?= e($entered['customer_notes']) ?></textarea>
       </div>
     </div>
 

@@ -103,6 +103,32 @@ class Order extends Model
     // Sum of all line items' totals, before discount and shipping. All amounts of an order include tax.
     /** @var float */
     public float $subtotal = 0.0;
+    /**
+     * What all amounts are in, e.g. "CHF"; empty means the shop's own currency.
+     *
+     * @var string
+     */
+    public string $currency = '';
+    /**
+     * How much of it one unit of the shop's own currency was worth when the order was placed.
+     *
+     * @var float
+     */
+    public float $exchangeRate = 1.0;
+    /**
+     * Which tax applied, see Services\Market::taxTreatment().
+     *
+     * @var string
+     */
+    public string $taxTreatment = 'home';
+    /** @var string|null */
+    public ?string $company = null;
+    /** @var string|null */
+    public ?string $vatId = null;
+    /** @var string|null */
+    public ?string $buyerReference = null;
+    /** @var string|null */
+    public ?string $shippingCountryCode = null;
     /** @var float */
     public float $shippingCost = 0.0;
     /** @var int|null */

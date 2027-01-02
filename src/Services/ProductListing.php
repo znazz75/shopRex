@@ -32,8 +32,9 @@ final class ProductListing
      * @param SettingsRepository $settings     The shop's settings
      * @param TranslationOverlay $translations Puts translated texts into rows
      * @param PerPageResolver    $perPage      Knows how many products fit on a page
+     * @param Market             $market       Who is buying, and where
      */
-    public function __construct(private readonly \PDO $pdo, private readonly SettingsRepository $settings, private readonly TranslationOverlay $translations, private readonly PerPageResolver $perPage)
+    public function __construct(private readonly \PDO $pdo, private readonly SettingsRepository $settings, private readonly TranslationOverlay $translations, private readonly PerPageResolver $perPage, private readonly Market $market)
     {
         $this->language = I18n::current();
         $this->translated = $this->language !== $settings->get('default_language', 'en');
@@ -244,18 +245,50 @@ final class ProductListing
     }
 
     /**
-     * What the customer pays at least, see TaxCalculator::grossPrice().
+     * What the customer sees as price, as SQL: the same calculation as TaxCalculator::shownPrice(),
+     * so that sorting and filtering fit what is on the page.
      *
      * @return string
      */
     private function price(): string
     {
-        $gross = vatIsEnabled() ? 'ROUND(p.price * (1 + COALESCE((SELECT rate FROM tax_rates WHERE id = p.tax_rate_id), 0) / 100), 2)' : 'ROUND(p.price, 2)';
+        // 1. In the shop's own country: with a discount that is running, the group's or a tier price
+        $home = vatIsEnabled() ? 'COALESCE((SELECT rate FROM tax_rates WHERE id = p.tax_rate_id), 0)' : '0';
+        $gross = "ROUND(p.price * (1 + $home / 100), 2)";
         $running = '(p.discount_starts_at IS NULL OR p.discount_starts_at <= NOW()) AND (p.discount_ends_at IS NULL OR p.discount_ends_at >= NOW())';
-        return "(p.surcharge_from + CASE
+        $price = "CASE
             WHEN p.discount_type = 'percent' AND $running THEN ROUND($gross * (1 - LEAST(p.discount_value, 100) / 100), 2)
             WHEN p.discount_type = 'fixed' AND $running THEN GREATEST($gross - p.discount_value, 0)
-            ELSE $gross END)";
+            ELSE $gross END";
+        $number = fn (float $value): string => sprintf('%.6F', $value); // never in the form 1.0E-5
+        $group = $this->market->group();
+        if ($group) {
+            $price = "LEAST($price, ROUND($gross * " . $number(1 - min(100.0, (float)$group['discount_percent']) / 100) . ', 2))';
+        }
+        if ($this->settings->get('b2b_tier_prices_enabled', '0') === '1') {
+            $price = "LEAST($price, COALESCE((SELECT ROUND(MIN(tp.price) * (1 + $home / 100), 2) FROM product_tier_prices tp WHERE tp.product_id = p.id AND tp.min_quantity <= 1
+                AND (tp.customer_group_id IS NULL OR tp.customer_group_id = " . (int)($group['id'] ?? 0) . ")), $gross))";
+        }
+        $price = "(p.surcharge_from + $price)";
+
+        // 2. What this buyer pays: tax of their country, currency, and without tax if they see it so
+        $rate = $home;
+        if ($this->market->isTaxFree()) {
+            $rate = '0';
+        } elseif ($this->market->taxTreatment() === 'country') {
+            $own = '';
+            foreach ($this->market->countries()[$this->market->country()]['rates'] as $id => $percent) {
+                $own .= ' WHEN ' . (int)$id . ' THEN ' . $number($percent);
+            }
+            $rate = "(CASE p.tax_rate_id$own ELSE $home END)";
+        }
+        if ($this->market->keepsNet()) {
+            $price = "($price / (1 + $home / 100) * (1 + $rate / 100))";
+        }
+        if ($this->market->exchangeRate() !== 1.0) {
+            $price = "ROUND($price * " . $number($this->market->exchangeRate()) . ', 2)';
+        }
+        return $this->market->showsNet() ? "ROUND($price / (1 + $rate / 100), 2)" : $price;
     }
 
     /** Where in the options a text may be. */

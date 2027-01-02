@@ -137,13 +137,13 @@
     <?php if ($reviewsEnabled && $product->ratingCount > 0): ?><p class="mb-2"><a class="text-decoration-none small" href="#reviews"><?= ratingStars((float)$product->ratingAverage) ?> (<?= $product->ratingCount ?>)</a></p><?php endif; ?>
     <p class="text-secondary mb-2"><?= e($product->shortDescription) ?></p>
     <p class="small text-secondary"><?= e(withColon(__('product.sku'))) ?> <span id="productSku"><?= e($product->sku) ?></span></p>
-    <?php $priceText = $product->surchargeTo > $product->surchargeFrom ? e(__('shop.price_from', ['price' => formatPrice($grossCurrent)])) : formatPrice($grossCurrent); ?>
+    <?php $priceText = $product->surchargeTo > $product->surchargeFrom ? e(__('shop.price_from', ['price' => productPrice($product->toArray(), $grossCurrent)])) : productPrice($product->toArray(), $grossCurrent); ?>
     <div class="fs-3 mb-1">
       <?php // Struck-through old price + discounted price + a badge naming
             // the discount, when one applies; otherwise just the plain
             // current price. ?>
       <?php if ($discount): ?>
-        <span class="visually-hidden"><?= e(withColon(__('a11y.price_old'))) ?> </span><del class="price-old" id="priceRegular"><?= formatPrice($grossRegular) ?></del><span class="visually-hidden"> <?= e(withColon(__('a11y.price_new'))) ?> </span><span class="price-current" id="priceCurrent"><?= $priceText ?></span>
+        <span class="visually-hidden"><?= e(withColon(__('a11y.price_old'))) ?> </span><del class="price-old" id="priceRegular"><?= productPrice($product->toArray(), $grossRegular) ?></del><span class="visually-hidden"> <?= e(withColon(__('a11y.price_new'))) ?> </span><span class="price-current" id="priceCurrent"><?= $priceText ?></span>
         <span class="badge bg-danger align-middle"><?= e($discount['label']) ?></span>
       <?php else: ?>
         <span class="price-current" id="priceCurrent"><?= $priceText ?></span>
@@ -151,7 +151,7 @@
     </div>
     <?php if ($base = basePriceText($product->toArray(), $grossCurrent)): ?><p class="text-secondary small mb-1" id="priceBase"><?= e($base) ?></p><?php endif; ?>
     <?php if ($vatEnabled): ?>
-      <p class="text-secondary small mb-1"><?= e(__($product->isDigital ? 'product.price_incl_vat' : 'shop.prices_incl_vat')) ?></p>
+      <p class="text-secondary small mb-1"><?= e(taxNote($product->isDigital)) ?></p>
     <?php endif; ?>
     <?php // Human-readable discount date range (e.g. "Until Aug 20"), shown
           // only when there's an active discount with a bounded end date
@@ -203,7 +203,7 @@
             <?php foreach ($opt['values'] as $val): ?>
               <option value="<?= (int)$val['id'] ?>">
                 <?= e($val['value']) ?>
-                <?= $val['price_modifier'] > 0 ? ' (+' . formatPrice((float)$val['price_modifier']) . ')' : '' ?>
+                <?= $val['price_modifier'] > 0 ? ' (+' . productPrice($product->toArray(), (float)$val['price_modifier']) . ')' : '' ?>
               </option>
             <?php endforeach; ?>
           </select>
@@ -331,7 +331,7 @@
   // What the chosen combination costs, whether it can be had, its SKU and image
   var variants = <?= json_encode($variants, JSON_FORCE_OBJECT | JSON_HEX_TAG) ?>;
   var unchosenPrice = <?= json_encode(html_entity_decode($priceText), JSON_HEX_TAG) ?>;
-  var unchosenRegular = <?= json_encode(formatPrice($grossRegular), JSON_HEX_TAG) ?>;
+  var unchosenRegular = <?= json_encode(productPrice($product->toArray(), $grossRegular), JSON_HEX_TAG) ?>;
   var productSku = <?= json_encode($product->sku, JSON_HEX_TAG) ?>;
   var productMaxOrderQty = <?= json_encode($product->maxOrderQuantity ? (int)$product->maxOrderQuantity : null, JSON_HEX_TAG) ?>;
   var outOfStockLabel = <?= json_encode(__('shop.out_of_stock'), JSON_HEX_TAG) ?>;

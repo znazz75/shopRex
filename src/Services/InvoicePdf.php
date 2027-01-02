@@ -24,7 +24,9 @@ final class InvoicePdf
             'unit_price' => 'Unit price', 'vat' => 'VAT', 'total' => 'Total',
             'subtotal' => 'Subtotal', 'shipping' => 'Shipping', 'grand_total' => 'Total',
             'contained_vat' => 'Includes VAT {rate}%: {tax} (net {net})', 'delivery' => 'Unless stated otherwise, the month of delivery is the month of this invoice.', 'test_notice' => 'TEST ORDER - NO REAL PAYMENT WAS PROCESSED',
-            'thank_you' => 'Thank you for your order!',
+            'vat_id' => 'Your VAT ID', 'reference' => 'Your reference',
+            'tax_eu_goods' => 'Tax-free supply within the European Union.', 'tax_eu_digital' => 'The recipient is liable for the VAT (reverse charge).',
+            'tax_export' => 'Tax-free export.', 'thank_you' => 'Thank you for your order!',
         ],
         'de' => [
             'invoice' => 'Rechnung', 'date' => 'Datum', 'order_number' => 'Bestellnummer',
@@ -32,7 +34,9 @@ final class InvoicePdf
             'unit_price' => 'Einzelpreis', 'vat' => 'MwSt.', 'total' => 'Gesamt',
             'subtotal' => 'Zwischensumme', 'shipping' => 'Versand', 'grand_total' => 'Gesamtsumme',
             'contained_vat' => 'Enthaltene MwSt. {rate} %: {tax} (netto {net})', 'delivery' => 'Liefermonat ist, soweit nicht anders angegeben, der Monat dieser Rechnung.', 'test_notice' => 'TESTBESTELLUNG - ES WURDE KEINE ECHTE ZAHLUNG VERARBEITET',
-            'thank_you' => 'Vielen Dank für Ihre Bestellung!',
+            'vat_id' => 'Ihre USt-IdNr.', 'reference' => 'Ihre Referenz',
+            'tax_eu_goods' => 'Steuerfreie innergemeinschaftliche Lieferung.', 'tax_eu_digital' => 'Steuerschuldnerschaft des Leistungsempfängers.',
+            'tax_export' => 'Steuerfreie Ausfuhrlieferung.', 'thank_you' => 'Vielen Dank für Ihre Bestellung!',
         ],
         // Accented characters here (é, è, à, ç, ...) are all within
         'fr' => [
@@ -47,7 +51,9 @@ final class InvoicePdf
             // still-common typographic convention (unlike every other
             // label here, which is normal mixed-case text and keeps its
             // accents, e.g. 'Numéro de commande' below).
-            'thank_you' => 'Merci pour votre commande !',
+            'vat_id' => 'Votre n° de TVA', 'reference' => 'Votre référence',
+            'tax_eu_goods' => 'Exonération de TVA, livraison intracommunautaire.', 'tax_eu_digital' => 'Autoliquidation : TVA due par le preneur.',
+            'tax_export' => 'Exonération de TVA, exportation.', 'thank_you' => 'Merci pour votre commande !',
         ],
     ];
 
@@ -195,12 +201,16 @@ final class InvoicePdf
         // array_filter() drops any blank line (e.g. a customer with no
         // address_line2) so the address block never shows an empty gap.
         $address = empty($this->order['billing_same_as_shipping']) && !empty($this->order['billing_name']) ? 'billing_' : 'shipping_';
+        $extra = fn (string $label, string $column) => empty($this->order[$column]) ? '' : I18n::withColon($this->labels[$label], $this->language) . ' ' . $this->order[$column];
         foreach (array_filter([
+            $this->order['company'] ?? '',
             $this->order[$address . 'name'] ?? '',
             $this->order[$address . 'address1'] ?? '',
             $this->order[$address . 'address2'] ?? '',
             trim(($this->order[$address . 'postal_code'] ?? '') . ' ' . ($this->order[$address . 'city'] ?? '')),
             $this->order[$address . 'country'] ?? '',
+            $extra('vat_id', 'vat_id'),
+            $extra('reference', 'buyer_reference'),
         ]) as $line) {
             foreach ($this->pdf->wrapText($line, $this->width - 2 * self::MARGIN, 10) as $lineText) {
                 $this->pdf->text(self::MARGIN, $this->y, $lineText, 10);
@@ -250,9 +260,9 @@ final class InvoicePdf
                 $this->pdf->text(self::MARGIN, $this->y, $lineText, 9);
                 if ($j === 0) {
                     $this->pdf->textRight($this->colQty, $this->y, (string)$item['quantity'], 9);
-                    $this->pdf->textRight($this->colPrice, $this->y, formatPrice((float)$item['unit_price']), 9);
+                    $this->pdf->textRight($this->colPrice, $this->y, formatPrice((float)$item['unit_price'], $this->order['currency']), 9);
                     $this->pdf->textRight($this->colTax, $this->y, formatPercent((float)$item['tax_rate_percent'], $this->language), 9);
-                    $this->pdf->textRight($this->colTotal, $this->y, formatPrice((float)$item['total_price']), 9);
+                    $this->pdf->textRight($this->colTotal, $this->y, formatPrice((float)$item['total_price'], $this->order['currency']), 9);
                 }
                 $this->y -= 12;
             }
@@ -267,6 +277,21 @@ final class InvoicePdf
 
             $this->y -= 4;
         }
+    }
+
+    /**
+     * Why an order is free of tax. Within the EU this differs between goods and downloads.
+     *
+     * @return string[] Empty if it isn't
+     */
+    private function taxNotes(): array
+    {
+        $isDigital = array_map(fn ($item) => (bool)$item['is_digital'], $this->items);
+        return match ($this->order['tax_treatment'] ?? 'home') {
+            'export' => [$this->labels['tax_export']],
+            'eu_company' => array_merge(in_array(false, $isDigital, true) ? [$this->labels['tax_eu_goods']] : [], in_array(true, $isDigital, true) ? [$this->labels['tax_eu_digital']] : []),
+            default => [],
+        };
     }
 
     /**
@@ -298,28 +323,33 @@ final class InvoicePdf
             }
         };
         // Discount and shipping only appear if there are any.
-        $row($this->labels['subtotal'], formatPrice((float)$this->order['subtotal']));
+        $row($this->labels['subtotal'], formatPrice((float)$this->order['subtotal'], $this->order['currency']));
         if ((float)$this->order['discount_total'] > 0) {
-            $row($this->labels['discount'] . ' (' . $this->order['coupon_code'] . ')', '-' . formatPrice((float)$this->order['discount_total']));
+            $row($this->labels['discount'] . ' (' . $this->order['coupon_code'] . ')', '-' . formatPrice((float)$this->order['discount_total'], $this->order['currency']));
         }
         $method = (string)($this->order['shipping_method_name'] ?? '');
         if (needsShipping($this->items)) {
-            $row($this->labels['shipping'] . ($method !== '' ? " ($method)" : ''), formatPrice((float)$this->order['shipping_cost']));
+            $row($this->labels['shipping'] . ($method !== '' ? " ($method)" : ''), formatPrice((float)$this->order['shipping_cost'], $this->order['currency']));
         }
         // The total in bold, below a line
         $this->y -= 8;
         $this->pdf->line($left, $this->y + 15, $this->colTotal, $this->y + 15, 0.75, [0.3, 0.3, 0.3]);
-        $row($this->labels['grand_total'], formatPrice((float)$this->order['total']), 11, true);
+        $row($this->labels['grand_total'], formatPrice((float)$this->order['total'], $this->order['currency']), 11, true);
 
         // What of it is tax, one line per rate. All prices above include it.
         foreach ($taxes as $rate => $sum) {
             $this->pdf->text($left, $this->y, strtr($this->labels['contained_vat'], [
-                '{rate}' => formatTaxRateNumber((float)$rate), '{tax}' => formatPrice($sum['tax']), '{net}' => formatPrice($sum['gross'] - $sum['tax']),
+                '{rate}' => formatTaxRateNumber((float)$rate), '{tax}' => formatPrice($sum['tax'], $this->order['currency']), '{net}' => formatPrice($sum['gross'] - $sum['tax'], $this->order['currency']),
             ]), 8.5, false, [0.35, 0.35, 0.35]);
             $this->y -= 13;
         }
         $this->y -= 18;
 
+        // Why there is no tax: the law wants this on the invoice.
+        foreach ($this->taxNotes() as $note) {
+            $this->pdf->text(self::MARGIN, $this->y, $note, 9);
+            $this->y -= 13;
+        }
         $this->pdf->text(self::MARGIN, $this->y, $this->labels['delivery'], 9, false, [0.35, 0.35, 0.35]);
         $this->y -= 20;
         $this->pdf->text(self::MARGIN, $this->y, $this->labels['thank_you'], 10);

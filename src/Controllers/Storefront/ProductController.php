@@ -13,6 +13,7 @@ use ShopRex\Services\CategoryTreeService;
 use ShopRex\Services\DiscountCalculator;
 use ShopRex\Services\Downloads;
 use ShopRex\Services\I18n;
+use ShopRex\Services\Market;
 use ShopRex\Services\Reviews;
 use ShopRex\Services\SettingsRepository;
 use ShopRex\Services\TaxCalculator;
@@ -187,7 +188,7 @@ final class ProductController extends Controller
             $variants[$row['value_ids']] = [
                 // Downloads never run out one by one, so they use the product's own number.
                 'stock' => $product->isDigital ? $product->stockQuantity : (int)$row['stock_quantity'],
-                'price' => formatPrice($current + $surcharge), 'regular' => formatPrice($regular + $surcharge),
+                'price' => productPrice($product->toArray(), $current + $surcharge), 'regular' => productPrice($product->toArray(), $regular + $surcharge),
                 'base' => basePriceText($product->toArray(), $current + $surcharge), 'sku' => $row['sku'] ?? $product->sku,
                 'slide' => $places[(int)$row['image_id']] ?? null,
             ];
@@ -215,7 +216,7 @@ final class ProductController extends Controller
         // availability in their results.
         $entry = ['@type' => 'Product', 'name' => $product->name, 'sku' => $product->sku, 'url' => $url] + array_filter(['description' => $description, 'image' => $pictures]) + [
             'offers' => [
-                '@type' => 'Offer', 'url' => $url, 'price' => number_format($product->grossPrice($this->tax) + $product->surchargeFrom, 2, '.', ''), 'priceCurrency' => (string)getSetting('currency', 'EUR'),
+                '@type' => 'Offer', 'url' => $url, 'price' => number_format($this->tax->buyerPrice($product->toArray(), $product->grossPrice($this->tax) + $product->surchargeFrom), 2, '.', ''), 'priceCurrency' => $this->container->make(Market::class)->currency(),
                 'availability' => 'https://schema.org/' . (($options ? $variantStock : $product->stockQuantity) > 0 ? 'InStock' : 'OutOfStock'),
             ],
         ];

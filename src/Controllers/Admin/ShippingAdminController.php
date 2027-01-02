@@ -5,6 +5,8 @@ namespace ShopRex\Controllers\Admin;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
+use ShopRex\Services\Countries;
+use ShopRex\Services\Market;
 use ShopRex\Services\TranslationOverlay;
 
 /**
@@ -90,6 +92,7 @@ final class ShippingAdminController extends AdminCrudController
     {
         return $this->render('shipping/index', compact('errors', 'editMethod', 'editTiers', 'nameTranslations') + [
             'otherLanguages' => $this->translations->otherLanguages(),
+            'countries' => $this->countriesFor($editMethod),
             'methods' => $this->translations->applyToNames('shipping_methods', $this->methodsWithTierCounts()),
             'pageTitle' => __('admin.shipping'),
         ]);
@@ -201,6 +204,7 @@ final class ShippingAdminController extends AdminCrudController
                     $this->flash('success', __('admin.shipping.flash_added'));
                 }
                 $this->translations->saveNames('shipping_methods', $methodId, $nameTranslations);
+                $this->saveCountries($methodId, $request);
                 $tierStmt = $this->pdo->prepare('INSERT INTO shipping_weight_tiers (shipping_method_id, up_to_weight_kg, price, sort_order) VALUES (?,?,?,?)');
                 foreach ($tiers as $i => $tier) {
                     $tierStmt->execute([$methodId, $tier['up_to_weight_kg'], $tier['price'], $i]);
@@ -223,6 +227,51 @@ final class ShippingAdminController extends AdminCrudController
             $editTiers = [['up_to_weight_kg' => '', 'price' => '']];
         }
         return $this->form($errors, $editMethod, $editTiers, $nameTranslations);
+    }
+
+    /**
+     * The countries of the shop, for the form, with what this method has to do with them. Empty as
+     * long as the shop doesn't sell abroad.
+     *
+     * @param array<string, mixed>|null $method Row from the shipping_methods table, null for a new one
+     * @return array<string, array{name: string, chosen: bool, surcharge: string}> By code
+     */
+    private function countriesFor(?array $method): array
+    {
+        $market = $this->container->make(Market::class);
+        if (!$market->isInternational()) {
+            return [];
+        }
+        $stmt = $this->pdo->prepare('SELECT country_code, surcharge FROM shipping_method_countries WHERE shipping_method_id = ?');
+        $stmt->execute([$method['id'] ?? 0]);
+        $chosen = $stmt->fetchAll(\PDO::FETCH_KEY_PAIR);
+        $countries = [];
+        foreach (array_intersect_key(Countries::all(), $market->countries()) as $code => $name) {
+            // Without a list a method delivers to the shop's own country.
+            $countries[$code] = ['name' => $name, 'chosen' => $chosen ? isset($chosen[$code]) : $code === $market->home(), 'surcharge' => (string)($chosen[$code] ?? '')];
+        }
+        return $countries;
+    }
+
+    /**
+     * Saves which countries a method delivers to, if the form says so.
+     *
+     * @param int     $methodId Id of the shipping method
+     * @param Request $request  The request being answered
+     * @return void
+     */
+    private function saveCountries(int $methodId, Request $request): void
+    {
+        if (!$request->post('countries_sent')) {
+            return;
+        }
+        $this->pdo->prepare('DELETE FROM shipping_method_countries WHERE shipping_method_id = ?')->execute([$methodId]);
+        foreach ((array)$request->post('countries', []) as $code => $sent) {
+            if (is_array($sent) && !empty($sent['chosen']) && isset($this->container->make(Market::class)->countries()[$code])) {
+                $surcharge = str_replace(',', '.', (string)($sent['surcharge'] ?? ''));
+                $this->pdo->prepare('INSERT INTO shipping_method_countries (shipping_method_id, country_code, surcharge) VALUES (?, ?, ?)')->execute([$methodId, $code, is_numeric($surcharge) ? max(0.0, round((float)$surcharge, 2)) : 0.0]);
+            }
+        }
     }
 
     /**

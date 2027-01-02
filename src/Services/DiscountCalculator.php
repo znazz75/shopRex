@@ -40,7 +40,7 @@ final class DiscountCalculator
             // listing, product page, cart) renders it identically.
             'label'     => $type === 'percent'
                 ? __('discount.percent_off', ['value' => TaxCalculator::formatRateNumber($value)])
-                : __('discount.save_amount', ['amount' => formatPrice($value)]),
+                : __('discount.save_amount', ['amount' => formatPrice(convertPrice($value))]),
             'starts_at' => $product['discount_starts_at'] ?? null,
             'ends_at'   => $product['discount_ends_at'] ?? null,
         ];

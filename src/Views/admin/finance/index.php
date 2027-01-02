@@ -9,6 +9,7 @@
  * are deliberately excluded everywhere here, with just a small
  * informational banner noting how many were left out.
  *
+ * @var array<int, array<string, mixed>> $byCountry Sales of this year by country and tax rate
  * @var float $totalRevenue Sum of all completed/paid real orders.
  * @var float $totalRefunded Sum of all refund amounts issued against real orders.
  * @var float $pendingPayments Sum of real orders still awaiting payment.
@@ -50,7 +51,7 @@
         <td><a href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$o['id'] ?>"><?= e($o['order_number']) ?></a></td>
         <td><?= e(formatLocalDate($o['created_at'])) ?></td>
         <td><?= e(codeLabel($o['payment_method'])) ?></td>
-        <td><?= formatPrice((float)$o['total']) ?></td>
+        <td><?= formatPrice((float)$o['total'], $o['currency']) ?></td>
         <td><?= !empty($o['payment_reminder_sent_at']) ? e(formatLocalDate($o['payment_reminder_sent_at'])) : '-' ?></td>
       </tr>
     <?php endforeach; ?>
@@ -118,6 +119,20 @@
 </div>
 
 <div class="card">
+  <h2 style="margin-top:0;"><?= e(__('admin.finance.by_country', ['year' => date('Y')])) ?></h2>
+  <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.finance.by_country_hint')) ?></p>
+  <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.finance.by_country', ['year' => date('Y')])) ?>">
+    <thead><tr><th scope="col"><?= e(__('checkout.country')) ?></th><th scope="col"><?= e(__('admin.finance.tax_treatment')) ?></th><th scope="col"><?= e(__('admin.tax_rates.rate')) ?></th><th scope="col"><?= e(__('admin.orders')) ?></th><th scope="col"><?= e(__('admin.finance.net')) ?></th><th scope="col"><?= e(__('admin.finance.annual_report.tax')) ?></th></tr></thead>
+    <tbody>
+    <?php foreach ($byCountry as $row): ?>
+      <tr><td><?= $row['country'] !== '' ? e(\ShopRex\Services\Countries::name($row['country'])) : '&mdash;' ?></td><td><?= e(__('tax_treatment.' . $row['tax_treatment'])) ?></td><td><?= e(formatPercent((float)$row['rate'])) ?></td><td><?= (int)$row['orders'] ?></td><td><?= formatPrice((float)$row['gross'] - (float)$row['tax']) ?></td><td><?= formatPrice((float)$row['tax']) ?></td></tr>
+    <?php endforeach; ?>
+    <?php if (!$byCountry): ?><tr><td colspan="6"><?= e(__('admin.finance.no_paid_orders')) ?></td></tr><?php endif; ?>
+    </tbody>
+  </table></div>
+</div>
+
+<div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.finance.transaction_ledger')) ?></h2>
   <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.finance.transaction_ledger')) ?>">
     <thead><tr><th scope="col"><?= e(__('common.date')) ?></th><th scope="col"><?= e(__('admin.finance.order')) ?></th><th scope="col"><?= e(__('admin.finance.type')) ?></th><th scope="col"><?= e(__('admin.order_view.amount')) ?></th><th scope="col"><?= e(__('admin.finance.note')) ?></th><th scope="col"><?= e(__('admin.finance.by')) ?></th></tr></thead>
@@ -129,7 +144,7 @@
         <td><?= $t['order_number'] ? '<a href="' . rtrim(SITE_URL, '/') . '/admin/orders/' . (int)$t['order_id'] . '">' . e($t['order_number']) . '</a>' : '-' ?></td>
         <td><?= e(codeLabel($t['type'])) ?></td>
         <?php /* Color-codes the amount: negative (refunds/deductions) in the error color, positive (payments) in the success color - a quick visual cue on top of the sign itself. */ ?>
-        <td style="color: <?= $t['amount'] < 0 ? 'var(--color-error)' : 'var(--color-success)' ?>;"><?= formatPrice((float)$t['amount']) ?></td>
+        <td style="color: <?= $t['amount'] < 0 ? 'var(--color-error)' : 'var(--color-success)' ?>;"><?= formatPrice((float)$t['amount'], $t['currency']) ?></td>
         <td><?= e(__((string)$t['note'])) ?></td>
         <?php /* Some ledger entries are system-generated (e.g. an automatic gateway callback) rather than performed by a named admin, hence the fallback label. */ ?>
         <td><?= e($t['created_by_name'] ?? __('admin.finance.system')) ?></td>

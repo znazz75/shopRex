@@ -16,6 +16,7 @@ use ShopRex\Services\CategoryTreeService;
 use ShopRex\Services\DiscountCalculator;
 use ShopRex\Services\FormState;
 use ShopRex\Services\I18n;
+use ShopRex\Services\Market;
 use ShopRex\Services\MenuTreeService;
 use ShopRex\Services\SettingsRepository;
 use ShopRex\Services\TaxCalculator;
@@ -36,38 +37,71 @@ function e(?string $value): string
 }
 
 /**
- * The symbol from Admin -> Settings.
+ * A price as the current language writes it, e.g. "1.234,56 €" in German - see Services\I18n::formatPrice().
  *
+ * @param float       $amount   The amount
+ * @param string|null $currency What the amount is in, e.g. "CHF"; empty for the shop's own currency, null for the one the
+ *     visitor has chosen (in the back office that is the shop's own)
  * @return string
  */
-function currencySymbol(): string
+function formatPrice(float $amount, ?string $currency = null): string
 {
-    $symbol = (string)getSetting('currency_symbol', SHOPREX_CURRENCY_SYMBOL);
-    return $symbol !== '' ? $symbol : SHOPREX_CURRENCY_SYMBOL;
+    $market = Registry::container()->make(Market::class);
+    return I18n::formatPrice($amount, $market->symbol($currency ?? $market->currency()));
 }
 
 /**
- * A price as the current language writes it, e.g. "1.234,56 €" in German - see Services\I18n::formatPrice().
+ * An amount in the currency the visitor has chosen.
  *
- * @param float $amount Amount in the shop's currency
+ * @param float $amount In the shop's own currency
+ * @return float
+ */
+function convertPrice(float $amount): float
+{
+    return Registry::container()->make(Market::class)->convert($amount);
+}
+
+/**
+ * The price of a product as this visitor sees it: in their currency, and with the tax of their
+ * country, or without tax for companies that want it so.
+ *
+ * @param array<string, mixed> $product   Row from the products table
+ * @param float                $homeGross Price from getGrossPrice(), plus extra charges of options
  * @return string
  */
-function formatPrice(float $amount): string
+function productPrice(array $product, float $homeGross): string
 {
-    return I18n::formatPrice($amount, currencySymbol());
+    return formatPrice(Registry::container()->make(TaxCalculator::class)->shownPrice($product, $homeGross));
+}
+
+/**
+ * What to say about tax next to a price, e.g. "incl. VAT, plus shipping".
+ *
+ * @param bool $isDigital Whether it is a download, for which no shipping is added
+ * @return string Empty if the shop charges no tax at all
+ */
+function taxNote(bool $isDigital = false): string
+{
+    if (!vatIsEnabled()) {
+        return '';
+    }
+    $market = Registry::container()->make(Market::class);
+    $key = $market->isTaxFree() ? 'tax_free' : ($market->showsNet() ? 'plus_vat' : 'incl_vat');
+    return __($isDigital ? "product.price_$key" : "shop.prices_$key");
 }
 
 /**
  * The tax contained in an order as lines for below its total.
  *
- * @param array<int|string, array{gross: float, tax: float}> $taxes As from TaxCalculator::breakdown()
+ * @param array<int|string, array{gross: float, tax: float}> $taxes    As from TaxCalculator::breakdown()
+ * @param string|null                                        $currency What the amounts are in, see formatPrice()
  * @return array<string, string> Label => formatted amount
  */
-function taxLines(array $taxes): array
+function taxLines(array $taxes, ?string $currency = null): array
 {
     $lines = [];
     foreach ($taxes as $rate => $sum) {
-        $lines[__('cart.vat_amount', ['rate' => formatTaxRateNumber((float)$rate)])] = formatPrice($sum['tax']);
+        $lines[__('cart.vat_amount', ['rate' => formatTaxRateNumber((float)$rate)])] = formatPrice($sum['tax'], $currency);
     }
     return $lines;
 }
@@ -646,16 +680,17 @@ function renderPagination(int $currentPage, int $totalPages, array $queryParams)
 }
 
 /**
- * "€12.50 / 1 kg" for a products row and its price incl. tax, or '' if there is no such price.
+ * "€12.50 / 1 kg" for a products row, or '' if there is no such price.
  *
  * @param array<string, mixed> $product    Row from the products table
- * @param float                $grossPrice Price including tax
+ * @param float                $grossPrice Price including tax, as from getGrossPrice()
+ * @param bool                 $isFinal    Whether it is already what this buyer pays, as in the cart
  * @return string
  */
-function basePriceText(array $product, float $grossPrice): string
+function basePriceText(array $product, float $grossPrice, bool $isFinal = false): string
 {
     $base = \ShopRex\Support\BasePrice::of($product, $grossPrice);
-    return $base ? formatPrice($base[0]) . ' / 1 ' . $base[1] : '';
+    return $base ? ($isFinal ? formatPrice($base[0]) : productPrice($product, $base[0])) . ' / 1 ' . $base[1] : '';
 }
 
 /**

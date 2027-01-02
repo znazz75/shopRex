@@ -12,10 +12,12 @@ use ShopRex\Models\Cart;
 use ShopRex\Models\Page;
 use ShopRex\Payment\PaymentMethods;
 use ShopRex\Services\I18n;
+use ShopRex\Services\Market;
 use ShopRex\Models\Order;
 use ShopRex\Services\AddressBook;
 use ShopRex\Services\CheckoutException;
 use ShopRex\Services\CheckoutService;
+use ShopRex\Services\Countries;
 use ShopRex\Services\SettingsRepository;
 use ShopRex\Services\Terms;
 
@@ -29,6 +31,10 @@ use ShopRex\Services\Terms;
  */
 final class CheckoutController extends Controller
 {
+    /** What was entered is kept in the session under this name until the order is placed. */
+    private const DRAFT_KEY = 'checkout_draft';
+    private const DRAFT = ['email', 'shipping_name', 'shipping_address1', 'shipping_address2', 'shipping_postal_code', 'shipping_city', 'shipping_country', 'customer_notes', 'payment_method'];
+
     /** @var Cart */
     private readonly Cart $cart; // The current visitor's shopping cart - re-read here to compute totals/shipping options and, in process(), to hand off to CheckoutService for order creation.
     /** @var \PDO */
@@ -120,9 +126,10 @@ final class CheckoutController extends Controller
         // customer's account to have that permission (see
         // SettingsRepository::customerCanPayOnInvoice()), so it's not a
         // simple on/off setting like the others.
+        $market = $this->container->make(Market::class);
         $addresses = $customer ? $this->addresses->all((int)$customer['id']) : [];
-        $allowed = $this->settings->paymentMethodsFor($customer, getSetting('currency', 'EUR'));
-        $paymentFee = $this->settings->paymentFee('cash_on_delivery');
+        $allowed = $this->settings->paymentMethodsFor($customer, $market->currency());
+        $paymentFee = $market->shipping($this->settings->paymentFee('cash_on_delivery'));
         // What the page shows for each shipping method: the payment methods that go together with it,
         // and the sums with and without the fee for cash on delivery. 0 stands for "nothing is sent".
         $texts = fn (float $cost) => ['shipping' => $cost > 0 ? formatPrice($cost) : __('common.free'), 'total' => formatPrice(($sum = Cart::totals($items, $cost))['total']), 'taxes' => taxLines($sum['taxes'])];
@@ -137,6 +144,19 @@ final class CheckoutController extends Controller
         }
         $availablePaymentMethods = array_values(array_intersect($allowed, array_merge(...array_column($sums, 'methods'))));
 
+        // What was entered before, if the order couldn't be placed or the country was changed; else the
+        // customer's default address
+        $saved = $addresses[0] ?? [];
+        $entered = (array)$this->request->session()->get(self::DRAFT_KEY, []) + [
+            'email' => $customer['email'] ?? '', 'shipping_name' => $saved['full_name'] ?? trim(($customer['first_name'] ?? '') . ' ' . ($customer['last_name'] ?? '')),
+            'shipping_address1' => $saved['address_line1'] ?? '', 'shipping_address2' => $saved['address_line2'] ?? '', 'shipping_postal_code' => $saved['postal_code'] ?? '',
+            'shipping_city' => $saved['city'] ?? '', 'shipping_country' => $saved['country'] ?? (getSetting('default_country', '') ?: __('checkout.default_country')), 'customer_notes' => '',
+        ];
+        // To choose from, if the shop sells abroad
+        $countries = $market->isInternational() ? array_intersect_key(Countries::all(), $market->countries()) : [];
+        $country = $market->country();
+        $noDelivery = $market->isInternational() && !$shippingMethods && needsShipping($items);
+
         $pageTitle = __('checkout.title');
         $termsRequired = $this->container->make(Terms::class)->isRequired();
         $legalLinks = [];
@@ -149,7 +169,7 @@ final class CheckoutController extends Controller
         return $this->render('checkout/index', compact(
             'items', 'subtotal', 'discount', 'coupon', 'shipping', 'taxes', 'total',
             'shippingMethods', 'selectedShippingMethodId', 'customer', 'addresses',
-            'availablePaymentMethods', 'paymentFee', 'sums', 'pageTitle', 'cancelled', 'legalLinks', 'termsRequired'
+            'availablePaymentMethods', 'paymentFee', 'sums', 'pageTitle', 'cancelled', 'legalLinks', 'termsRequired', 'entered', 'countries', 'country', 'noDelivery'
         ));
     }
 
@@ -180,10 +200,12 @@ final class CheckoutController extends Controller
             // "that item just sold out") and where to send the shopper back
             // to - lets CheckoutService reject an order for many different
             // reasons without this controller needing to know each one.
+            $this->request->session()->set(self::DRAFT_KEY, array_map(fn ($text) => mb_substr(trim($text), 0, 500), array_filter(array_intersect_key($request->all(), array_flip(self::DRAFT)), 'is_string')));
             $this->flash('error', $e->getMessage());
             return $this->redirect($e->redirectPath);
         }
 
+        $this->request->session()->set(self::DRAFT_KEY, []);
         // Remember that *this* browser session is the one that just placed
         // this order - OrderController uses it to show a guest their own
         // order without requiring an account (see Models\Order::isAccessibleBy()).

@@ -48,7 +48,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/withdrawals/' . (int)$withdrawal->id;
         <tr>
           <td><?= e($item['product_name']) ?><?php if ($item['option_summary']): ?><br><small style="color:var(--color-muted);"><?= e($item['option_summary']) ?></small><?php endif; ?></td>
           <td><?= (int)$item['quantity'] ?></td>
-          <td><?= formatPrice((float)$item['total_price']) ?></td>
+          <td><?= formatPrice((float)$item['total_price'], $order['currency'] ?? '') ?></td>
         </tr>
       <?php endforeach; ?>
     </tbody>

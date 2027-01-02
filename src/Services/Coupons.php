@@ -71,8 +71,8 @@ final class Coupons
         if ($coupon['once_per_customer'] && ($customerId || $email) && $this->uses($coupon['code'], $customerId, $email) > 0) {
             return __('coupon.already_used');
         }
-        if ($coupon['min_order_value'] !== null && round($goods, 2) < (float)$coupon['min_order_value']) {
-            return __('coupon.min_order', ['amount' => formatPrice((float)$coupon['min_order_value'])]);
+        if ($coupon['min_order_value'] !== null && round($goods, 2) < convertPrice((float)$coupon['min_order_value'])) {
+            return __('coupon.min_order', ['amount' => formatPrice(convertPrice((float)$coupon['min_order_value']))]);
         }
         return null;
     }

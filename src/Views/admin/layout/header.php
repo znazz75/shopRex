@@ -54,6 +54,7 @@ $navGroups = [
     'shop' => [
         '/admin/settings' => ['admin.settings', 'settings'],
         '/admin/shipping' => ['admin.shipping', 'shipping'],
+        '/admin/markets' => ['admin.markets', 'markets'],
         '/admin/tax-rates' => ['admin.tax_rates', 'settings'],
         '/admin/numbering' => ['admin.numbering', 'settings'],
         '/admin/maintenance' => ['admin.maintenance', 'maintenance'],

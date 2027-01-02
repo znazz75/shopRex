@@ -21,10 +21,10 @@ $from = $product['surcharge_to'] > $product['surcharge_from'];
       <p class="small text-secondary mb-2 flex-grow-1"><?= e($product['short_description']) ?></p>
       <div class="mb-1">
         <?php if ($discount): ?>
-          <span class="visually-hidden"><?= e(withColon(__('a11y.price_old'))) ?> </span><del class="price-old"><?= formatPrice($grossRegular) ?></del><span class="visually-hidden"> <?= e(withColon(__('a11y.price_new'))) ?> </span><span class="price-current"><?= $from ? e(__('shop.price_from', ['price' => formatPrice($grossCurrent)])) : formatPrice($grossCurrent) ?></span>
+          <span class="visually-hidden"><?= e(withColon(__('a11y.price_old'))) ?> </span><del class="price-old"><?= productPrice($product, $grossRegular) ?></del><span class="visually-hidden"> <?= e(withColon(__('a11y.price_new'))) ?> </span><span class="price-current"><?= $from ? e(__('shop.price_from', ['price' => productPrice($product, $grossCurrent)])) : productPrice($product, $grossCurrent) ?></span>
           <span class="badge bg-danger ms-1"><?= e($discount['label']) ?></span>
         <?php else: ?>
-          <span class="price-current"><?= $from ? e(__('shop.price_from', ['price' => formatPrice($grossCurrent)])) : formatPrice($grossCurrent) ?></span>
+          <span class="price-current"><?= $from ? e(__('shop.price_from', ['price' => productPrice($product, $grossCurrent)])) : productPrice($product, $grossCurrent) ?></span>
         <?php endif; ?>
       </div>
       <?php if ($base = basePriceText($product, $grossCurrent)): ?><div class="small text-secondary mb-1"><?= e($base) ?></div><?php endif; ?>

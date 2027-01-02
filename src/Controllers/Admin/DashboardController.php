@@ -91,10 +91,10 @@ final class DashboardController extends AdminCrudController
             // those are sandbox activity, not real sales, and must never appear in
             // financial totals.
             $revenueToday = (float)$this->pdo->query(
-                "SELECT COALESCE(SUM(total),0) FROM orders WHERE payment_status = 'paid' AND is_test_order = 0 AND created_at >= CURDATE()"
+                "SELECT COALESCE(SUM(total / exchange_rate),0) FROM orders WHERE payment_status = 'paid' AND is_test_order = 0 AND created_at >= CURDATE()"
             )->fetchColumn();
             $revenueMonth = (float)$this->pdo->query(
-                "SELECT COALESCE(SUM(total),0) FROM orders WHERE payment_status = 'paid' AND is_test_order = 0 AND created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')"
+                "SELECT COALESCE(SUM(total / exchange_rate),0) FROM orders WHERE payment_status = 'paid' AND is_test_order = 0 AND created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')"
             )->fetchColumn();
             $orderCount = (int)$this->pdo->query('SELECT COUNT(*) FROM orders WHERE is_test_order = 0')->fetchColumn();
             $pendingOrders = (int)$this->pdo->query("SELECT COUNT(*) FROM orders WHERE status = 'pending' AND is_test_order = 0")->fetchColumn();

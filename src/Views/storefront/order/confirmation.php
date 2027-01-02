@@ -48,7 +48,7 @@
       // couldn't be started - nothing is shipped before it has arrived. ?>
 <?php if ($order->canPayOnline()): ?>
   <div class="alert alert-warning">
-    <p><?= e(__($paymentCancelled ? 'order.payment_cancelled' : 'order.payment_open', ['amount' => formatPrice($order->total)])) ?></p>
+    <p><?= e(__($paymentCancelled ? 'order.payment_cancelled' : 'order.payment_open', ['amount' => formatPrice($order->total, $order->currency)])) ?></p>
     <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order->orderNumber) ?>/pay">
       <?= csrfField() ?>
       <button class="btn btn-primary btn-sm" type="submit"><?= e(__('order.pay_now')) ?></button>
@@ -67,7 +67,7 @@
       // pending; once it clears this block just stops matching. ?>
 <?php if ($order->paymentMethod === 'bank_transfer' && $order->paymentStatus === 'pending'): ?>
   <div class="alert alert-info">
-    <strong><?= e(__('order.bank_transfer_instructions', ['amount' => formatPrice($order->total)])) ?></strong><br>
+    <strong><?= e(__('order.bank_transfer_instructions', ['amount' => formatPrice($order->total, $order->currency)])) ?></strong><br>
     <?= e(withColon(__('order.bank_account_holder'))) ?> <?= e(getSetting('bank_account_holder', BANK_ACCOUNT_HOLDER)) ?><br>
     <?= e(withColon(__('order.bank_iban'))) ?> <?= e(getSetting('bank_iban', BANK_IBAN)) ?><br>
     <?= e(withColon(__('order.bank_bic'))) ?> <?= e(getSetting('bank_bic', BANK_BIC)) ?><br>
@@ -82,12 +82,12 @@
       // note only while payment is still outstanding. ?>
 <?php if (in_array($order->paymentMethod, ['invoice', 'cash_on_pickup', 'cash_on_delivery'], true) && $order->paymentStatus === 'pending' && $order->status !== 'cancelled'): ?>
   <div class="alert alert-info">
-    <?= e(__('order.' . $order->paymentMethod . '_instructions', ['amount' => formatPrice($order->total)])) ?>
+    <?= e(__('order.' . $order->paymentMethod . '_instructions', ['amount' => formatPrice($order->total, $order->currency)])) ?>
   </div>
 <?php endif; ?>
 <?php // A direct debit that the customer has agreed to, but the bank hasn't carried out yet ?>
 <?php if ($order->paymentProcessingAt !== null && $order->paymentStatus === 'pending'): ?>
-  <div class="alert alert-info"><?= e(__('order.payment_processing', ['amount' => formatPrice($order->total)])) ?></div>
+  <div class="alert alert-info"><?= e(__('order.payment_processing', ['amount' => formatPrice($order->total, $order->currency)])) ?></div>
 <?php endif; ?>
 
 <?php if ($downloadState !== ''): ?>
@@ -103,7 +103,7 @@
       <tr>
         <td><?= e($item['product_name']) ?><?= $item['option_summary'] ? '<br><small class="text-secondary">' . e($item['option_summary']) . '</small>' : '' ?></td>
         <td><?= (int)$item['quantity'] ?></td>
-        <td class="text-end"><?= formatPrice((float)$item['total_price']) ?></td>
+        <td class="text-end"><?= formatPrice((float)$item['total_price'], $order->currency) ?></td>
       </tr>
     <?php endforeach; ?>
     </tbody>
@@ -112,12 +112,12 @@
 
 <div class="card" style="max-width:360px;margin-left:auto;">
   <div class="card-body">
-    <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.subtotal')) ?></span><span><?= formatPrice($order->subtotal) ?></span></div>
-    <?php if ($order->couponCode): ?><div class="d-flex justify-content-between mb-2"><span><?= e(__('coupon.discount', ['code' => $order->couponCode])) ?></span><span><?= $order->discountTotal > 0 ? '-' . formatPrice($order->discountTotal) : e(__('coupon.free_shipping')) ?></span></div><?php endif; ?>
-    <?php if (needsShipping($items)): ?><div class="d-flex justify-content-between mb-2"><span><?= e(__('common.shipping')) ?><?= $order->shippingMethodName ? ' (' . e($order->shippingMethodName) . ')' : '' ?></span><span><?= formatPrice($order->shippingCost) ?></span></div><?php endif; ?>
+    <div class="d-flex justify-content-between mb-2"><span><?= e(__('common.subtotal')) ?></span><span><?= formatPrice($order->subtotal, $order->currency) ?></span></div>
+    <?php if ($order->couponCode): ?><div class="d-flex justify-content-between mb-2"><span><?= e(__('coupon.discount', ['code' => $order->couponCode])) ?></span><span><?= $order->discountTotal > 0 ? '-' . formatPrice($order->discountTotal, $order->currency) : e(__('coupon.free_shipping')) ?></span></div><?php endif; ?>
+    <?php if (needsShipping($items)): ?><div class="d-flex justify-content-between mb-2"><span><?= e(__('common.shipping')) ?><?= $order->shippingMethodName ? ' (' . e($order->shippingMethodName) . ')' : '' ?></span><span><?= formatPrice($order->shippingCost, $order->currency) ?></span></div><?php endif; ?>
     <hr>
-    <div class="d-flex justify-content-between fw-bold fs-5"><span><?= e(__('common.total')) ?></span><span><?= formatPrice($order->total) ?></span></div>
-    <?php foreach (taxLines(\ShopRex\Services\TaxCalculator::ofOrder($order->toRow(), $items)['rates']) as $label => $amount): ?>
+    <div class="d-flex justify-content-between fw-bold fs-5"><span><?= e(__('common.total')) ?></span><span><?= formatPrice($order->total, $order->currency) ?></span></div>
+    <?php foreach (taxLines(\ShopRex\Services\TaxCalculator::ofOrder($order->toRow(), $items)['rates'], $order->currency) as $label => $amount): ?>
       <div class="d-flex justify-content-between small text-secondary"><span><?= e($label) ?></span><span><?= $amount ?></span></div>
     <?php endforeach; ?>
   </div>

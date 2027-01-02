@@ -35,6 +35,7 @@ final class OrderEditingService
      * @param NumberSequenceService $sequences Hands out consecutive numbers
      * @param FormState             $forms     Makes and compares fingerprints of forms
      * @param SettingsRepository    $settings  The shop's settings
+     * @param Market                $market    Who is buying, where, and in which currency
      */
     public function __construct(
         private readonly \PDO $pdo,
@@ -43,6 +44,7 @@ final class OrderEditingService
         private readonly NumberSequenceService $sequences,
         private readonly FormState $forms,
         private readonly SettingsRepository $settings,
+        private readonly Market $market,
     ) {
     }
 
@@ -70,6 +72,28 @@ final class OrderEditingService
      *         re-render the form with the message.
      */
     public function createManualOrder(array $post, ?array $customer, ?int $adminId): Order
+    {
+        // Prices, tax and shipping of this customer, in their country and in the chosen currency
+        $code = Countries::codeOf(is_string($post['shipping_country'] ?? null) ? $post['shipping_country'] : '');
+        $this->market->use($customer, $code, strtoupper(is_string($post['currency'] ?? null) ? $post['currency'] : '') ?: null);
+        try {
+            return $this->createOrder($post, $customer, $adminId, $code);
+        } finally {
+            $this->market->reset();
+        }
+    }
+
+    /**
+     * The part of createManualOrder() that does the work, calculating for the customer.
+     *
+     * @param array<string, mixed>      $post        The submitted form
+     * @param array<string, mixed>|null $customer    Row from the customers table, null for a guest
+     * @param int|null                  $adminId     Id of the admin who does it, null for the system itself
+     * @param string|null               $countryCode Where the goods go, null if it isn't known
+     * @return Order
+     * @throws \RuntimeException
+     */
+    private function createOrder(array $post, ?array $customer, ?int $adminId, ?string $countryCode): Order
     {
         // 1. Read the form. A customer's email address comes from the account, a guest's from the
         //    form.
@@ -132,7 +156,7 @@ final class OrderEditingService
             if ($shippingMethodName === null) {
                 $shippingMethodId = null;
             } else {
-                $shippingCost = $this->cart->calculateShippingForMethod($shippingMethodId, $weightKg, $subtotal, $totalQty) + $this->settings->paymentFee($paymentMethod);
+                $shippingCost = $this->cart->calculateShippingForMethod($shippingMethodId, $weightKg, $subtotal, $totalQty) + $this->market->shipping($this->settings->paymentFee($paymentMethod));
             }
         }
 
@@ -149,15 +173,16 @@ final class OrderEditingService
 
             $stmt = $this->pdo->prepare(
                 'INSERT INTO orders (order_number, customer_id, guest_email, status, payment_method, payment_status, is_test_order, language,
-                                      subtotal, shipping_cost, shipping_tax, shipping_method_id, shipping_method_name, tax_total, total,
-                                      shipping_name, shipping_address1, shipping_address2, shipping_city, shipping_postal_code, shipping_country,
+                                      subtotal, shipping_cost, shipping_tax, shipping_method_id, shipping_method_name, tax_total, total, currency, exchange_rate, tax_treatment, company, vat_id, buyer_reference,
+                                      shipping_name, shipping_address1, shipping_address2, shipping_city, shipping_postal_code, shipping_country, shipping_country_code,
                                       billing_same_as_shipping, customer_notes, admin_notes)
-                 VALUES (?, ?, ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)'
+                 VALUES (?, ?, ?, "pending", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)'
             );
             $stmt->execute([
                 $orderNumber, $customer['id'] ?? null, $customer ? null : $email, $paymentMethod, $paymentStatus, $isTestOrder ? 1 : 0, $language,
                 $subtotal, $shippingCost, $shippingTax, $shippingMethodId, $shippingMethodName, $taxTotal, $total,
-                $shippingName, $shippingAddress1, $shippingAddress2, $shippingCity, $shippingPostal, $shippingCountry,
+                $this->market->currency(), $this->market->exchangeRate(), $this->market->taxTreatment(), ...Companies::forOrder($customer),
+                $shippingName, $shippingAddress1, $shippingAddress2, $shippingCity, $shippingPostal, $shippingCountry, $countryCode,
                 $customerNotes !== '' ? $customerNotes : null, $adminNotes !== '' ? $adminNotes : null,
             ]);
             $orderId = (int)$this->pdo->lastInsertId();
@@ -180,7 +205,7 @@ final class OrderEditingService
             $this->stock->decrementForItems($priced, $orderNumber, $isTestOrder, $this->pdo);
 
             $this->pdo->prepare('INSERT INTO payments (order_id, payment_method, amount, currency, status) VALUES (?, ?, ?, ?, ?)')
-                ->execute([$orderId, $paymentMethod, $total, getSetting('currency', 'EUR'), $paymentStatus === 'paid' ? 'completed' : 'pending']);
+                ->execute([$orderId, $paymentMethod, $total, $this->market->currency(), $paymentStatus === 'paid' ? 'completed' : 'pending']);
 
             // Matches the ledger convention OrderAdminController::save()
             // already uses when an order transitions into 'paid' - a manual
@@ -232,7 +257,15 @@ final class OrderEditingService
             if ($this->forms->outdated('order_items', $post['seen'] ?? null, $order->id)) {
                 throw new \RuntimeException(__('admin.orders.edit.outdated'));
             }
-            $this->changeLineItems($order, $post, $adminId);
+            // New lines are priced as when the order was placed: same country, same exchange rate.
+            $stmt = $this->pdo->prepare('SELECT * FROM customers WHERE id = ?');
+            $stmt->execute([$order->customerId]);
+            $this->market->forOrder($order->toRow(), $stmt->fetch() ?: null);
+            try {
+                $this->changeLineItems($order, $post, $adminId);
+            } finally {
+                $this->market->reset();
+            }
             $this->pdo->commit();
         } catch (\Throwable $e) {
             if ($this->pdo->inTransaction()) {
@@ -420,7 +453,7 @@ final class OrderEditingService
                 if ($name !== null) {
                     [$weightKg, $totalQty] = Cart::parcel(array_column($finalLines, 'priced'));
                     $shippingCost = $order->couponType === 'shipping' ? 0.0 : $this->cart->calculateShippingForMethod($newShippingMethodId, $weightKg, $newSubtotal, $totalQty);
-                    $shippingCost += $this->settings->paymentFee($order->paymentMethod);
+                    $shippingCost += $this->market->shipping($this->settings->paymentFee($order->paymentMethod));
                     $shippingMethodName = $name;
                 } else {
                     $newShippingMethodId = null;

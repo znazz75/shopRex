@@ -38,7 +38,7 @@
           <td><a href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order['order_number']) ?>"><?= e($order['order_number']) ?></a></td>
           <td><?= e(formatLocalDate($order['created_at'])) ?></td>
           <td><span class="badge text-bg-secondary"><?= e(codeLabel($order['status'])) ?></span></td>
-          <td class="text-end"><?= formatPrice((float)$order['total']) ?></td>
+          <td class="text-end"><?= formatPrice((float)$order['total'], $order['currency']) ?></td>
           <td>
             <?php // Invoice download icon only shows up once an invoice PDF
                   // has actually been generated for this order (e.g. after

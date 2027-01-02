@@ -75,7 +75,7 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway, Refundab
                 // capture() relies on for security (see below).
                 'reference_id' => $order['order_number'],
                 'amount' => [
-                    'currency_code' => getSetting('currency', 'EUR'),
+                    'currency_code' => $order['currency'] ?: getSetting('currency', 'EUR'),
                     // number_format(...,2,'.','') formats the total as a
                     // plain "1234.56" string with a dot decimal separator and
                     // no thousands separator - the exact format PayPal's API

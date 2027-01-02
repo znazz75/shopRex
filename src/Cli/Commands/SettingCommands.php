@@ -35,7 +35,7 @@ final class SettingCommands
         $shipping = [
             'name=' => 'Name', 'lang=' => 'Language of the name (default: the shop\'s)', 'tier=*' => 'Price up to a weight in kg: "5=4.90" (replaces all tiers)', 'active' => 'Offered at checkout (--no-active hides it)', 'sort=' => 'Position',
             'free-from=' => 'Free from this order value ("" = never)', 'free-quantity=' => 'Free from this number of items ("" = never)',
-            'pickup' => 'The customer fetches the goods (needed for cash on pickup)', 'extra-kg=' => 'Above the last tier: per this many kg ...', 'extra-price=' => '... add this price',
+            'pickup' => 'The customer fetches the goods (needed for cash on pickup)', 'countries=' => 'Countries it delivers to, with what they cost extra, e.g. "DE,AT:5,CH:12.50"', 'extra-kg=' => 'Above the last tier: per this many kg ...', 'extra-price=' => '... add this price',
         ];
         $tax = ['name=' => 'Name', 'lang=' => 'Language of the name (default: the shop\'s)', 'rate=' => 'Per cent', 'default' => 'Use for new products'];
         return [
@@ -67,16 +67,53 @@ final class SettingCommands
             new Command('shipping:list', 'List shipping methods', [], [], fn (Input $in, Kernel $k) => $k->get('/admin/shipping')['methods']),
             new Command('shipping:show', 'Show a shipping method with its weight tiers and translations', ['method'], [], function (Input $in, Kernel $k) {
                 $method = $k->find('shipping_methods', $in->arg('method'), ['name']);
-                return $method + ['tiers' => self::tiers($k, $method['id']), 'translations' => $k->rows('SELECT language, name FROM shipping_method_translations WHERE shipping_method_id = ? ORDER BY language', [$method['id']])];
+                return $method + ['tiers' => self::tiers($k, $method['id']), 'countries' => $k->rows('SELECT country_code, surcharge FROM shipping_method_countries WHERE shipping_method_id = ? ORDER BY country_code', [$method['id']]), 'translations' => $k->rows('SELECT language, name FROM shipping_method_translations WHERE shipping_method_id = ? ORDER BY language', [$method['id']])];
             }),
             new Command('shipping:create', 'Create a shipping method', [], $shipping, fn (Input $in, Kernel $k) => self::saveShipping($in, $k, null)),
             new Command('shipping:update', 'Change a shipping method - only what you pass', ['method'], $shipping, fn (Input $in, Kernel $k) => self::saveShipping($in, $k, $k->find('shipping_methods', $in->arg('method'), ['name'])), help: '<method> is an id or name.'),
             new Command('shipping:delete', 'Delete a shipping method', ['method'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/shipping', ['delete_id' => $k->find('shipping_methods', $in->arg('method'), ['name'])['id']])->report(), 'Delete this shipping method'),
 
+            // Countries and currencies
+            new Command('market:show', 'Show the shop\'s own country, the countries it delivers to, and the currencies', [], [], function (Input $in, Kernel $k) {
+                $page = $k->get('/admin/markets');
+                return ['international' => $page['isInternational'], 'home' => $page['home'], 'price_mode' => $page['priceMode'], 'countries' => $page['countries'], 'currencies' => $page['currencies']];
+            }),
+            new Command('market:set', 'Sell abroad or not, and how - only what you pass', [], ['international' => 'Sell to other countries (--no-international: only at home)', 'home=' => 'The shop\'s own country, e.g. DE', 'price-mode=gross|net' => 'What stays the same in every country: the final price (gross) or the price without tax (net)'], function (Input $in, Kernel $k) {
+                $page = $k->get('/admin/markets');
+                $fields = ['settings_sent' => '1', 'international_enabled' => $page['isInternational'] ? '1' : '', 'home_country' => $in->has('home') ? self::country((string)$in->get('home')) : $page['home'], 'country_price_mode' => $page['priceMode']];
+                return $k->submit('/admin/markets', $in->apply($fields, ['international' => 'international_enabled', 'price-mode' => 'country_price_mode']))->report();
+            }),
+            new Command('country:set', 'Deliver to a country, or change its taxes', ['country'], ['tax-free' => 'No tax is charged, because it is an export', 'rate=*' => 'Tax there for one of the shop\'s rates, e.g. --rate="Standard=20"; can be repeated'], function (Input $in, Kernel $k) {
+                $code = self::country($in->arg('country'));
+                $now = $k->get('/admin/markets')['countries'][$code] ?? null;
+                $fields = $in->apply(['sent' => '1', 'tax_free' => ($now['tax_free'] ?? false) ? '1' : ''], ['tax-free' => 'tax_free']);
+                $fields['rates'] = $now['rates'] ?? [];
+                foreach ((array)$in->get('rate', []) as $rate) {
+                    [$name, $percent] = array_pad(explode('=', $rate, 2), 2, '');
+                    $fields['rates'][$k->find('tax_rates', $name, ['name'])['id']] = Input::number($percent, 'Per cent in --rate');
+                }
+                return $k->submit('/admin/markets', ['countries' => [$code => $fields]])->report();
+            }, help: '<country> is a code like AT, or a name.'),
+            new Command('country:remove', 'Don\'t deliver to a country any more', ['country'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/markets', ['countries' => [self::country($in->arg('country')) => ['remove' => '1']]])->report()),
+            new Command('currency:set', 'Offer a currency, or change its exchange rate', ['currency', 'rate'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/markets', ['currencies' => [$in->arg('currency') => Input::number($in->arg('rate'), '<rate>')]])->report(), help: '<rate> is how much of it one unit of the shop\'s own currency is worth.'),
+            new Command('currency:remove', 'Don\'t offer a currency any more', ['currency'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/markets', ['currencies' => [$in->arg('currency') => '']])->report()),
+
             // Number ranges, e.g. how the next invoice is numbered
             new Command('numbering:list', 'List number ranges (customers, invoices, ...)', [], [], fn (Input $in, Kernel $k) => array_values($k->get('/admin/numbering')['sequences'])),
             new Command('numbering:update', 'Change a number range - only what you pass', ['type'], ['prefix=' => 'Text before the number', 'suffix=' => 'Text after it', 'date-format=' => 'Date part, PHP format, e.g. Y or Ym ("" = none)', 'padding=' => 'Minimum number of digits', 'start=' => 'First number', 'increment=' => 'Step', 'next=' => 'Next number', 'reset' => 'Start again when the date part changes'], self::saveNumbering(...), help: '<type> as shown by numbering:list.'),
         ];
+    }
+
+    /**
+     * The code of a country given as code or name.
+     *
+     * @param string $text E.g. "AT" or "Austria"
+     * @return string
+     * @throws CliError
+     */
+    private static function country(string $text): string
+    {
+        return \ShopRex\Services\Countries::codeOf($text) ?? throw new CliError("Unknown country: $text");
     }
 
     /**
@@ -283,6 +320,13 @@ final class SettingCommands
             $fields += ['tier_up_to' => array_column($tiers, 'up_to_weight_kg'), 'tier_price' => array_column($tiers, 'price')];
         }
         $fields = $in->apply(self::applyName($in, $k, $fields, $method !== null), $map + ['active' => 'is_active', 'pickup' => 'is_pickup', 'sort' => 'sort_order']);
+        if ($in->has('countries')) {
+            $fields['countries_sent'] = '1';
+            foreach (array_filter(array_map('trim', explode(',', (string)$in->get('countries')))) as $entry) {
+                [$country, $surcharge] = array_pad(explode(':', $entry, 2), 2, '');
+                $fields['countries'][self::country($country)] = ['chosen' => '1', 'surcharge' => $surcharge === '' ? '' : Input::number($surcharge, 'Surcharge in --countries')];
+            }
+        }
         if ($in->has('tier')) {
             $fields['tier_up_to'] = $fields['tier_price'] = [];
             foreach ($in->get('tier') as $tier) {

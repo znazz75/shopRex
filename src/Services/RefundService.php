@@ -89,7 +89,7 @@ final class RefundService
             // Never more than is left. The small addition allows for decimal numbers that are not
             // exact.
             if ($amount < 0.01 || $amount > $this->refundable($order) + 0.001) {
-                throw new \RuntimeException(__('admin.refund.invalid_amount', ['max' => formatPrice($this->refundable($order))]));
+                throw new \RuntimeException(__('admin.refund.invalid_amount', ['max' => formatPrice($this->refundable($order), $order->currency)]));
             }
             $this->pdo->prepare('INSERT INTO refunds (order_id, amount, reason, created_by) VALUES (?, ?, ?, ?)')
                 ->execute([$order->id, round($amount, 2), mb_substr($reason, 0, 255) ?: null, $adminId]);
@@ -190,7 +190,7 @@ final class RefundService
      */
     private function book(int $orderId, int $refundId, ?int $adminId): void
     {
-        $stmt = $this->pdo->prepare("SELECT r.amount, o.payment_status, (SELECT amount FROM payments WHERE order_id = o.id ORDER BY id DESC LIMIT 1)
+        $stmt = $this->pdo->prepare("SELECT r.amount, o.currency, o.payment_status, (SELECT amount FROM payments WHERE order_id = o.id ORDER BY id DESC LIMIT 1)
             - (SELECT SUM(amount) FROM refunds WHERE order_id = o.id AND status = 'completed') AS kept
             FROM refunds r JOIN orders o ON o.id = r.order_id WHERE r.id = ?");
         $stmt->execute([$refundId]);
@@ -209,6 +209,6 @@ final class RefundService
             $this->pdo->prepare('UPDATE payments SET status = "refunded" WHERE order_id = ?')->execute([$orderId]);
         }
         $this->pdo->prepare('INSERT INTO order_edit_log (order_id, admin_id, action, summary) VALUES (?, ?, "refunded", ?)')
-            ->execute([$orderId, $adminId, formatPrice((float)$row['amount'])]);
+            ->execute([$orderId, $adminId, formatPrice((float)$row['amount'], $row['currency'])]);
     }
 }

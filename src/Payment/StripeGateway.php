@@ -73,7 +73,7 @@ final class StripeGateway implements PaymentGateway, CapturableGateway, Refundab
         // Stripe's Checkout API expects each line item as indexed form
         // fields (line_items[0][...], line_items[1][...], ...) rather than
         // a JSON array, so this builds that shape by hand.
-        $currency = strtolower(getSetting('currency', 'EUR'));
+        $currency = strtolower($order['currency'] ?: getSetting('currency', 'EUR'));
         foreach ($this->lineItems($order, $items, $currency) as $i => [$name, $amount]) {
             $fields["line_items[$i][price_data][currency]"] = $currency;
             $fields["line_items[$i][price_data][product_data][name]"] = $name;

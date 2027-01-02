@@ -135,6 +135,9 @@ CREATE TABLE products (
     stock_threshold INT NOT NULL DEFAULT 5,
     -- NULL = no cap beyond whatever stock allows (Admin -> Products -> edit).
     max_order_quantity INT UNSIGNED NULL,
+    -- At least this many, and only in steps of this many (packaging unit)
+    min_order_quantity INT UNSIGNED NULL,
+    quantity_step INT UNSIGNED NULL,
     weight_kg DECIMAL(8,2) NULL,
     -- Working days; NULL = the shop's usual delivery time (settings).
     delivery_days_min SMALLINT UNSIGNED NULL,
@@ -335,6 +338,13 @@ CREATE TABLE customers (
     -- default for everyone - an explicit per-customer trust decision, not a
     -- site-wide payment option (see payment_method ENUM on orders/payments).
     can_pay_on_invoice TINYINT(1) NOT NULL DEFAULT 0,
+    -- Companies (Services\Companies). pending: registered, waiting for staff
+    company_status ENUM('none','pending','approved','rejected') NOT NULL DEFAULT 'none',
+    company VARCHAR(150) NULL,
+    vat_id VARCHAR(20) NULL,
+    vat_id_checked_at DATETIME NULL,  -- when it was confirmed to be valid
+    buyer_reference VARCHAR(50) NULL, -- on electronic invoices, e.g. the Leitweg-ID of an authority
+    customer_group_id INT UNSIGNED NULL,
     password_reset_token VARCHAR(64) NULL,
     password_reset_expires_at DATETIME NULL,
     -- A new address counts only once the link sent to it was opened.
@@ -544,6 +554,15 @@ CREATE TABLE orders (
     discount_total DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     tax_total DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     total DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    -- What the amounts are in, and how much of it one unit of the shop's own
+    -- currency was worth. Reports divide by it.
+    currency VARCHAR(3) NOT NULL DEFAULT '', -- empty: the shop's own
+    exchange_rate DECIMAL(14,6) UNSIGNED NOT NULL DEFAULT 1.000000,
+    tax_treatment ENUM('home','country','eu_company','export') NOT NULL DEFAULT 'home', -- see Services\Market::taxTreatment()
+    -- The company that ordered, as it was then
+    company VARCHAR(150) NULL,
+    vat_id VARCHAR(20) NULL,
+    buyer_reference VARCHAR(50) NULL,
     shipping_name VARCHAR(150) NULL,
     shipping_address1 VARCHAR(200) NULL,
     shipping_address2 VARCHAR(200) NULL,
@@ -551,6 +570,7 @@ CREATE TABLE orders (
     shipping_state VARCHAR(100) NULL,
     shipping_postal_code VARCHAR(20) NULL,
     shipping_country VARCHAR(100) NULL,
+    shipping_country_code CHAR(2) NULL, -- e.g. AT, if it is known
     billing_same_as_shipping TINYINT(1) NOT NULL DEFAULT 1,
     billing_name VARCHAR(150) NULL,
     billing_address1 VARCHAR(200) NULL,
@@ -630,6 +650,66 @@ CREATE TABLE order_items (
     FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL,
     FOREIGN KEY (product_variant_id) REFERENCES product_variants(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
+
+-- ------------------------------------------------------------
+-- Selling abroad: which countries the shop delivers to, what tax applies
+-- there, and in which currencies customers can pay - see
+-- src/Services/Market.php
+-- ------------------------------------------------------------
+CREATE TABLE countries (
+    code CHAR(2) NOT NULL PRIMARY KEY,
+    tax_free TINYINT(1) NOT NULL DEFAULT 0 -- export, e.g. to Switzerland
+) ENGINE=InnoDB;
+
+-- No row: the rate of the shop's own country applies
+CREATE TABLE country_tax_rates (
+    country_code CHAR(2) NOT NULL,
+    tax_rate_id INT UNSIGNED NOT NULL,
+    rate DECIMAL(5,2) NOT NULL,
+    PRIMARY KEY (country_code, tax_rate_id),
+    FOREIGN KEY (country_code) REFERENCES countries(code) ON DELETE CASCADE,
+    FOREIGN KEY (tax_rate_id) REFERENCES tax_rates(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE currencies (
+    code CHAR(3) NOT NULL PRIMARY KEY,
+    rate DECIMAL(14,6) UNSIGNED NOT NULL, -- how much of it one unit of the shop's currency is worth
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- Where a shipping method delivers to. No row: only to the shop's own country
+CREATE TABLE shipping_method_countries (
+    shipping_method_id INT UNSIGNED NOT NULL,
+    country_code CHAR(2) NOT NULL,
+    surcharge DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    PRIMARY KEY (shipping_method_id, country_code),
+    FOREIGN KEY (shipping_method_id) REFERENCES shipping_methods(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ------------------------------------------------------------
+-- Groups of customers with their own prices, e.g. retailers
+-- ------------------------------------------------------------
+CREATE TABLE customer_groups (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE,
+    discount_percent DECIMAL(5,2) NOT NULL DEFAULT 0.00, -- off the normal price
+    shows_net TINYINT(1) NOT NULL DEFAULT 0,  -- sees prices without tax
+    min_order_value DECIMAL(10,2) NULL,       -- goods, as the group sees them (with or without tax)
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- Lower prices from a quantity on, for everybody (NULL) or for one group
+CREATE TABLE product_tier_prices (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    product_id INT UNSIGNED NOT NULL,
+    customer_group_id INT UNSIGNED NULL,
+    min_quantity INT UNSIGNED NOT NULL DEFAULT 1,
+    price DECIMAL(12,4) NOT NULL, -- without tax, like products.price
+    INDEX idx_tier_prices (product_id, min_quantity),
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    FOREIGN KEY (customer_group_id) REFERENCES customer_groups(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+ALTER TABLE customers ADD FOREIGN KEY (customer_group_id) REFERENCES customer_groups(id) ON DELETE SET NULL;
 
 -- How often each file of a digital product was downloaded, per item of an order
 -- (Services\Downloads stops at the limit from the settings).
@@ -856,6 +936,16 @@ INSERT INTO settings (setting_key, setting_value) VALUES
     ('vat_enabled', '1'),
     -- Customers tick a box for the terms when they order or register
     ('terms_consent_enabled', '1'),
+    -- Selling abroad, and functions for companies: all off until the shop needs them
+    ('international_enabled', '0'),
+    ('home_country', 'DE'),
+    ('country_price_mode', 'gross'),
+    ('b2b_companies_enabled', '0'),
+    ('b2b_groups_enabled', '0'),
+    ('b2b_tier_prices_enabled', '0'),
+    ('b2b_net_prices_enabled', '0'),
+    ('b2b_minimums_enabled', '0'),
+    ('b2b_quotes_enabled', '0'),
     ('gdpr_inactivity_months', '24'),
     -- Days until entries of the audit log are deleted (1-365)
     ('audit_log_days', '90'),

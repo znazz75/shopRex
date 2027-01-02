@@ -27,6 +27,7 @@ use ShopRex\Controllers\Admin\ImageCropController;
 use ShopRex\Controllers\Admin\InventoryAdminController;
 use ShopRex\Controllers\Admin\LegalDocumentAdminController;
 use ShopRex\Controllers\Admin\MaintenanceAdminController;
+use ShopRex\Controllers\Admin\MarketAdminController;
 use ShopRex\Controllers\Admin\MenuAdminController;
 use ShopRex\Controllers\Admin\NumberingAdminController;
 use ShopRex\Controllers\Admin\OrderAdminController;
@@ -96,6 +97,9 @@ return function (Router $router, Container $container): void {
 
     $router->get('/admin/pages', [PageAdminController::class, 'index'])->capability('pages');
     $router->post('/admin/pages', [PageAdminController::class, 'save'])->capability('pages');
+
+    $router->get('/admin/markets', [MarketAdminController::class, 'index'])->capability('markets');
+    $router->post('/admin/markets', [MarketAdminController::class, 'save'])->capability('markets');
 
     $router->get('/admin/terms', [TermsAdminController::class, 'index'])->capability('pages');
     $router->post('/admin/mail-queue', [TermsAdminController::class, 'sendMails'])->capability('mail_queue');

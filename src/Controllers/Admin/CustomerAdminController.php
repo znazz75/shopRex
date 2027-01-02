@@ -79,7 +79,7 @@ final class CustomerAdminController extends AdminCrudController
         // claude_architecture.md's Test accounts section.
         $sql = "SELECT c.*,
                        (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id AND o.is_test_order = 0) AS order_count,
-                       (SELECT COALESCE(SUM(total),0) FROM orders o WHERE o.customer_id = c.id AND o.payment_status = 'paid' AND o.is_test_order = 0) AS lifetime_value,
+                       (SELECT COALESCE(SUM(total / exchange_rate),0) FROM orders o WHERE o.customer_id = c.id AND o.payment_status = 'paid' AND o.is_test_order = 0) AS lifetime_value,
                        (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id AND o.is_test_order = 1) AS test_order_count
                 FROM customers c";
         $params = [];
@@ -155,7 +155,7 @@ final class CustomerAdminController extends AdminCrudController
         $search = '';
         $customers = $this->pdo->query(
             "SELECT c.*, (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id AND o.is_test_order = 0) AS order_count,
-                    (SELECT COALESCE(SUM(total),0) FROM orders o WHERE o.customer_id = c.id AND o.payment_status = 'paid' AND o.is_test_order = 0) AS lifetime_value,
+                    (SELECT COALESCE(SUM(total / exchange_rate),0) FROM orders o WHERE o.customer_id = c.id AND o.payment_status = 'paid' AND o.is_test_order = 0) AS lifetime_value,
                     (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id AND o.is_test_order = 1) AS test_order_count
              FROM customers c ORDER BY c.is_test_account, c.created_at DESC"
         )->fetchAll();

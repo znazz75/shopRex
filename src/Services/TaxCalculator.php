@@ -23,11 +23,13 @@ final class TaxCalculator
      * @param \PDO               $pdo       Connection to the database
      * @param SettingsRepository $settings  The shop's settings
      * @param DiscountCalculator $discounts Calculates discounts
+     * @param Market             $market    Who is buying, and where
      */
     public function __construct(
         private readonly \PDO $pdo,
         private readonly SettingsRepository $settings,
         private readonly DiscountCalculator $discounts,
+        private readonly Market $market,
     ) {
     }
 
@@ -85,14 +87,61 @@ final class TaxCalculator
     }
 
     /**
-     * The price including tax after any discount - what the customer pays.
+     * The price including tax in the shop's own country and currency, after everything that makes it
+     * lower: a running discount, the discount of the buyer's group, and tier prices. They don't add
+     * up, the lowest one counts.
      *
-     * @param array<string, mixed> $product Row from the products table
+     * @param array<string, mixed> $product  Row from the products table
+     * @param int                  $quantity Number of pieces, for tier prices
      * @return float
      */
-    public function grossPrice(array $product): float
+    public function grossPrice(array $product, int $quantity = 1): float
     {
-        return $this->discounts->apply($product, $this->regularPrice($product));
+        $regular = $this->regularPrice($product);
+        $price = $this->discounts->apply($product, $regular);
+        if ($group = $this->market->group()) {
+            $price = min($price, round($regular * (1 - min(100.0, (float)$group['discount_percent']) / 100), 2));
+        }
+        $tier = $this->market->tierPrice((int)($product['id'] ?? 0), $quantity);
+        return $tier === null ? $price : min($price, round($tier * (1 + $this->percentFor($product) / 100), 2));
+    }
+
+    /**
+     * The tax rate that applies to the buyer, which depends on where the goods go.
+     *
+     * @param array<string, mixed> $product Row from the products table
+     * @return float Per cent
+     */
+    public function buyerPercent(array $product): float
+    {
+        return $this->market->taxRate((int)($product['tax_rate_id'] ?? 0), $this->percentFor($product));
+    }
+
+    /**
+     * What the buyer pays, in their currency and with the tax of their country. $homeGross has to
+     * be finished, with the extra charges of options: converting parts on their own and adding them
+     * up would be off by a cent now and then.
+     *
+     * @param array<string, mixed> $product   Row from the products table
+     * @param float                $homeGross Price from grossPrice(), plus extra charges
+     * @return float
+     */
+    public function buyerPrice(array $product, float $homeGross): float
+    {
+        return $this->market->price($homeGross, $this->percentFor($product), $this->buyerPercent($product));
+    }
+
+    /**
+     * The same price as it is shown to the buyer: without tax for groups that see net prices.
+     *
+     * @param array<string, mixed> $product   Row from the products table
+     * @param float                $homeGross Price from grossPrice(), plus extra charges
+     * @return float
+     */
+    public function shownPrice(array $product, float $homeGross): float
+    {
+        $price = $this->buyerPrice($product, $homeGross);
+        return $this->market->showsNet() ? round($price - self::contained($price, $this->buyerPercent($product)), 2) : $price;
     }
 
     /**

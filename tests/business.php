@@ -164,6 +164,93 @@ ok('setting:set', 'terms_consent_enabled', '0');
 check('can be switched off', !$guest->get('/register')->has('name="terms"'));
 ok('setting:set', 'terms_consent_enabled', '1');
 
+// ------------------------------------------------ countries and currencies
+/** What the visitor sees as price of the lamp */
+$shown = function (Browser $b): string {
+    preg_match('~id="priceCurrent">([^<]+)<~', $b->get('/product/lampe?lang=de')->body, $m);
+    return str_replace("\u{A0}", ' ', html_entity_decode($m[1] ?? ''));
+};
+$region = function (Browser $b, string $country, string $currency = 'EUR'): Browser {
+    return $b->get('/product/lampe')->post('/region', ['country' => $country, 'currency' => $currency, 'back' => '/product/lampe'])->follow();
+};
+$rate = (int)row("SELECT tax_rate_id r FROM products WHERE id = $lamp")['r'];
+check('the lamp has a tax rate', $rate > 0);
+$add($guest, $lamp);
+check('a shop that sells at home offers no choice', !$guest->get('/')->has('/region') && $guest->get('/checkout')->has('<input class="form-control" type="text" id="shipping_country"'));
+$boss->get('/admin/markets')->post('/admin/markets', ['settings_sent' => '1', 'international_enabled' => '1', 'home_country' => 'DE', 'country_price_mode' => 'gross', 'add_country' => 'CH', 'add_currency' => 'CHF', 'add_currency_rate' => '0,95'])->follow();
+same('first country and currency', [1, '0.950000'], [(int)row("SELECT tax_free t FROM countries WHERE code = 'CH'")['t'], row("SELECT rate r FROM currencies WHERE code = 'CHF'")['r']]);
+ok('country:set', 'Österreich', "--rate=$rate=20");
+ok('country:set', 'FR');
+check('the page names countries without shipping', $boss->get('/admin/markets')->has('Dorthin liefert noch keine Versandart: Frankreich, Österreich, Schweiz'), $boss->body);
+ok('shipping:update', $parcel, '--countries=DE,AT:3,CH:10');
+same('weight prices plus extra charge', ['AT' => '3.00', 'CH' => '10.00', 'DE' => '0.00'], array_column(ok('shipping:show', $parcel)['countries'], 'surcharge', 'country_code'));
+check('the form shows it', $boss->get("/admin/shipping?edit=$parcel")->has('name="countries[AT][chosen]" value="1" style="width:auto;" checked') && !$boss->has('name="countries[FR][chosen]" value="1" style="width:auto;" checked'));
+$tourist = browser();
+same('at home as before', '20,00 €', $shown($tourist));
+$region($tourist, 'AT');
+same('Austria: same price, other tax', '20,00 €', $shown($tourist));
+$add($tourist, $lamp, 2);
+check('Austria: shipping with extra charge, 20 % tax', $tourist->get('/checkout')->has('<option value="AT" selected') && str_contains($tourist->body, '8,00') && str_contains($tourist->body, '20 %'), $tourist->status);
+$austrian = ['shipping_country' => 'AT'] + $address;
+$order = $checkout($tourist, 'bank_transfer', $austrian);
+same('Austria: the order', ['48.00', '8.00', '8.00', 'country', 'AT', 'Österreich', 'EUR'], [$order['total'], $order['shipping_cost'], $order['tax_total'], $order['tax_treatment'], $order['shipping_country_code'], $order['shipping_country'], $order['currency']]);
+ok('market:set', '--price-mode=net');
+same('the price without tax stays', '20,17 €', $shown($tourist));
+ok('market:set', '--price-mode=gross');
+$region($tourist, 'CH', 'CHF');
+same('Switzerland: without tax, in francs', '15,97 CHF', $shown($tourist));
+check('and it says so', $tourist->has('Steuerfrei, zzgl. Versand'));
+$add($tourist, $lamp, 2);
+$swiss = ['shipping_country' => 'CH'] + $address;
+$order = $checkout($tourist, 'credit_card', $swiss);
+same('Switzerland: the order', ['31.94', '11.97', '0.00', '43.91', 'export', 'CHF', '0.950000'], [$order['subtotal'], $order['shipping_cost'], $order['tax_total'], $order['total'], $order['tax_treatment'], $order['currency'], $order['exchange_rate']]);
+$id = basename($tourist->location());
+same('Stripe is asked for francs', ['chf', 4391], [payment($id)['request']['line_items'][0]['price_data']['currency'] ?? null, array_sum(array_map(fn ($line) => $line['price_data']['unit_amount'] * ($line['quantity'] ?? 1), payment($id)['request']['line_items']))]);
+payment($id, ['status' => 'complete']);
+$tourist->get("/checkout/capture?gateway=credit_card&order={$order['order_number']}&action=capture&session_id=$id")->follow();
+same('paid in francs', 'paid', $value($order, 'payment_status'));
+check('the customer sees francs', $tourist->get("/order/{$order['order_number']}")->has("43,91\u{A0}CHF"), $tourist->status);
+check('staff see francs', $boss->get("/admin/orders/{$order['id']}")->has("43,91\u{A0}CHF"));
+$revenue = (float)row("SELECT SUM(total / exchange_rate) v FROM orders WHERE payment_status = 'paid' AND is_test_order = 0")['v'];
+check('reports are in the shop\'s currency', $boss->get('/admin/finance')->has(number_format($revenue, 2, ',', '.') . "\u{A0}€") && $boss->has('Steuerfrei, Ausfuhr'), $revenue);
+// Staff change the order: the exchange rate of that day stays
+ok('currency:set', 'CHF', '0.5');
+$item = row("SELECT id FROM order_items WHERE order_id = {$order['id']}")['id'];
+ok('order:items', $order['order_number'], "--quantity=$item=3");
+same('a changed order keeps its rate', ['47.91', 'CHF', '0.950000'], [row("SELECT subtotal v FROM orders WHERE id = {$order['id']}")['v'], $value($order, 'currency'), $value($order, 'exchange_rate')]);
+ok('currency:set', 'CHF', '0.95');
+// Another country at the checkout: the customer sees the new sums first
+$region($tourist, 'DE');
+$add($tourist, $lamp);
+$before = lastOrder()['id'];
+$tourist->get('/checkout')->post('/checkout', $austrian + ['email' => 'kunde@example.com', 'payment_method' => 'bank_transfer', 'customer_notes' => 'Bitte klingeln']);
+check('another country: first the new total', lastOrder()['id'] === $before && $tourist->follow()->has('gelten jetzt für dieses Land: Österreich') && $tourist->has('<option value="AT" selected'));
+check('what was entered stays', $tourist->has('value="Weg 1"') && $tourist->has('Bitte klingeln'));
+$tourist->post('/checkout', ['shipping_country' => 'FR'] + $address + ['email' => 'kunde@example.com', 'payment_method' => 'bank_transfer'])->follow();
+$tourist->get('/checkout')->post('/checkout', ['shipping_country' => 'FR'] + $address + ['email' => 'kunde@example.com', 'payment_method' => 'bank_transfer']);
+check('no shipping there: no order instead of a free one', lastOrder()['id'] === $before && $tourist->follow()->has('liefern wir nicht: Frankreich'));
+$tourist->get('/checkout')->post('/checkout', ['shipping_country' => 'US'] + $address + ['email' => 'kunde@example.com', 'payment_method' => 'bank_transfer']);
+same('a country that isn\'t offered', $before, lastOrder()['id']);
+foreach (['//evil.example/', 'https://evil.example/', '/\\evil.example'] as $back) {
+    $tourist->get('/product/lampe')->post('/region', ['country' => 'DE', 'back' => $back]);
+    check("the choice doesn't lead to $back", !str_contains($tourist->location(), 'evil'), $tourist->location());
+}
+$order = ok('order:create', '--email=a@example.com', "--item=$lamp:1", '--payment=bank_transfer', '--ship-name=A', '--address=Weg 1', '--postal-code=1010', '--city=Wien', '--country=Austria', '--currency=CHF');
+same('an order by staff', ['AT', 'country', 'CHF', '19.00'], array_values(row('SELECT shipping_country_code, tax_treatment, currency, subtotal FROM orders ORDER BY id DESC LIMIT 1')));
+check('price filter in the visitor\'s currency', $region($tourist, 'CH', 'CHF')->get('/search?q=lampe&price_to=16')->has('/product/lampe') && !$tourist->get('/search?q=lampe&price_to=15')->has('product-card'));
+$boss->get('/admin/markets')->post('/admin/markets', ['countries' => ['AT' => ['rates' => [$rate => '120']]]]);
+check('a wrong tax rate is refused', $boss->has('muss zwischen 0 und 100 liegen') && row("SELECT rate r FROM country_tax_rates WHERE country_code = 'AT'")['r'] === '20.00');
+$helper = browser();
+ok('admin:create', '--username=helfer', '--email=helfer@example.com', '--password=helfer-password', '--role=manager');
+$helper->get('/admin/login')->post('/admin/login', ['username' => 'helfer', 'password' => 'helfer-password'])->follow();
+same('managers can\'t change taxes and currencies', 302, $helper->get('/admin/markets')->status);
+ok('setting:set', 'currency', 'USD');
+same('another shop currency: the old rates are gone', 0, (int)row('SELECT COUNT(*) n FROM currencies')['n']);
+ok('setting:set', 'currency', 'EUR');
+ok('country:remove', 'FR');
+ok('market:set', '--no-international');
+same('switched off: everything as before', '20,00 €', $shown($region($tourist, 'CH')));
+
 $log = array_filter(explode("\n", (string)@file_get_contents("$tmp/php.log")), fn ($line) => $line !== '' && !str_contains($line, 'needs a look'));
 same('no PHP errors logged', [], array_values($log));
 

@@ -63,7 +63,7 @@
       <td><?= e(codeLabel($order['payment_method'])) ?></td>
       <td><span class="badge badge-<?= e($order['status']) ?>"><?= e(codeLabel($order['status'])) ?></span></td>
       <td><span class="badge badge-<?= e($order['payment_status']) ?>"><?= e(codeLabel($order['payment_status'])) ?></span></td>
-      <td><?= formatPrice((float)$order['total']) ?></td>
+      <td><?= formatPrice((float)$order['total'], $order['currency']) ?></td>
       <td><?= e(formatLocalDate($order['created_at'], true)) ?></td>
     </tr>
   <?php endforeach; ?>

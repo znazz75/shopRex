@@ -41,7 +41,7 @@ $resetUrl = '?' . http_build_query(array_intersect_key($paginationParams, ['q' =
         <div><label class="form-label small mb-1" for="filter_q"><?= e(__('shop.filter_text')) ?></label><input type="search" class="form-control form-control-sm" id="filter_q" name="q" value="<?= e($search) ?>"></div>
       <?php endif; ?>
       <div>
-        <div class="form-label small mb-1" id="price_label"><?= e(__('shop.filter_price', ['currency' => getSetting('currency', 'EUR')])) ?></div>
+        <div class="form-label small mb-1" id="price_label"><?= e(__('shop.filter_price', ['currency' => \ShopRex\Core\Registry::container()->make(\ShopRex\Services\Market::class)->currency()])) ?></div>
         <div class="d-flex gap-1 align-items-center" role="group" aria-labelledby="price_label">
           <input type="number" min="0" step="0.01" class="form-control form-control-sm" style="width:90px;" id="price_from" name="price_from" value="<?= e($filters['price_from'] ?? '') ?>" placeholder="<?= e(__('shop.filter_from')) ?>" aria-label="<?= e(__('shop.filter_from')) ?>">
           –
@@ -71,7 +71,7 @@ $resetUrl = '?' . http_build_query(array_intersect_key($paginationParams, ['q' =
   <p class="text-secondary small">
     <?= $totalProducts === 1 ? e(__('shop.product_count_one')) : e(__('shop.product_count', ['n' => $totalProducts])) ?>
     <?= $totalPages > 1 ? ' &middot; ' . e(__('shop.page_of', ['current' => $page, 'total' => $totalPages])) : '' ?>
-    <?= vatIsEnabled() ? ' &middot; ' . e(__('shop.prices_incl_vat')) : '' ?>
+    <?= taxNote() !== '' ? ' &middot; ' . e(taxNote()) : '' ?>
   </p>
   <div class="row <?= e($columns) ?> g-4">
     <?php foreach ($products as $product): ?>

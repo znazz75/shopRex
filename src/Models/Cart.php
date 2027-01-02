@@ -6,6 +6,7 @@ use ShopRex\Core\Auth\CustomerAuth;
 use ShopRex\Core\Session;
 use ShopRex\Services\Coupons;
 use ShopRex\Services\I18n;
+use ShopRex\Services\Market;
 use ShopRex\Services\TaxCalculator;
 use ShopRex\Services\TranslationOverlay;
 
@@ -47,6 +48,7 @@ final class Cart
      * @param TranslationOverlay $translations Puts translated texts into rows
      * @param TaxCalculator      $tax          Calculates with tax rates
      * @param Coupons            $coupons      Checks and applies coupons
+     * @param Market             $market       Who is buying, and where
      */
     public function __construct(
         private readonly Session $session,
@@ -54,6 +56,7 @@ final class Cart
         private readonly TranslationOverlay $translations,
         private readonly TaxCalculator $tax,
         private readonly Coupons $coupons,
+        private readonly Market $market,
     ) {
     }
 
@@ -347,7 +350,7 @@ final class Cart
     {
         $lang = $lang ?? I18n::current();
         $stmt = $this->pdo->prepare(
-            'SELECT p.id, p.sku, p.name, p.slug, p.price, p.discount_type, p.discount_value, p.discount_starts_at, p.discount_ends_at, p.stock_quantity, p.weight_kg, p.max_order_quantity, p.delivery_days_min, p.delivery_days_max, p.content_amount, p.content_unit, p.contains_battery, p.is_digital,
+            'SELECT p.id, p.sku, p.name, p.slug, p.price, p.tax_rate_id, p.discount_type, p.discount_value, p.discount_starts_at, p.discount_ends_at, p.stock_quantity, p.weight_kg, p.max_order_quantity, p.delivery_days_min, p.delivery_days_max, p.content_amount, p.content_unit, p.contains_battery, p.is_digital,
                     EXISTS (SELECT 1 FROM product_files WHERE product_id = p.id) AS has_files,
                     p.status, p.available_from, p.available_until,
                     (SELECT rate FROM tax_rates WHERE id = p.tax_rate_id) AS tax_rate_percent,
@@ -364,9 +367,10 @@ final class Cart
         // name/description before it's shown anywhere in the cart.
         $product = $this->translations->applyToProduct($product, $lang);
 
-        // Including tax: the price the customer saw on the product page.
-        $unitPrice = $this->tax->grossPrice($product);
-        $taxRate = $this->tax->percentFor($product);
+        // Including tax: the price the customer saw on the product page. In the shop's own country
+        // and currency for now; it is turned into the buyer's below, once it is complete.
+        $unitPrice = $this->tax->grossPrice($product, $quantity);
+        $taxRate = $this->tax->buyerPercent($product);
         $optionLabels = [];
         $availableStock = (int)$product['stock_quantity'];
         $variantId = null;
@@ -416,8 +420,7 @@ final class Cart
 
         // Never let a (mis-scoped or otherwise unexpected) negative
         // option modifier push a line into negative territory.
-        $unitPrice = max(0.0, $unitPrice);
-        $unitPrice = round($unitPrice, 2);
+        $unitPrice = $this->tax->buyerPrice($product, round(max(0.0, $unitPrice), 2));
         $lineTotal = round($unitPrice * $quantity, 2);
         $lineTax = TaxCalculator::contained($lineTotal, $taxRate);
 
@@ -464,7 +467,7 @@ final class Cart
     {
         // One page asks for this several times (items, weight, shipping), so
         // the result is kept until the cart changes or the request ends.
-        $cacheKey = md5(serialize($this->lines()) . I18n::current() . $this->couponCode());
+        $cacheKey = md5(serialize($this->lines()) . I18n::current() . $this->couponCode() . $this->market->key());
         if (($this->priced['key'] ?? null) === $cacheKey) {
             return $this->priced['cart'];
         }
@@ -500,6 +503,9 @@ final class Cart
             $customer = CustomerAuth::current();
             $problem = $this->coupons->problem($coupon, array_sum(array_column($items, 'line_total')), $customer ? (int)$customer['id'] : null, $customer['email'] ?? null);
             $coupon = $problem ? null : $coupon;
+            if (($coupon['type'] ?? '') === 'fixed') {
+                $coupon['value'] = $this->market->convert((float)$coupon['value']);
+            }
         }
         $discount = Coupons::apply($items, $coupon['type'] ?? null, (float)($coupon['value'] ?? 0));
         foreach ($items as $item) {
@@ -508,7 +514,7 @@ final class Cart
 
         if ($gone) {
             $this->setLines(array_diff_key($this->lines(), array_flip($gone)));
-            $cacheKey = md5(serialize($this->lines()) . I18n::current() . $this->couponCode());
+            $cacheKey = md5(serialize($this->lines()) . I18n::current() . $this->couponCode() . $this->market->key());
         }
         $cart = [
             'items'         => $items,
@@ -597,6 +603,14 @@ final class Cart
             return [];
         }
         $methods = $this->pdo->query('SELECT * FROM shipping_methods WHERE is_active = 1 ORDER BY sort_order, id')->fetchAll();
+        if ($this->market->isInternational()) {
+            // Only what delivers to the buyer's country. Without a list it is the shop's own.
+            $places = [];
+            foreach ($this->pdo->query('SELECT shipping_method_id, country_code FROM shipping_method_countries')->fetchAll() as $row) {
+                $places[$row['shipping_method_id']][] = $row['country_code'];
+            }
+            $methods = array_values(array_filter($methods, fn ($method) => in_array($this->market->country(), $places[$method['id']] ?? [$this->market->home()], true)));
+        }
         // Attaches each method's own weight tiers (e.g. "up to 2kg: €5, up
         // to 5kg: €8, ...") as a nested array.
         $tiers = [];
@@ -663,18 +677,23 @@ final class Cart
 
         // Two independent "free shipping" thresholds an admin can configure
         // per method - order value OR quantity, whichever is met first wins.
-        if ($method['free_shipping_min_order_value'] !== null && $subtotal >= (float)$method['free_shipping_min_order_value']) {
+        if ($method['free_shipping_min_order_value'] !== null && $subtotal >= $this->market->convert((float)$method['free_shipping_min_order_value'])) {
             return 0.0;
         }
         if ($method['free_shipping_min_quantity'] !== null && $totalQuantity >= (int)$method['free_shipping_min_quantity']) {
             return 0.0;
         }
 
+        // Sending it to this country may cost extra.
+        $stmt = $this->pdo->prepare('SELECT surcharge FROM shipping_method_countries WHERE shipping_method_id = ? AND country_code = ?');
+        $stmt->execute([$methodId, $this->market->country()]);
+        $surcharge = $this->market->isInternational() ? (float)$stmt->fetchColumn() : 0.0;
+
         $tierStmt = $this->pdo->prepare('SELECT * FROM shipping_weight_tiers WHERE shipping_method_id = ? ORDER BY up_to_weight_kg ASC');
         $tierStmt->execute([$methodId]);
         $tiers = $tierStmt->fetchAll();
         if (!$tiers) {
-            return 0.0;
+            return $this->market->shipping($surcharge);
         }
 
         // Tiers are checked lightest-first (ORDER BY up_to_weight_kg ASC) -
@@ -682,7 +701,7 @@ final class Cart
         // one that applies.
         foreach ($tiers as $tier) {
             if ($cartWeightKg <= (float)$tier['up_to_weight_kg']) {
-                return (float)$tier['price'];
+                return $this->market->shipping((float)$tier['price'] + $surcharge);
             }
         }
 
@@ -700,7 +719,7 @@ final class Cart
             $steps = (int)ceil($overWeight / (float)$method['extra_weight_step_kg']);
             $cost += $steps * (float)$method['extra_weight_step_price'];
         }
-        return round($cost, 2);
+        return $this->market->shipping($cost + $surcharge);
     }
 
     /**

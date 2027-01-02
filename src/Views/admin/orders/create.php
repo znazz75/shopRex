@@ -58,7 +58,8 @@ $base = rtrim(SITE_URL, '/') . '/admin/orders/create';
       <div class="form-group"><label for="shipping_address2"><?= e(__('checkout.address2')) ?></label><input type="text" id="shipping_address2" name="shipping_address2"></div>
       <div class="form-group"><label for="shipping_city"><?= e(__('checkout.city')) ?></label><input type="text" id="shipping_city" name="shipping_city" required></div>
       <div class="form-group"><label for="shipping_postal_code"><?= e(__('checkout.postal_code')) ?></label><input type="text" id="shipping_postal_code" name="shipping_postal_code" required></div>
-      <div class="form-group"><label for="shipping_country"><?= e(__('checkout.country')) ?></label><input type="text" id="shipping_country" name="shipping_country" required></div>
+      <div class="form-group"><label for="shipping_country"><?= e(__('checkout.country')) ?></label><input type="text" id="shipping_country" name="shipping_country" list="countryNames" required>
+        <datalist id="countryNames"><?php foreach (\ShopRex\Services\Countries::all() as $name): ?><option value="<?= e($name) ?>"><?php endforeach; ?></datalist></div>
       <div class="form-group">
         <label for="shipping_method_id"><?= e(__('checkout.shipping_method')) ?></label>
         <select id="shipping_method_id" name="shipping_method_id">
@@ -88,6 +89,13 @@ $base = rtrim(SITE_URL, '/') . '/admin/orders/create';
 
         </select>
       </div>
+      <?php $currencies = array_keys(\ShopRex\Core\Registry::container()->make(\ShopRex\Services\Market::class)->currencies()); ?>
+      <?php if (count($currencies) > 1): ?>
+      <div class="form-group">
+        <label for="currency"><?= e(__('nav.currency')) ?></label>
+        <select id="currency" name="currency"><?php foreach ($currencies as $code): ?><option value="<?= e($code) ?>"><?= e($code) ?></option><?php endforeach; ?></select>
+      </div>
+      <?php endif; ?>
       <div class="form-group">
         <label for="payment_status"><?= e(__('order.payment')) ?></label>
         <select id="payment_status" name="payment_status">

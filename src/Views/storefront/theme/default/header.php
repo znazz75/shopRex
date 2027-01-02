@@ -102,6 +102,34 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
             </ul>
           </li>
           <?php endif; ?>
+          <?php // Country and currency, if the shop has more than one of either (Services\Market) ?>
+          <?php $market = \ShopRex\Core\Registry::container()->make(\ShopRex\Services\Market::class); ?>
+          <?php if ($shopOpen && (count($market->countries()) > 1 || count($market->currencies()) > 1)): ?>
+          <li class="nav-item dropdown">
+            <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+              <i class="bi bi-truck" aria-hidden="true"></i> <span class="visually-hidden"><?= e(withColon(__('nav.region'))) ?></span> <?= e($market->country() . ' / ' . $market->currency()) ?>
+            </button>
+            <div class="dropdown-menu dropdown-menu-end p-3" style="min-width:16rem;">
+              <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/region">
+                <?= csrfField() ?>
+                <input type="hidden" name="back" value="<?= e((string)($_SERVER['REQUEST_URI'] ?? '')) ?>">
+                <?php if (count($market->countries()) > 1): ?>
+                <label class="form-label small" for="region_country"><?= e(__('nav.deliver_to')) ?></label>
+                <select class="form-select form-select-sm mb-2" id="region_country" name="country">
+                  <?php foreach (array_intersect_key(\ShopRex\Services\Countries::all(), $market->countries()) as $code => $name): ?><option value="<?= e($code) ?>" <?= $code === $market->country() ? 'selected' : '' ?>><?= e($name) ?></option><?php endforeach; ?>
+                </select>
+                <?php endif; ?>
+                <?php if (count($market->currencies()) > 1): ?>
+                <label class="form-label small" for="region_currency"><?= e(__('nav.currency')) ?></label>
+                <select class="form-select form-select-sm mb-2" id="region_currency" name="currency">
+                  <?php foreach (array_keys($market->currencies()) as $code): ?><option value="<?= e($code) ?>" <?= $code === $market->currency() ? 'selected' : '' ?>><?= e($code . ($market->symbol($code) !== $code ? ' (' . $market->symbol($code) . ')' : '')) ?></option><?php endforeach; ?>
+                </select>
+                <?php endif; ?>
+                <button class="btn btn-sm btn-primary w-100" type="submit"><?= e(__('nav.region_apply')) ?></button>
+              </form>
+            </div>
+          </li>
+          <?php endif; ?>
           <li class="nav-item dropdown">
             <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
               <?php // Logged-in visitors see their own first name instead of

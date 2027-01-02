@@ -71,3 +71,93 @@ INSERT IGNORE INTO email_templates (template_key, language, subject, body_html) 
      '<h2 style="margin-top:0;">Unsere AGB haben sich geändert</h2><p>Hallo {{customer_name}}, wir haben unsere Allgemeinen Geschäftsbedingungen geändert. Die neue Fassung finden Sie hier:</p><p><a href="{{terms_url}}">Neue AGB lesen</a></p><p>{{what_to_do}}</p>'),
     ('terms_changed', 'fr', 'Nouvelles conditions générales chez {{shop_name}}',
      '<h2 style="margin-top:0;">Nos conditions générales ont changé</h2><p>Bonjour {{customer_name}}, nous avons modifié nos conditions générales de vente. Vous trouverez la nouvelle version ici :</p><p><a href="{{terms_url}}">Lire les nouvelles conditions générales</a></p><p>{{what_to_do}}</p>');
+
+-- Selling abroad: which countries the shop delivers to, what tax applies
+-- there, and in which currencies customers can pay - see
+-- src/Services/Market.php
+CREATE TABLE countries (
+    code CHAR(2) NOT NULL PRIMARY KEY,
+    tax_free TINYINT(1) NOT NULL DEFAULT 0 -- export, e.g. to Switzerland
+) ENGINE=InnoDB;
+
+-- No row: the rate of the shop's own country applies
+CREATE TABLE country_tax_rates (
+    country_code CHAR(2) NOT NULL,
+    tax_rate_id INT UNSIGNED NOT NULL,
+    rate DECIMAL(5,2) NOT NULL,
+    PRIMARY KEY (country_code, tax_rate_id),
+    FOREIGN KEY (country_code) REFERENCES countries(code) ON DELETE CASCADE,
+    FOREIGN KEY (tax_rate_id) REFERENCES tax_rates(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE currencies (
+    code CHAR(3) NOT NULL PRIMARY KEY,
+    rate DECIMAL(14,6) UNSIGNED NOT NULL, -- how much of it one unit of the shop's currency is worth
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- Where a shipping method delivers to. No row: only to the shop's own country
+CREATE TABLE shipping_method_countries (
+    shipping_method_id INT UNSIGNED NOT NULL,
+    country_code CHAR(2) NOT NULL,
+    surcharge DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    PRIMARY KEY (shipping_method_id, country_code),
+    FOREIGN KEY (shipping_method_id) REFERENCES shipping_methods(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+ALTER TABLE orders
+    ADD COLUMN currency VARCHAR(3) NOT NULL DEFAULT '' AFTER total,
+    ADD COLUMN exchange_rate DECIMAL(14,6) UNSIGNED NOT NULL DEFAULT 1.000000 AFTER currency,
+    ADD COLUMN tax_treatment ENUM('home','country','eu_company','export') NOT NULL DEFAULT 'home' AFTER exchange_rate,
+    ADD COLUMN company VARCHAR(150) NULL AFTER tax_treatment,
+    ADD COLUMN vat_id VARCHAR(20) NULL AFTER company,
+    ADD COLUMN buyer_reference VARCHAR(50) NULL AFTER vat_id;
+ALTER TABLE orders
+    ADD COLUMN shipping_country_code CHAR(2) NULL AFTER shipping_country;
+-- Existing orders are in the currency the shop has now
+UPDATE orders SET currency = COALESCE((SELECT UPPER(LEFT(setting_value, 3)) FROM settings WHERE setting_key = 'currency'), 'EUR') WHERE currency = '';
+
+-- Groups of customers with their own prices, e.g. retailers
+CREATE TABLE customer_groups (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE,
+    discount_percent DECIMAL(5,2) NOT NULL DEFAULT 0.00, -- off the normal price
+    shows_net TINYINT(1) NOT NULL DEFAULT 0,  -- sees prices without tax
+    min_order_value DECIMAL(10,2) NULL,       -- goods, as the group sees them (with or without tax)
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- Lower prices from a quantity on, for everybody (NULL) or for one group
+CREATE TABLE product_tier_prices (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    product_id INT UNSIGNED NOT NULL,
+    customer_group_id INT UNSIGNED NULL,
+    min_quantity INT UNSIGNED NOT NULL DEFAULT 1,
+    price DECIMAL(12,4) NOT NULL, -- without tax, like products.price
+    INDEX idx_tier_prices (product_id, min_quantity),
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    FOREIGN KEY (customer_group_id) REFERENCES customer_groups(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+ALTER TABLE customers
+    ADD COLUMN company_status ENUM('none','pending','approved','rejected') NOT NULL DEFAULT 'none' AFTER can_pay_on_invoice,
+    ADD COLUMN company VARCHAR(150) NULL AFTER company_status,
+    ADD COLUMN vat_id VARCHAR(20) NULL AFTER company,
+    ADD COLUMN vat_id_checked_at DATETIME NULL AFTER vat_id,
+    ADD COLUMN buyer_reference VARCHAR(50) NULL AFTER vat_id_checked_at,
+    ADD COLUMN customer_group_id INT UNSIGNED NULL AFTER buyer_reference,
+    ADD FOREIGN KEY (customer_group_id) REFERENCES customer_groups(id) ON DELETE SET NULL;
+ALTER TABLE products
+    ADD COLUMN min_order_quantity INT UNSIGNED NULL AFTER max_order_quantity,
+    ADD COLUMN quantity_step INT UNSIGNED NULL AFTER min_order_quantity;
+
+INSERT IGNORE INTO settings (setting_key, setting_value) VALUES
+    ('international_enabled', '0'),
+    ('home_country', 'DE'),
+    ('country_price_mode', 'gross'),
+    ('b2b_companies_enabled', '0'),
+    ('b2b_groups_enabled', '0'),
+    ('b2b_tier_prices_enabled', '0'),
+    ('b2b_net_prices_enabled', '0'),
+    ('b2b_minimums_enabled', '0'),
+    ('b2b_quotes_enabled', '0');

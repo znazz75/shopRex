@@ -54,7 +54,7 @@ final class OrderCommands
                 return CatalogCommands::pick($orders, ['id', 'order_number', 'created_at', 'customer_email', 'total', 'payment_method', 'payment_status', 'status', 'is_test_order']);
             }),
             new Command('order:show', 'Show an order with items, payments, invoice and history', ['order'], [], fn (Input $in, Kernel $k) => self::showOrder($k, self::order($k, $in->arg('order'))['id']), help: '<order> is an id or order number, here and in all other commands.'),
-            new Command('order:create', 'Create an order by hand (like Admin -> Orders)', [], $new + ['paid' => 'Already paid', 'notes=' => 'Internal notes'], self::createOrder(...), help: "Needs --customer or --email, at least one --item, --payment and the address.\nSends no email. order:checkout does the same as a customer in the shop, including emails and invoice."),
+            new Command('order:create', 'Create an order by hand (like Admin -> Orders)', [], $new + ['currency=' => 'Currency of the order (default: the shop\'s)', 'paid' => 'Already paid', 'notes=' => 'Internal notes'], self::createOrder(...), help: "Needs --customer or --email, at least one --item, --payment and the address.\nSends no email. order:checkout does the same as a customer in the shop, including emails and invoice."),
             new Command('order:checkout', 'Place an order the way a customer does (invoice, emails, online payment)', [], $new + ['coupon=' => 'Coupon code', 'download-consent' => 'Needed for digital products: the customer wants the download at once and knows that this ends the right of withdrawal'], self::checkout(...), help: "Uses the shop's cart and checkout, so stock limits and enabled payment methods apply.\nFor online payments the payment link is printed."),
             new Command('order:update', 'Change status, payment status or notes', ['order'], ['status' . $status => 'Order status', 'payment-status=pending|paid|failed|refunded' => 'Payment status', 'carrier=' . implode('|', array_keys(\ShopRex\Models\Order::CARRIERS)) => 'Who delivers the parcel', 'tracking=' => 'Parcel number', 'payment-checked' => 'The warning about this payment has been dealt with'] + $request, function (Input $in, Kernel $k) {
                 if (!$in->anyOf('status', 'payment-status', 'notes', 'notify', 'carrier', 'tracking', 'payment-checked')) {
@@ -293,7 +293,7 @@ final class OrderCommands
         }
         $in->need('payment');
         $in->has('item') || throw CliError::usage('Pass at least one --item.');
-        $fields = $in->apply(['payment_method' => $in->get('payment')], self::ADDRESS + ['customer-notes' => 'customer_notes', 'notes' => 'admin_notes']);
+        $fields = $in->apply(['payment_method' => $in->get('payment')], self::ADDRESS + ['customer-notes' => 'customer_notes', 'notes' => 'admin_notes', 'currency' => 'currency']);
         if ($in->has('shipping-method')) {
             $fields['shipping_method_id'] = $in->get('shipping-method') === '' ? '' : $k->find('shipping_methods', $in->get('shipping-method'), ['name'])['id'];
         }

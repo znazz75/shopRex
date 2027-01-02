@@ -100,6 +100,7 @@ final class SettingsRepository
     public function paymentMethodsFor(?array $customer, string $currency): array
     {
         return array_values(array_filter(array_keys(PaymentMethods::ALL), fn ($method) => PaymentMethods::supports($method, $currency)
+            && (!str_starts_with($method, 'cash_') || $currency === strtoupper((string)$this->get('currency', 'EUR'))) // nobody wants to give change in another one
             && ($method === 'invoice' ? $this->customerCanPayOnInvoice($customer) : $this->isPaymentMethodEnabled($method))));
     }
 

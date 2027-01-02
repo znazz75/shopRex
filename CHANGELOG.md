@@ -30,8 +30,20 @@ database update in the back office (or run `bin/shoprex db:update`).
 - Emails to many people wait in a queue and are sent bit by bit, with
   `bin/shoprex cron:mails` or a button on the dashboard.
 
+- **Selling abroad** (Countries & Currencies in the back office, off at first):
+  the shop's main country, the countries it delivers to with their own tax
+  rates or tax-free as an export, and further currencies with exchange rates the
+  shop maintains. Visitors choose country and currency at the top of the page;
+  each order keeps its tax, currency and exchange rate.
+- Shipping methods have a list of countries with an optional extra charge for
+  each, on top of the prices by weight. Nothing can be ordered to a country that
+  no method delivers to.
+- Finance shows sales by country and tax rate, and the export for the accountant
+  has country, tax treatment and exchange rate.
+
 ### Changed
 
+- What was entered at the checkout stays if the order can't be placed.
 - The credit card now really means the credit card: Stripe no longer adds other
   methods that happen to be switched on in the Stripe account.
 - The footer only names payment methods the shop really offers.

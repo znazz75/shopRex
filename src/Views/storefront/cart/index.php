@@ -83,7 +83,7 @@
                   <td role="cell">
                     <a class="text-body fw-semibold text-decoration-none" href="<?= rtrim(SITE_URL, '/') ?>/product/<?= e($item['slug']) ?>"><?= e($item['name']) ?></a>
                     <?php if ($item['option_label']): ?><br><small class="text-secondary"><?= e($item['option_label']) ?></small><?php endif; ?>
-                    <?php $facts = array_filter([basePriceText($item, $item['unit_price']), deliveryTimeText($item), $item['contains_battery'] ? __('product.contains_battery') : '']); ?>
+                    <?php $facts = array_filter([basePriceText($item, $item['unit_price'], true), deliveryTimeText($item), $item['contains_battery'] ? __('product.contains_battery') : '']); ?>
                     <?php if ($facts): ?><br><small class="text-secondary"><?= e(implode(' · ', $facts)) ?></small><?php endif; ?>
                     <?php // Since the cart is rehydrated from the DB on every
                           // load, stock may have dropped below what's already

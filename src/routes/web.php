@@ -23,6 +23,7 @@ use ShopRex\Controllers\Storefront\OrderController;
 use ShopRex\Controllers\Storefront\PageController;
 use ShopRex\Controllers\Storefront\ProductController;
 use ShopRex\Controllers\Storefront\ProfileController;
+use ShopRex\Controllers\Storefront\RegionController;
 use ShopRex\Controllers\Storefront\RmaController;
 use ShopRex\Controllers\Storefront\SearchController;
 use ShopRex\Controllers\Storefront\TermsController;
@@ -63,6 +64,7 @@ return function (Router $router, Container $container): void {
     // HTML, see claude_architecture.md's security posture section.
     $router->get('/page/{slug}', [PageController::class, 'show'])->duringMaintenance(Maintenance::OPEN_WITH_ACCOUNTS);
 
+    $router->post('/region', [RegionController::class, 'choose']);
     $router->get('/cart', [CartController::class, 'index']);
     // Single POST endpoint, action=add|update|remove.
     $router->post('/cart/add', [CartController::class, 'handleAction']);

@@ -33,6 +33,7 @@ use ShopRex\Services\ProductImages;
 use ShopRex\Services\ProductListing;
 use ShopRex\Services\DiscountCalculator;
 use ShopRex\Services\I18n;
+use ShopRex\Services\Market;
 use ShopRex\Services\MenuTreeService;
 use ShopRex\Services\PerPageResolver;
 use ShopRex\Services\SettingsRepository;
@@ -70,12 +71,14 @@ return function (bool $isAdmin = false): Container {
     // sequential numbers) - see Services\NumberSequenceService's docblock.
     $container->singleton(\ShopRex\Services\NumberSequenceService::class, fn (Container $c) => new \ShopRex\Services\NumberSequenceService($c->make(\PDO::class)));
 
-    $container->singleton(ProductListing::class, fn (Container $c) => new ProductListing($c->make(\PDO::class), $c->make(SettingsRepository::class), $c->make(TranslationOverlay::class), $c->make(PerPageResolver::class)));
+    $container->singleton(ProductListing::class, fn (Container $c) => new ProductListing($c->make(\PDO::class), $c->make(SettingsRepository::class), $c->make(TranslationOverlay::class), $c->make(PerPageResolver::class), $c->make(Market::class)));
     $container->singleton(ProductImages::class, fn (Container $c) => new ProductImages($c->make(\PDO::class)));
     $container->singleton(CategoryTreeService::class, fn (Container $c) => new CategoryTreeService($c->make(\PDO::class), $c->make(SettingsRepository::class)));
     $container->singleton(MenuTreeService::class, fn (Container $c) => new MenuTreeService($c->make(\PDO::class), $c->make(CategoryTreeService::class), $c->make(SettingsRepository::class)));
+    // In the back office nobody is buying, so it gets no session to look into.
+    $container->singleton(Market::class, fn (Container $c) => new Market($c->make(\PDO::class), $c->make(SettingsRepository::class), $isAdmin ? null : $c->make(Session::class)));
     $container->singleton(DiscountCalculator::class, fn () => new DiscountCalculator());
-    $container->singleton(TaxCalculator::class, fn (Container $c) => new TaxCalculator($c->make(\PDO::class), $c->make(SettingsRepository::class), $c->make(DiscountCalculator::class)));
+    $container->singleton(TaxCalculator::class, fn (Container $c) => new TaxCalculator($c->make(\PDO::class), $c->make(SettingsRepository::class), $c->make(DiscountCalculator::class), $c->make(Market::class)));
     $container->singleton(TranslationOverlay::class, fn (Container $c) => new TranslationOverlay($c->make(\PDO::class), $c->make(SettingsRepository::class)));
     $container->singleton(PerPageResolver::class, fn (Container $c) => new PerPageResolver($c->make(SettingsRepository::class)));
 
@@ -84,7 +87,8 @@ return function (bool $isAdmin = false): Container {
         $c->make(\PDO::class),
         $c->make(TranslationOverlay::class),
         $c->make(TaxCalculator::class),
-        $c->make(\ShopRex\Services\Coupons::class)
+        $c->make(\ShopRex\Services\Coupons::class),
+        $c->make(Market::class)
     ));
     $container->singleton(\ShopRex\Services\Coupons::class, fn (Container $c) => new \ShopRex\Services\Coupons($c->make(\PDO::class)));
     $container->singleton(\ShopRex\Services\Downloads::class, fn (Container $c) => new \ShopRex\Services\Downloads($c->make(\PDO::class), $c->make(SettingsRepository::class)));
@@ -105,7 +109,8 @@ return function (bool $isAdmin = false): Container {
         $c->make(\ShopRex\Services\OrderStockService::class),
         $c->make(\ShopRex\Services\Coupons::class),
         $c->make(\ShopRex\Services\Downloads::class),
-        $c->make(\ShopRex\Services\Terms::class)
+        $c->make(\ShopRex\Services\Terms::class),
+        $c->make(Market::class)
     ));
 
     $container->singleton(\ShopRex\Services\RefundService::class, fn (Container $c) => new \ShopRex\Services\RefundService($c->make(\PDO::class), $c->make(PaymentGatewayFactory::class)));
@@ -118,7 +123,8 @@ return function (bool $isAdmin = false): Container {
         $c->make(\ShopRex\Services\OrderStockService::class),
         $c->make(\ShopRex\Services\NumberSequenceService::class),
         $c->make(\ShopRex\Services\FormState::class),
-        $c->make(SettingsRepository::class)
+        $c->make(SettingsRepository::class),
+        $c->make(Market::class)
     ));
 
     // This instance limits logins, registrations and password resets, the

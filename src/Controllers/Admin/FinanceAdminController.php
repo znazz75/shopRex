@@ -67,13 +67,13 @@ final class FinanceAdminController extends AdminCrudController
         // Only orders that actually got paid, and never a test order -
         // COALESCE(...,0) turns "no matching rows" (SUM() would return
         // NULL) into a clean 0.00 instead of null arithmetic downstream.
-        $totalRevenue = (float)$this->pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE payment_status = 'paid' AND is_test_order = 0")->fetchColumn();
+        $totalRevenue = (float)$this->pdo->query("SELECT COALESCE(SUM(total / exchange_rate),0) FROM orders WHERE payment_status = 'paid' AND is_test_order = 0")->fetchColumn();
         // Refund amounts in `transactions` are stored negative (see
         // OrderAdminController::save()), so SUM(-amount) flips the sign
         // back to a positive "total refunded" figure for display.
-        $totalRefunded = (float)$this->pdo->query("SELECT COALESCE(SUM(-amount),0) FROM transactions WHERE type = 'refund'")->fetchColumn();
-        $pendingPayments = (float)$this->pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE payment_status = 'pending' AND status NOT IN ('cancelled', 'refunded') AND is_test_order = 0")->fetchColumn();
-        $avgOrderValue = (float)$this->pdo->query("SELECT COALESCE(AVG(total),0) FROM orders WHERE payment_status = 'paid' AND is_test_order = 0")->fetchColumn();
+        $totalRefunded = (float)$this->pdo->query("SELECT COALESCE(SUM(-t.amount / COALESCE(o.exchange_rate, 1)),0) FROM transactions t LEFT JOIN orders o ON o.id = t.order_id WHERE t.type = 'refund'")->fetchColumn();
+        $pendingPayments = (float)$this->pdo->query("SELECT COALESCE(SUM(total / exchange_rate),0) FROM orders WHERE payment_status = 'pending' AND status NOT IN ('cancelled', 'refunded') AND is_test_order = 0")->fetchColumn();
+        $avgOrderValue = (float)$this->pdo->query("SELECT COALESCE(AVG(total / exchange_rate),0) FROM orders WHERE payment_status = 'paid' AND is_test_order = 0")->fetchColumn();
         // Shown separately (not folded into the real-money figures above)
         // just so an admin can see how much test traffic exists, without
         // it affecting any dollar amount.
@@ -84,7 +84,7 @@ final class FinanceAdminController extends AdminCrudController
         // year-month, so GROUP BY produces one row per month. Newest 6
         // months only (LIMIT 6 after ORDER BY ym DESC).
         $monthly = $this->pdo->query(
-            "SELECT DATE_FORMAT(created_at, '%Y-%m') AS ym, SUM(total) AS revenue, COUNT(*) AS orders
+            "SELECT DATE_FORMAT(created_at, '%Y-%m') AS ym, SUM(total / exchange_rate) AS revenue, COUNT(*) AS orders
              FROM orders WHERE payment_status = 'paid' AND is_test_order = 0
              GROUP BY ym ORDER BY ym DESC LIMIT 6"
         )->fetchAll();
@@ -94,7 +94,7 @@ final class FinanceAdminController extends AdminCrudController
         // transaction might not have an associated order or a recorded
         // admin (e.g. a system-generated entry).
         $transactions = $this->pdo->query(
-            "SELECT t.*, o.order_number, a.username AS created_by_name
+            "SELECT t.*, o.order_number, COALESCE(o.currency, '') AS currency, a.username AS created_by_name
              FROM transactions t
              LEFT JOIN orders o ON o.id = t.order_id
              LEFT JOIN admin_users a ON a.id = t.created_by
@@ -102,8 +102,18 @@ final class FinanceAdminController extends AdminCrudController
         )->fetchAll();
 
         $paymentMethodBreakdown = $this->pdo->query(
-            "SELECT payment_method, COUNT(*) AS cnt, COALESCE(SUM(total),0) AS revenue
+            "SELECT payment_method, COUNT(*) AS cnt, COALESCE(SUM(total / exchange_rate),0) AS revenue
              FROM orders WHERE payment_status = 'paid' AND is_test_order = 0 GROUP BY payment_method"
+        )->fetchAll();
+
+        // Sales of this year by country and tax rate, in the shop's currency: what a tax return for
+        // sales to other countries (e.g. the One-Stop-Shop of the EU) asks for.
+        $byCountry = $this->pdo->query(
+            "SELECT COALESCE(o.shipping_country_code, '') AS country, o.tax_treatment, oi.tax_rate_percent AS rate,
+                    SUM((oi.total_price - oi.discount_amount) / o.exchange_rate) AS gross, SUM(oi.tax_amount / o.exchange_rate) AS tax, COUNT(DISTINCT o.id) AS orders
+             FROM orders o JOIN order_items oi ON oi.order_id = o.id
+             WHERE o.payment_status = 'paid' AND o.is_test_order = 0 AND o.created_at >= DATE_FORMAT(CURDATE(), '%Y-01-01')
+             GROUP BY country, o.tax_treatment, rate ORDER BY country, rate DESC"
         )->fetchAll();
 
         // Every year that has at least one paid, non-test order - populates
@@ -124,7 +134,7 @@ final class FinanceAdminController extends AdminCrudController
         // Controllers\Admin\OrderAdminController::sendPaymentReminderNow()).
         $reminderDays = max(1, (int)$this->settings->get('payment_reminder_days', '7'));
         $overdueUnpaidOrders = $this->pdo->prepare(
-            "SELECT o.id, o.order_number, o.created_at, o.total, o.payment_method, o.payment_reminder_sent_at,
+            "SELECT o.id, o.order_number, o.created_at, o.total, o.currency, o.payment_method, o.payment_reminder_sent_at,
                     COALESCE(c.email, o.guest_email) AS customer_email
              FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
              WHERE o.payment_status = 'pending'
@@ -139,7 +149,7 @@ final class FinanceAdminController extends AdminCrudController
 
         return $this->render('finance/index', compact(
             'totalRevenue', 'totalRefunded', 'pendingPayments', 'avgOrderValue', 'testOrderCount',
-            'monthly', 'transactions', 'paymentMethodBreakdown', 'reportYears', 'overdueUnpaidOrders', 'reminderDays'
+            'monthly', 'transactions', 'paymentMethodBreakdown', 'byCountry', 'reportYears', 'overdueUnpaidOrders', 'reminderDays'
         ) + ['pageTitle' => __('admin.finance')]);
     }
 
@@ -156,7 +166,7 @@ final class FinanceAdminController extends AdminCrudController
         // The period from the address; without one, from January 1 until today.
         $day = fn (string $key, string $default) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$request->get($key, '')) ? (string)$request->get($key) : $default;
         $stmt = $this->pdo->prepare(
-            "SELECT t.*, o.order_number, o.payment_method, o.total, o.shipping_cost - o.shipping_tax AS shipping_net, o.tax_total, o.shipping_name, i.invoice_number,
+            "SELECT t.*, o.order_number, o.currency, o.exchange_rate, o.tax_treatment, COALESCE(o.shipping_country_code, o.shipping_country) AS country, o.vat_id, o.payment_method, o.total, o.shipping_cost - o.shipping_tax AS shipping_net, o.tax_total, o.shipping_name, i.invoice_number,
                     (SELECT GROUP_CONCAT(DISTINCT TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM oi.tax_rate_percent)) ORDER BY oi.tax_rate_percent SEPARATOR ' + ') FROM order_items oi WHERE oi.order_id = o.id) AS rates
              FROM transactions t LEFT JOIN orders o ON o.id = t.order_id LEFT JOIN invoices i ON i.order_id = o.id
              WHERE t.created_at >= ? AND t.created_at < ? + INTERVAL 1 DAY ORDER BY t.created_at, t.id"
@@ -169,9 +179,9 @@ final class FinanceAdminController extends AdminCrudController
             $share = (float)$t['total'] ? (float)$t['amount'] / (float)$t['total'] : 0.0;
             $tax = round((float)$t['tax_total'] * $share, 2);
             $shipping = round((float)$t['shipping_net'] * $share, 2);
-            $rows[] = [$t['created_at'], $t['type'], $t['order_number'], $t['invoice_number'], $t['shipping_name'], $t['payment_method'], round((float)$t['amount'] - $tax - $shipping, 2), $shipping, $tax, $t['rates'], (float)$t['amount'], (string)getSetting('currency', 'EUR'), __((string)$t['note'])];
+            $rows[] = [$t['created_at'], $t['type'], $t['order_number'], $t['invoice_number'], $t['shipping_name'], $t['payment_method'], round((float)$t['amount'] - $tax - $shipping, 2), $shipping, $tax, $t['rates'], (float)$t['amount'], $t['currency'] ?: (string)getSetting('currency', 'EUR'), __((string)$t['note']), (float)($t['exchange_rate'] ?? 1), $t['country'], $t['tax_treatment'], $t['vat_id']];
         }
-        return Csv::download(Csv::write(['date', 'type', 'order_number', 'invoice_number', 'name', 'payment_method', 'net_goods', 'net_shipping', 'tax', 'tax_rates', 'amount', 'currency', 'note'], $rows), 'bookings');
+        return Csv::download(Csv::write(['date', 'type', 'order_number', 'invoice_number', 'name', 'payment_method', 'net_goods', 'net_shipping', 'tax', 'tax_rates', 'amount', 'currency', 'note', 'exchange_rate', 'country', 'tax_treatment', 'vat_id'], $rows), 'bookings');
     }
 
     /**
@@ -197,7 +207,8 @@ final class FinanceAdminController extends AdminCrudController
 
         $orders = $this->pdo->prepare(
             "SELECT o.order_number, o.created_at, COALESCE(c.email, o.guest_email) AS customer_email,
-                    o.subtotal - o.discount_total AS subtotal, o.shipping_cost, o.tax_total, o.total
+                    ROUND((o.subtotal - o.discount_total) / o.exchange_rate, 2) AS subtotal, ROUND(o.shipping_cost / o.exchange_rate, 2) AS shipping_cost,
+                    ROUND(o.tax_total / o.exchange_rate, 2) AS tax_total, ROUND(o.total / o.exchange_rate, 2) AS total
              FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
              WHERE o.payment_status = 'paid' AND o.is_test_order = 0 AND o.created_at >= ? AND o.created_at < ?
              ORDER BY o.created_at ASC"
