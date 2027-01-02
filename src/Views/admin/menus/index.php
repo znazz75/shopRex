@@ -152,7 +152,7 @@
   // "link value" inputs is currently visible/active into the real hidden
   // "link_value" field - that's the only one of the four that has a form
   // "name" and gets sent to the server.
-  document.querySelector('form').addEventListener('submit', function () {
+  document.getElementById('link_value').form.addEventListener('submit', function () {
     var type = document.getElementById('link_type').value;
     var input = type === 'custom' ? document.getElementById('link_value_custom')
       : type === 'category' ? document.getElementById('link_value_category')
