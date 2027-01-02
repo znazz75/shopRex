@@ -95,6 +95,9 @@ final class Application
             $output->error($e->getMessage() . ($e->getCode() === 2 && $command ? "\nUsage: " . $command->usage() . "\nMore:  bin/shoprex help " . $command->name : ''));
             return $e->getCode() ?: 1;
         } catch (\Throwable $e) {
+            if (IS_INSTALLED && get_class($e) !== \RuntimeException::class) { // those are messages for people
+                \ShopRex\Support\ErrorLog::write('The command broke off', $e);
+            }
             // Anything else is unexpected. The full details would only confuse, so they are shown
             // on request.
             $output->error(getenv('SHOPREX_DEBUG') ? (string)$e : $e->getMessage() . "\n(SHOPREX_DEBUG=1 shows details)");

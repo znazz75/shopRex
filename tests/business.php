@@ -564,7 +564,58 @@ same('who never confirms is forgotten', 1, ok('cron:gdpr')['newsletter_addresses
 ok('setting:set', 'newsletter_enabled', '0');
 ok('setting:set', 'license_keys_enabled', '0');
 
-$log = array_filter(explode("\n", (string)@file_get_contents("$tmp/php.log")), fn ($line) => $line !== '' && !str_contains($line, 'needs a look'));
+// ------------------------------------------------------------- error log
+$logFile = "$shop/storage/logs/errors.log";
+ok('error:clear', '--yes');
+check('no errors: nothing on the dashboard', !$boss->get('/admin')->has('Offen: Fehlerprotokoll') && $boss->get('/admin/error-log')->has('Keine Fehler vermerkt'));
+same('not for managers', [302, 302], [$helper->get('/admin/error-log')->status, $helper->get('/admin/error-log/download')->status]);
+$pdo->exec('RENAME TABLE contact_messages TO contact_messages_away');
+$victim = ['name' => 'Hannelore Geheimrat', 'email' => 'hannelore@example.net', 'subject' => 'Meine Kündigung', 'message' => 'Bitte an DE02 1203 0000 0000 2020 51 überweisen'];
+same('a real failure', 500, $guest->get('/contact')->post('/contact?ref=hannelore', $victim)->status);
+$pdo->exec('RENAME TABLE contact_messages_away TO contact_messages');
+$stored = (string)file_get_contents($logFile);
+check('is noted with its place', str_contains($stored, 'contact_messages') && str_contains($stored, 'POST /contact"') && preg_match('~"place":"src/[^"]+:\d+"~', $stored), $stored);
+check('without anything about the person', !preg_match('/Hannelore|Geheimrat|example\.net|Kündigung|1203|127\.0\.0\.1|ref=/i', $stored), $stored);
+check('nor in the log of the web server', !preg_match('/Hannelore|Geheimrat|example\.net|Kündigung|1203/i', (string)file_get_contents("$tmp/php.log")));
+check('shown to the Super Admin', $boss->get('/admin')->has('Offen: Fehlerprotokoll') && $boss->get('/admin/error-log')->has('contact_messages') && $boss->has('mailto:?subject='));
+$file = $boss->get('/admin/error-log/download');
+check('the file to send', str_contains($file->headers, 'shoprex-errors-') && str_contains($file->body, 'POST /contact') && str_contains($file->body, 'PHP: ' . PHP_VERSION) && str_contains($file->body, 'Stripe: test key'), $file->body);
+check('without credentials, addresses and the name of the shop', !preg_match('/sk_test_local|boss|laden@|Müller|Musterbank|127\.0\.0\.1|@example/i', $file->body), $file->body);
+ok('error:report', "--output=$tmp/report.txt");
+check('the same on the command line', str_contains((string)file_get_contents("$tmp/report.txt"), 'POST /contact') && count(ok('error:list')) === 1);
+// Every kind of personal data, directly
+$script = <<<'PHP'
+require $argv[1] . '/src/Support/ErrorLog.php'; require $argv[1] . '/src/Payment/HttpClient.php';
+$_POST = ['a' => ['b' => 'Anna Muster'], 'city' => 'Bonn'];
+$clean = ShopRex\Support\ErrorLog::clean(...);
+$reason = (new ReflectionMethod(ShopRex\Payment\HttpClient::class, 'reason'));
+$personal = (new ReflectionMethod(ShopRex\Payment\HttpClient::class, 'personal'));
+$reason->setAccessible(true); $personal->setAccessible(true);
+echo json_encode([
+    $clean("Duplicate entry 'o'neil@example.com' for key 'email'"), $clean("Incorrect string value: 'Zoë' for column 'city' at row 1"), $clean("Access denied for user 'shop_7'@'localhost' (using password: YES)"),
+    $clean('Mail to <eva.k@example.com> from 192.168.1.20 and 2001:db8::1:2:3'), $clean('IBAN DE02120300000000202051, GB82 WEST 1234 5698 7654 32, card 4242 4242 4242 4242'),
+    $clean('Key sk_live_abc123, Authorization: Bearer abcdef123456, password=hunter22x'), $clean('Order SR20270102-18C3AA, /v1/checkout/sessions/cs_test_a1b2c3d4e5f6g7h8i9, call +49 228 1234567'),
+    $clean('anna muster lives in Bonn'), $clean('Unknown column 'x.license_mode' in src/Models/Cart.php:417, HTTP 400, 2027-01-02 12:30:45'),
+    $clean($reason->invoke(null, ['error' => ['type' => 'invalid_request_error', 'code' => 'parameter_invalid', 'param' => 'customer_email', 'message' => 'Kurt Klein is no address']]), $personal->invoke(null, 'customer_email=Kurt+Klein&mode=payment')),
+    $clean($reason->invoke(null, ['name' => 'UNPROCESSABLE_ENTITY', 'message' => 'Failed', 'details' => [['field' => '/purchase_units', 'value' => 'Kurt Klein', 'issue' => 'CURRENCY_NOT_SUPPORTED']]])),
+], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+PHP;
+$script = str_replace("'Unknown column 'x.license_mode' in", "'Unknown column x.license_mode in", $script);
+same('personal data and keys are taken out, the rest stays', [
+    "Duplicate entry '[value]' for key 'email'", "Incorrect string value: '[value]' for column 'city' at row 1", "Access denied for user '[user]' (using password: YES)",
+    'Mail to <[email]> from [ip] and [ip]', 'IBAN [bank account], [bank account], card [number]',
+    'Key [key], Authorization: Bearer [secret], password [secret]', 'Order [number], /v1/checkout/sessions/[id], call [phone]',
+    '[input] lives in [input]', 'Unknown column x.license_mode in src/Models/Cart.php:417, HTTP 400, 2027-01-02 12:30:45',
+    'type=invalid_request_error, code=parameter_invalid, param=customer_email, message=[input] is no address',
+    'name=UNPROCESSABLE_ENTITY, message=Failed, issue={"field":"/purchase_units","issue":"CURRENCY_NOT_SUPPORTED"}',
+], json_decode((string)shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($script) . ' -- ' . escapeshellarg($shop) . ' 2>&1'), true));
+// Old entries go, and what is left can be cleared
+file_put_contents($logFile, json_encode(['time' => date('Y-m-d H:i:s', time() - 31 * 86400), 'version' => '4.03', 'page' => 'GET /', 'message' => 'old', 'place' => 'x:1', 'trace' => []]) . "\n" . $stored);
+same('after 30 days they are deleted', 1, ok('cron:gdpr')['errors_deleted_from_log']);
+$boss->get('/admin/error-log')->post('/admin/error-log', [])->follow();
+check('cleared', $boss->has('Das Fehlerprotokoll ist leer') && file_get_contents($logFile) === '');
+
+$log = array_filter(explode("\n", (string)@file_get_contents("$tmp/php.log")), fn ($line) => $line !== '' && !preg_match('/needs a look|contact_messages/', $line));
 same('no PHP errors logged', [], array_values($log));
 
 echo "\n$passed checks passed, " . count($failed) . " failed.\n";

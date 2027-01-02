@@ -290,7 +290,7 @@ final class OrderEditingService
             try {
                 InvoiceGenerator::generateForOrder($order->toRow(), $order->items(), $this->sequences);
             } catch (\Throwable $e) {
-                error_log('Invoice regeneration failed for order ' . $order->orderNumber . ' after an admin edit: ' . $e->getMessage());
+                \ShopRex\Support\ErrorLog::write('Invoice regeneration failed after an admin edit', $e);
             }
         }
 

@@ -301,7 +301,7 @@ foreach (ok('route:list') as $route) {
     }
 }
 $more = ["/admin/orders/$order[id]", "/admin/products/$shirt/edit", "/admin/products/$shirt/images", "/admin/products/$shirt/files", "/admin/images/$image/crop", '/admin/email-templates?key=_header',
-    '/admin/quotes/1', "/admin/license-keys/$shirt", '/admin/newsletter?edit=1', '/admin/customer-groups?edit=1', '/admin/customers/1', '/admin/contact-messages/1', '/admin/menus?edit=1', '/admin/pages?edit=1', '/admin/shipping?edit=1', '/admin/tax-rates?edit=1', '/admin/coupons?edit=1', '/admin/admins?edit=1', '/admin/categories?edit=1'];
+    '/admin/quotes/1', "/admin/license-keys/$shirt", '/admin/newsletter?edit=1', '/admin/error-log', '/admin/customer-groups?edit=1', '/admin/customers/1', '/admin/contact-messages/1', '/admin/menus?edit=1', '/admin/pages?edit=1', '/admin/shipping?edit=1', '/admin/tax-rates?edit=1', '/admin/coupons?edit=1', '/admin/admins?edit=1', '/admin/categories?edit=1'];
 foreach ($more as $path) {
     if ($boss->get($path)->status !== 404) {
         $look($path, $boss->follow());

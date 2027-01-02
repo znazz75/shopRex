@@ -6,6 +6,26 @@ Versioning follows this project's own convention (see
 [CONTRIBUTING.md](CONTRIBUTING.md#versioning), not semver): each release
 raises the version by `0.01`, a whole number marks a new architecture.
 
+## [4.03] - unreleased
+
+**Updating from 4.02:** copy the new files over the old ones. The web server
+needs write access to the new folder `storage/logs/`.
+
+### Added
+
+- **Error Log** in the back office (Super Admin): what went wrong in the shop, in
+  one report with everything needed to repair it - errors with their place in the
+  source code, answers of PayPal and Stripe, emails that were not sent, versions and
+  settings. It can be read, downloaded and sent by email. Also as
+  `bin/shoprex error:report`.
+- Names, addresses, emails, IP addresses, bank details, order numbers, form contents,
+  passwords and keys are taken out before anything is saved, now also in the log of
+  the web server. Entries are deleted after 30 days.
+
+### Changed
+
+- The tests on GitHub only run when somebody starts them there.
+
 ## [4.02] - 2027-01-02
 
 **Updating from 4.01:** copy the new files over the old ones, then start the

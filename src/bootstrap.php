@@ -29,6 +29,9 @@ spl_autoload_register(function (string $class): void {
     // than anything this autoloader could add.
 });
 
+// Note problems for Admin -> Error Log
+\ShopRex\Support\ErrorLog::start();
+
 // Libraries for PHP, each in its original form in src/vendor/
 spl_autoload_register(function (string $class): void {
     $file = match (true) {

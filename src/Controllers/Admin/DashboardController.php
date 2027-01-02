@@ -125,6 +125,9 @@ final class DashboardController extends AdminCrudController
         if (AdminAuth::can('quotes') && getSetting('b2b_quotes_enabled', '0') === '1') {
             $waiting['quotes'] = (int)$this->pdo->query("SELECT COUNT(*) FROM quotes WHERE status = 'requested'")->fetchColumn();
         }
+        if (AdminAuth::can('error_log') && ($errors = \ShopRex\Support\ErrorLog::groups())) {
+            $waiting['error_log'] = count($errors);
+        }
         if (AdminAuth::can('license_keys') && ($orders = $this->container->make(\ShopRex\Services\LicenseKeys::class)->waitingOrders())) {
             $waiting['license_keys'] = count($orders);
         }

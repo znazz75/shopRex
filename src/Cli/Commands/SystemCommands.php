@@ -60,8 +60,12 @@ final class SystemCommands
                 $data = $k->get('/admin/audit-log', array_map(strval(...), ['admin' => $in->get('admin', ''), 'section' => $in->get('section', ''), 'result' => $in->get('result', ''), 'from' => $in->get('from', ''), 'to' => $in->get('to', ''), 'page' => $in->get('page', 1)]));
                 return CatalogCommands::pick($data['entries'], ['id', 'created_at', 'username', 'role', 'section', 'action', 'record_id', 'subject', 'result']);
             }),
+            // What went wrong, to send to whoever repairs the shop
+            new Command('error:list', 'Errors of the last days, without personal data', [], [], fn (Input $in, Kernel $k) => CatalogCommands::pick($k->get('/admin/error-log')['groups'], ['last', 'count', 'message', 'place'])),
+            new Command('error:report', 'The error report as a text file, to be sent to whoever repairs the shop', [], ['output=' => 'File name (default: print it)'], fn (Input $in, Kernel $k) => self::save($k->request('GET', '/admin/error-log/download')->orFail()->response->body(), (string)$in->get('output', '-'))),
+            new Command('error:clear', 'Empty the error log', [], [], fn (Input $in, Kernel $k) => $k->submit('/admin/error-log')->report(), 'Empty the error log'),
             // For a daily job (cron) on the server
-            new Command('cron:gdpr', 'Warn and delete inactive customers, delete old entries of the logs and unconfirmed newsletter addresses (daily job)', [], [], fn (Input $in, Kernel $k) => $k->container()->make(GdprService::class)->runInactivityCleanup() + ['log_entries_deleted' => $k->container()->make(AuditLogService::class)->purge(), 'emails_deleted_from_log' => \ShopRex\Services\Mailer::purgeLog(), 'newsletter_addresses_deleted' => $k->container()->make(\ShopRex\Services\Newsletter::class)->deleteUnconfirmed()]),
+            new Command('cron:gdpr', 'Warn and delete inactive customers, delete old entries of the logs and unconfirmed newsletter addresses (daily job)', [], [], fn (Input $in, Kernel $k) => $k->container()->make(GdprService::class)->runInactivityCleanup() + ['log_entries_deleted' => $k->container()->make(AuditLogService::class)->purge(), 'errors_deleted_from_log' => \ShopRex\Support\ErrorLog::purge(), 'emails_deleted_from_log' => \ShopRex\Services\Mailer::purgeLog(), 'newsletter_addresses_deleted' => $k->container()->make(\ShopRex\Services\Newsletter::class)->deleteUnconfirmed()]),
             new Command('cron:reminders', 'Send due payment reminders, if enabled (daily job)', [], [], fn (Input $in, Kernel $k) => $k->container()->make(PaymentReminderService::class)->runAutomaticReminders()),
             new Command('cron:mails', 'Send the next emails that are waiting, e.g. about new terms (every few minutes)', [], ['limit=' => 'How many at most (default: ' . MailQueue::PORTION . ')'], fn (Input $in, Kernel $k) => $k->container()->make(MailQueue::class)->run(max(1, (int)Input::number((string)$in->get('limit', (string)MailQueue::PORTION), '--limit', true)))),
             // Any page of the shop, also those without a command of their own
@@ -178,7 +182,7 @@ final class SystemCommands
         $add('Installed', $k !== null, $k ? SITE_URL : 'run bin/shoprex install');
         // The remaining checks need a database.
         if ($k) {
-            foreach (['invoices', 'legal_documents', 'rma', 'downloads', 'incoming'] as $folder) {
+            foreach (['invoices', 'legal_documents', 'rma', 'downloads', 'incoming', 'logs'] as $folder) {
                 $path = dirname(SHOPREX_INSTALLED_FILE, 2) . '/storage/' . $folder;
                 $add("storage/$folder/ folder is writable", is_writable($path), $path);
             }

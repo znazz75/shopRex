@@ -2005,4 +2005,22 @@ return [
     'admin.license_keys.given_already' => 'Cette clé a déjà été attribuée à un client : {key}',
     'admin.audit_log.do.license-keys' => 'clé de licence envoyée',
     'admin.email_templates.key_license_keys' => 'Clé de licence envoyée plus tard',
+
+    // Error log
+    'admin.error_log' => 'Journal des erreurs',
+    'admin.error_log.hint' => 'Si quelque chose ne fonctionne pas dans la boutique, téléchargez ce rapport, joignez-le à un e-mail et envoyez-le à la personne qui s\'occupe de la boutique. Précisez ce que vous étiez en train de faire.',
+    'admin.error_log.privacy' => 'Le rapport ne contient ni noms, ni adresses, ni adresses e-mail ou IP, ni coordonnées bancaires, ni numéros de commande, ni contenus de formulaires, ni mots de passe ou clés ; tout cela est retiré avant l\'enregistrement. Relisez-le tout de même avant de l\'envoyer. Les entrées sont supprimées après {days} jours.',
+    'admin.error_log.download' => 'Télécharger le rapport',
+    'admin.error_log.mail' => 'Écrire un e-mail',
+    'admin.error_log.mail_subject' => 'shopRex : rapport d\'erreurs',
+    'admin.error_log.mail_body' => 'Veuillez joindre le fichier téléchargé {file}.
+
+Ce que j\'étais en train de faire : ',
+    'admin.error_log.preview' => 'Contenu du rapport',
+    'admin.error_log.count' => 'Erreurs différentes : {n}',
+    'admin.error_log.none' => 'Aucune erreur enregistrée.',
+    'admin.error_log.clear' => 'Vider le journal',
+    'admin.error_log.confirm_clear' => 'Vider le journal des erreurs ? Téléchargez d\'abord le rapport si vous en avez encore besoin.',
+    'admin.error_log.cleared' => 'Le journal des erreurs est vide.',
+    'admin.error_log.not_writable' => 'Impossible d\'enregistrer les erreurs : le serveur web doit pouvoir écrire dans storage/logs/.',
 ];

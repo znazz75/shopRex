@@ -62,7 +62,7 @@ final class Mailer
             [$success, $error] = [false, $e->getMessage()];
         }
         if (!$success) {
-            error_log("shopRex: email \"$template\" was not sent: $error");
+            \ShopRex\Support\ErrorLog::write("email \"$template\" was not sent: $error");
         }
 
         // Every attempt is logged, success or failure - $template/$orderId
@@ -75,12 +75,12 @@ final class Mailer
             );
             $stmt->execute([mb_substr((string)$to, 0, 190), mb_substr($subject, 0, 255), $template, $orderId, $success ? 'sent' : 'failed', $error === null ? null : mb_substr($error, 0, 500)]);
         } catch (\Throwable $e) {
-            error_log('shopRex: could not write to email_log: ' . $e->getMessage());
+            \ShopRex\Support\ErrorLog::write('could not write to email_log', $e);
         }
         try {
             self::purgeLog();
         } catch (\Throwable $e) {
-            error_log('shopRex: could not delete old entries of email_log: ' . $e->getMessage());
+            \ShopRex\Support\ErrorLog::write('could not delete old entries of email_log', $e);
         }
 
         return $success;
@@ -527,7 +527,7 @@ final class Mailer
         $stmt->execute([$order['id']]);
         $invoice = $stmt->fetch();
         // No matching row (e.g. InvoiceGenerator failed earlier and was
-        // already error_log()'d by CheckoutService) or the file's gone
+        // already logged by CheckoutService) or the file's gone
         // missing from disk - either way, a missing invoice shouldn't
         // block the order confirmation itself from going out.
         if ($invoice && ($path = InvoiceGenerator::file($invoice))) {

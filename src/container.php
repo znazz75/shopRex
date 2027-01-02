@@ -139,6 +139,7 @@ return function (bool $isAdmin = false): Container {
     // see Services\RateLimiter's docblock.
     $container->singleton('RateLimiter.contact', fn (Container $c) => new \ShopRex\Services\RateLimiter($c->make(\PDO::class), 'contact_message_attempts'));
     // Emails to many people, and the versions of the terms customers agree to
+    $container->singleton(\ShopRex\Services\ErrorReport::class, fn (Container $c) => new \ShopRex\Services\ErrorReport($c->make(\PDO::class), $c->make(SettingsRepository::class), $c->make(\ShopRex\Payment\PaymentSettings::class)));
     $container->singleton(\ShopRex\Services\LicenseKeys::class, fn (Container $c) => new \ShopRex\Services\LicenseKeys($c->make(\PDO::class)));
     $container->singleton(\ShopRex\Services\Newsletter::class, fn (Container $c) => new \ShopRex\Services\Newsletter($c->make(\PDO::class), $c->make(SettingsRepository::class), $c->make(\ShopRex\Services\MailQueue::class)));
     $container->singleton(\ShopRex\Services\MailQueue::class, fn (Container $c) => new \ShopRex\Services\MailQueue($c->make(\PDO::class)));

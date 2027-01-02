@@ -42,7 +42,7 @@ final class ErrorPage
             try {
                 return Response::html($container->make(Renderer::class)->render('error', ['pageTitle' => $title, 'errorText' => $text, 'noIndex' => true]), $status);
             } catch (\Throwable $e) {
-                error_log('shopRex: ' . $e);
+                \ShopRex\Support\ErrorLog::write('The error page broke off', $e);
                 while (ob_get_level() > $level) {
                     ob_end_clean();
                 }

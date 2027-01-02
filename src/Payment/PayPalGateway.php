@@ -175,7 +175,7 @@ final class PayPalGateway implements PaymentGateway, CapturableGateway, Refundab
             && strcasecmp((string)($capture['amount']['currency_code'] ?? ''), $currency) === 0;
         $success = $matches && ($capture['status'] ?? '') === 'COMPLETED';
         if (!$success) {
-            error_log("PayPal payment $identifier needs a look: " . ($capture['status'] ?? '?') . ' ' . json_encode($capture['amount'] ?? null) . ", expected $orderTotal $currency");
+            \ShopRex\Support\ErrorLog::write("PayPal payment $identifier needs a look: " . ($capture['status'] ?? '?') . ' ' . json_encode($capture['amount'] ?? null) . ", expected $orderTotal $currency");
         }
         return new CaptureResult($success, $identifier, (string)json_encode($data), needsReview: !$success);
     }

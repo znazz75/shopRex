@@ -42,7 +42,7 @@ final class Database
                 // must use the same clock - config.php sets PHP's time zone.
                 self::$instance->exec("SET time_zone = '" . date('P') . "'");
             } catch (PDOException $e) {
-                error_log('Database connection failed: ' . $e->getMessage());
+                \ShopRex\Support\ErrorLog::write('Database connection failed', $e);
                 if (PHP_SAPI !== 'cli') {
                     // Not 200: search engines and monitoring must not take this for a page.
                     http_response_code(503);

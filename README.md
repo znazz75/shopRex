@@ -2,7 +2,7 @@
 
 **English** | [Deutsch](README.de.md) | [Français](README.fr.md)
 
-[![Version](https://img.shields.io/badge/version-4.02-blue.svg)](https://github.com/znazz75/shopRex/releases)
+[![Version](https://img.shields.io/badge/version-4.03-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
@@ -240,7 +240,7 @@ bin/shoprex setting:set default_language de
 | `customer:` `group:` `contact:` `admin:` | Customers, customer groups including GDPR export/deletion, messages, back-office accounts |
 | `page:` `menu:` `newsletter:` `legal:` `email:` | Pages, menus, newsletter, legal documents, email templates, test email and email log |
 | `setting:` `maintenance:` `tax:` `shipping:` `numbering:` | Settings, opening and closing the shop, VAT, shipping methods, number ranges |
-| `install` `doctor` `dashboard` `audit:` `cron:` `route:` | Setup, health check, key figures, audit log, daily jobs, direct access to any page or form |
+| `install` `doctor` `dashboard` `audit:` `error:` `cron:` `route:` | Setup, health check, key figures, audit log, error report, daily jobs, direct access to any page or form |
 
 - **No login.** Whoever can run files in the project folder can read
   `config/installed.php` and thus the database anyway, so the command line
@@ -900,6 +900,24 @@ validator; try one with your recipient first.
   one didn't arrive (`bin/shoprex email:log`). Entries are deleted after 90
   days, adjustable from 7 to 365, and earlier when the customer is deleted.
 
+## When something goes wrong
+
+**Admin → Error Log** (Super Admin) collects everything that fails in the shop:
+errors with their place in the source code, what PayPal or Stripe answered, emails
+that were not sent, and the versions and settings one needs to understand them. Read
+the report, download it, attach it to an email and send it to whoever looks after the
+shop; `bin/shoprex error:report --output=report.txt` does the same. Add what you were
+doing when it happened. Wrong results without an error, for example an e-invoice that
+the recipient refuses, are not in there: describe those.
+
+- **Data protection:** names, addresses, emails, IP addresses, bank details, order
+  numbers, form contents, passwords and keys are taken out before anything is saved,
+  here and in the log of the web server. This works with patterns, so read the report
+  before you send it.
+- Entries are deleted after 30 days, and there is a button to empty the log.
+- If the back office doesn't open any more, send the file `storage/logs/errors.log`.
+  The web server needs write access to that folder; `bin/shoprex doctor` checks it.
+
 ## External libraries
 
 All included in `assets/vendor/` and `src/vendor/`, each with its license - no
@@ -960,6 +978,7 @@ storage/invoices/      Generated invoice PDFs (never web-accessible, see Securit
 storage/legal_documents/   Uploaded/generated legal document PDFs
 storage/rma/            Photos attached to defect reports
 storage/downloads/      Files of digital products
+storage/logs/           What went wrong, for Admin → Error Log
 storage/incoming/       Put big files for digital products here by FTP
 sql/schema.sql         Database structure + default settings/pages/menu/tax rates/email templates/
                        a default shipping method

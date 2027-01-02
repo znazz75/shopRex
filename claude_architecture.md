@@ -507,6 +507,14 @@ contents, IP addresses or names of customers. An action counts as failed when
 the page shows errors (`errors`, `error`) or only an error message was added,
 so report errors that way. Mark pages that hand out data with `->audited()`.
 
+## Error log
+
+`Support\ErrorLog::write('What failed', $e)` instead of `error_log()`, everywhere.
+It removes personal data, writes to `storage/logs/errors.log` and to PHP's log, and
+`Services\ErrorReport` makes the file an admin sends. Never put a name, number or
+address of a customer into the message; pass what may turn up in it as `$hide`. A new
+kind of personal data needs a pattern in `clean()` and a line in `tests/business.php`.
+
 ## Accessibility
 
 WCAG 2.2, level AA, for shop, back office and installer.

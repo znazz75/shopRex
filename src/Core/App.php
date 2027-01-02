@@ -44,7 +44,7 @@ final class App
         } catch (\Throwable $e) {
             // Without this the visitor would get an empty page. Details only
             // go to the log - they can contain SQL, paths or customer data.
-            error_log('shopRex: ' . $e);
+            \ShopRex\Support\ErrorLog::write('The page broke off', $e);
             while (ob_get_level() > $bufferLevel) {
                 ob_end_clean(); // half-rendered page
             }

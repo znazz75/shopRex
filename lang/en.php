@@ -2010,4 +2010,22 @@ return [
     'admin.license_keys.given_already' => 'This key has been given to a customer already: {key}',
     'admin.audit_log.do.license-keys' => 'license key sent',
     'admin.email_templates.key_license_keys' => 'License key sent later',
+
+    // Error log
+    'admin.error_log' => 'Error Log',
+    'admin.error_log.hint' => 'If something in the shop doesn\'t work, download this report, attach it to an email and send it to whoever looks after the shop. Please add what you were doing when it happened.',
+    'admin.error_log.privacy' => 'The report holds no names, addresses, email or IP addresses, bank details, order numbers, form contents, passwords or keys; they are removed before anything is saved. Please read it through before you send it. Entries are deleted after {days} days.',
+    'admin.error_log.download' => 'Download report',
+    'admin.error_log.mail' => 'Write an email',
+    'admin.error_log.mail_subject' => 'shopRex: error report',
+    'admin.error_log.mail_body' => 'Please attach the downloaded file {file}.
+
+What I was doing when it happened: ',
+    'admin.error_log.preview' => 'Content of the report',
+    'admin.error_log.count' => 'Different errors: {n}',
+    'admin.error_log.none' => 'No errors noted.',
+    'admin.error_log.clear' => 'Empty the log',
+    'admin.error_log.confirm_clear' => 'Empty the error log? Download the report first if you still need it.',
+    'admin.error_log.cleared' => 'The error log is empty.',
+    'admin.error_log.not_writable' => 'Errors can\'t be noted: the web server needs write access to storage/logs/.',
 ];

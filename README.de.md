@@ -2,7 +2,7 @@
 
 [English](README.md) | **Deutsch** | [Français](README.fr.md)
 
-[![Version](https://img.shields.io/badge/version-4.02-blue.svg)](https://github.com/znazz75/shopRex/releases)
+[![Version](https://img.shields.io/badge/version-4.03-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
@@ -251,7 +251,7 @@ bin/shoprex setting:set default_language de
 | `customer:` `group:` `contact:` `admin:` | Kunden samt DSGVO-Export/-Löschung, Kundengruppen, Nachrichten, Backend-Konten |
 | `page:` `menu:` `newsletter:` `legal:` `email:` | Seiten, Menüs, Newsletter, Rechtsdokumente, E-Mail-Vorlagen, Test-E-Mail und E-Mail-Protokoll |
 | `setting:` `maintenance:` `tax:` `shipping:` `numbering:` | Einstellungen, Shop öffnen und schließen, MwSt., Versandarten, Nummernkreise |
-| `install` `doctor` `dashboard` `audit:` `cron:` `route:` | Installation, Prüfung, Kennzahlen, Audit-Protokoll, tägliche Aufgaben, direkter Zugriff auf jede Seite und jedes Formular |
+| `install` `doctor` `dashboard` `audit:` `error:` `cron:` `route:` | Installation, Prüfung, Kennzahlen, Audit-Protokoll, Fehlerbericht, tägliche Aufgaben, direkter Zugriff auf jede Seite und jedes Formular |
 
 - **Keine Anmeldung.** Wer Dateien im Projektordner ausführen kann, kann auch
   `config/installed.php` und damit die Datenbank lesen. Die Kommandozeile hat
@@ -980,6 +980,26 @@ mit dem amtlichen Prüfprogramm; probieren Sie zuerst eine mit Ihrem Empfänger 
   nach 90 Tagen gelöscht, einstellbar von 7 bis 365, und früher, wenn der Kunde
   gelöscht wird.
 
+## Wenn etwas schiefgeht
+
+**Admin → Fehlerprotokoll** (Super Admin) sammelt alles, was im Shop fehlschlägt:
+Fehler mit ihrer Stelle im Quellcode, Antworten von PayPal oder Stripe, nicht
+gesendete E-Mails sowie Versionen und Einstellungen, die man zum Verstehen braucht.
+Lesen Sie den Bericht, laden Sie ihn herunter, hängen Sie ihn an eine E-Mail und
+schicken Sie ihn an die Person, die den Shop betreut;
+`bin/shoprex error:report --output=bericht.txt` macht dasselbe. Schreiben Sie dazu,
+was Sie gerade gemacht haben. Falsche Ergebnisse ohne Fehlermeldung, etwa eine
+E-Rechnung, die der Empfänger ablehnt, stehen nicht darin: Beschreiben Sie diese.
+
+- **Datenschutz:** Namen, Anschriften, E-Mail- und IP-Adressen, Bankdaten,
+  Bestellnummern, Formulareingaben, Passwörter und Schlüssel werden entfernt, bevor
+  etwas gespeichert wird, hier und im Protokoll des Webservers. Das geschieht nach
+  Mustern; lesen Sie den Bericht deshalb vor dem Verschicken.
+- Einträge werden nach 30 Tagen gelöscht, und eine Schaltfläche leert das Protokoll.
+- Öffnet sich der Adminbereich nicht mehr, schicken Sie die Datei
+  `storage/logs/errors.log`. Der Webserver braucht Schreibrechte für diesen Ordner;
+  `bin/shoprex doctor` prüft das.
+
 ## Externe Bibliotheken
 
 Alle liegen samt Lizenz in `assets/vendor/` und `src/vendor/` - kein
@@ -1042,6 +1062,7 @@ storage/invoices/      Erzeugte Rechnungs-PDFs (nie über den Browser erreichbar
 storage/legal_documents/   Hochgeladene/generierte Rechtsdokument-PDFs
 storage/rma/            Fotos zu Reklamationen
 storage/downloads/      Dateien der digitalen Artikel
+storage/logs/           Was schiefging, für Admin → Fehlerprotokoll
 storage/incoming/       Große Dateien für digitale Artikel hier per FTP ablegen
 sql/schema.sql         Datenbankstruktur + Standardwerte für Einstellungen/Seiten/Menü/Steuersätze/
                        E-Mail-Vorlagen/eine Standard-Versandmethode

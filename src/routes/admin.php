@@ -26,6 +26,7 @@ use ShopRex\Controllers\Admin\NewsletterAdminController;
 use ShopRex\Controllers\Admin\QuoteAdminController;
 use ShopRex\Controllers\Admin\DashboardController;
 use ShopRex\Controllers\Admin\EmailTemplateAdminController;
+use ShopRex\Controllers\Admin\ErrorLogAdminController;
 use ShopRex\Controllers\Admin\FinanceAdminController;
 use ShopRex\Controllers\Admin\ImageCropController;
 use ShopRex\Controllers\Admin\InventoryAdminController;
@@ -125,6 +126,9 @@ return function (Router $router, Container $container): void {
     $router->get('/admin/finance', [FinanceAdminController::class, 'index'])->capability('finance');
     $router->get('/admin/finance/export', [FinanceAdminController::class, 'export'])->capability('finance')->audited();
     $router->get('/admin/finance/annual-report', [FinanceAdminController::class, 'annualReport'])->capability('finance')->audited();
+    $router->get('/admin/error-log', [ErrorLogAdminController::class, 'index'])->capability('error_log');
+    $router->get('/admin/error-log/download', [ErrorLogAdminController::class, 'download'])->capability('error_log')->audited();
+    $router->post('/admin/error-log', [ErrorLogAdminController::class, 'clear'])->capability('error_log');
     $router->get('/admin/audit-log', [AuditLogAdminController::class, 'index'])->capability('audit_log');
 
     $router->get('/admin/orders', [OrderAdminController::class, 'index'])->capability('orders_view');

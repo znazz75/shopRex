@@ -274,7 +274,7 @@ final class Downloads
         try {
             return I18n::withLanguage($order->language, fn () => Mailer::sendLicenseKeys($order, $this->keysOf($order)));
         } catch (\Throwable $e) {
-            error_log('License keys for ' . $orderNumber . ' not sent: ' . $e);
+            \ShopRex\Support\ErrorLog::write('License keys not sent', $e);
             return false;
         }
     }
@@ -305,7 +305,7 @@ final class Downloads
         try {
             return I18n::withLanguage($order->language, fn () => Mailer::sendDownloads($order, $this->forOrder($order), $this->keysOf($order)));
         } catch (\Throwable $e) {
-            error_log('Download link for ' . $orderNumber . ' not sent: ' . $e);
+            \ShopRex\Support\ErrorLog::write('Download link not sent', $e);
             return false;
         }
     }
@@ -404,7 +404,7 @@ final class Downloads
         }
         $path = self::DIR . $row['stored_name'];
         if (!is_file($path)) {
-            error_log("shopRex: the file \"{$row['file_name']}\" (product_files {$row['file_id']}) is missing in storage/downloads/");
+            \ShopRex\Support\ErrorLog::write("the file \"{$row['file_name']}\" (product_files {$row['file_id']}) is missing in storage/downloads/");
             return null; // not the customer's fault, so it doesn't count
         }
         if ($count) {

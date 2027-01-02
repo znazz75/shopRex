@@ -81,7 +81,7 @@ final class Quotes
                 'message' => nl2br(e($message)), 'admin_url' => e(rtrim(SITE_URL, '/') . "/admin/quotes/$id"),
             ], $customer['email']);
         } catch (\Throwable $e) {
-            error_log('shopRex: quote request not reported: ' . $e->getMessage());
+            \ShopRex\Support\ErrorLog::write('quote request not reported', $e);
         }
         return $id;
     }

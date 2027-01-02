@@ -202,7 +202,7 @@ final class RmaController extends Controller
                 'warranty_claim_type' => e(I18n::label($claimType, Mailer::shopLanguage())), 'defect_description' => nl2br(e($description)),
             ], $customer['email'] ?? null, $order->id);
         } catch (\Throwable $e) {
-            error_log('RMA ticket #' . $ticket->id . ' created, but attachment/notification step failed: ' . $e->getMessage());
+            \ShopRex\Support\ErrorLog::write('RMA ticket created, but attachment/notification step failed', $e);
         }
 
         $this->flash('success', __('rma.submitted'));

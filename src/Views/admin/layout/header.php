@@ -66,6 +66,7 @@ $navGroups = [
     'system' => [
         '/admin/admins' => ['admin.admin_accounts', 'admins'],
         '/admin/audit-log' => ['admin.audit_log', 'audit_log'],
+        '/admin/error-log' => ['admin.error_log', 'error_log'],
         '/admin/update' => ['admin.update', 'update'],
     ],
 ];

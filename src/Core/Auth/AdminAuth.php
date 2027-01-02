@@ -88,6 +88,7 @@ final class AdminAuth
         // to see (or infer anything about) every action every admin has
         // taken, including other managers'.
         'audit_log'        => ['super_admin'],
+        'error_log'        => ['super_admin'], // also says which functions are switched on
     ];
 
     /**

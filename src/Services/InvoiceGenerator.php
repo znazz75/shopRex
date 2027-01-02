@@ -80,7 +80,7 @@ final class InvoiceGenerator
                 $xmlFile = EInvoice::needsFile($order) ? $eInvoice->xml(true) : null;
             }
         } catch (\Throwable $e) {
-            error_log("shopRex: no e-invoice for $invoiceNumber: " . $e->getMessage());
+            \ShopRex\Support\ErrorLog::write("no e-invoice", $e, [$invoiceNumber]);
         }
         $pdf = (new InvoicePdf($order, $items, $invoiceNumber, $language))->output($xml);
 
@@ -94,7 +94,7 @@ final class InvoiceGenerator
         // The number's format is configurable and may contain a slash.
         $filePath = INVOICE_DIR . preg_replace('/[^\p{L}\p{N}._-]+/u', '-', $invoiceNumber) . '.pdf';
         if (file_put_contents($filePath, $pdf, LOCK_EX) === false) {
-            error_log("shopRex: could not write $filePath");
+            \ShopRex\Support\ErrorLog::write("could not write an invoice to " . basename(dirname($filePath)) . "/");
             throw new \RuntimeException(__('invoice.not_written'));
         }
         $xmlPath = substr($filePath, 0, -4) . '.xml';

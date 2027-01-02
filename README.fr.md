@@ -2,7 +2,7 @@
 
 [English](README.md) | [Deutsch](README.de.md) | **Français**
 
-[![Version](https://img.shields.io/badge/version-4.02-blue.svg)](https://github.com/znazz75/shopRex/releases)
+[![Version](https://img.shields.io/badge/version-4.03-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
@@ -254,7 +254,7 @@ bin/shoprex setting:set default_language fr
 | `customer:` `group:` `contact:` `admin:` | Clients, y compris export et suppression RGPD, groupes de clients, messages, comptes administrateurs |
 | `page:` `menu:` `newsletter:` `legal:` `email:` | Pages, menus, newsletter, documents légaux, modèles d'e-mail, e-mail de test et journal des e-mails |
 | `setting:` `maintenance:` `tax:` `shipping:` `numbering:` | Paramètres, ouverture et fermeture de la boutique, TVA, modes de livraison, numérotation |
-| `install` `doctor` `dashboard` `audit:` `cron:` `route:` | Installation, diagnostic, chiffres clés, journal d'audit, tâches quotidiennes, accès direct à toute page ou tout formulaire |
+| `install` `doctor` `dashboard` `audit:` `error:` `cron:` `route:` | Installation, diagnostic, chiffres clés, journal d'audit, rapport d'erreurs, tâches quotidiennes, accès direct à toute page ou tout formulaire |
 
 - **Pas de connexion.** Quiconque peut exécuter des fichiers dans le dossier du
   projet peut de toute façon lire `config/installed.php` et donc la base de
@@ -949,6 +949,25 @@ faites d'abord un essai avec votre destinataire.
   Les entrées sont supprimées après 90 jours, réglables de 7 à 365, et plus tôt
   si le client est supprimé.
 
+## Quand quelque chose ne va pas
+
+**Admin → Journal des erreurs** (Super administrateur) rassemble tout ce qui échoue
+dans la boutique : les erreurs avec leur place dans le code source, les réponses de
+PayPal ou de Stripe, les e-mails non envoyés, ainsi que les versions et les réglages
+nécessaires pour comprendre. Lisez le rapport, téléchargez-le, joignez-le à un e-mail
+et envoyez-le à la personne qui s'occupe de la boutique ;
+`bin/shoprex error:report --output=rapport.txt` fait de même. Précisez ce que vous
+étiez en train de faire. Les résultats faux sans message d'erreur, comme une facture
+électronique refusée par son destinataire, n'y figurent pas : décrivez-les.
+
+- **Protection des données :** noms, adresses, adresses e-mail et IP, coordonnées
+  bancaires, numéros de commande, contenus de formulaires, mots de passe et clés sont
+  retirés avant tout enregistrement, ici et dans le journal du serveur web. Cela se
+  fait selon des modèles ; relisez donc le rapport avant de l'envoyer.
+- Les entrées sont supprimées après 30 jours, et un bouton vide le journal.
+- Si l'administration ne s'ouvre plus, envoyez le fichier `storage/logs/errors.log`.
+  Le serveur web doit pouvoir écrire dans ce dossier ; `bin/shoprex doctor` le vérifie.
+
 ## Bibliothèques externes
 
 Toutes incluses dans `assets/vendor/` et `src/vendor/`, chacune avec sa
@@ -1009,6 +1028,7 @@ storage/invoices/      Factures PDF produites (jamais accessibles par le web, vo
 storage/legal_documents/   PDF des documents légaux, envoyés ou produits
 storage/rma/            Photos jointes aux réclamations
 storage/downloads/      Fichiers des produits numériques
+storage/logs/           Ce qui a échoué, pour Admin → Journal des erreurs
 storage/incoming/       Déposer ici par FTP les gros fichiers de produits numériques
 sql/schema.sql         Structure de la base + paramètres, pages, menus, taux de TVA et modèles d'e-mail
                        par défaut, et un mode de livraison

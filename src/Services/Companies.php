@@ -83,7 +83,7 @@ final class Companies
                 'admin_url' => e(rtrim(SITE_URL, '/') . '/admin/customers/' . $customer['id']),
             ], $customer['email']);
         } catch (\Throwable $e) {
-            error_log('shopRex: company request not reported: ' . $e->getMessage());
+            \ShopRex\Support\ErrorLog::write('company request not reported', $e);
         }
         return true;
     }

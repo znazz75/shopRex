@@ -406,7 +406,7 @@ final class CheckoutService
             // for the customer. Anything else, like an SQL error, is logged.
             $reason = $e->getMessage();
             if (get_class($e) !== \RuntimeException::class) {
-                error_log('shopRex checkout failed: ' . $e);
+                \ShopRex\Support\ErrorLog::write('checkout failed', $e);
                 $reason = __('checkout.try_again_later');
             }
             throw new CheckoutException(__('checkout.order_failed', ['reason' => $reason]), '/cart');
@@ -509,7 +509,7 @@ final class CheckoutService
         try {
             InvoiceGenerator::generateForOrder($order->toRow(), $orderItems, $this->sequences);
         } catch (\Throwable $e) {
-            error_log('Invoice generation failed for order ' . $order->orderNumber . ': ' . $e->getMessage());
+            \ShopRex\Support\ErrorLog::write('Invoice generation failed', $e);
         }
 
         // Bank transfer (and any gateway that could not be reached) stays
@@ -521,7 +521,7 @@ final class CheckoutService
             Mailer::sendNewOrderNotice($order->toRow(), $orderItems);
         } catch (\Throwable $e) {
             // The order exists and may be paid already - don't answer with an error page.
-            error_log('Order confirmation for ' . $order->orderNumber . ' failed: ' . $e);
+            \ShopRex\Support\ErrorLog::write('Order confirmation failed', $e);
         }
         $this->downloads->release($order->orderNumber); // already paid: a free or test order
     }
@@ -732,7 +732,7 @@ final class CheckoutService
         if ($stmt->rowCount() === 0) {
             return;
         }
-        error_log("shopRex: payment of order {$order->orderNumber} needs a look ($problem)");
+        \ShopRex\Support\ErrorLog::write("payment of an order needs a look ($problem)");
         // A failing email must not stop the payment from being recorded.
         try {
             I18n::withLanguage(Mailer::shopLanguage(), fn () => Mailer::notifyShop('payment_problem_notify_shop', [
@@ -741,7 +741,7 @@ final class CheckoutService
                 'order_url' => e(rtrim(SITE_URL, '/') . '/admin/orders/' . $order->id),
             ], null, $order->id));
         } catch (\Throwable $e) {
-            error_log('shopRex: notice about the payment of ' . $order->orderNumber . ' not sent: ' . $e);
+            \ShopRex\Support\ErrorLog::write('notice about a payment not sent', $e);
         }
     }
 

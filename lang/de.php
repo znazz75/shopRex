@@ -2005,4 +2005,22 @@ return [
     'admin.license_keys.given_already' => 'Dieser Schlüssel ist schon an einen Kunden vergeben: {key}',
     'admin.audit_log.do.license-keys' => 'Lizenzschlüssel geschickt',
     'admin.email_templates.key_license_keys' => 'Lizenzschlüssel nachgereicht',
+
+    // Error log
+    'admin.error_log' => 'Fehlerprotokoll',
+    'admin.error_log.hint' => 'Wenn im Shop etwas nicht funktioniert, laden Sie diesen Bericht herunter, hängen Sie ihn an eine E-Mail und schicken Sie ihn an die Person, die den Shop betreut. Schreiben Sie bitte dazu, was Sie gerade gemacht haben.',
+    'admin.error_log.privacy' => 'Der Bericht enthält keine Namen, Anschriften, E-Mail- oder IP-Adressen, Bankdaten, Bestellnummern, Formulareingaben, Passwörter oder Schlüssel; sie werden schon vor dem Speichern entfernt. Lesen Sie ihn bitte trotzdem durch, bevor Sie ihn verschicken. Einträge werden nach {days} Tagen gelöscht.',
+    'admin.error_log.download' => 'Bericht herunterladen',
+    'admin.error_log.mail' => 'E-Mail schreiben',
+    'admin.error_log.mail_subject' => 'shopRex: Fehlerbericht',
+    'admin.error_log.mail_body' => 'Bitte die heruntergeladene Datei {file} anhängen.
+
+Das habe ich gerade gemacht: ',
+    'admin.error_log.preview' => 'Inhalt des Berichts',
+    'admin.error_log.count' => 'Verschiedene Fehler: {n}',
+    'admin.error_log.none' => 'Keine Fehler vermerkt.',
+    'admin.error_log.clear' => 'Protokoll leeren',
+    'admin.error_log.confirm_clear' => 'Fehlerprotokoll leeren? Laden Sie den Bericht vorher herunter, falls Sie ihn noch brauchen.',
+    'admin.error_log.cleared' => 'Das Fehlerprotokoll ist leer.',
+    'admin.error_log.not_writable' => 'Fehler lassen sich nicht vermerken: Der Webserver braucht Schreibrechte für storage/logs/.',
 ];

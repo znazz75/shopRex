@@ -323,6 +323,11 @@ mkdir("$tmp/upgrades");
 same('a missing update is noticed', ['products contains_battery tinyint(1) NO 0 '], $differences($build('_old', $older, "$tmp/upgrades"), $new)['columns'] ?? []);
 file_put_contents("$tmp/upgrades/upgrade-99.01.sql", 'ALTER TABLE products ADD COLUMN contains_battery TINYINT(1) NOT NULL DEFAULT 0;');
 same('with the update both are the same', [], $differences($build('_old', $older, "$tmp/upgrades"), $new));
+same('no errors noted', [], ok('error:list'));
+ok('error:report', "--output=$tmp/errors.txt");
+check('the report names version and settings', str_contains((string)file_get_contents("$tmp/errors.txt"), 'shopRex: ' . ok('version')['shopRex']));
+ok('error:clear', '--yes');
+
 // The real thing: a shop installed with 4.00, updated with the files in sql/
 $published = (string)shell_exec('git -C ' . escapeshellarg($source) . ' show v4.00:sql/schema.sql 2>/dev/null');
 if ($published !== '') {

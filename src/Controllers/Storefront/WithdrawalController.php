@@ -197,7 +197,7 @@ final class WithdrawalController extends Controller
             Mailer::send((string)$order->customerEmail, $received['subject'], $received['html'], 'withdrawal_request_received', $order->id);
             Mailer::notifyShop('withdrawal_request_notify_shop', $vars + ['submitted_at' => I18n::formatLocalDate(date('Y-m-d H:i:s'), true, Mailer::shopLanguage())], $order->customerEmail, $order->id);
         } catch (\Throwable $e) {
-            error_log('Withdrawal request #' . $withdrawal->id . ' created, but notification step failed: ' . $e->getMessage());
+            \ShopRex\Support\ErrorLog::write('Withdrawal request created, but notification step failed', $e);
         }
     }
 

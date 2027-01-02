@@ -60,7 +60,7 @@ abstract class AdminController extends Controller
         if (get_class($e) === \RuntimeException::class) {
             return $e->getMessage();
         }
-        error_log('shopRex back office: ' . $e);
+        \ShopRex\Support\ErrorLog::write('The back office could not do it', $e);
         return __('error.text_500');
     }
 

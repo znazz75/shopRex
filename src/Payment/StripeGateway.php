@@ -165,7 +165,7 @@ final class StripeGateway implements PaymentGateway, CapturableGateway, Refundab
         $amount = ($session['amount_total'] ?? 0) / self::unitsPer($currency);
         $success = abs($amount - $orderTotal) < 0.01 && strcasecmp((string)($session['currency'] ?? ''), $currency) === 0;
         if (!$success) {
-            error_log("Stripe payment $identifier needs a look: $amount " . ($session['currency'] ?? '?') . ", expected $orderTotal $currency");
+            \ShopRex\Support\ErrorLog::write("Stripe payment $identifier needs a look: $amount " . ($session['currency'] ?? '?') . ", expected $orderTotal $currency");
         }
         return new CaptureResult($success, $identifier, $raw, needsReview: !$success);
     }

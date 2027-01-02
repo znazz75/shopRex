@@ -185,7 +185,7 @@ final class GdprService
         foreach ($photos as $photo) {
             $file = dirname(__DIR__, 2) . '/storage/rma/' . basename($photo);
             if (is_file($file) && !unlink($file)) {
-                error_log("Could not delete $file of a deleted customer.");
+                \ShopRex\Support\ErrorLog::write('Could not delete a file of a deleted customer.');
             }
         }
     }
