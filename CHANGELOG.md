@@ -6,7 +6,7 @@ Versioning follows this project's own convention (see
 [CONTRIBUTING.md](CONTRIBUTING.md#versioning), not semver): each release
 raises the version by `0.01`, a whole number marks a new architecture.
 
-## [4.04] - unreleased
+## [4.04] - 2027-01-02
 
 **Updating from 4.03:** copy the new files over the old ones, then start the
 update of the database (**Admin → Dashboard** or `bin/shoprex db:update`).
