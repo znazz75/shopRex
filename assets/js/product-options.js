@@ -97,6 +97,22 @@
     });
   }
 
+  // Buttons that move a value up and down
+  function mover(group, value) {
+    var place = group.values.indexOf(value);
+    var box = shopRex.moveButtons(value.value, function (direction) {
+      group.values.splice(place, 1);
+      group.values.splice(place + direction, 0, value);
+      draw();
+      var buttons = Array.from(groupBox.querySelectorAll('[data-key="' + value.key + '"] .move-buttons button:enabled'));
+      (buttons.find(function (button) { return button.classList.contains(direction < 0 ? 'move-up' : 'move-down'); }) || buttons[0]).focus();
+      shopRex.announce(shopRex.texts.moved.replace('{n}', place + direction + 1).replace('{all}', group.values.length));
+    });
+    box.firstChild.disabled = place === 0;
+    box.lastChild.disabled = place === group.values.length - 1;
+    return box;
+  }
+
   function drawGroups(focus) {
     groupBox.textContent = '';
     groups.forEach(function (group, number) {
@@ -107,14 +123,15 @@
         surcharge.setAttribute('aria-label', texts.surcharge);
         surcharge.addEventListener('input', function () { value.surcharge = surcharge.value; });
         var remove = make('button', { type: 'button', className: 'btn btn-sm btn-secondary', textContent: '×', title: texts.remove });
-        remove.setAttribute('aria-label', texts.remove);
+        remove.setAttribute('aria-label', texts.remove + (value.value ? ': ' + value.value : ''));
         remove.addEventListener('click', function () {
-          group.values.splice(group.values.indexOf(value), 1);
+          var place = group.values.indexOf(value);
+          group.values.splice(place, 1);
           if (!group.values.length) group.values.push(newValue());
-          draw();
+          draw((group.values[place] || group.values[place - 1]).key);
         });
         var row = make('li', {}, [
-          make('span', { className: 'drag-handle', textContent: '✥' }),
+          make('span', { className: 'drag-handle', textContent: '✥', 'aria-hidden': 'true' }), mover(group, value),
           make('div', { className: 'option-value' }, text(value, texts.value, '', drawVariants)),
           surcharge, remove
         ]);
@@ -138,9 +155,9 @@
       var add = make('button', { type: 'button', className: 'btn btn-sm btn-secondary', textContent: '+ ' + texts.addValue });
       add.addEventListener('click', function () { var next = newValue(); group.values.push(next); draw(next.key); });
       var removeGroup = make('button', { type: 'button', className: 'btn btn-sm btn-secondary', textContent: texts.removeOption });
-      removeGroup.addEventListener('click', function () { groups.splice(number, 1); draw(); });
-      groupBox.append(make('div', { className: 'option-group' }, [
-        make('div', { className: 'form-group' }, [make('label', { textContent: label })].concat(text(group, label, texts.placeholder, drawVariants))),
+      removeGroup.addEventListener('click', function () { groups.splice(number, 1); draw(); groupBox.querySelector('.option-group input, button').focus(); });
+      groupBox.append(make('div', { className: 'option-group', role: 'group', 'aria-label': label }, [
+        make('div', { className: 'form-group' }, [make('div', { className: 'label', textContent: label })].concat(text(group, label, texts.placeholder, drawVariants))),
         make('div', { className: 'option-values-head' }, [make('span', { textContent: texts.value }), make('span', { textContent: texts.surcharge })]),
         list, make('div', { className: 'option-buttons' }, [add, removeGroup])
       ]));
@@ -193,13 +210,14 @@
         fill.addEventListener('click', function () {
           all.forEach(function (values) { entryOf(values, list).stock = entry.stock; });
           drawVariants();
+          variantBox.querySelector('.variant-stock button').focus();
         });
       }
       body.append(make('tr', {}, [make('td', { textContent: name }), make('td', {}, [make('div', { className: 'variant-stock' }, [stock, fill])]), make('td', {}, [sku]), image && make('td', {}, [image])]));
     });
-    variantBox.append(make('table', { className: 'data-table variant-table' }, [
-      make('thead', {}, [make('tr', {}, [texts.combination, texts.stock, texts.sku].concat(images.length ? [texts.image] : []).map(function (title) { return make('th', { textContent: title }); }))]), body
-    ]));
+    variantBox.append(make('div', { className: 'table-scroll' }, [make('table', { className: 'data-table variant-table', 'aria-label': texts.combination }, [
+      make('thead', {}, [make('tr', {}, [texts.combination, texts.stock, texts.sku].concat(images.length ? [texts.image] : []).map(function (title) { return make('th', { textContent: title, scope: 'col' }); }))]), body
+    ])]));
   }
 
   function draw(focus) {
@@ -256,7 +274,10 @@
   document.querySelectorAll('.lang-tab-btn').forEach(function (button) {
     button.addEventListener('click', function () {
       language = button.dataset.langTab;
-      document.querySelectorAll('.lang-tab-btn').forEach(function (other) { other.classList.toggle('btn-secondary', other !== button); });
+      document.querySelectorAll('.lang-tab-btn').forEach(function (other) {
+        other.classList.toggle('btn-secondary', other !== button);
+        other.setAttribute('aria-pressed', other === button ? 'true' : 'false');
+      });
       drawGroups(); // placeholders show the current text of the shop's language
       document.querySelectorAll('[data-lang-panel]').forEach(function (panel) { panel.style.display = panel.dataset.langPanel === language ? '' : 'none'; });
     });

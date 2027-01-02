@@ -20,7 +20,7 @@
 <?php if (!vatIsEnabled()): ?>
   <div class="flash flash-info"><?= e(__('admin.tax_rates.vat_disabled_notice')) ?></div>
 <?php endif; ?>
-<?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
+<?= errorList($errors) ?>
 
 <div class="card">
   <?php /* Heading text switches between "Add" and "Edit" based on which mode the shared form is in. */ ?>
@@ -41,8 +41,8 @@
   </form>
 </div>
 
-<table class="data-table">
-  <thead><tr><th><?= e(__('admin.products.name')) ?></th><th><?= e(__('admin.tax_rates.rate')) ?></th><th><?= e(__('admin.tax_rates.default_col')) ?></th><th><?= e(__('admin.tax_rates.products_using')) ?></th><th></th></tr></thead>
+<div class="table-scroll"><table class="data-table" aria-label="<?= e($pageTitle) ?>">
+  <thead><tr><th scope="col"><?= e(__('admin.products.name')) ?></th><th scope="col"><?= e(__('admin.tax_rates.rate')) ?></th><th scope="col"><?= e(__('admin.tax_rates.default_col')) ?></th><th scope="col"><?= e(__('admin.tax_rates.products_using')) ?></th><th scope="col"><?= srOnly(__('a11y.actions')) ?></th></tr></thead>
   <tbody>
   <?php foreach ($rates as $r): ?>
     <tr>
@@ -52,11 +52,11 @@
       <td><?= $r['is_default'] ? '<span class="badge badge-completed">' . e(__('admin.tax_rates.default_col')) . '</span>' : '' ?></td>
       <td><?= (int)$r['product_count'] ?></td>
       <td>
-        <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/tax-rates?edit=<?= (int)$r['id'] ?>"><?= e(__('common.edit')) ?></a>
+        <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/tax-rates?edit=<?= (int)$r['id'] ?>"><?= e(__('common.edit')) ?><?= srOnly($r['name']) ?></a>
         <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/tax-rates" style="display:inline;" data-confirm="<?= e(__('admin.tax_rates.confirm_delete', ['name' => $r['name']])) ?>">
           <?= csrfField() ?>
           <input type="hidden" name="delete_id" value="<?= (int)$r['id'] ?>">
-          <button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?></button>
+          <button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?><?= srOnly($r['name']) ?></button>
         </form>
       </td>
     </tr>
@@ -64,4 +64,4 @@
   <?php /* Empty-state row when no tax rates have been configured yet. */ ?>
   <?php if (empty($rates)): ?><tr><td colspan="5"><?= e(__('admin.tax_rates.none_yet')) ?></td></tr><?php endif; ?>
   </tbody>
-</table>
+</table></div>

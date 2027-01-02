@@ -9,7 +9,7 @@
       <?php require __DIR__ . '/../product/card.php'; ?>
       <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/account/wishlist" class="mt-1">
         <?= csrfField() ?><input type="hidden" name="product_id" value="<?= (int)$product['id'] ?>"><input type="hidden" name="back" value="list">
-        <button class="btn btn-sm btn-link text-danger px-0" type="submit" name="remove" value="1"><?= e(__('wishlist.remove')) ?></button>
+        <button class="btn btn-sm btn-link text-danger px-0" type="submit" name="remove" value="1"><?= e(__('wishlist.remove')) ?><?= srOnly($product['name']) ?></button>
       </form>
     </div>
   <?php endforeach; ?>

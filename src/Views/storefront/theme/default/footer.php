@@ -23,13 +23,14 @@ $shopEmail = getSetting('shop_email', ADMIN_EMAIL);
   <div class="container">
     <div class="row gy-4">
       <div class="col-lg-4">
-        <h5 class="text-white text-break"><?= e($shopName) ?></h5>
+        <h2 class="h5 text-white text-break"><?= e($shopName) ?></h2>
         <p class="small"><?= e(getSetting('shop_description', '') ?: __('footer.tagline')) ?></p>
         <?php // Only show a mailto link if a shop contact email is actually configured. ?>
-        <?php if ($shopEmail): ?><p class="small mb-0"><i class="bi bi-envelope me-1"></i><a class="link-light" href="mailto:<?= e($shopEmail) ?>"><?= e($shopEmail) ?></a></p><?php endif; ?>
+        <?php if ($shopEmail): ?><p class="small mb-0"><i class="bi bi-envelope me-1" aria-hidden="true"></i><a class="link-light" href="mailto:<?= e($shopEmail) ?>"><?= e($shopEmail) ?></a></p><?php endif; ?>
       </div>
       <div class="col-lg-4">
-        <h6 class="text-white"><?= e(__('footer.links')) ?></h6>
+        <h2 class="h6 text-white"><?= e(__('footer.links')) ?></h2>
+        <nav aria-label="<?= e(__('a11y.footer_menu')) ?>">
         <ul class="list-unstyled">
           <?php // Admin-configured footer menu links (e.g. About, Contact) ... ?>
           <?php StorefrontMenuRenderer::renderFooter($footerMenu); ?>
@@ -41,18 +42,20 @@ $shopEmail = getSetting('shop_email', ADMIN_EMAIL);
           <?php StorefrontMenuRenderer::renderFooterLegalDocuments($legalDocuments); ?>
           <li><a class="link-light link-underline-opacity-0 link-underline-opacity-75-hover" href="<?= rtrim(SITE_URL, '/') ?>/withdrawal"><?= e(__('withdrawal.link')) ?></a></li>
         </ul>
+        </nav>
       </div>
       <div class="col-lg-4">
-        <h6 class="text-white"><?= e(__('footer.we_accept')) ?></h6>
-        <p class="small mb-1"><i class="bi bi-paypal me-2"></i><?= e(__('checkout.paypal')) ?></p>
-        <p class="small mb-1"><i class="bi bi-credit-card me-2"></i><?= e(__('checkout.credit_card')) ?></p>
-        <p class="small mb-1"><i class="bi bi-bank me-2"></i><?= e(__('checkout.bank_transfer')) ?></p>
+        <h2 class="h6 text-white"><?= e(__('footer.we_accept')) ?></h2>
+        <p class="small mb-1"><i class="bi bi-paypal me-2" aria-hidden="true"></i><?= e(__('checkout.paypal')) ?></p>
+        <p class="small mb-1"><i class="bi bi-credit-card me-2" aria-hidden="true"></i><?= e(__('checkout.credit_card')) ?></p>
+        <p class="small mb-1"><i class="bi bi-bank me-2" aria-hidden="true"></i><?= e(__('checkout.bank_transfer')) ?></p>
       </div>
     </div>
     <hr class="border-secondary">
     <p class="small text-center text-break mb-0">&copy; <?= date('Y') ?> <?= e($shopName) ?>. <?= e(__('footer.rights')) ?></p>
   </div>
 </footer>
+<div id="announcer" class="visually-hidden" role="status"></div>
 
 <script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
 <script src="<?= rtrim(SITE_URL, '/') ?>/assets/js/main.js"></script>

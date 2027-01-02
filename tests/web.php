@@ -623,7 +623,7 @@ same('canonical address, also of pages and languages', ["$base/product/buch", "$
     $meta('/product/buch?x=1', $canonical)[0] ?? '', $meta('/product/buch?lang=en', $canonical)[0] ?? '', $meta('/?sort=price_asc', $canonical)[0] ?? '',
 ]);
 same('description', ['Ein &quot;gutes&quot; Buch &amp; mehr'], $meta('/product/buch', '~<meta name="description" content="([^"]*)">~'));
-same('every language is linked', ['de', 'en', 'fr'], $meta('/product/buch', '~hreflang="(..)"~'));
+same('every language is linked', ['de', 'en', 'fr'], $meta('/product/buch', '~<link rel="alternate" hreflang="(..)"~'));
 $data = array_map(fn ($json) => json_decode($json, true), $meta('/product/buch', '~<script type="application/ld\+json">(.*?)</script>~s'));
 same('structured data: product and price', ['Product', 'BreadcrumbList', 'BUCH', '10.70', 'https://schema.org/InStock'], [$data[0]['@type'] ?? '', $data[1]['@type'] ?? '', $data[0]['sku'] ?? '', $data[0]['offers']['price'] ?? '', $data[0]['offers']['availability'] ?? '']);
 foreach (['/cart', '/login', '/search?q=Buch', '/?q=Buch', '/product/gibt-es-nicht', '/withdrawal'] as $page) {
@@ -1410,7 +1410,7 @@ same('PDF: all European scripts', $words, explode("\n", $pdfText($pdf->output())
 same('PDF: the program folder stays as it was', [], array_values(array_diff(scandir("$shop/src/vendor/tfpdf/font/unifont"), scandir("$source/src/vendor/tfpdf/font/unifont"))));
 $pdo->exec("UPDATE settings SET setting_value = 'Laden <Nord>' WHERE setting_key = 'shop_name'");
 check('back office shows the name of the shop', $boss->get('/admin')->has('<div class="admin-logo">Laden &lt;Nord&gt; ') && $boss->has('Verwaltung - Laden &lt;Nord&gt;</title>'));
-check('so does its login page', browser()->get('/admin/login')->has('Laden &lt;Nord&gt; Verwaltung</h2>'));
+check('so does its login page', browser()->get('/admin/login')->has('Laden &lt;Nord&gt; Verwaltung</h1>'));
 $state = fn () => $pdo->query('CHECKSUM TABLE ' . implode(',', $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN)))->fetchAll(PDO::FETCH_ASSOC);
 $setup = ['site_url' => $base, 'db_host' => $db['host'], 'db_port' => $db['port'], 'db_name' => $db['name'], 'db_user' => $db['user'], 'db_pass' => $db['pass'], 'install_demo' => '1'];
 $new = browser();

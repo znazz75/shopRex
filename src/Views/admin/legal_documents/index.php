@@ -21,12 +21,12 @@
 $base = rtrim(SITE_URL, '/') . '/admin/legal-documents';
 ?>
 <div class="page-header"><h1><?= e(__('admin.legal_documents')) ?></h1></div>
-<?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
+<?= errorList($errors) ?>
 
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.legal_documents.existing')) ?></h2>
-  <table class="data-table">
-    <thead><tr><th><?= e(__('admin.legal_documents.type')) ?></th><th><?= e(__('nav.language')) ?></th><th><?= e(__('admin.legal_documents.title_col')) ?></th><th><?= e(__('admin.legal_documents.source')) ?></th><th><?= e(__('common.date')) ?></th><th></th></tr></thead>
+  <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.legal_documents.existing')) ?>">
+    <thead><tr><th scope="col"><?= e(__('admin.legal_documents.type')) ?></th><th scope="col"><?= e(__('nav.language')) ?></th><th scope="col"><?= e(__('admin.legal_documents.title_col')) ?></th><th scope="col"><?= e(__('admin.legal_documents.source')) ?></th><th scope="col"><?= e(__('common.date')) ?></th><th scope="col"><?= srOnly(__('a11y.actions')) ?></th></tr></thead>
     <tbody>
       <?php /* source_mode badge distinguishes an admin-uploaded PDF from a document generated in-app from typed text - see this file's top docblock. */ ?>
       <?php foreach ($documents as $d): ?>
@@ -37,23 +37,23 @@ $base = rtrim(SITE_URL, '/') . '/admin/legal-documents';
           <td><span class="badge badge-<?= $d['source_mode'] === 'uploaded' ? 'processing' : 'completed' ?>"><?= e(codeLabel($d['source_mode'])) ?></span></td>
           <td><?= e(formatLocalDate($d['updated_at'])) ?></td>
           <td>
-            <a class="btn btn-sm btn-secondary" href="<?= e($base) ?>?type=<?= urlencode($d['type']) ?>&amp;lang=<?= e($d['language']) ?>"><?= e(__('common.edit')) ?></a>
+            <a class="btn btn-sm btn-secondary" href="<?= e($base) ?>?type=<?= urlencode($d['type']) ?>&amp;lang=<?= e($d['language']) ?>"><?= e(__('common.edit')) ?><?= srOnly($d['title'] . ' ' . strtoupper($d['language'])) ?></a>
             <form method="post" action="<?= e($base) ?>/delete" style="display:inline;" data-confirm="<?= e(__('admin.legal_documents.confirm_delete')) ?>">
               <?= csrfField() ?>
               <input type="hidden" name="delete_id" value="<?= (int)$d['id'] ?>">
-              <button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?></button>
+              <button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?><?= srOnly($d['title'] . ' ' . strtoupper($d['language'])) ?></button>
             </form>
           </td>
         </tr>
       <?php endforeach; ?>
       <?php if (empty($documents)): ?><tr><td colspan="6"><?= e(__('admin.legal_documents.none_yet')) ?></td></tr><?php endif; ?>
     </tbody>
-  </table>
+  </table></div>
 </div>
 
 <div class="card">
   <h2 style="margin-top:0;"><?= $editType ? e(__('admin.legal_documents.edit_heading')) : e(__('admin.legal_documents.add_heading')) ?></h2>
-  <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.legal_documents.hint')) ?></p>
+  <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.legal_documents.hint')) ?></p>
 
   <form method="post" action="<?= e($base) ?>" enctype="multipart/form-data">
     <?= csrfField() . seenField('legal_document', $current['type'] ?? null, $current['language'] ?? null) ?>

@@ -8,25 +8,55 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 });
 
-// Lists that can be sorted by dragging (needs assets/vendor/sortablejs/).
-// The new order is saved right away; if that fails, the page is loaded again
-// so that it doesn't show an order nobody saved.
+// Lists that can be sorted, by dragging (needs assets/vendor/sortablejs/) or
+// with two buttons per entry. The new order is saved right away; if that
+// fails, the page is loaded again so that it doesn't show an order nobody saved.
 document.addEventListener('DOMContentLoaded', function () {
   document.querySelectorAll('[data-sort-url]').forEach(function (list) {
-    Sortable.create(list, {
-      handle: '.drag-handle',
-      draggable: 'li',
-      animation: 150,
-      onUpdate: function () {
-        var body = new URLSearchParams(JSON.parse(list.dataset.sortFields));
-        Array.from(list.children).forEach(function (item) { body.append('ids[]', item.dataset.id); });
-        fetch(list.dataset.sortUrl, { method: 'POST', body: body, credentials: 'same-origin' })
-          .then(function (response) { if (!response.ok) throw response; })
-          .catch(function () { location.reload(); });
-      }
+    function save() {
+      limits();
+      var body = new URLSearchParams(JSON.parse(list.dataset.sortFields));
+      Array.from(list.children).forEach(function (item) { body.append('ids[]', item.dataset.id); });
+      fetch(list.dataset.sortUrl, { method: 'POST', body: body, credentials: 'same-origin' })
+        .then(function (response) { if (!response.ok) throw response; })
+        .catch(function () { location.reload(); });
+    }
+    function button(item, direction) { // not one of a list inside the item
+      return item.querySelector('.drag-handle + .move-buttons .move-' + direction);
+    }
+    function limits() { // nothing above the first and below the last one
+      Array.from(list.children).forEach(function (item, i, all) {
+        button(item, 'up').disabled = i === 0;
+        button(item, 'down').disabled = i === all.length - 1;
+      });
+    }
+    Array.from(list.children).forEach(function (item) {
+      item.querySelector('.drag-handle').after(shopRex.moveButtons(item.dataset.name, function (direction, clicked) {
+        if (direction < 0) item.previousElementSibling.before(item); else item.nextElementSibling.after(item);
+        save();
+        (clicked.disabled ? button(item, direction < 0 ? 'down' : 'up') : clicked).focus();
+        shopRex.announce(shopRex.texts.moved.replace('{n}', Array.from(list.children).indexOf(item) + 1).replace('{all}', list.children.length));
+      }));
     });
+    limits();
+    Sortable.create(list, { handle: '.drag-handle', draggable: 'li', animation: 150, onUpdate: save });
   });
 });
+
+// "Delete" in a list of rows to fill in: the focus goes on to the row next to
+// it, or else the keyboard would start at the top of the page again.
+function focusLastRow(button) { // after adding one with this button
+  var rows = button.previousElementSibling.querySelectorAll('.form-grid');
+  rows[rows.length - 1].querySelector('select, input:not([type="hidden"])').focus();
+}
+
+function removeRow(button) {
+  var row = button.closest('.form-grid');
+  var next = row.nextElementSibling || row.previousElementSibling;
+  var target = (next && next.querySelector('select, input:not([type="hidden"])')) || row.parentElement.parentElement.querySelector('button[onclick^="add"]');
+  row.remove();
+  if (target) target.focus();
+}
 
 // Images chosen for upload: say so before sending more than the server takes,
 // because it would throw away the whole form.
@@ -64,12 +94,20 @@ document.addEventListener('DOMContentLoaded', function () {
       width: '100%',
       minHeight: '280px',
       height: 'auto',
+      tabDisable: true, // the Tab key has to lead out of the editor again
       // Keep HTML as it is, e.g. legal texts from a generator. Whoever gets
       // here may use any HTML anyway.
       strictMode: { tagFilter: false, formatFilter: false, classFilter: false, textStyleTagFilter: false, attrFilter: false, styleFilter: false },
       buttonList: [['undo', 'redo'], ['blockStyle'], ['bold', 'italic', 'underline', 'strike', 'removeFormat'], ['fontColor', 'align', 'list', 'hr'], ['link', 'image', 'table'], ['codeView', 'fullScreen']],
       image: { createFileInput: false, createUrlInput: true },
-      events: { onload: function (loaded) { before = loaded.$.html.get(); } }
+      events: { onload: function (loaded) {
+        before = loaded.$.html.get();
+        var area = field.parentElement.querySelector('.sun-editor-editable');
+        var label = field.labels[0];
+        if (!area || !label) return;
+        area.setAttribute('aria-label', label.textContent.trim());
+        label.addEventListener('click', function () { area.focus(); });
+      } }
     });
     field.form.addEventListener('submit', function () {
       if (before === null) return;

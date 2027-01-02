@@ -26,7 +26,7 @@
   <?php endif; ?>
   <?php /* Reuses the storefront's own invoice-download route (/order/{number}/invoice, the same one a customer uses) rather than a separate admin-only PDF endpoint - see Services\InvoiceGenerator. Only shown once an invoice actually exists for this order. */ ?>
   <?php if ($invoice): ?>
-    <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order['order_number']) ?>/invoice" target="_blank"><?= e(__('admin.order_view.download_invoice', ['number' => $invoice['invoice_number']])) ?></a>
+    <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order['order_number']) ?>/invoice" target="_blank"><?= e(__('admin.order_view.download_invoice', ['number' => $invoice['invoice_number']])) ?><?= newWindowHint() ?></a>
     <?php /* Re-sends the same PDF already shown by the download link above, as an email attachment - Services\Mailer::sendInvoiceEmail(). A plain POST form styled as a button, not a link, since it's a state-changing action (sends an email, writes to email_log). */ ?>
     <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/resend-invoice" style="display:inline;">
       <?= csrfField() ?>
@@ -69,8 +69,8 @@
 
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.order_view.items')) ?></h2>
-  <table class="data-table">
-    <thead><tr><th><?= e(__('admin.product')) ?></th><th><?= e(__('admin.order_view.qty')) ?></th><th><?= e(__('admin.order_view.unit_price')) ?></th><th><?= e(__('common.total')) ?></th></tr></thead>
+  <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.order_view.items')) ?>">
+    <thead><tr><th scope="col"><?= e(__('admin.product')) ?></th><th scope="col"><?= e(__('admin.order_view.qty')) ?></th><th scope="col"><?= e(__('admin.order_view.unit_price')) ?></th><th scope="col"><?= e(__('common.total')) ?></th></tr></thead>
     <tbody>
     <?php /* option_summary is a human-readable string of any chosen product options (e.g. "Size: L, Color: Red") - only shown as a second line when the item actually has options. */ ?>
     <?php foreach ($items as $item): ?>
@@ -82,7 +82,7 @@
       </tr>
     <?php endforeach; ?>
     </tbody>
-  </table>
+  </table></div>
   <?php /* Order totals breakdown - these are the amounts frozen onto the order at checkout time (not recalculated live), so this always reflects what the customer actually paid even if tax rates/shipping prices change later. */ ?>
   <div style="max-width:280px;margin-left:auto;margin-top:14px;">
     <div style="display:flex;justify-content:space-between;"><span><?= e(__('common.subtotal')) ?></span><span><?= formatPrice((float)$order['subtotal']) ?></span></div>
@@ -102,8 +102,8 @@
     <?php if (in_array($downloadState, ['open', 'expired'], true)): ?><?= e($order['downloads_until'] ? __('download.until', ['date' => formatLocalDate($order['downloads_until'])]) : __('download.for_ever')) ?><?php endif; ?></p>
   <?php if ($order['download_consent_at']): ?><p><small><?= e(__('admin.order_downloads.consent', ['date' => formatLocalDate($order['download_consent_at'], true)])) ?></small></p><?php endif; ?>
   <?php if ($downloadFiles): ?>
-  <table class="data-table">
-    <thead><tr><th><?= e(__('admin.product')) ?></th><th><?= e(__('admin.product_files.file')) ?></th><th><?= e(__('admin.product_files.downloads')) ?></th><th><?= e(__('admin.order_downloads.last')) ?></th></tr></thead>
+  <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.order_downloads.heading')) ?>">
+    <thead><tr><th scope="col"><?= e(__('admin.product')) ?></th><th scope="col"><?= e(__('admin.product_files.file')) ?></th><th scope="col"><?= e(__('admin.product_files.downloads')) ?></th><th scope="col"><?= e(__('admin.order_downloads.last')) ?></th></tr></thead>
     <tbody>
     <?php foreach ($downloadFiles as $file): ?>
       <tr><td><?= e($file['product_name']) ?></td><td><?= e($file['file_name']) ?></td>
@@ -111,14 +111,14 @@
         <td><?= $file['last_download_at'] ? e(formatLocalDate($file['last_download_at'], true)) : '-' ?></td></tr>
     <?php endforeach; ?>
     </tbody>
-  </table>
+  </table></div>
   <?php else: ?><div class="flash flash-error"><?= e(__('admin.product_files.none_yet')) ?></div><?php endif; ?>
   <?php if ($canEdit && in_array($downloadState, ['open', 'expired'], true)): ?>
   <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/downloads" style="margin-top:14px;">
     <?= csrfField() ?>
     <?php if ($downloadState === 'open'): ?><button class="btn btn-secondary" name="action" value="send"><?= e(__('admin.order_downloads.send')) ?></button><?php endif; ?>
     <button class="btn btn-secondary" name="action" value="renew"><?= e(__('admin.order_downloads.renew')) ?></button>
-    <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.order_downloads.renew_hint')) ?></p>
+    <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.order_downloads.renew_hint')) ?></p>
   </form>
   <?php endif; ?>
 </div>
@@ -127,7 +127,7 @@
 <?php if ($canEdit && $order['status'] !== 'cancelled'): ?>
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.orders.edit.heading')) ?></h2>
-  <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.orders.edit.hint')) ?></p>
+  <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.orders.edit.hint')) ?></p>
   <?php /* Only shown when an invoice already exists for this order - see Services\OrderEditingService's class docblock for exactly what "regenerates in place" means here (same invoice number, not a compliant credit note). */ ?>
   <?php if ($invoice): ?>
     <div class="flash flash-info"><?= e(__('admin.orders.edit.invoice_warning')) ?></div>
@@ -144,7 +144,7 @@
       </select>
     </div>
     <div id="editItemRows"></div>
-    <button type="button" class="btn btn-sm btn-secondary" onclick="addEditItemRow()"><?= e(__('admin.orders.create.add_row')) ?></button>
+    <button type="button" class="btn btn-sm btn-secondary" onclick="addEditItemRow();focusLastRow(this)"><?= e(__('admin.orders.create.add_row')) ?></button>
     <div style="margin-top:14px;"><button class="btn" type="submit"><?= e(__('admin.orders.edit.submit')) ?></button></div>
   </form>
 </div>
@@ -152,8 +152,8 @@
 
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.order_view.payments')) ?></h2>
-  <table class="data-table">
-    <thead><tr><th><?= e(__('admin.order_view.method')) ?></th><th><?= e(__('admin.order_view.transaction_id')) ?></th><th><?= e(__('admin.order_view.amount')) ?></th><th><?= e(__('common.status')) ?></th><th><?= e(__('common.date')) ?></th></tr></thead>
+  <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.order_view.payments')) ?>">
+    <thead><tr><th scope="col"><?= e(__('admin.order_view.method')) ?></th><th scope="col"><?= e(__('admin.order_view.transaction_id')) ?></th><th scope="col"><?= e(__('admin.order_view.amount')) ?></th><th scope="col"><?= e(__('common.status')) ?></th><th scope="col"><?= e(__('common.date')) ?></th></tr></thead>
     <tbody>
     <?php /* One row per payment attempt (a retried/reattempted payment shows as multiple rows here). The badge maps the internal 'completed' status to the more customer-facing 'paid' CSS class name; every other status uses its own name directly as the badge class. */ ?>
     <?php foreach ($payments as $p): ?>
@@ -166,15 +166,15 @@
       </tr>
     <?php endforeach; ?>
     </tbody>
-  </table>
+  </table></div>
 </div>
 
 <?php if ($refunds || $refundable > 0): // Services\RefundService ?>
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.refund.heading')) ?></h2>
   <?php if ($refunds): ?>
-  <table class="data-table">
-    <thead><tr><th><?= e(__('common.date')) ?></th><th><?= e(__('admin.order_view.amount')) ?></th><th><?= e(__('common.status')) ?></th><th><?= e(__('admin.refund.reason')) ?></th><th><?= e(__('admin.orders.log.by')) ?></th></tr></thead>
+  <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.refund.heading')) ?>">
+    <thead><tr><th scope="col"><?= e(__('common.date')) ?></th><th scope="col"><?= e(__('admin.order_view.amount')) ?></th><th scope="col"><?= e(__('common.status')) ?></th><th scope="col"><?= e(__('admin.refund.reason')) ?></th><th scope="col"><?= e(__('admin.orders.log.by')) ?></th></tr></thead>
     <tbody>
     <?php foreach ($refunds as $refund): ?>
       <tr>
@@ -198,10 +198,10 @@
       <?php endif; ?>
     <?php endforeach; ?>
     </tbody>
-  </table>
+  </table></div>
   <?php endif; ?>
   <?php if ($refundable > 0): ?>
-  <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.refund.hint', ['method' => codeLabel($order['payment_method']), 'max' => formatPrice($refundable)])) ?></p>
+  <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.refund.hint', ['method' => codeLabel($order['payment_method']), 'max' => formatPrice($refundable)])) ?></p>
   <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/refund" data-confirm="<?= e(__('admin.refund.confirm')) ?>">
     <?= csrfField() ?>
     <input type="hidden" name="refund_count" value="<?= count($refunds) ?>">
@@ -276,8 +276,8 @@
   <?php if (empty($editLog)): ?>
     <p style="color:var(--color-muted);"><?= e(__('admin.orders.log.none_yet')) ?></p>
   <?php else: ?>
-    <table class="data-table">
-      <thead><tr><th><?= e(__('common.date')) ?></th><th><?= e(__('admin.orders.log.action')) ?></th><th><?= e(__('admin.orders.log.summary')) ?></th><th><?= e(__('admin.orders.log.by')) ?></th></tr></thead>
+    <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.orders.log.heading')) ?>">
+      <thead><tr><th scope="col"><?= e(__('common.date')) ?></th><th scope="col"><?= e(__('admin.orders.log.action')) ?></th><th scope="col"><?= e(__('admin.orders.log.summary')) ?></th><th scope="col"><?= e(__('admin.orders.log.by')) ?></th></tr></thead>
       <tbody>
       <?php foreach ($editLog as $entry): ?>
         <tr>
@@ -288,7 +288,7 @@
         </tr>
       <?php endforeach; ?>
       </tbody>
-    </table>
+    </table></div>
   <?php endif; ?>
 </div>
 
@@ -296,7 +296,7 @@
 <?php if ($canDelete && $order['status'] !== 'cancelled'): ?>
   <div class="card">
     <h2 style="margin-top:0;"><?= e(__('admin.orders.cancel.heading')) ?></h2>
-    <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.orders.cancel.hint')) ?></p>
+    <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.orders.cancel.hint')) ?></p>
     <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/<?= (int)$order['id'] ?>/cancel" data-confirm="<?= e(__('admin.orders.cancel.confirm')) ?>">
       <?= csrfField() ?>
       <?php if ($refundable > 0): ?>
@@ -328,7 +328,7 @@
       '<div class="form-group"><label><?= e(__("admin.orders.create.product")) ?></label><select aria-label="<?= e(__("admin.orders.create.product")) ?>" name="product_id[]" id="editLineProduct' + idx + '">' + editProductOptionsHtml + '</select></div>' +
       '<div class="form-group"><label><?= e(__("admin.orders.create.quantity")) ?></label><input aria-label="<?= e(__("admin.orders.create.quantity")) ?>" type="number" min="1" name="quantity[]" value="' + (quantity || 1) + '"></div>' +
       '<div class="form-group"><label><?= e(__("admin.orders.create.option_value_ids")) ?></label><input aria-label="<?= e(__("admin.orders.create.option_value_ids")) ?>" type="text" name="option_value_ids[]" placeholder="<?= e(__("admin.orders.create.option_value_ids_placeholder")) ?>" value="' + (optionValueIds || '') + '"></div>' +
-      '<div class="form-group"><button type="button" class="btn btn-sm btn-danger" onclick="this.closest(\'.form-grid\').remove()"><?= e(__("common.delete")) ?></button></div>';
+      '<div class="form-group"><button type="button" class="btn btn-sm btn-danger" onclick="removeRow(this)"><?= e(__("common.delete")) ?></button></div>';
     container.appendChild(row);
     if (orderItemId && !productId) {
       // The product was deleted; the line itself stays part of the order.

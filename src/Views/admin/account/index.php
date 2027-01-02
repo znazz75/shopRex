@@ -16,13 +16,13 @@ $password = fn (string $id) => '<div class="form-group"><label for="' . $id . '"
 $code = fn (string $id) => '<div class="form-group"><label for="' . $id . '">' . e(__('admin.two_factor.code')) . '</label><input type="text" id="' . $id . '" name="code" autocomplete="one-time-code" maxlength="20" required></div>';
 ?>
 <div class="page-header"><h1><?= e(__('admin.account')) ?></h1></div>
-<?php if ($error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endif; ?>
+<?= errorList($error) ?>
 
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.two_factor')) ?></h2>
   <?php if ($codes): ?>
     <div class="flash flash-success"><?= e(__('admin.two_factor.codes_hint')) ?></div>
-    <pre style="font-size:16px;line-height:1.7;"><?= e(implode("\n", $codes)) ?></pre>
+    <pre style="font-size:1rem;line-height:1.7;"><?= e(implode("\n", $codes)) ?></pre>
     <a class="btn" href="<?= $base ?>"><?= e(__('admin.two_factor.codes_saved')) ?></a>
   <?php elseif ($setup !== ''): ?>
     <p><?= e(__('admin.two_factor.scan')) ?></p>
@@ -61,7 +61,7 @@ $code = fn (string $id) => '<div class="form-group"><label for="' . $id . '">' .
     <div class="form-group"><label for="new_password_confirm"><?= e(__('profile.repeat_password')) ?></label><input type="password" id="new_password_confirm" name="new_password_confirm" minlength="8" autocomplete="new-password" required></div>
     <button class="btn" type="submit"><?= e(__('profile.change_password')) ?></button>
   </form>
-  <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.account.email_hint', ['email' => $email])) ?></p>
+  <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.account.email_hint', ['email' => $email])) ?></p>
 </div>
 
 <div class="card">

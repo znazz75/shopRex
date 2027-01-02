@@ -80,7 +80,7 @@
     <?php if (empty($images)): ?>
       <img class="w-100 rounded" src="<?= rtrim(SITE_URL, '/') ?>/assets/img/placeholder.svg" alt="<?= e($product->name) ?>">
     <?php else: ?>
-      <div id="productGallery" class="carousel slide product-gallery" data-bs-ride="false">
+      <div id="productGallery" class="carousel slide product-gallery" data-bs-ride="false" role="group" aria-label="<?= e(__('a11y.images')) ?>">
         <div class="carousel-inner">
           <?php // First image is the admin-chosen "primary" one (see
                 // ProductController's ORDER BY) and starts as the active
@@ -94,10 +94,10 @@
         <?php // Prev/Next arrows only make sense with more than one photo. ?>
         <?php if (count($images) > 1): ?>
           <button class="carousel-control-prev" type="button" data-bs-target="#productGallery" data-bs-slide="prev">
-            <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+            <span class="carousel-control-prev-icon" aria-hidden="true"></span><span class="visually-hidden"><?= e(__('a11y.image_previous')) ?></span>
           </button>
           <button class="carousel-control-next" type="button" data-bs-target="#productGallery" data-bs-slide="next">
-            <span class="carousel-control-next-icon" aria-hidden="true"></span>
+            <span class="carousel-control-next-icon" aria-hidden="true"></span><span class="visually-hidden"><?= e(__('a11y.image_next')) ?></span>
           </button>
         <?php endif; ?>
       </div>
@@ -119,9 +119,9 @@
       <?php if (count($images) > 1): ?>
         <div class="d-flex gap-2 flex-wrap mt-2">
           <?php foreach ($images as $i => $img): ?>
-            <img class="gallery-thumb <?= $i === 0 ? 'active' : '' ?>" data-slide-index="<?= $i ?>"
-                 data-caption="<?= e($img['description'] ?? '') ?>"
-                 loading="lazy" src="<?= e(UPLOAD_URL . 'thumbs/200/' . rawurlencode($img['cropped_path'] ?: $img['image_path'])) ?>" alt="">
+            <button type="button" class="gallery-thumb <?= $i === 0 ? 'active" aria-current="true' : '' ?>" data-slide-index="<?= $i ?>"
+                 data-caption="<?= e($img['description'] ?? '') ?>" aria-label="<?= e(__('a11y.image_of', ['n' => $i + 1, 'all' => count($images)]) . ($img['description'] ? ': ' . $img['description'] : '')) ?>">
+              <img loading="lazy" src="<?= e(UPLOAD_URL . 'thumbs/200/' . rawurlencode($img['cropped_path'] ?: $img['image_path'])) ?>" alt=""></button>
           <?php endforeach; ?>
         </div>
       <?php endif; ?>
@@ -139,7 +139,7 @@
             // the discount, when one applies; otherwise just the plain
             // current price. ?>
       <?php if ($discount): ?>
-        <span class="price-old" id="priceRegular"><?= formatPrice($grossRegular) ?></span><span class="price-current" id="priceCurrent"><?= $priceText ?></span>
+        <span class="visually-hidden"><?= e(withColon(__('a11y.price_old'))) ?> </span><del class="price-old" id="priceRegular"><?= formatPrice($grossRegular) ?></del><span class="visually-hidden"> <?= e(withColon(__('a11y.price_new'))) ?> </span><span class="price-current" id="priceCurrent"><?= $priceText ?></span>
         <span class="badge bg-danger align-middle"><?= e($discount['label']) ?></span>
       <?php else: ?>
         <span class="price-current" id="priceCurrent"><?= $priceText ?></span>
@@ -155,7 +155,7 @@
           // show, an empty spacer div keeps the vertical layout consistent
           // instead of the page shifting up. ?>
     <?php if ($discount && ($dateRange = formatDiscountDateRange($discount))): ?>
-      <p class="text-secondary small mb-3"><i class="bi bi-clock me-1"></i><?= e($dateRange) ?></p>
+      <p class="text-secondary small mb-3"><i class="bi bi-clock me-1" aria-hidden="true"></i><?= e($dateRange) ?></p>
     <?php else: ?>
       <div class="mb-3"></div>
     <?php endif; ?>
@@ -168,12 +168,12 @@
     <?php if ($product->stockQuantity <= 0 && empty($options)): ?>
       <p><span class="badge bg-secondary"><?= e(__('shop.out_of_stock')) ?></span></p>
     <?php elseif ($delivery = deliveryTimeText($product->toArray())): ?>
-      <p class="small"><i class="bi bi-<?= $product->isDigital ? 'download' : 'truck' ?> me-1"></i><?= e($delivery) ?></p>
+      <p class="small"><i class="bi bi-<?= $product->isDigital ? 'download' : 'truck' ?> me-1" aria-hidden="true"></i><?= e($delivery) ?></p>
     <?php endif; ?>
 
     <?php if ($downloadFiles): ?>
       <ul class="small list-unstyled">
-        <?php foreach ($downloadFiles as $file): ?><li class="text-break"><i class="bi bi-file-earmark me-1"></i><?= e($file['file_name']) ?> (<?= e(formatFileSize((int)$file['file_size'])) ?>)</li><?php endforeach; ?>
+        <?php foreach ($downloadFiles as $file): ?><li class="text-break"><i class="bi bi-file-earmark me-1" aria-hidden="true"></i><?= e($file['file_name']) ?> (<?= e(formatFileSize((int)$file['file_size'])) ?>)</li><?php endforeach; ?>
         <?php if ($downloadTerms !== ''): ?><li class="text-secondary"><?= e($downloadTerms) ?></li><?php endif; ?>
       </ul>
     <?php endif; ?>
@@ -246,26 +246,26 @@
             // server re-checks real stock again when the form is actually
             // submitted. ?>
       <button class="btn btn-primary btn-lg" type="submit" <?= ($product->stockQuantity <= 0 && empty($options)) ? 'disabled' : '' ?>>
-        <i class="bi bi-cart-plus me-1"></i> <?= e(__('product.add_to_cart')) ?>
+        <i class="bi bi-cart-plus me-1" aria-hidden="true"></i> <?= e(__('product.add_to_cart')) ?>
       </button>
     </form>
     <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/account/wishlist" class="mt-2">
       <?= csrfField() ?><input type="hidden" name="product_id" value="<?= (int)$product->id ?>">
       <?php if ($onWishlist): ?><input type="hidden" name="remove" value="1"><?php endif; ?>
-      <button class="btn btn-link px-0" type="submit"><i class="bi bi-heart<?= $onWishlist ? '-fill' : '' ?> me-1"></i><?= e(__($onWishlist ? 'wishlist.remove' : 'wishlist.add')) ?></button>
+      <button class="btn btn-link px-0" type="submit"><i class="bi bi-heart<?= $onWishlist ? '-fill' : '' ?> me-1" aria-hidden="true"></i><?= e(__($onWishlist ? 'wishlist.remove' : 'wishlist.add')) ?></button>
     </form>
 
     <h2 class="h5 mt-5"><?= e(__('product.description')) ?></h2>
     <p><?= nl2br(e($product->description)) ?></p>
 
     <?php if ($product->containsBattery): ?>
-      <p class="small mb-2"><i class="bi bi-battery-half me-1"></i><?= e(__('product.contains_battery')) ?><?php if ($batteryPageUrl): ?> <a href="<?= e($batteryPageUrl) ?>"><?= e(__('product.battery_return_link')) ?></a><?php endif; ?></p>
+      <p class="small mb-2"><i class="bi bi-battery-half me-1" aria-hidden="true"></i><?= e(__('product.contains_battery')) ?><?php if ($batteryPageUrl): ?> <a href="<?= e($batteryPageUrl) ?>"><?= e(__('product.battery_return_link')) ?></a><?php endif; ?></p>
     <?php endif; ?>
     <?php if ($product->statutoryWarrantyMonths > 0): ?>
-      <p class="small mb-2"><i class="bi bi-shield-check me-1"></i><?= e(__('product.statutory_warranty', ['months' => $product->statutoryWarrantyMonths])) ?></p>
+      <p class="small mb-2"><i class="bi bi-shield-check me-1" aria-hidden="true"></i><?= e(__('product.statutory_warranty', ['months' => $product->statutoryWarrantyMonths])) ?></p>
     <?php endif; ?>
     <?php if ($product->manufacturerWarrantyMonths): ?>
-      <p class="small mb-2"><i class="bi bi-patch-check me-1"></i><?= e(__('product.manufacturer_warranty', ['months' => $product->manufacturerWarrantyMonths])) ?><?php if ($product->manufacturerWarrantyNotes): ?><br><span class="text-secondary"><?= nl2br(e($product->manufacturerWarrantyNotes)) ?></span><?php endif; ?></p>
+      <p class="small mb-2"><i class="bi bi-patch-check me-1" aria-hidden="true"></i><?= e(__('product.manufacturer_warranty', ['months' => $product->manufacturerWarrantyMonths])) ?><?php if ($product->manufacturerWarrantyNotes): ?><br><span class="text-secondary"><?= nl2br(e($product->manufacturerWarrantyNotes)) ?></span><?php endif; ?></p>
     <?php endif; ?>
   </div>
 </div>
@@ -289,7 +289,7 @@
     <label class="form-label" for="rating"><?= e(__('review.rating')) ?></label>
     <select class="form-select mb-2" id="rating" name="rating" required>
       <option value=""><?= e(__('review.choose_stars')) ?></option>
-      <?php for ($n = 5; $n >= 1; $n--): ?><option value="<?= $n ?>"<?= (int)($ownReview['rating'] ?? 0) === $n ? ' selected' : '' ?>><?= str_repeat('★', $n) . str_repeat('☆', 5 - $n) ?></option><?php endfor; ?>
+      <?php for ($n = 5; $n >= 1; $n--): ?><option value="<?= $n ?>"<?= (int)($ownReview['rating'] ?? 0) === $n ? ' selected' : '' ?>><?= str_repeat('★', $n) . str_repeat('☆', 5 - $n) ?> <?= e(__('review.stars', ['n' => $n])) ?></option><?php endfor; ?>
     </select>
     <label class="form-label" for="review_text"><?= e(__('review.text')) ?></label>
     <textarea class="form-control mb-2" id="review_text" name="review_text" rows="4" maxlength="2000"><?= e($ownReview['review_text'] ?? '') ?></textarea>
@@ -313,6 +313,8 @@
       var text = captions[e.to] || '';
       caption.textContent = text;
       caption.classList.toggle('d-none', text === '');
+      var thumb = document.querySelectorAll('.gallery-thumb')[e.to];
+      if (thumb) shopRex.announce(thumb.getAttribute('aria-label'));
     });
   });
 </script>
@@ -380,6 +382,7 @@
       note.textContent = variant.stock > 0 ? onlyLeftTpl.replace('%n%', variant.stock) : outOfStockLabel;
       note.className = 'small mb-3 ' + (variant.stock > 0 ? 'text-secondary' : 'text-danger');
     }
+    if (event) shopRex.announce(variant.price + (note.textContent ? ', ' + note.textContent : ''));
   }
 
   document.querySelectorAll('.variant-option-select').forEach(function (sel) {

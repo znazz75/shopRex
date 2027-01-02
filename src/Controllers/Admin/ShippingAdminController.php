@@ -126,7 +126,7 @@ final class ShippingAdminController extends AdminCrudController
         usort($tiers, fn ($a, $b) => $a['up_to_weight_kg'] <=> $b['up_to_weight_kg']);
 
         if ($name === '') {
-            $errors[] = __('admin.shipping.name_required');
+            $errors['name'] = __('admin.shipping.name_required');
         }
         if (empty($tiers)) {
             $errors[] = __('admin.shipping.tier_required');
@@ -135,10 +135,10 @@ final class ShippingAdminController extends AdminCrudController
         // filled in or both empty, never just one (a lone price with no
         // weight step, or vice versa, wouldn't mean anything).
         if (($extraStepKg !== null) !== ($extraStepPrice !== null)) {
-            $errors[] = __('admin.shipping.extra_step_pair_required');
+            $errors[$extraStepKg === null ? 'extra_weight_step_kg' : 'extra_weight_step_price'] = __('admin.shipping.extra_step_pair_required');
         }
         if ($extraStepKg !== null && $extraStepKg <= 0) {
-            $errors[] = __('admin.shipping.extra_step_kg_positive');
+            $errors['extra_weight_step_kg'] = __('admin.shipping.extra_step_kg_positive');
         }
 
         $errors = [...$errors, ...$this->outdated('shipping', $id)];

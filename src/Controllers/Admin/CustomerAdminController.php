@@ -86,13 +86,13 @@ final class CustomerAdminController extends AdminCrudController
         $password = (string)$request->post('password', '');
 
         if (!$firstName || !$lastName) {
-            $errors[] = __('admin.customers.name_required');
+            $errors[$firstName ? 'last_name' : 'first_name'] = __('admin.customers.name_required');
         }
         if (!$email) {
-            $errors[] = __('validation.valid_email_required');
+            $errors['email'] = __('validation.valid_email_required');
         }
         if (strlen($password) < 8) {
-            $errors[] = __('validation.password_min_length');
+            $errors['password'] = __('validation.password_min_length');
         }
 
         if (!$errors) {
@@ -101,7 +101,7 @@ final class CustomerAdminController extends AdminCrudController
             $stmt = $this->pdo->prepare('SELECT id FROM customers WHERE email = ?');
             $stmt->execute([$email]);
             if ($stmt->fetch()) {
-                $errors[] = __('validation.email_already_exists');
+                $errors['email'] = __('validation.email_already_exists');
             }
         }
 

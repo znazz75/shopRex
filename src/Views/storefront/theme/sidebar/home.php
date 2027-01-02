@@ -26,12 +26,12 @@
 use ShopRex\Support\StorefrontMenuRenderer;
 ?>
 <div class="row g-4">
-  <aside class="col-md-3 sidebar-categories">
-    <h2 class="h6 text-uppercase text-secondary mb-3"><?= e(__('shop.all_products')) ?></h2>
+  <nav class="col-md-3 sidebar-categories" aria-labelledby="sidebar-title">
+    <h2 class="h6 text-uppercase text-secondary mb-3" id="sidebar-title"><?= e(__('shop.all_products')) ?></h2>
     <ul class="sidebar-category-tree">
       <?php // "All products" link at the top of the tree - marked active only
             // when we're not inside any category (home page or a search). ?>
-      <li><a href="<?= rtrim(SITE_URL, '/') ?>/" class="<?= !$categoryId ? 'active' : '' ?>"><?= e(__('shop.all_products')) ?></a></li>
+      <li><a href="<?= rtrim(SITE_URL, '/') ?>/" <?= !$categoryId ? 'class="active" aria-current="page"' : '' ?>><?= e(__('shop.all_products')) ?></a></li>
     </ul>
     <?php
     // The full category tree, rendered recursively by a static helper
@@ -42,7 +42,7 @@ use ShopRex\Support\StorefrontMenuRenderer;
     $activeChainIds = array_map(fn ($c) => (int)$c['id'], $categoryPath);
     StorefrontMenuRenderer::renderSidebarCategoryTree(getCategoryTree(), $categoryId, $activeChainIds);
     ?>
-  </aside>
+  </nav>
 
   <div class="col-md-9">
     <?php // getCategoryIntroText() looks up this category's per-language

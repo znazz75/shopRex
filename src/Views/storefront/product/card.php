@@ -13,15 +13,15 @@ $grossRegular += (float)$product['surcharge_from'];
 $from = $product['surcharge_to'] > $product['surcharge_from'];
 ?>
 <div class="col">
-  <a class="card product-card text-decoration-none text-body" href="<?= rtrim(SITE_URL, '/') ?>/product/<?= e($product['slug']) ?>">
-    <img class="card-img-top" loading="lazy" <?= primaryImageAttributes($product, '(min-width: 992px) 300px, 50vw') ?> alt="<?= e($product['name']) ?>">
+  <div class="card product-card">
+    <img class="card-img-top" loading="lazy" <?= primaryImageAttributes($product, '(min-width: 992px) 300px, 50vw') ?> alt="">
     <div class="card-body d-flex flex-column">
-      <h3 class="h6 mb-1"><?= e($product['name']) ?></h3>
+      <h2 class="h6 mb-1"><a class="stretched-link text-body text-decoration-none" href="<?= rtrim(SITE_URL, '/') ?>/product/<?= e($product['slug']) ?>"><?= e($product['name']) ?></a></h2>
       <?php if ((int)$product['rating_count'] > 0 && getSetting('reviews_enabled', '1') === '1'): ?><div class="small mb-1"><?= ratingStars((float)$product['rating_average']) ?> <span class="text-secondary">(<?= (int)$product['rating_count'] ?>)</span></div><?php endif; ?>
       <p class="small text-secondary mb-2 flex-grow-1"><?= e($product['short_description']) ?></p>
       <div class="mb-1">
         <?php if ($discount): ?>
-          <span class="price-old"><?= formatPrice($grossRegular) ?></span><span class="price-current"><?= $from ? e(__('shop.price_from', ['price' => formatPrice($grossCurrent)])) : formatPrice($grossCurrent) ?></span>
+          <span class="visually-hidden"><?= e(withColon(__('a11y.price_old'))) ?> </span><del class="price-old"><?= formatPrice($grossRegular) ?></del><span class="visually-hidden"> <?= e(withColon(__('a11y.price_new'))) ?> </span><span class="price-current"><?= $from ? e(__('shop.price_from', ['price' => formatPrice($grossCurrent)])) : formatPrice($grossCurrent) ?></span>
           <span class="badge bg-danger ms-1"><?= e($discount['label']) ?></span>
         <?php else: ?>
           <span class="price-current"><?= $from ? e(__('shop.price_from', ['price' => formatPrice($grossCurrent)])) : formatPrice($grossCurrent) ?></span>
@@ -36,5 +36,5 @@ $from = $product['surcharge_to'] > $product['surcharge_from'];
         <span class="badge bg-secondary align-self-start"><?= e(__('shop.out_of_stock')) ?></span>
       <?php endif; ?>
     </div>
-  </a>
+  </div>
 </div>

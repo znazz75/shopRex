@@ -23,15 +23,15 @@
       <div class="card-body p-4">
         <h1 class="h3 mb-3"><?= e(__('nav.create_account')) ?></h1>
         <?php // One alert box per validation error returned by the controller. ?>
-        <?php foreach ($errors as $error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endforeach; ?>
+        <?= errorList($errors, 'alert alert-danger') ?>
         <form method="post">
           <?= csrfField() ?>
           <div class="row g-3 mb-3">
-            <div class="col-sm-6"><label class="form-label" for="first_name"><?= e(__('auth.first_name')) ?></label><input class="form-control" type="text" id="first_name" name="first_name" required></div>
-            <div class="col-sm-6"><label class="form-label" for="last_name"><?= e(__('auth.last_name')) ?></label><input class="form-control" type="text" id="last_name" name="last_name" required></div>
+            <div class="col-sm-6"><label class="form-label" for="first_name"><?= e(__('auth.first_name')) ?></label><input class="form-control" type="text" id="first_name" name="first_name" autocomplete="given-name" required value="<?= e($old['first_name'] ?? '') ?>"></div>
+            <div class="col-sm-6"><label class="form-label" for="last_name"><?= e(__('auth.last_name')) ?></label><input class="form-control" type="text" id="last_name" name="last_name" autocomplete="family-name" required value="<?= e($old['last_name'] ?? '') ?>"></div>
           </div>
-          <div class="mb-3"><label class="form-label" for="email"><?= e(__('common.email')) ?></label><input class="form-control" type="email" id="email" name="email" required></div>
-          <div class="mb-3"><label class="form-label" for="password"><?= e(__('common.password')) ?></label><input class="form-control" type="password" id="password" name="password" minlength="8" required></div>
+          <div class="mb-3"><label class="form-label" for="email"><?= e(__('common.email')) ?></label><input class="form-control" type="email" id="email" name="email" autocomplete="email" required value="<?= e($old['email'] ?? '') ?>"></div>
+          <div class="mb-3"><label class="form-label" for="password"><?= e(__('common.password')) ?></label><input class="form-control" type="password" id="password" name="password" autocomplete="new-password" minlength="8" required></div>
           <button class="btn btn-primary w-100" type="submit"><?= e(__('nav.create_account')) ?></button>
         </form>
         <p class="mt-3 mb-0"><?= e(__('auth.have_account')) ?> <a href="<?= rtrim(SITE_URL, '/') ?>/login"><?= e(__('auth.sign_in_link')) ?></a></p>

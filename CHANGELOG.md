@@ -6,6 +6,49 @@ Versioning follows this project's own convention (see
 [CONTRIBUTING.md](CONTRIBUTING.md#versioning), not semver): each release
 raises the version by `0.01`, a whole number marks a new architecture.
 
+## [4.01] - unreleased
+
+The shop, the back office and the installer can be used with a screen reader,
+with the keyboard alone, and with enlarged text. The yardstick is WCAG 2.2,
+level AA, which the European standard EN 301 549 builds on.
+
+**Updating from 4.00:** copy the new files over the old ones. The database
+stays as it is.
+
+### Added
+
+- **A link that skips the menu**, names for all menus, tables, groups, icons
+  and buttons, and a clearly visible ring around the element that has the
+  keyboard focus.
+- **Errors in forms lead to their field**, which is marked. What was typed into
+  the contact and registration forms stays, except for the password. Required
+  fields are marked with a star.
+- **Sorting without a mouse:** menus, product images and the values of options
+  have buttons for up and down, next to dragging.
+- **Cropping without a mouse:** the area can be typed in as numbers.
+- Changes on a page are announced: price and stock of the chosen combination,
+  the image shown, the new place in a list, the total at the checkout.
+- **A page "Accessibility"** in the footer of new shops, in three languages, as
+  a template to check and complete. Existing shops don't get it, since an
+  update must not publish a statement nobody has checked.
+- `tests/accessibility.php` checks about 100 pages.
+
+### Changed
+
+- Lists are filtered and sorted after clicking "Apply", no longer while
+  choosing. With the keyboard, every step through a list was a new page.
+- Stronger colors for borders of fields, the menu bar, small print and links;
+  links in the back office are underlined.
+- Font sizes in the back office follow the size set in the browser, and its
+  pages fit into a width of 320 pixels. Wide tables scroll on their own.
+- Descriptions of product images are saved with a button.
+- Animations are left out for visitors who switched them off in their system.
+
+### Fixed
+
+- The Tab key was trapped in the text editor of pages and emails.
+- The groups of payment and shipping methods had no name for screen readers.
+
 ## [4.00] - 2027-01-02
 
 **Earlier versions can't be updated to 4.00.** Install it in a new folder with

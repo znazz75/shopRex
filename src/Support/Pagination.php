@@ -36,11 +36,10 @@ final class Pagination
             return '?' . http_build_query(array_merge($queryParams, ['page' => $page]));
         };
         echo '<nav aria-label="' . e(__('pagination.label')) . '"><ul class="pagination justify-content-center">';
-        // "Previous" arrow - disabled (still rendered, but not a real link
-        // visually) when already on page 1; max(1, ...) keeps the target
-        // page number from ever going below 1 even though the link is
-        // disabled anyway.
-        echo '<li class="page-item' . ($currentPage <= 1 ? ' disabled' : '') . '"><a class="page-link" href="' . e($link(max(1, $currentPage - 1))) . '" aria-label="' . e(__('pagination.previous')) . '">&laquo;</a></li>';
+        // "Previous" arrow - just text, not a link, when already on page 1.
+        echo $currentPage <= 1
+            ? '<li class="page-item disabled"><span class="page-link" aria-hidden="true">&laquo;</span></li>'
+            : '<li class="page-item"><a class="page-link" href="' . e($link($currentPage - 1)) . '" aria-label="' . e(__('pagination.previous')) . '">&laquo;</a></li>';
 
         // Only show a window of up to 5 page numbers centered on the
         // current page (2 before, 2 after), rather than every page number -
@@ -50,7 +49,7 @@ final class Pagination
         if ($start > 1) {
             // The window doesn't reach page 1 - show it explicitly so users
             // can always jump straight back to the start.
-            echo '<li class="page-item"><a class="page-link" href="' . e($link(1)) . '">1</a></li>';
+            echo '<li class="page-item"><a class="page-link" href="' . e($link(1)) . '" aria-label="' . e(__('pagination.page', ['n' => 1])) . '">1</a></li>';
             if ($start > 2) {
                 // There's a gap between page 1 and the window - show an
                 // ellipsis to indicate skipped pages.
@@ -58,7 +57,7 @@ final class Pagination
             }
         }
         for ($p = $start; $p <= $end; $p++) {
-            echo '<li class="page-item' . ($p === $currentPage ? ' active" aria-current="page' : '') . '"><a class="page-link" href="' . e($link($p)) . '">' . $p . '</a></li>';
+            echo '<li class="page-item' . ($p === $currentPage ? ' active' : '') . '"><a class="page-link" href="' . e($link($p)) . '" aria-label="' . e(__('pagination.page', ['n' => $p])) . '"' . ($p === $currentPage ? ' aria-current="page"' : '') . '>' . $p . '</a></li>';
         }
         if ($end < $totalPages) {
             // Same idea as above, mirrored for the tail end: show a gap
@@ -67,12 +66,13 @@ final class Pagination
             if ($end < $totalPages - 1) {
                 echo '<li class="page-item disabled"><span class="page-link">&hellip;</span></li>';
             }
-            echo '<li class="page-item"><a class="page-link" href="' . e($link($totalPages)) . '">' . $totalPages . '</a></li>';
+            echo '<li class="page-item"><a class="page-link" href="' . e($link($totalPages)) . '" aria-label="' . e(__('pagination.page', ['n' => $totalPages])) . '">' . $totalPages . '</a></li>';
         }
 
-        // "Next" arrow - same disabled/clamped logic as "Previous" above,
-        // mirrored for the end of the list.
-        echo '<li class="page-item' . ($currentPage >= $totalPages ? ' disabled' : '') . '"><a class="page-link" href="' . e($link(min($totalPages, $currentPage + 1))) . '" aria-label="' . e(__('pagination.next')) . '">&raquo;</a></li>';
+        // "Next" arrow - the same for the end of the list.
+        echo $currentPage >= $totalPages
+            ? '<li class="page-item disabled"><span class="page-link" aria-hidden="true">&raquo;</span></li>'
+            : '<li class="page-item"><a class="page-link" href="' . e($link($currentPage + 1)) . '" aria-label="' . e(__('pagination.next')) . '">&raquo;</a></li>';
         echo '</ul></nav>';
     }
 }

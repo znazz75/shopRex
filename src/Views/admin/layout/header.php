@@ -112,44 +112,48 @@ $availableLangs = getEnabledLanguages();
   <?php if ($favicon = faviconUrl()): ?><link rel="icon" href="<?= e($favicon) ?>"><?php endif; ?>
   <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/css/admin.css">
 </head>
-<body>
+<body data-texts="<?= e(json_encode(['error' => __('a11y.error'), 'up' => __('a11y.move_up'), 'down' => __('a11y.move_down'), 'moved' => __('a11y.moved')])) ?>" style="--required-note: '<?= e(__('a11y.required')) ?>';">
+<a class="skip-link" href="#main"><?= e(__('a11y.skip')) ?></a>
+<script src="<?= rtrim(SITE_URL, '/') ?>/assets/js/accessibility.js"></script>
 <div class="admin-layout">
-  <aside class="admin-sidebar">
+  <header class="admin-sidebar">
     <div class="admin-logo"><?= e($shopName) ?> <span><?= e(__('admin.area')) ?></span></div>
     <?php /* Phones only: the menu opens below this button, which also names the current section. */ ?>
     <button class="admin-menu-button" type="button" aria-expanded="false" aria-controls="adminMenu">
       <span aria-hidden="true">&#9776;</span> <?= isset($navItems[$currentNavPath]) ? e(withColon(__('nav.menu')) . ' ' . __($navItems[$currentNavPath][0])) : e(__('nav.menu')) ?>
     </button>
     <div class="admin-menu" id="adminMenu">
-    <nav>
+    <nav aria-label="<?= e(__('a11y.main_menu')) ?>">
       <?php foreach ($navGroups as $group => $items): ?>
-        <?php if ($group !== ''): ?><div class="admin-nav-group"><?= e(__("admin.nav.$group")) ?></div><?php endif; ?>
+        <?php if ($group !== ''): ?><p class="admin-nav-group" id="nav-<?= $group ?>"><?= e(__("admin.nav.$group")) ?></p><?php endif; ?>
+        <ul<?= $group !== '' ? ' aria-labelledby="nav-' . $group . '"' : '' ?>>
         <?php foreach ($items as $path => [$label]): ?>
-          <a href="<?= rtrim(SITE_URL, '/') ?><?= e($path) ?>"<?= $currentNavPath === $path ? ' class="active" aria-current="page"' : '' ?>><?= e(__($label)) ?></a>
+          <li><a href="<?= rtrim(SITE_URL, '/') ?><?= e($path) ?>"<?= $currentNavPath === $path ? ' class="active" aria-current="page"' : '' ?>><?= e(__($label)) ?></a></li>
         <?php endforeach; ?>
+        </ul>
       <?php endforeach; ?>
     </nav>
     <?php /* Only bother showing a language switcher when there's more than one enabled language to switch to. */ ?>
     <?php if (count($availableLangs) > 1): ?>
       <div class="admin-user" style="border-top:none;padding-top:0;">
-        <div style="opacity:.7;margin-bottom:4px;"><?= e(__('nav.language')) ?></div>
+        <div style="margin-bottom:4px;"><?= e(__('nav.language')) ?></div>
         <?php /* languageSwitchUrl() rebuilds the CURRENT admin URL with just the language query/segment swapped, so switching language doesn't navigate away from the page you're on. The $i counter just inserts a " · " separator between links (none before the first one). */ ?>
         <?php $i = 0; foreach ($availableLangs as $code => $label): ?>
-          <?= $i++ > 0 ? ' &middot; ' : '' ?><a href="<?= e(languageSwitchUrl($code)) ?>" style="<?= $code === $currentLang ? 'font-weight:bold;color:#fff;' : '' ?>"><?= e($label) ?></a>
+          <?= $i++ > 0 ? ' &middot; ' : '' ?><a href="<?= e(languageSwitchUrl($code)) ?>" lang="<?= e($code) ?>" hreflang="<?= e($code) ?>"<?= $code === $currentLang ? ' aria-current="true" style="font-weight:bold;color:#fff;"' : '' ?>><?= e($label) ?></a>
         <?php endforeach; ?>
       </div>
     <?php endif; ?>
     <div class="admin-user">
       <?php /* adminRoleLabel() turns the raw role value ('super_admin', 'manager', 'support') into its human-readable display label. */ ?>
-      <div><?= e($admin['username'] ?? '') ?> <span style="opacity:.7;">(<?= e(adminRoleLabel($admin['role'] ?? '')) ?>)</span></div>
+      <div><?= e($admin['username'] ?? '') ?> <span>(<?= e(adminRoleLabel($admin['role'] ?? '')) ?>)</span></div>
       <a href="<?= rtrim(SITE_URL, '/') ?>/admin/account"><?= e(__('admin.account')) ?></a> &middot;
       <a href="<?= rtrim(SITE_URL, '/') ?>/admin/logout"><?= e(__('nav.logout')) ?></a>
-      &middot; <a href="<?= rtrim(SITE_URL, '/') ?>/" target="_blank"><?= e(__('admin.view_shop')) ?></a>
+      &middot; <a href="<?= rtrim(SITE_URL, '/') ?>/" target="_blank"><?= e(__('admin.view_shop')) ?><?= newWindowHint() ?></a>
     </div>
-    <div class="admin-user" style="opacity:.5;font-size:11px;">shopRex v<?= e(SHOPREX_VERSION) ?></div>
+    <div class="admin-user" style="font-size:0.6875rem;">shopRex v<?= e(SHOPREX_VERSION) ?></div>
     </div>
-  </aside>
-  <main class="admin-main">
+  </header>
+  <main class="admin-main" id="main" tabindex="-1">
     <?php /* On every page, so that nobody forgets to open the shop again. */ ?>
     <?php if (($maintenanceMode = maintenanceMode()) !== 'off'): ?>
       <div class="flash flash-error">
@@ -158,6 +162,9 @@ $availableLangs = getEnabledLanguages();
       </div>
     <?php endif; ?>
     <?php /* getFlashes() both READS and CLEARS (pull()s) the one-shot flash messages queued by Core\FlashBag - e.g. "Product saved." after a redirect. Calling it here means each flash is shown exactly once, then gone even if the page is refreshed. */ ?>
-    <?php foreach (getFlashes() as $flash): ?>
+    <?php $flashes = getFlashes(); ?>
+    <?php if ($flashes): ?><div class="flashes" role="status" tabindex="-1" autofocus><?php endif; ?>
+    <?php foreach ($flashes as $flash): ?>
       <div class="flash flash-<?= e($flash['type']) ?>"><?= e($flash['message']) ?></div>
     <?php endforeach; ?>
+    <?php if ($flashes): ?></div><?php endif; ?>

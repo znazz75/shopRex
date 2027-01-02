@@ -9,10 +9,8 @@
  * header.php/footer.php, so the page still gets the normal nav/footer
  * chrome around this one warning box.
  *
- * @var string $pageTitle Page <title>/heading text - not used directly in
- *                         this file, but read out of scope by header.php
- *                         (it's extract()-ed into every file in the
- *                         header+body+footer render, not just this one).
+ * @var string $pageTitle Page <title>/heading text, also read by header.php.
  */
 ?>
+<h1 class="h3 mb-3"><?= e($pageTitle) ?></h1>
 <div class="alert alert-warning"><?= e(__('product.not_found_text')) ?></div>

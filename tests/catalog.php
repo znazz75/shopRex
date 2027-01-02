@@ -25,7 +25,7 @@ $make('Trinkflasche 1000 ml', 'TFX1', '--price=12', '--tax-rate=', '--stock=4', 
 $jacket = $make('Regenjacke', 'RJ', '--price=50', '--tax-rate=', "--category=$garden", '--option=Größe=S,XL', '--option=Farbe=Ultramarin,Ocker', '--surcharge=XL=5.50', '--variant=S,Ocker=4', '--variant=XL,Ultramarin=2', '--variant-sku=XL,Ultramarin=RJ-XL-UM');
 $names = function (string $path) use ($guest): array {
     $guest->get($path);
-    preg_match_all('~<h3 class="h6 mb-1">(.*?)</h3>~', $guest->body, $m);
+    preg_match_all('~<h2 class="h6 mb-1"><a [^>]*>(.*?)</a></h2>~', $guest->body, $m);
     return array_map(fn ($name) => html_entity_decode(trim($name)), $m[1]);
 };
 $found = fn (string $words, string $more = '') => $names('/search?q=' . rawurlencode($words) . $more);

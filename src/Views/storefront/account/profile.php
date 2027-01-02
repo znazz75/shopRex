@@ -8,9 +8,9 @@
  */
 $base = rtrim(SITE_URL, '/') . '/account';
 ?>
-<p class="mb-2"><a href="<?= $base ?>">&larr; <?= e(__('account.title')) ?></a></p>
+<p class="mb-2"><a href="<?= $base ?>"><span aria-hidden="true">&larr;</span> <?= e(__('account.title')) ?></a></p>
 <h1 class="h3 mb-4"><?= e(__('profile.title')) ?></h1>
-<?php foreach ($errors as $error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endforeach; ?>
+<?= errorList($errors, 'alert alert-danger') ?>
 <div class="row g-4">
   <div class="col-lg-6">
     <div class="card h-100"><div class="card-body">
@@ -38,8 +38,8 @@ $base = rtrim(SITE_URL, '/') . '/account';
             <?= e($address['postal_code'] . ' ' . $address['city']) ?><br><?= e($address['country']) ?>
           </div>
           <div class="d-flex flex-column gap-2">
-            <a class="btn btn-sm btn-outline-secondary" href="<?= $base ?>/address?id=<?= (int)$address['id'] ?>"><?= e(__('common.edit')) ?></a>
-            <form method="post" action="<?= $base ?>/address/delete"><?= csrfField() ?><input type="hidden" name="id" value="<?= (int)$address['id'] ?>"><button class="btn btn-sm btn-outline-danger w-100" type="submit"><?= e(__('common.delete')) ?></button></form>
+            <a class="btn btn-sm btn-outline-secondary" href="<?= $base ?>/address?id=<?= (int)$address['id'] ?>"><?= e(__('common.edit')) ?><?= srOnly($address['address_line1']) ?></a>
+            <form method="post" action="<?= $base ?>/address/delete"><?= csrfField() ?><input type="hidden" name="id" value="<?= (int)$address['id'] ?>"><button class="btn btn-sm btn-outline-danger w-100" type="submit"><?= e(__('common.delete')) ?><?= srOnly($address['address_line1']) ?></button></form>
           </div>
         </div>
       <?php endforeach; ?>

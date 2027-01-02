@@ -35,10 +35,10 @@
       // specific to this order - shown when the order itself was placed by
       // a test account (see claude_architecture.md's "Test accounts" section). ?>
 <?php if ($order->isTestOrder): ?>
-  <div class="alert alert-warning"><i class="bi bi-flask me-1"></i><strong><?= e(__('nav.test_mode_title')) ?></strong> &mdash; <?= e(__('order.test_banner')) ?></div>
+  <div class="alert alert-warning"><i class="bi bi-flask me-1" aria-hidden="true"></i><strong><?= e(__('nav.test_mode_title')) ?></strong> &mdash; <?= e(__('order.test_banner')) ?></div>
 <?php endif; ?>
 
-<h1 class="h3 mb-3"><?php if ($justOrdered): ?><i class="bi bi-check-circle text-success me-2"></i><?= e(__('order.thank_you')) ?><?php else: ?><?= e($pageTitle) ?><?php endif; ?></h1>
+<h1 class="h3 mb-3"><?php if ($justOrdered): ?><i class="bi bi-check-circle text-success me-2" aria-hidden="true"></i><?= e(__('order.thank_you')) ?><?php else: ?><?= e($pageTitle) ?><?php endif; ?></h1>
 
 <?php // PayPal/card orders whose payment was cancelled, interrupted or
       // couldn't be started - nothing is shipped before it has arrived. ?>
@@ -88,8 +88,8 @@
 <?php endif; ?>
 
 <div class="table-responsive mt-3">
-  <table class="table">
-    <thead><tr><th><?= e(__('order.item')) ?></th><th><?= e(__('common.quantity')) ?></th><th class="text-end"><?= e(__('common.total')) ?></th></tr></thead>
+  <table class="table" aria-label="<?= e(__('order.item')) ?>">
+    <thead><tr><th scope="col"><?= e(__('order.item')) ?></th><th scope="col"><?= e(__('common.quantity')) ?></th><th scope="col" class="text-end"><?= e(__('common.total')) ?></th></tr></thead>
     <tbody>
     <?php foreach ($items as $item): ?>
       <tr>
@@ -121,14 +121,14 @@
       // re-checks ownership/admin access again independently when this
       // link is followed, so nothing here needs to be trusted for security. ?>
 <?php if ($invoiceExists): ?>
-  <p class="mt-4"><a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order->orderNumber) ?>/invoice"><i class="bi bi-file-earmark-pdf me-1"></i><?= e(__('order.invoice_download')) ?></a></p>
+  <p class="mt-4"><a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order->orderNumber) ?>/invoice"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i><?= e(__('order.invoice_download')) ?></a></p>
 <?php endif; ?>
 <?php if ($tracking = \ShopRex\Models\Order::trackingHtml($order->trackingCarrier, $order->trackingNumber)): ?>
-  <p><i class="bi bi-truck me-1"></i><?= e(withColon(__('order.tracking'))) ?> <?= $tracking // escaped there ?></p>
+  <p><i class="bi bi-truck me-1" aria-hidden="true"></i><?= e(withColon(__('order.tracking'))) ?> <?= $tracking // escaped there ?></p>
 <?php endif; ?>
 <?php $viewer = currentCustomer(); $own = $viewer && $order->customerId === (int)$viewer['id']; ?>
 <?php if ($own && maintenanceMode() === 'off'): ?>
-  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order->orderNumber) ?>/again" class="mb-3"><?= csrfField() ?><button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-arrow-repeat me-1"></i><?= e(__('order.again')) ?></button></form>
+  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order->orderNumber) ?>/again" class="mb-3"><?= csrfField() ?><button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i><?= e(__('order.again')) ?></button></form>
 <?php endif; ?>
 <?php if ($order->status !== 'cancelled' && ($own || ($order->customerId === null && !currentAdmin()))): ?>
   <p class="d-flex gap-2 flex-wrap">

@@ -24,24 +24,25 @@ $attributes = ['code' => 'type="text" autocomplete="one-time-code" maxlength="20
   <?php if ($favicon = faviconUrl()): ?><link rel="icon" href="<?= e($favicon) ?>"><?php endif; ?>
   <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/css/admin.css">
 </head>
-<body>
-<div class="login-wrap">
+<body data-texts="<?= e(json_encode(['error' => __('a11y.error')])) ?>" style="--required-note: '<?= e(__('a11y.required')) ?>';">
+<script src="<?= rtrim(SITE_URL, '/') ?>/assets/js/accessibility.js"></script>
+<main class="login-wrap">
   <div class="login-box">
-    <h2 style="margin-top:0;"><?= e($pageTitle) ?></h2>
-    <?php if ($error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endif; ?>
+    <h1 style="margin-top:0;font-size:1.5em;"><?= e($pageTitle) ?></h1>
+    <?= errorList($error) ?>
     <?php if ($text !== ''): ?><p><?= e($text) ?></p><?php endif; ?>
     <?php if ($action !== ''): ?>
     <form method="post" action="<?= rtrim(SITE_URL, '/') . e($action) ?>">
       <?= csrfField() ?>
       <?php if ($token !== ''): ?><input type="hidden" name="token" value="<?= e($token) ?>"><?php endif; ?>
       <?php foreach ($fields as $name => $label): ?>
-        <div class="form-group"><label for="<?= $name ?>"><?= e($label) ?></label><input <?= $attributes[$name] ?? 'type="password" autocomplete="new-password" minlength="8"' ?> id="<?= $name ?>" name="<?= $name ?>" required <?= $name === array_key_first($fields) ? 'autofocus' : '' ?>></div>
+        <div class="form-group"><label for="<?= $name ?>"><?= e($label) ?></label><input <?= $attributes[$name] ?? 'type="password" autocomplete="new-password" minlength="8"' ?> id="<?= $name ?>" name="<?= $name ?>" required <?= !$error && $name === array_key_first($fields) ? 'autofocus' : '' ?>></div>
       <?php endforeach; ?>
       <button class="btn" type="submit" style="width:100%;"><?= e($button) ?></button>
     </form>
     <?php endif; ?>
-    <p style="text-align:center;margin:14px 0 0;font-size:13px;"><a href="<?= rtrim(SITE_URL, '/') ?>/admin/login"><?= e(__('admin.back_to_login')) ?></a></p>
+    <p style="text-align:center;margin:14px 0 0;font-size:0.8125rem;"><a href="<?= rtrim(SITE_URL, '/') ?>/admin/login"><?= e(__('admin.back_to_login')) ?></a></p>
   </div>
-</div>
+</main>
 </body>
 </html>

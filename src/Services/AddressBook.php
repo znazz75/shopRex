@@ -34,15 +34,15 @@ final class AddressBook
         return array_map(fn ($field) => is_scalar($input[$field] ?? null) ? trim((string)$input[$field]) : '', array_combine(array_keys(self::FIELDS), array_keys(self::FIELDS)));
     }
 
-    /** @return string[] Validation errors of a cleaned address. */
+    /** @return array<string, string> Validation errors of a cleaned address, by field. */
     public static function errors(array $address): array
     {
         foreach (self::FIELDS as $field => $max) {
             if ($address[$field] === '' && $field !== 'address_line2') {
-                return [__('checkout.missing_address')];
+                return [$field => __('checkout.missing_address')];
             }
             if (mb_strlen($address[$field]) > $max) {
-                return [__('validation.input_too_long')];
+                return [$field => __('validation.input_too_long')];
             }
         }
         return [];

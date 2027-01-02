@@ -93,10 +93,10 @@ final class LegalDocumentAdminController extends AdminCrudController
 
         $errors = [];
         if ($type === '') {
-            $errors[] = __('admin.legal_documents.type_required');
+            $errors['type'] = __('admin.legal_documents.type_required');
         }
         if ($title === '') {
-            $errors[] = __('admin.legal_documents.title_required');
+            $errors['title'] = __('admin.legal_documents.title_required');
         }
         if (!array_key_exists($lang, $availableLangs)) {
             $lang = 'en';
@@ -115,7 +115,7 @@ final class LegalDocumentAdminController extends AdminCrudController
         if ($request->post('generate_pdf') !== null) {
             $bodyText = (string)$request->post('generated_text', '');
             if (trim($bodyText) === '') {
-                $errors[] = __('admin.legal_documents.text_required');
+                $errors['generated_text'] = __('admin.legal_documents.text_required');
             }
             if (!$errors) {
                 if (!is_dir($this->uploadDir)) {
@@ -145,7 +145,7 @@ final class LegalDocumentAdminController extends AdminCrudController
             // document for this type/language to fall back on (editing
             // just the title without re-uploading is allowed).
             if (!$hasNewFile && (!$existing || $existing['source_mode'] !== 'uploaded')) {
-                $errors[] = __('admin.legal_documents.file_required');
+                $errors['document'] = __('admin.legal_documents.file_required');
             }
 
             if (!$errors && $hasNewFile) {
@@ -155,7 +155,7 @@ final class LegalDocumentAdminController extends AdminCrudController
                 // finding #6) - a renamed non-PDF file fails this check.
                 $isPdf = $ext === 'pdf' && str_starts_with((string)file_get_contents($file['tmp_name'], false, null, 0, 5), '%PDF-');
                 if (!in_array($ext, self::ALLOWED_EXTENSIONS, true) || !$isPdf || $file['size'] > self::MAX_FILE_BYTES) {
-                    $errors[] = __('admin.legal_documents.file_requirements');
+                    $errors['document'] = __('admin.legal_documents.file_requirements');
                 } else {
                     if (!is_dir($this->uploadDir)) {
                         @mkdir($this->uploadDir, 0755, true);

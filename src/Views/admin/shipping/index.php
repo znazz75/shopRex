@@ -18,7 +18,7 @@
  */
 ?>
 <div class="page-header"><h1><?= e(__('admin.shipping')) ?></h1></div>
-<?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
+<?= errorList($errors) ?>
 
 <div class="card">
   <h2 style="margin-top:0;"><?= !empty($editMethod['id']) ? e(__('admin.shipping.edit_title')) : e(__('admin.shipping.add_title')) ?></h2>
@@ -38,7 +38,7 @@
 
     <fieldset>
       <legend><?= e(__('admin.shipping.weight_tiers')) ?></legend>
-      <p style="color:var(--color-muted);font-size:13px;margin-top:0;"><?= e(__('admin.shipping.weight_tiers_hint')) ?></p>
+      <p style="color:var(--color-muted);font-size:0.8125rem;margin-top:0;"><?= e(__('admin.shipping.weight_tiers_hint')) ?></p>
       <?php /* Each row is one weight bracket ("up to X kg costs Y"); tier_up_to[]/tier_price[] submit as parallel arrays the controller zips back together into rows. The add/remove buttons below are plain client-side JS (see the <script> block at the bottom of this file) - no tier is actually saved until the whole form is submitted. */ ?>
       <div id="tierRows">
         <?php foreach ($editTiers as $tier): ?>
@@ -49,13 +49,13 @@
           </div>
         <?php endforeach; ?>
       </div>
-      <button type="button" class="btn btn-sm btn-secondary" onclick="addTierRow()"><?= e(__('admin.shipping.add_tier')) ?></button>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="addTierRow();focusLastRow(this)"><?= e(__('admin.shipping.add_tier')) ?></button>
     </fieldset>
 
     <?php /* Applies only past the heaviest weight tier defined above - e.g. "add 1.50 for every extra 1kg beyond the last tier's cutoff" - so very heavy orders scale linearly instead of needing an endless list of tiers. */ ?>
     <fieldset>
       <legend><?= e(__('admin.shipping.extra_step_legend')) ?></legend>
-      <p style="color:var(--color-muted);font-size:13px;margin-top:0;"><?= e(__('admin.shipping.extra_step_hint')) ?></p>
+      <p style="color:var(--color-muted);font-size:0.8125rem;margin-top:0;"><?= e(__('admin.shipping.extra_step_hint')) ?></p>
       <div class="form-grid">
         <div class="form-group"><label for="extra_weight_step_kg"><?= e(__('admin.shipping.extra_step_kg')) ?></label><input type="number" step="0.01" min="0" id="extra_weight_step_kg" name="extra_weight_step_kg" value="<?= e($editMethod['extra_weight_step_kg'] ?? '') ?>"></div>
         <div class="form-group"><label for="extra_weight_step_price"><?= e(__('admin.shipping.extra_step_price')) ?></label><input type="number" step="0.01" min="0" id="extra_weight_step_price" name="extra_weight_step_price" value="<?= e($editMethod['extra_weight_step_price'] ?? '') ?>"></div>
@@ -65,7 +65,7 @@
     <?php /* Optional override: once an order's value and/or item quantity crosses either threshold, this method becomes free regardless of the weight tiers/extra-step price above. Leaving both blank means no free-shipping rule for this method. */ ?>
     <fieldset>
       <legend><?= e(__('admin.shipping.free_shipping_legend')) ?></legend>
-      <p style="color:var(--color-muted);font-size:13px;margin-top:0;"><?= e(__('admin.shipping.free_shipping_hint')) ?></p>
+      <p style="color:var(--color-muted);font-size:0.8125rem;margin-top:0;"><?= e(__('admin.shipping.free_shipping_hint')) ?></p>
       <div class="form-grid">
         <div class="form-group"><label for="free_shipping_min_order_value"><?= e(__('admin.shipping.free_min_value')) ?></label><input type="number" step="0.01" min="0" id="free_shipping_min_order_value" name="free_shipping_min_order_value" value="<?= e($editMethod['free_shipping_min_order_value'] ?? '') ?>"></div>
         <div class="form-group"><label for="free_shipping_min_quantity"><?= e(__('admin.shipping.free_min_qty')) ?></label><input type="number" min="1" id="free_shipping_min_quantity" name="free_shipping_min_quantity" value="<?= e($editMethod['free_shipping_min_quantity'] ?? '') ?>"></div>
@@ -77,8 +77,8 @@
   </form>
 </div>
 
-<table class="data-table">
-  <thead><tr><th><?= e(__('admin.shipping.method_name')) ?></th><th><?= e(__('common.status')) ?></th><th><?= e(__('admin.shipping.weight_tiers')) ?></th><th><?= e(__('admin.shipping.free_shipping_legend')) ?></th><th></th></tr></thead>
+<div class="table-scroll"><table class="data-table" aria-label="<?= e($pageTitle) ?>">
+  <thead><tr><th scope="col"><?= e(__('admin.shipping.method_name')) ?></th><th scope="col"><?= e(__('common.status')) ?></th><th scope="col"><?= e(__('admin.shipping.weight_tiers')) ?></th><th scope="col"><?= e(__('admin.shipping.free_shipping_legend')) ?></th><th scope="col"><?= srOnly(__('a11y.actions')) ?></th></tr></thead>
   <tbody>
   <?php foreach ($methods as $m): ?>
     <tr>
@@ -96,11 +96,11 @@
         <?php if ($m['free_shipping_min_order_value'] === null && $m['free_shipping_min_quantity'] === null): ?>&mdash;<?php endif; ?>
       </td>
       <td>
-        <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/shipping?edit=<?= (int)$m['id'] ?>"><?= e(__('common.edit')) ?></a>
+        <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/shipping?edit=<?= (int)$m['id'] ?>"><?= e(__('common.edit')) ?><?= srOnly($m['name']) ?></a>
         <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/shipping" style="display:inline;" data-confirm="<?= e(__('admin.shipping.confirm_delete', ['name' => $m['name']])) ?>">
           <?= csrfField() ?>
           <input type="hidden" name="delete_id" value="<?= (int)$m['id'] ?>">
-          <button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?></button>
+          <button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?><?= srOnly($m['name']) ?></button>
         </form>
       </td>
     </tr>
@@ -108,7 +108,7 @@
   <?php /* Empty-state row when no shipping methods have been configured yet. */ ?>
   <?php if (empty($methods)): ?><tr><td colspan="5"><?= e(__('admin.shipping.none_yet')) ?></td></tr><?php endif; ?>
   </tbody>
-</table>
+</table></div>
 
 <script>
   // Client-side only: dynamically adds/removes weight-tier input rows inside
@@ -123,7 +123,7 @@
     row.innerHTML =
       '<div class="form-group"><label><?= e(__('admin.shipping.up_to_weight')) ?></label><input aria-label="<?= e(__('admin.shipping.up_to_weight')) ?>" type="number" step="0.01" min="0" name="tier_up_to[]"></div>' +
       '<div class="form-group"><label><?= e(__('admin.shipping.tier_price')) ?></label><input aria-label="<?= e(__('admin.shipping.tier_price')) ?>" type="number" step="0.01" min="0" name="tier_price[]"></div>' +
-      '<div class="form-group"><button type="button" class="btn btn-sm btn-secondary" onclick="removeTierRow(this)"><?= e(__('common.delete')) ?></button></div>';
+      '<div class="form-group"><button type="button" class="btn btn-sm btn-secondary" onclick="removeTierRow(this)"><?= e(__('common.delete')) ?><?= srOnly($m['name']) ?></button></div>';
     container.appendChild(row);
   }
   function removeTierRow(btn) {
@@ -135,6 +135,6 @@
       btn.closest('.tier-row').querySelectorAll('input').forEach(function (i) { i.value = ''; });
       return;
     }
-    btn.closest('.tier-row').remove();
+    removeRow(btn);
   }
 </script>

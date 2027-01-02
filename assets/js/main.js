@@ -44,7 +44,10 @@ document.addEventListener('DOMContentLoaded', function () {
       thumb.addEventListener('click', function () { gallery.to(Number(thumb.dataset.slideIndex)); });
     });
     carousel.addEventListener('slid.bs.carousel', function (e) {
-      thumbs.forEach(function (thumb, i) { thumb.classList.toggle('active', i === e.to); });
+      thumbs.forEach(function (thumb, i) {
+        thumb.classList.toggle('active', i === e.to);
+        if (i === e.to) thumb.setAttribute('aria-current', 'true'); else thumb.removeAttribute('aria-current');
+      });
     });
   }
 });

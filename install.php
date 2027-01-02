@@ -25,6 +25,7 @@
 require_once __DIR__ . '/config/config.php';
 require_once __DIR__ . '/src/Services/Installer.php';
 require_once __DIR__ . '/src/Services/DefaultLanguage.php'; // the installer uses it
+require_once __DIR__ . '/src/error-list.php';
 
 use ShopRex\Services\Installer;
 
@@ -208,7 +209,7 @@ if ($step === 'admin' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $old = ['username' => $username, 'email' => $_POST['email'] ?? ''];
 
     if ($password !== $passwordConfirm) {
-        $errors[] = Installer::text('err_passwords');
+        $errors['password_confirm'] = Installer::text('err_passwords');
     } else {
         $errors = Installer::createFirstAdmin($pdo, $username, $email, $password);
     }
@@ -232,17 +233,17 @@ $requirementsOk = !in_array(false, array_column($requirements, 'ok'), true);
   <title><?= text('title') ?> - <?= e(SITE_NAME) ?></title>
   <link rel="stylesheet" href="assets/css/admin.css">
 </head>
-<body>
-<div class="login-wrap">
+<body data-texts="<?= e(json_encode(['error' => Installer::text('error')])) ?>" style="--required-note: '* <?= text('required') ?>';">
+<main class="login-wrap">
   <div class="login-box" style="max-width:560px;">
-    <p style="margin:0 0 12px;text-align:right;font-size:13px;">
+    <p style="margin:0 0 12px;text-align:right;font-size:0.8125rem;">
       <?php foreach ($languages as $code => $label): ?>
         <?php if ($code === Installer::$language): ?><strong><?= e($label) ?></strong><?php else: ?><a href="install.php?<?= e(http_build_query(['step' => $requestedStep, 'lang' => $code] + array_intersect_key($_GET, ['kept' => 1]))) ?>" hreflang="<?= e($code) ?>" lang="<?= e($code) ?>"><?= e($label) ?></a><?php endif; ?>&nbsp;
       <?php endforeach; ?>
     </p>
-    <h2 style="margin-top:0;"><?= e(SITE_NAME) ?> <?= text('heading') ?></h2>
+    <h1 style="margin-top:0;font-size:1.5em;"><?= e(SITE_NAME) ?> <?= text('heading') ?></h1>
 
-    <?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
+    <?= errorList($errors) ?>
 
     <?php /* One of five wizard screens is rendered below based on $step
              (computed near the top of this file from ?step= and whether
@@ -304,7 +305,7 @@ $requirementsOk = !in_array(false, array_column($requirements, 'ok'), true);
             </small>
           </div>
         <?php endif; ?>
-        <p style="font-size:13px;color:var(--color-muted);">
+        <p style="font-size:0.8125rem;color:var(--color-muted);">
           <?= text('db_hint') ?>
         </p>
         <button class="btn btn-block" type="submit"><?= text('db_submit') ?></button>
@@ -315,13 +316,13 @@ $requirementsOk = !in_array(false, array_column($requirements, 'ok'), true);
       <p style="color:var(--color-muted);"><?= text('step_admin') ?></p>
       <form method="post" action="install.php?step=admin">
         <?= csrfField() ?>
-        <div class="form-group"><label for="username"><?= text('username') ?></label><input type="text" id="username" name="username" required value="<?= e($old['username'] ?? '') ?>"></div>
-        <div class="form-group"><label for="email"><?= text('email') ?></label><input type="email" id="email" name="email" required value="<?= e($old['email'] ?? '') ?>"></div>
+        <div class="form-group"><label for="username"><?= text('username') ?></label><input type="text" id="username" name="username" autocomplete="username" required value="<?= e($old['username'] ?? '') ?>"></div>
+        <div class="form-group"><label for="email"><?= text('email') ?></label><input type="email" id="email" name="email" autocomplete="email" required value="<?= e($old['email'] ?? '') ?>"></div>
         <div class="form-grid">
-          <div class="form-group"><label for="password"><?= text('password') ?></label><input type="password" id="password" name="password" minlength="8" required></div>
-          <div class="form-group"><label for="password_confirm"><?= text('password_confirm') ?></label><input type="password" id="password_confirm" name="password_confirm" minlength="8" required></div>
+          <div class="form-group"><label for="password"><?= text('password') ?></label><input type="password" id="password" name="password" autocomplete="new-password" minlength="8" required></div>
+          <div class="form-group"><label for="password_confirm"><?= text('password_confirm') ?></label><input type="password" id="password_confirm" name="password_confirm" autocomplete="new-password" minlength="8" required></div>
         </div>
-        <p style="font-size:13px;color:var(--color-muted);"><?= text('admin_hint') ?></p>
+        <p style="font-size:0.8125rem;color:var(--color-muted);"><?= text('admin_hint') ?></p>
         <button class="btn btn-block" type="submit"><?= text('admin_submit') ?></button>
       </form>
 
@@ -338,23 +339,23 @@ $requirementsOk = !in_array(false, array_column($requirements, 'ok'), true);
         <a class="btn" href="admin/login"><?= text('to_admin') ?></a>
         <a class="btn btn-secondary" href="./"><?= text('to_shop') ?></a>
       </p>
-      <p style="font-size:13px;color:var(--color-muted);margin-top:20px;">
+      <p style="font-size:0.8125rem;color:var(--color-muted);margin-top:20px;">
         <?= text('done_hint') ?>
       </p>
 
     <?php else /* welcome */: ?>
 
       <p style="color:var(--color-muted);"><?= text('step_requirements') ?></p>
-      <table class="data-table" style="margin-bottom:20px;">
+      <div class="table-scroll"><table class="data-table" aria-label="<?= text('step_requirements') ?>" style="margin-bottom:20px;">
         <tbody>
         <?php foreach ($requirements as $req): ?>
           <tr>
-            <td><?= $req['ok'] ? '&#9989;' : '&#10060;' ?> <?= e($req['label']) ?></td>
-            <td style="color:var(--color-muted);font-size:13px;"><?= e($req['detail']) ?></td>
+            <td><span role="img" aria-label="<?= text($req['ok'] ? 'met' : 'not_met') ?>"><?= $req['ok'] ? '&#9989;' : '&#10060;' ?></span> <?= e($req['label']) ?></td>
+            <td style="color:var(--color-muted);font-size:0.8125rem;"><?= e($req['detail']) ?></td>
           </tr>
         <?php endforeach; ?>
         </tbody>
-      </table>
+      </table></div>
       <?php if (!$requirementsOk): ?>
         <div class="flash flash-error"><?= text('fix_requirements') ?></div>
       <?php endif; ?>
@@ -362,6 +363,7 @@ $requirementsOk = !in_array(false, array_column($requirements, 'ok'), true);
 
     <?php endif; ?>
   </div>
-</div>
+</main>
+<script src="assets/js/accessibility.js"></script>
 </body>
 </html>

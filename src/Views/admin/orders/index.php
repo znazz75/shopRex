@@ -15,19 +15,20 @@
   <?php if ($canEdit = adminCan(currentAdmin(), 'orders')): ?><span style="display:flex;gap:8px;flex-wrap:wrap;"><a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/export?<?= e(http_build_query(['status' => $statusFilter, 'type' => $typeFilter])) ?>"><?= e(__('admin.export')) ?></a> <a class="btn" href="<?= rtrim(SITE_URL, '/') ?>/admin/orders/create"><?= e(__('admin.orders.create.title')) ?></a></span><?php endif; ?>
 </div>
 
-<?php /* Both dropdowns auto-submit the form on change (onchange="this.form.submit()") - there's no separate "Apply" button, picking a filter value immediately reloads the page with the new query string. */ ?>
+<?php /* Nothing is sent before "Apply": with the keyboard, every step through a list is a change already. */ ?>
 <form class="toolbar" method="get">
-  <select name="status" onchange="this.form.submit()" aria-label="<?= e(__('common.status')) ?>">
+  <select name="status" aria-label="<?= e(__('common.status')) ?>">
     <option value=""><?= e(__('admin.orders.all_statuses')) ?></option>
     <?php foreach ($statuses as $s): ?>
       <option value="<?= $s ?>" <?= $statusFilter === $s ? 'selected' : '' ?>><?= e(__('admin.orders.status_' . $s)) ?></option>
     <?php endforeach; ?>
   </select>
-  <select name="type" aria-label="<?= e(__('admin.orders.type_label')) ?>" onchange="this.form.submit()">
+  <select name="type" aria-label="<?= e(__('admin.orders.type_label')) ?>">
     <option value="all" <?= $typeFilter === 'all' ? 'selected' : '' ?>><?= e(__('admin.orders.all_orders')) ?></option>
     <option value="real" <?= $typeFilter === 'real' ? 'selected' : '' ?>><?= e(__('admin.orders.real_only')) ?></option>
     <option value="test" <?= $typeFilter === 'test' ? 'selected' : '' ?>><?= e(__('admin.orders.test_only')) ?></option>
   </select>
+  <button class="btn btn-secondary" type="submit"><?= e(__('common.apply')) ?></button>
 </form>
 
 <?php if ($canEdit): // one action for all ticked orders ?>
@@ -45,8 +46,8 @@
     <button class="btn btn-secondary" type="submit"><?= e(__('admin.bulk.run')) ?></button>
   </div>
 <?php endif; ?>
-<table class="data-table">
-  <thead><tr><?php if ($canEdit): ?><th><input type="checkbox" style="width:auto;" aria-label="<?= e(__('admin.bulk.all')) ?>" onclick="document.querySelectorAll('input[name=&quot;ids[]&quot;]').forEach(function (b) { b.checked = this.checked; }, this)"></th><?php endif; ?><th><?= e(__('admin.dashboard.order_number')) ?></th><th><?= e(__('admin.dashboard.customer')) ?></th><th><?= e(__('admin.orders.payment_method')) ?></th><th><?= e(__('common.status')) ?></th><th><?= e(__('order.payment')) ?></th><th><?= e(__('common.total')) ?></th><th><?= e(__('common.date')) ?></th></tr></thead>
+<div class="table-scroll"><table class="data-table" aria-label="<?= e($pageTitle) ?>">
+  <thead><tr><?php if ($canEdit): ?><td><input type="checkbox" style="width:auto;" aria-label="<?= e(__('admin.bulk.all')) ?>" onclick="document.querySelectorAll('input[name=&quot;ids[]&quot;]').forEach(function (b) { b.checked = this.checked; }, this)"></td><?php endif; ?><th scope="col"><?= e(__('admin.dashboard.order_number')) ?></th><th scope="col"><?= e(__('admin.dashboard.customer')) ?></th><th scope="col"><?= e(__('admin.orders.payment_method')) ?></th><th scope="col"><?= e(__('common.status')) ?></th><th scope="col"><?= e(__('order.payment')) ?></th><th scope="col"><?= e(__('common.total')) ?></th><th scope="col"><?= e(__('common.date')) ?></th></tr></thead>
   <tbody>
   <?php foreach ($orders as $order): ?>
     <tr>
@@ -68,5 +69,5 @@
   <?php /* Empty-state row when no orders match the current filters (or there are simply no orders yet). */ ?>
   <?php if (empty($orders)): ?><tr><td colspan="8"><?= e(__('admin.orders.none_found')) ?></td></tr><?php endif; ?>
   </tbody>
-</table>
+</table></div>
 <?php if ($canEdit): ?></form><?php endif; ?>

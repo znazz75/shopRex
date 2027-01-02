@@ -354,9 +354,9 @@ final class Mailer
         }
 
         return '<table style="width:100%;border-collapse:collapse;margin-top:16px;">'
-            . '<thead><tr style="text-align:left;border-bottom:2px solid #e5e7eb;"><th style="padding:8px 4px;">' . e(__('order.item')) . '</th><th style="padding:8px 4px;">' . e(__('common.quantity')) . '</th><th style="padding:8px 4px;text-align:right;">' . e(__('common.price')) . '</th></tr></thead>'
+            . '<thead><tr style="text-align:left;border-bottom:2px solid #e5e7eb;"><th scope="col" style="padding:8px 4px;">' . e(__('order.item')) . '</th><th scope="col" style="padding:8px 4px;">' . e(__('common.quantity')) . '</th><th scope="col" style="padding:8px 4px;text-align:right;">' . e(__('common.price')) . '</th></tr></thead>'
             . '<tbody>' . $rows . '</tbody></table>'
-            . '<table style="width:100%;margin-top:12px;">'
+            . '<table role="presentation" style="width:100%;margin-top:12px;">'
             . '<tr><td>' . e(__('common.subtotal')) . '</td><td style="text-align:right;">' . formatPrice((float)$order['subtotal']) . '</td></tr>'
             . ($order['coupon_code'] ? '<tr><td>' . e(__('coupon.discount', ['code' => $order['coupon_code']])) . '</td><td style="text-align:right;">' . ((float)$order['discount_total'] > 0 ? '-' . formatPrice((float)$order['discount_total']) : e(__('coupon.free_shipping'))) . '</td></tr>' : '')
             . (needsShipping($items) ? '<tr><td>' . $shippingLabel . '</td><td style="text-align:right;">' . formatPrice((float)$order['shipping_cost']) . '</td></tr>' : '')

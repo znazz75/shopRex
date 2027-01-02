@@ -21,13 +21,13 @@ $base = rtrim(SITE_URL, '/') . '/admin/email-templates';
 <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/suneditor/suneditor.min.css">
 
 <div class="page-header"><h1><?= e(__('admin.email_templates')) ?></h1></div>
-<?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
+<?= errorList($errors) ?>
 
 <?php /* Same "only show if there's a choice" language tab pattern used elsewhere in the admin (e.g. Categories) - switching languages here reloads the list/editor scoped to that language, since templates are customized per language independently. */ ?>
 <?php if (count($availableLangs) > 1): ?>
 <div class="toolbar">
   <?php foreach ($availableLangs as $code => $label): ?>
-    <a class="btn <?= $code === $lang ? '' : 'btn-secondary' ?>" href="<?= e($base) ?>?lang=<?= e($code) ?>"><?= e($label) ?></a>
+    <a class="btn <?= $code === $lang ? '" aria-current="true' : 'btn-secondary' ?>" href="<?= e($base) ?>?lang=<?= e($code) ?>"><?= e($label) ?></a>
   <?php endforeach; ?>
 </div>
 <?php endif; ?>
@@ -37,7 +37,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/email-templates';
   <div class="card">
     <h2 style="margin-top:0;"><?= e($templateKeys[$editKey]['label']) ?> (<?= e($availableLangs[$lang]) ?>)</h2>
     <?php /* Shows which {{token}} placeholders this specific email supports (e.g. {{customer_name}}, {{order_number}}) - Mailer::render() substitutes these when actually sending, so this is just a reference list telling the admin what's available to use in the body/subject below. */ ?>
-    <p style="color:var(--color-muted);font-size:13px;">
+    <p style="color:var(--color-muted);font-size:0.8125rem;">
       <?= e(__('admin.email_templates.available_tokens')) ?> <?php foreach ($templateKeys[$editKey]['tokens'] as $t): ?><code>{{<?= e($t) ?>}}</code> <?php endforeach; ?>
     </p>
     <form method="post" action="<?= e($base) ?>" id="templateForm">
@@ -65,16 +65,16 @@ $base = rtrim(SITE_URL, '/') . '/admin/email-templates';
   <script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/suneditor/suneditor.min.js"></script>
   <?php if (is_file(__DIR__ . '/../../../../assets/vendor/suneditor/lang/' . basename($uiLang = \ShopRex\Services\I18n::current()) . '.js')): ?><script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/suneditor/lang/<?= e($uiLang) ?>.js"></script><?php endif; ?>
 <?php else: ?>
-  <table class="data-table">
-    <thead><tr><th><?= e(__('admin.email_templates.template')) ?></th><th><?= e(__('common.status')) ?></th><th></th></tr></thead>
+  <div class="table-scroll"><table class="data-table" aria-label="<?= e($pageTitle) ?>">
+    <thead><tr><th scope="col"><?= e(__('admin.email_templates.template')) ?></th><th scope="col"><?= e(__('common.status')) ?></th><th scope="col"><?= srOnly(__('a11y.actions')) ?></th></tr></thead>
     <tbody>
     <?php foreach ($templateKeys as $key => $meta): ?>
       <tr>
         <td><?= e($meta['label']) ?></td>
         <td><?= !empty($existing[$key][$lang]) ? '<span class="badge badge-completed">' . e(__('admin.email_templates.customized')) . '</span>' : '<span class="badge badge-pending">' . e(__('admin.email_templates.using_default')) . '</span>' ?></td>
-        <td><a class="btn btn-sm btn-secondary" href="<?= e($base) ?>?key=<?= urlencode($key) ?>&amp;lang=<?= e($lang) ?>"><?= e(__('common.edit')) ?></a></td>
+        <td><a class="btn btn-sm btn-secondary" href="<?= e($base) ?>?key=<?= urlencode($key) ?>&amp;lang=<?= e($lang) ?>"><?= e(__('common.edit')) ?><?= srOnly($meta['label']) ?></a></td>
       </tr>
     <?php endforeach; ?>
     </tbody>
-  </table>
+  </table></div>
 <?php endif; ?>

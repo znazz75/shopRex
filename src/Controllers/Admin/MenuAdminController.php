@@ -125,19 +125,19 @@ final class MenuAdminController extends AdminCrudController
         $isDefaultLangSave = !$id || $postLang === $defaultLang;
 
         if ($isDefaultLangSave && $label === '') {
-            $errors[] = __('admin.menus.label_required');
+            $errors['label'] = __('admin.menus.label_required');
         }
         if ($linkValue === '' && $linkType !== 'custom') { // an empty address is the home page
-            $errors[] = __('admin.menus.link_target_required');
+            $errors['link_type'] = __('admin.menus.link_target_required');
         }
         if ($id && $parentId === $id) {
-            $errors[] = __('admin.menus.cannot_be_own_parent');
+            $errors['parent_id'] = __('admin.menus.cannot_be_own_parent');
         }
         // Prevents creating a cycle: an item can't be moved to be a child
         // of one of its own descendants, since that would make the tree
         // unreachable/infinite when walked top-down.
         if ($id && $parentId && $this->menus->isOrDescendant($id, $parentId)) {
-            $errors[] = __('admin.menus.cannot_move_under_own_subitem');
+            $errors['parent_id'] = __('admin.menus.cannot_move_under_own_subitem');
         }
         // A parent item must belong to the same menu location as the
         // child - stops an item from ending up nested under a parent that
@@ -148,7 +148,7 @@ final class MenuAdminController extends AdminCrudController
             $parentStmt->execute([$parentId]);
             $parentLocation = $parentStmt->fetchColumn();
             if ($parentLocation === false || $parentLocation !== $location) {
-                $errors[] = __('admin.menus.parent_same_menu');
+                $errors['parent_id'] = __('admin.menus.parent_same_menu');
             }
         }
 

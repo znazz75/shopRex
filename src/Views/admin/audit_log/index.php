@@ -16,7 +16,7 @@ $base = rtrim(SITE_URL, '/');
 $select = function (string $name, string $label, string $all, array $options) use ($filters): void { ?>
     <div class="form-group" style="margin-bottom:0;">
       <label for="filter_<?= $name ?>"><?= e($label) ?></label>
-      <select id="filter_<?= $name ?>" name="<?= $name ?>" onchange="this.form.submit()">
+      <select id="filter_<?= $name ?>" name="<?= $name ?>">
         <option value=""><?= e($all) ?></option>
         <?php foreach ($options as $value => $text): ?>
           <option value="<?= e($value) ?>" <?= ($filters[$name] ?? '') === (string)$value ? 'selected' : '' ?>><?= e($text) ?></option>
@@ -26,7 +26,7 @@ $select = function (string $name, string $label, string $all, array $options) us
 <?php };
 ?>
 <div class="page-header"><h1><?= e(__('admin.audit_log')) ?></h1></div>
-<p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.audit_log.notice', ['days' => $days])) ?> <a href="<?= $base ?>/admin/settings#audit_log_days"><?= e(__('admin.settings')) ?></a></p>
+<p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.audit_log.notice', ['days' => $days])) ?> <a href="<?= $base ?>/admin/settings#audit_log_days"><?= e(__('admin.settings')) ?></a></p>
 
 <div class="toolbar">
   <form method="get" action="<?= $base ?>/admin/audit-log" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
@@ -38,20 +38,21 @@ $select = function (string $name, string $label, string $all, array $options) us
     <?php foreach (['from', 'to'] as $field): ?>
       <div class="form-group" style="margin-bottom:0;">
         <label for="filter_<?= $field ?>"><?= e(__('admin.audit_log.' . $field)) ?></label>
-        <input type="date" id="filter_<?= $field ?>" name="<?= $field ?>" value="<?= e($filters[$field] ?? '') ?>" onchange="this.form.submit()">
+        <input type="date" id="filter_<?= $field ?>" name="<?= $field ?>" value="<?= e($filters[$field] ?? '') ?>">
       </div>
     <?php endforeach; ?>
+  <button class="btn btn-secondary" type="submit"><?= e(__('common.apply')) ?></button>
   </form>
 </div>
 
-<table class="data-table">
+<div class="table-scroll"><table class="data-table" aria-label="<?= e($pageTitle) ?>">
   <thead>
     <tr>
-      <th><?= e(__('common.date')) ?></th>
-      <th><?= e(__('admin.audit_log.admin')) ?></th>
-      <th><?= e(__('admin.audit_log.role')) ?></th>
-      <th><?= e(__('admin.audit_log.action')) ?></th>
-      <th><?= e(__('admin.audit_log.result')) ?></th>
+      <th scope="col"><?= e(__('common.date')) ?></th>
+      <th scope="col"><?= e(__('admin.audit_log.admin')) ?></th>
+      <th scope="col"><?= e(__('admin.audit_log.role')) ?></th>
+      <th scope="col"><?= e(__('admin.audit_log.action')) ?></th>
+      <th scope="col"><?= e(__('admin.audit_log.result')) ?></th>
     </tr>
   </thead>
   <tbody>
@@ -66,6 +67,6 @@ $select = function (string $name, string $label, string $all, array $options) us
   <?php endforeach; ?>
   <?php if (!$entries): ?><tr><td colspan="5"><?= e(__('admin.audit_log.none')) ?></td></tr><?php endif; ?>
   </tbody>
-</table>
+</table></div>
 
 <?php renderPagination($page, $totalPages, $filters); ?>

@@ -24,12 +24,12 @@
 <link rel="stylesheet" href="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/suneditor/suneditor.min.css">
 
 <div class="page-header"><h1><?= e(__('admin.pages')) ?></h1></div>
-<?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
+<?= errorList($errors) ?>
 
 <?php if (count($availableLangs) > 1): ?>
 <div class="toolbar">
   <?php foreach ($availableLangs as $code => $label): ?>
-    <a class="btn <?= $code === $lang ? '' : 'btn-secondary' ?>" href="<?= rtrim(SITE_URL, '/') ?>/admin/pages?lang=<?= e($code) ?>"><?= e($label) ?></a>
+    <a class="btn <?= $code === $lang ? '" aria-current="true' : 'btn-secondary' ?>" href="<?= rtrim(SITE_URL, '/') ?>/admin/pages?lang=<?= e($code) ?>"><?= e($label) ?></a>
   <?php endforeach; ?>
 </div>
 <?php endif; ?>
@@ -69,8 +69,8 @@
   </form>
 </div>
 
-<table class="data-table">
-  <thead><tr><th><?= e(__('admin.pages.title_label')) ?></th><th><?= e(__('admin.categories.slug')) ?></th><th><?= e(__('admin.pages.type')) ?></th><th><?= e(__('admin.pages.updated')) ?></th><th></th></tr></thead>
+<div class="table-scroll"><table class="data-table" aria-label="<?= e($pageTitle) ?>">
+  <thead><tr><th scope="col"><?= e(__('admin.pages.title_label')) ?></th><th scope="col"><?= e(__('admin.categories.slug')) ?></th><th scope="col"><?= e(__('admin.pages.type')) ?></th><th scope="col"><?= e(__('admin.pages.updated')) ?></th><th scope="col"><?= srOnly(__('a11y.actions')) ?></th></tr></thead>
   <tbody>
   <?php /* System pages can be edited but never deleted (no delete form rendered for them at all - see the is_system check below) since the app relies on them existing at a fixed slug. */ ?>
   <?php foreach ($pages as $p): ?>
@@ -80,12 +80,12 @@
       <td><?= $p['is_system'] ? '<span class="badge badge-processing">' . e(__('admin.pages.system')) . '</span>' : '<span class="badge badge-completed">' . e(__('admin.pages.custom')) . '</span>' ?></td>
       <td><?= e(formatLocalDate($p['updated_at'], true)) ?></td>
       <td>
-        <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/pages?edit=<?= (int)$p['id'] ?>"><?= e(__('common.edit')) ?></a>
+        <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/pages?edit=<?= (int)$p['id'] ?>"><?= e(__('common.edit')) ?><?= srOnly($p['title']) ?></a>
         <?php if (!$p['is_system']): ?>
           <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/pages" style="display:inline;" data-confirm="<?= e(__('admin.pages.confirm_delete', ['title' => $p['title']])) ?>">
             <?= csrfField() ?>
             <input type="hidden" name="delete_id" value="<?= (int)$p['id'] ?>">
-            <button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?></button>
+            <button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?><?= srOnly($p['title']) ?></button>
           </form>
         <?php endif; ?>
       </td>
@@ -93,7 +93,7 @@
   <?php endforeach; ?>
   <?php if (empty($pages)): ?><tr><td colspan="5"><?= e(__('admin.pages.none_for_lang')) ?></td></tr><?php endif; ?>
   </tbody>
-</table>
+</table></div>
 
 <?php /* Turns the textarea with data-editor into a rich-text editor, see assets/js/admin.js. */ ?>
 <script src="<?= rtrim(SITE_URL, '/') ?>/assets/vendor/suneditor/suneditor.min.js"></script>

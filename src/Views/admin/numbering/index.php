@@ -13,9 +13,9 @@
 $base = rtrim(SITE_URL, '/') . '/admin/numbering';
 ?>
 <div class="page-header"><h1><?= e(__('admin.numbering')) ?></h1></div>
-<p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.numbering.intro')) ?></p>
+<p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.numbering.intro')) ?></p>
 
-<?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
+<?= errorList($errors) ?>
 
 <form method="post" action="<?= e($base) ?>">
   <?= csrfField() ?>
@@ -24,7 +24,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/numbering';
     <?php $seq = $sequences[$type] ?? []; ?>
     <div class="card">
       <h2 style="margin-top:0;"><?= e(__('admin.numbering.type_' . $type)) ?></h2>
-      <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.numbering.type_' . $type . '_hint')) ?></p>
+      <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.numbering.type_' . $type . '_hint')) ?></p>
       <?= seenFields(array_intersect_key($saved[$type] ?? [], array_flip(['prefix', 'suffix', 'date_format', 'padding', 'start_value', 'increment', 'next_value', 'reset_on_date_change'])), "seen[$type]") ?>
       <div class="form-grid">
         <div class="form-group">
@@ -38,7 +38,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/numbering';
         <div class="form-group">
           <label for="date_format_<?= e($type) ?>"><?= e(__('admin.numbering.date_format')) ?></label>
           <input type="text" id="date_format_<?= e($type) ?>" name="date_format[<?= e($type) ?>]" maxlength="20" placeholder="<?= e(__('admin.numbering.date_format_placeholder')) ?>" value="<?= e($seq['date_format'] ?? '') ?>">
-          <p style="color:var(--color-muted);font-size:12px;margin:4px 0 0;"><?= e(__('admin.numbering.date_format_hint')) ?></p>
+          <p style="color:var(--color-muted);font-size:0.75rem;margin:4px 0 0;"><?= e(__('admin.numbering.date_format_hint')) ?></p>
         </div>
         <div class="form-group">
           <label for="padding_<?= e($type) ?>"><?= e(__('admin.numbering.padding')) ?></label>
@@ -55,7 +55,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/numbering';
         <div class="form-group">
           <label for="next_value_<?= e($type) ?>"><?= e(__('admin.numbering.next_value')) ?></label>
           <input type="number" id="next_value_<?= e($type) ?>" name="next_value[<?= e($type) ?>]" min="0" value="<?= (int)($seq['next_value'] ?? 1) ?>">
-          <p style="color:var(--color-muted);font-size:12px;margin:4px 0 0;"><?= e(__('admin.numbering.next_value_hint')) ?></p>
+          <p style="color:var(--color-muted);font-size:0.75rem;margin:4px 0 0;"><?= e(__('admin.numbering.next_value_hint')) ?></p>
         </div>
         <div class="form-group" style="align-self:end;">
           <label><input type="checkbox" name="reset_on_date_change[<?= e($type) ?>]" value="1" style="width:auto;" <?= !empty($seq['reset_on_date_change']) ? 'checked' : '' ?>> <?= e(__('admin.numbering.reset_on_date_change')) ?></label>

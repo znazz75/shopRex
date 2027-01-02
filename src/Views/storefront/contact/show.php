@@ -36,7 +36,7 @@
     <?php else: ?>
       <?php // One alert box per validation/anti-spam error returned by the
             // controller (e.g. "message required", or rate-limited). ?>
-      <?php foreach ($errors as $error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endforeach; ?>
+      <?= errorList($errors, 'alert alert-danger') ?>
       <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/contact">
         <?= csrfField() . onceField() ?>
         <!-- Honeypot - hidden from real visitors via CSS, left blank; a
@@ -48,24 +48,24 @@
         <div class="row g-3 mb-3">
           <div class="col-md-6">
             <label class="form-label" for="name"><?= e(__('contact.name')) ?></label>
-            <input class="form-control" type="text" id="name" name="name" value="<?= e($name) ?>" required>
+            <input class="form-control" type="text" id="name" name="name" autocomplete="name" value="<?= e($name) ?>" required>
           </div>
           <div class="col-md-6">
             <label class="form-label" for="email"><?= e(__('common.email')) ?></label>
-            <input class="form-control" type="email" id="email" name="email" value="<?= e($email) ?>" required>
+            <input class="form-control" type="email" id="email" name="email" autocomplete="email" value="<?= e($email) ?>" required>
           </div>
         </div>
         <div class="mb-3">
           <label class="form-label" for="order_number"><?= e(__('contact.order_number')) ?></label>
-          <input class="form-control" type="text" id="order_number" name="order_number">
+          <input class="form-control" type="text" id="order_number" name="order_number" value="<?= e($orderNumber) ?>">
         </div>
         <div class="mb-3">
           <label class="form-label" for="subject"><?= e(__('contact.subject')) ?></label>
-          <input class="form-control" type="text" id="subject" name="subject">
+          <input class="form-control" type="text" id="subject" name="subject" value="<?= e($subject) ?>">
         </div>
         <div class="mb-3">
           <label class="form-label" for="message"><?= e(__('contact.message')) ?></label>
-          <textarea class="form-control" id="message" name="message" rows="5" required></textarea>
+          <textarea class="form-control" id="message" name="message" rows="5" required><?= e($message) ?></textarea>
         </div>
         <button class="btn btn-primary" type="submit"><?= e(__('contact.send')) ?></button>
       </form>

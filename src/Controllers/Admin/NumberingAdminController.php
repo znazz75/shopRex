@@ -74,25 +74,25 @@ final class NumberingAdminController extends AdminCrudController
             $resetOnDateChange = !empty($resetFlags[$type]);
 
             if (strlen($prefix) > 20 || strlen($suffix) > 20) {
-                $errors[] = __('admin.numbering.prefix_suffix_too_long', ['type' => __('admin.numbering.type_' . $type)]);
+                $errors[(strlen($prefix) > 20 ? 'prefix_' : 'suffix_') . $type] = __('admin.numbering.prefix_suffix_too_long', ['type' => __('admin.numbering.type_' . $type)]);
             }
             // Letters (the actual date() tokens), digits, and common
             // punctuation only - date() itself would happily accept
             // anything, but keeping this to a sane charset avoids a typo
             // producing a confusing/garbled number format.
             if (strlen($dateFormat) > 20 || !preg_match('/^[A-Za-z0-9\-_.,\/: ]*$/', $dateFormat)) {
-                $errors[] = __('admin.numbering.date_format_invalid', ['type' => __('admin.numbering.type_' . $type)]);
+                $errors["date_format_$type"] = __('admin.numbering.date_format_invalid', ['type' => __('admin.numbering.type_' . $type)]);
             }
             if ($padding < 1 || $padding > 10) {
-                $errors[] = __('admin.numbering.padding_range', ['type' => __('admin.numbering.type_' . $type)]);
+                $errors["padding_$type"] = __('admin.numbering.padding_range', ['type' => __('admin.numbering.type_' . $type)]);
             }
             if ($startValue < 0 || $nextValue < 0) {
-                $errors[] = __('admin.numbering.value_negative', ['type' => __('admin.numbering.type_' . $type)]);
+                $errors[($startValue < 0 ? 'start_value_' : 'next_value_') . $type] = __('admin.numbering.value_negative', ['type' => __('admin.numbering.type_' . $type)]);
             }
             // Never 0 - a zero increment would leave the counter stuck on
             // the same number forever.
             if ($increment < 1) {
-                $errors[] = __('admin.numbering.increment_min', ['type' => __('admin.numbering.type_' . $type)]);
+                $errors["increment_$type"] = __('admin.numbering.increment_min', ['type' => __('admin.numbering.type_' . $type)]);
             }
 
             $rows[$type] = [

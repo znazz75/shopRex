@@ -110,7 +110,7 @@ final class AuthController extends Controller
         if (CustomerAuth::check()) {
             return $this->redirect('/account');
         }
-        return $this->render('auth/register', ['errors' => [], 'pageTitle' => __('nav.create_account')]);
+        return $this->render('auth/register', ['errors' => [], 'old' => [], 'pageTitle' => __('nav.create_account')]);
     }
 
     /** Validates and creates a new customer account, then immediately logs them in (same session-fixation defenses as login()) and sends a welcome email. */
@@ -128,15 +128,16 @@ final class AuthController extends Controller
         $email = filter_var($request->post('email', ''), FILTER_VALIDATE_EMAIL);
         $password = (string)$request->post('password', '');
 
+        $old = ['first_name' => $firstName, 'last_name' => $lastName, 'email' => (string)$request->post('email', '')]; // to show them again after an error
         $errors = [];
         if (!$firstName || !$lastName) {
-            $errors[] = __('validation.full_name_required');
+            $errors[$firstName ? 'last_name' : 'first_name'] = __('validation.full_name_required');
         }
         if (!$email) {
-            $errors[] = __('validation.valid_email_required');
+            $errors['email'] = __('validation.valid_email_required');
         }
         if (strlen($password) < 8) {
-            $errors[] = __('validation.password_min_length');
+            $errors['password'] = __('validation.password_min_length');
         }
 
         if (mb_strlen($firstName) > 100 || mb_strlen($lastName) > 100 || ($email && strlen($email) > 190)) {
@@ -156,7 +157,7 @@ final class AuthController extends Controller
             $stmt = $this->pdo->prepare('SELECT id FROM customers WHERE email = ?');
             $stmt->execute([$email]);
             if ($stmt->fetch()) {
-                $errors[] = __('validation.email_already_exists');
+                $errors['email'] = __('validation.email_already_exists');
             }
         }
 
@@ -175,7 +176,7 @@ final class AuthController extends Controller
                     throw $e;
                 }
                 // Sent twice at the same moment: the other one was faster
-                return $this->render('auth/register', ['errors' => [__('validation.email_already_exists')], 'pageTitle' => __('nav.create_account')]);
+                return $this->render('auth/register', ['errors' => ['email' => __('validation.email_already_exists')], 'old' => $old, 'pageTitle' => __('nav.create_account')]);
             }
             $newCustomerId = (int)$this->pdo->lastInsertId();
             // Same session-fixation defenses as login() - a freshly
@@ -188,7 +189,7 @@ final class AuthController extends Controller
             return $this->redirect('/account');
         }
 
-        return $this->render('auth/register', ['errors' => $errors, 'pageTitle' => __('nav.create_account')]);
+        return $this->render('auth/register', ['errors' => $errors, 'old' => $old, 'pageTitle' => __('nav.create_account')]);
     }
 
     /** Ends the customer's session and sends them back to the storefront home page. */
@@ -297,10 +298,10 @@ final class AuthController extends Controller
             $password = (string)$request->post('password', '');
             $confirm = (string)$request->post('password_confirm', '');
             if (strlen($password) < 8) {
-                $errors[] = __('validation.password_min_length');
+                $errors['password'] = __('validation.password_min_length');
             }
             if ($password !== $confirm) {
-                $errors[] = __('validation.passwords_mismatch');
+                $errors['password_confirm'] = __('validation.passwords_mismatch');
             }
 
             if (!$errors) {

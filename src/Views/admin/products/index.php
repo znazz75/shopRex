@@ -22,27 +22,27 @@
 
 <form class="toolbar" method="get">
   <input type="search" name="q" aria-label="<?= e(__('admin.products.search_placeholder')) ?>" placeholder="<?= e(__('admin.products.search_placeholder')) ?>" value="<?= e($filter['q']) ?>">
-  <select name="status" aria-label="<?= e(__('common.status')) ?>" onchange="this.form.submit()">
+  <select name="status" aria-label="<?= e(__('common.status')) ?>">
     <option value=""><?= e(__('admin.list.status_all')) ?></option>
     <?php foreach (['active', 'draft', 'archived'] as $status): ?><option value="<?= $status ?>" <?= $filter['status'] === $status ? 'selected' : '' ?>><?= e(codeLabel($status)) ?></option><?php endforeach; ?>
   </select>
-  <select name="category" aria-label="<?= e(__('admin.products.category')) ?>" onchange="this.form.submit()">
+  <select name="category" aria-label="<?= e(__('admin.products.category')) ?>">
     <option value=""><?= e(__('admin.list.category_all')) ?></option>
     <option value="none" <?= $filter['category'] === 'none' ? 'selected' : '' ?>><?= e(__('admin.list.category_none')) ?></option>
     <?php foreach ($categories as $category): ?><option value="<?= (int)$category['id'] ?>" <?= $filter['category'] === (string)$category['id'] ? 'selected' : '' ?>><?= str_repeat('&mdash; ', $category['depth']) . e($category['name']) ?></option><?php endforeach; ?>
   </select>
-  <select name="stock" aria-label="<?= e(__('admin.dashboard.stock')) ?>" onchange="this.form.submit()">
+  <select name="stock" aria-label="<?= e(__('admin.dashboard.stock')) ?>">
     <?php foreach (['', 'low', 'out'] as $key): ?><option value="<?= $key ?>" <?= $filter['stock'] === $key ? 'selected' : '' ?>><?= e(__('admin.list.stock_' . ($key ?: 'all'))) ?></option><?php endforeach; ?>
   </select>
-  <select name="sort" aria-label="<?= e(__('shop.sort_label')) ?>" onchange="this.form.submit()">
+  <select name="sort" aria-label="<?= e(__('shop.sort_label')) ?>">
     <?php foreach ($sorts as $key): ?><option value="<?= $key ?>" <?= $filter['sort'] === $key ? 'selected' : '' ?>><?= e(__('admin.list.sort_' . $key)) ?></option><?php endforeach; ?>
   </select>
   <button class="btn btn-secondary" type="submit"><?= e(__('common.search')) ?></button>
 </form>
 
 <?php /* The gross-price and tax-rate columns only make sense when VAT is charged at all (see vatIsEnabled()) - some shops legally don't charge VAT, so those two columns (and their matching <td>s per row below, plus the colspan on the empty-state row) are entirely omitted rather than shown empty. */ ?>
-<table class="data-table data-table-wide">
-  <thead><tr><th></th><th><?= e(__('admin.products.name')) ?></th><th><?= e(__('admin.dashboard.sku')) ?></th><th><?= e(__('admin.products.category')) ?></th><th><?= e(__('admin.products.price_net')) ?></th><?php if (vatIsEnabled()): ?><th><?= e(__('admin.products.price_gross')) ?></th><th><?= e(__('admin.products.tax')) ?></th><?php endif; ?><th><?= e(__('admin.products.discount')) ?></th><th><?= e(__('admin.products.availability')) ?></th><th><?= e(__('admin.dashboard.stock')) ?></th><th><?= e(__('common.status')) ?></th><th></th></tr></thead>
+<div class="table-scroll"><table class="data-table data-table-wide" aria-label="<?= e($pageTitle) ?>">
+  <thead><tr><th scope="col"><?= srOnly(__('a11y.image')) ?></th><th scope="col"><?= e(__('admin.products.name')) ?></th><th scope="col"><?= e(__('admin.dashboard.sku')) ?></th><th scope="col"><?= e(__('admin.products.category')) ?></th><th scope="col"><?= e(__('admin.products.price_net')) ?></th><?php if (vatIsEnabled()): ?><th scope="col"><?= e(__('admin.products.price_gross')) ?></th><th scope="col"><?= e(__('admin.products.tax')) ?></th><?php endif; ?><th scope="col"><?= e(__('admin.products.discount')) ?></th><th scope="col"><?= e(__('admin.products.availability')) ?></th><th scope="col"><?= e(__('admin.dashboard.stock')) ?></th><th scope="col"><?= e(__('common.status')) ?></th><th scope="col"><?= srOnly(__('a11y.actions')) ?></th></tr></thead>
   <tbody>
   <?php foreach ($products as $p): ?>
     <?php /* getActiveDiscount() returns the discount actually in effect RIGHT NOW (respecting any scheduled start/end dates via Services\DiscountCalculator), or null - a product can have a discount configured but not currently active (e.g. scheduled for the future, or already expired), which is why the badge logic below checks discount_type separately from this. */ ?>
@@ -82,15 +82,15 @@
       <td><?= $p['is_digital'] ? e(__('admin.products.download')) : ($p['available_stock'] <= $p['stock_threshold'] ? '<span class="badge badge-low">' . (int)$p['available_stock'] . '</span>' : (int)$p['available_stock']) ?></td>
       <td><span class="badge badge-<?= $p['status'] === 'active' ? 'completed' : 'pending' ?>"><?= e(codeLabel($p['status'])) ?></span></td>
       <td>
-        <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$p['id'] ?>/edit"><?= e(__('common.edit')) ?></a>
+        <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$p['id'] ?>/edit"><?= e(__('common.edit')) ?><?= srOnly($p['name']) ?></a>
         <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$p['id'] ?>/duplicate" style="display:inline;">
           <?= csrfField() ?>
-          <button class="btn btn-sm btn-secondary" type="submit"><?= e(__('admin.products.duplicate')) ?></button>
+          <button class="btn btn-sm btn-secondary" type="submit"><?= e(__('admin.products.duplicate')) ?><?= srOnly($p['name']) ?></button>
         </form>
         <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/products/delete" style="display:inline;" data-confirm="<?= e(__($p['is_digital'] ? 'admin.products.confirm_delete_digital' : 'admin.products.confirm_delete')) ?>">
           <?= csrfField() ?>
           <input type="hidden" name="delete_id" value="<?= (int)$p['id'] ?>">
-          <button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?></button>
+          <button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?><?= srOnly($p['name']) ?></button>
         </form>
       </td>
     </tr>
@@ -98,6 +98,6 @@
   <?php /* colspan must match however many <th> columns are actually rendered above - 12 with the VAT columns shown, 10 without - otherwise the empty-state message wouldn't span the full table width. */ ?>
   <?php if (empty($products)): ?><tr><td colspan="<?= vatIsEnabled() ? 12 : 10 ?>"><?= e(__('admin.products.none_found')) ?></td></tr><?php endif; ?>
   </tbody>
-</table>
+</table></div>
 <p style="color:var(--color-muted);"><?= e($total === 1 ? __('shop.product_count_one') : __('shop.product_count', ['n' => $total])) ?></p>
 <?php renderPagination($page, $pages, array_filter($filter)); ?>

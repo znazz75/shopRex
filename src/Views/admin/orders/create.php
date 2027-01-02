@@ -25,7 +25,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/orders/create';
   <h1><?= e(__('admin.orders.create.title')) ?></h1>
   <a class="btn btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/orders">&larr; <?= e(__('admin.orders')) ?></a>
 </div>
-<?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
+<?= errorList($errors) ?>
 
 <form method="post" action="<?= e($base) ?>">
   <?= csrfField() ?>
@@ -73,9 +73,9 @@ $base = rtrim(SITE_URL, '/') . '/admin/orders/create';
 
   <div class="card">
     <h2 style="margin-top:0;"><?= e(__('admin.orders.create.items_heading')) ?></h2>
-    <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.orders.create.items_hint')) ?></p>
+    <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.orders.create.items_hint')) ?></p>
     <div id="lineItemRows"></div>
-    <button type="button" class="btn btn-sm btn-secondary" onclick="addLineItemRow()"><?= e(__('admin.orders.create.add_row')) ?></button>
+    <button type="button" class="btn btn-sm btn-secondary" onclick="addLineItemRow();focusLastRow(this)"><?= e(__('admin.orders.create.add_row')) ?></button>
   </div>
 
   <div class="card">
@@ -134,7 +134,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/orders/create';
       '<div class="form-group"><label><?= e(__("admin.orders.create.product")) ?></label><select aria-label="<?= e(__("admin.orders.create.product")) ?>" name="product_id[]" id="lineProduct' + idx + '">' + productOptionsHtml + '</select></div>' +
       '<div class="form-group"><label><?= e(__("admin.orders.create.quantity")) ?></label><input aria-label="<?= e(__("admin.orders.create.quantity")) ?>" type="number" min="1" name="quantity[]" value="' + (quantity || 1) + '"></div>' +
       '<div class="form-group"><label><?= e(__("admin.orders.create.option_value_ids")) ?></label><input aria-label="<?= e(__("admin.orders.create.option_value_ids")) ?>" type="text" name="option_value_ids[]" placeholder="<?= e(__("admin.orders.create.option_value_ids_placeholder")) ?>" value="' + (optionValueIds || '') + '"></div>' +
-      '<div class="form-group"><button type="button" class="btn btn-sm btn-danger" onclick="this.closest(\'.form-grid\').remove()"><?= e(__("common.delete")) ?></button></div>';
+      '<div class="form-group"><button type="button" class="btn btn-sm btn-danger" onclick="removeRow(this)"><?= e(__("common.delete")) ?></button></div>';
     container.appendChild(row);
     if (productId) {
       document.getElementById('lineProduct' + idx).value = productId;

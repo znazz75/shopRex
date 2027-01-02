@@ -76,24 +76,24 @@
 
   <div class="row g-4">
     <div class="col-lg-8">
-      <fieldset class="card mb-4">
-        <div class="card-body">
+      <div class="card mb-4">
+        <fieldset class="card-body">
           <legend class="h5"><?= e(__('checkout.contact')) ?></legend>
           <div class="mb-3">
             <label class="form-label" for="email"><?= e(__('common.email')) ?></label>
             <input class="form-control" type="email" id="email" name="email" autocomplete="email" required value="<?= e($customer['email'] ?? '') ?>">
           </div>
-        </div>
-      </fieldset>
+        </fieldset>
+      </div>
 
-      <fieldset class="card mb-4">
-        <div class="card-body">
+      <div class="card mb-4">
+        <fieldset class="card-body">
           <legend class="h5"><?= e(__(needsShipping($items) ? 'checkout.shipping_address' : 'checkout.billing_address')) ?></legend>
           <?php $saved = $addresses[0] ?? []; // the default address ?>
           <?php if (count($addresses) > 1): ?>
           <div class="mb-3">
             <label class="form-label" for="saved_address"><?= e(__('profile.addresses')) ?></label>
-            <select class="form-select" id="saved_address">
+            <select class="form-select" id="saved_address" autocomplete="off">
               <?php foreach ($addresses as $a): ?>
                 <option value="<?= e(json_encode(['shipping_name' => $a['full_name'], 'shipping_address1' => $a['address_line1'], 'shipping_address2' => (string)$a['address_line2'], 'shipping_postal_code' => $a['postal_code'], 'shipping_city' => $a['city'], 'shipping_country' => $a['country']])) ?>"><?= e("{$a['full_name']}, {$a['address_line1']}, {$a['postal_code']} {$a['city']}") ?></option>
               <?php endforeach; ?>
@@ -138,8 +138,8 @@
           <?php if ($customer): ?>
           <div class="form-check mt-3"><input class="form-check-input" type="checkbox" id="save_address" name="save_address" value="1" <?= $addresses ? '' : 'checked' ?>><label class="form-check-label" for="save_address"><?= e(__('checkout.save_address')) ?></label></div>
           <?php endif; ?>
-        </div>
-      </fieldset>
+        </fieldset>
+      </div>
 
       <?php // With more than one shipping method available, let the shopper pick
       // (radio list, each tagged data-sums="" for the live-updating script
@@ -149,8 +149,8 @@
       // that case (an order with no valid shipping method simply can't be
       // placed). ?>
       <?php if (count($shippingMethods) > 1): ?>
-      <fieldset class="card mb-4">
-        <div class="card-body">
+      <div class="card mb-4">
+        <fieldset class="card-body">
           <legend class="h5"><?= e(__('checkout.shipping_method')) ?></legend>
           <div class="list-group">
             <?php foreach ($shippingMethods as $method): ?>
@@ -165,14 +165,14 @@
               </label>
             <?php endforeach; ?>
           </div>
-        </div>
-      </fieldset>
+        </fieldset>
+      </div>
       <?php elseif (!empty($shippingMethods)): ?>
         <input type="hidden" name="shipping_method_id" value="<?= (int)$shippingMethods[0]['id'] ?>">
       <?php endif; ?>
 
-      <fieldset class="card mb-4">
-        <div class="card-body">
+      <div class="card mb-4">
+        <fieldset class="card-body">
           <legend class="h5"><?= e(__('checkout.payment_method')) ?></legend>
           <?php // If Admin -> Settings has every payment method switched off
                 // (or this customer doesn't qualify for the only one enabled,
@@ -192,7 +192,7 @@
                 ?>
                 <label class="list-group-item payment-option d-flex gap-2">
                   <input class="form-check-input flex-shrink-0" type="radio" name="payment_method" value="<?= e($method) ?>" <?= $i === 0 ? 'checked' : '' ?>>
-                  <span><i class="bi <?= $icon ?> me-1"></i> <?= e($label) ?></span>
+                  <span><i class="bi <?= $icon ?> me-1" aria-hidden="true"></i> <?= e($label) ?></span>
                 </label>
               <?php endforeach; ?>
             </div>
@@ -213,8 +213,8 @@
               </div>
             <?php endif; ?>
           <?php endif; ?>
-        </div>
-      </fieldset>
+        </fieldset>
+      </div>
 
       <div class="mb-3">
         <label class="form-label" for="customer_notes"><?= e(__('checkout.order_notes')) ?></label>
@@ -243,7 +243,7 @@
                 // safe (the real charge is always re-derived server-side). ?>
           <?php if (needsShipping($items)): ?><div class="d-flex justify-content-between mb-2"><span><?= e(__('common.shipping')) ?></span><span id="checkoutShippingCost"><?= $shipping > 0 ? formatPrice($shipping) : e(__('common.free')) ?></span></div><?php endif; ?>
           <hr>
-          <div class="d-flex justify-content-between fw-bold fs-5"><span><?= e(__('common.total')) ?></span><span id="checkoutTotal"><?= formatPrice($total) ?></span></div>
+          <div class="d-flex justify-content-between fw-bold fs-5" role="status"><span><?= e(__('common.total')) ?></span><span id="checkoutTotal"><?= formatPrice($total) ?></span></div>
           <div id="checkoutTaxes" class="mb-3">
             <?php foreach (taxLines($taxes) as $label => $amount): ?>
               <div class="d-flex justify-content-between small text-secondary"><span><?= e($label) ?></span><span><?= $amount ?></span></div>

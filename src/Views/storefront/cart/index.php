@@ -49,7 +49,7 @@
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
   <h1 class="h3 mb-0"><?= e(__('cart.title')) ?></h1>
-  <a class="btn btn-outline-secondary btn-sm" href="<?= e($continueShoppingUrl) ?>"><i class="bi bi-arrow-left me-1"></i><?= e(__('common.continue_shopping')) ?></a>
+  <a class="btn btn-outline-secondary btn-sm" href="<?= e($continueShoppingUrl) ?>"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i><?= e(__('common.continue_shopping')) ?></a>
 </div>
 
 <?php // Nothing in the cart - point the shopper back to shopping instead of
@@ -67,19 +67,19 @@
         <?= csrfField() ?>
         <input type="hidden" name="action" value="update">
         <div class="table-responsive">
-          <table class="table align-middle cart-table">
-            <thead>
-              <tr>
-                <th></th><th><?= e(__('cart.product')) ?></th>
-                <th><?= e(__('common.price')) ?></th>
-                <th><?= e(__('common.quantity')) ?></th><th class="text-end"><?= e(__('common.total')) ?></th><th></th>
+          <table class="table align-middle cart-table" role="table" aria-label="<?= e(__('cart.title')) ?>">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col"><?= srOnly(__('a11y.image')) ?></th><th role="columnheader" scope="col"><?= e(__('cart.product')) ?></th>
+                <th role="columnheader" scope="col"><?= e(__('common.price')) ?></th>
+                <th role="columnheader" scope="col"><?= e(__('common.quantity')) ?></th><th role="columnheader" scope="col" class="text-end"><?= e(__('common.total')) ?></th><th role="columnheader" scope="col"><?= srOnly(__('a11y.actions')) ?></th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               <?php foreach ($items as $item): ?>
-                <tr>
-                  <td><img class="cart-thumb" src="<?= e($item['image']) ?>" alt=""></td>
-                  <td>
+                <tr role="row">
+                  <td role="cell"><img class="cart-thumb" src="<?= e($item['image']) ?>" alt=""></td>
+                  <td role="cell">
                     <a class="text-body fw-semibold text-decoration-none" href="<?= rtrim(SITE_URL, '/') ?>/product/<?= e($item['slug']) ?>"><?= e($item['name']) ?></a>
                     <?php if ($item['option_label']): ?><br><small class="text-secondary"><?= e($item['option_label']) ?></small><?php endif; ?>
                     <?php $facts = array_filter([basePriceText($item, $item['unit_price']), deliveryTimeText($item), $item['contains_battery'] ? __('product.contains_battery') : '']); ?>
@@ -93,8 +93,8 @@
                       <br><small class="text-danger"><?= e(__('cart.only_left', ['n' => $item['available_stock']])) ?></small>
                     <?php endif; ?>
                   </td>
-                  <td><?= formatPrice($item['unit_price']) ?></td>
-                  <td>
+                  <td role="cell"><?= formatPrice($item['unit_price']) ?></td>
+                  <td role="cell">
                     <?php // The max="" attribute is a client-side convenience
                           // only (caps the number spinner) - the server
                           // re-validates against real stock/limits on submit
@@ -105,8 +105,8 @@
                       <br><small class="text-secondary"><?= e(__('product.max_order_quantity_note', ['n' => $item['max_order_quantity']])) ?></small>
                     <?php endif; ?>
                   </td>
-                  <td class="text-end fw-semibold"><?= formatPrice($item['line_total']) ?></td>
-                  <td>
+                  <td role="cell" class="text-end fw-semibold"><?= formatPrice($item['line_total']) ?></td>
+                  <td role="cell">
                     <?php // This button is physically inside the "update"
                           // form above, but the HTML5 form="remove-{key}"
                           // attribute makes it submit a *different*,
@@ -117,7 +117,7 @@
                           // HTML doesn't allow) or submitting every row's
                           // quantities along with it. ?>
                     <button class="btn btn-sm btn-outline-danger" form="remove-<?= e($item['key']) ?>" type="submit" aria-label="<?= e(__('cart.remove_item', ['name' => $item['name']])) ?>">
-                      <i class="bi bi-trash"></i>
+                      <i class="bi bi-trash" aria-hidden="true"></i>
                     </button>
                   </td>
                 </tr>
@@ -168,11 +168,11 @@
             <?= csrfField() ?>
             <label class="form-label small" for="couponCode"><?= e(__('coupon.code')) ?></label>
             <div class="input-group">
-              <input class="form-control" type="text" id="couponCode" name="code" maxlength="40" autocomplete="off" value="<?= e($couponCode) ?>"<?= $coupon ? ' readonly' : '' ?>>
+              <input class="form-control" type="text" id="couponCode" name="code" maxlength="40" autocomplete="off"<?= $couponProblem ? ' aria-invalid="true" aria-describedby="couponProblem"' : '' ?> value="<?= e($couponCode) ?>"<?= $coupon ? ' readonly' : '' ?>>
               <?php if (!$coupon): ?><button class="btn btn-outline-secondary" type="submit"><?= e(__('coupon.apply')) ?></button><?php endif; ?>
               <?php if ($couponCode !== ''): ?><button class="btn btn-outline-danger" type="submit" name="code" value=""><?= e(__('coupon.remove')) ?></button><?php endif; ?>
             </div>
-            <?php if ($couponProblem): ?><p class="small text-danger mt-1 mb-0"><?= e($couponProblem) ?></p><?php endif; ?>
+            <?php if ($couponProblem): ?><p class="small text-danger mt-1 mb-0" id="couponProblem"><?= e($couponProblem) ?></p><?php endif; ?>
           </form>
         </div>
       </div>

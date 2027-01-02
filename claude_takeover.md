@@ -13,7 +13,7 @@ this folder.
 Claude Code loads [CLAUDE.md](CLAUDE.md) in every session, and that file brings
 both along. With another assistant, tell it to read them.
 
-Describes version 4.00 (January 2027). If the code disagrees with this
+Describes version 4.01 (January 2027). If the code disagrees with this
 file, the code is right: fix the file.
 
 ## Start here
@@ -52,7 +52,7 @@ build step: edit a file, reload the page.
 | Which security holes existed? | [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md), [docs/AUDIT-3.13.de.md](docs/AUDIT-3.13.de.md) (German) |
 | Style, versions, releases | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
-Condition at 4.00: all four automatic tests pass (PHP 8.5, MySQL 8.4, Linux).
+Condition at 4.01: all five automatic tests pass (PHP 8.5, MySQL 8.4, Linux).
 Storefront and back office were checked in Edge, Chrome, Brave, Opera,
 Vivaldi, Firefox and WebKit at desktop and phone size.
 
@@ -106,6 +106,7 @@ export SHOPREX_TEST_DB_USER=shoprex_dev SHOPREX_TEST_DB_PASS='choose-a-password'
 php tests/cli.php
 php tests/web.php
 php tests/catalog.php
+php tests/accessibility.php
 php tests/parallel.php
 ```
 
@@ -117,7 +118,7 @@ shop. They are independent and can run at the same time.
 1. **Look first.** Find the route in `src/routes/web.php` or
    `src/routes/admin.php` and follow it: controller, service or model, view.
 2. **Write the failing check** in `tests/cli.php`, `tests/web.php`,
-   `tests/catalog.php` or `tests/parallel.php`, then the change. Confirm that the check really fails without it.
+   `tests/catalog.php`, `tests/accessibility.php` or `tests/parallel.php`, then the change. Confirm that the check really fails without it.
 3. `php -l` on every PHP file you touched, then all tests.
 4. **Look at it in a browser**, on desktop and at about 375 px width. The
    tests do not see layout or JavaScript.
@@ -161,6 +162,10 @@ installation. Without git or the tag `v4.00` it skips that check and says so.
 Each of these has already caused a real bug or cost time.
 
 **In the shop**
+- A hidden text (`visually-hidden`) inside a box that scrolls makes the whole
+  page wider unless the box has `position: relative`.
+- A `<legend>` only names its `<fieldset>` as its direct child, not inside a
+  `<div>`.
 - Forms replace the whole record. A field missing in an update command in
   `src/Cli/Commands/` is *cleared* whenever someone uses that command.
 - The product form always submits the texts of all languages, hidden tabs

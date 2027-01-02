@@ -39,8 +39,9 @@ There is no build step or package manager.
   checkout, mocked PayPal/Stripe and every email. `php tests/catalog.php`
   (5 seconds): search, filters, categories, options, images, product lists.
   `php tests/parallel.php` (20 seconds): several people at the same moment,
-  double clicks, forms that are out of date.
-  Shared setup is in `tests/shop.php` and `tests/http.php`; run all four next
+  double clicks, forms that are out of date. `php tests/accessibility.php`
+  (5 seconds): the HTML of about 100 pages.
+  Shared setup is in `tests/shop.php` and `tests/http.php`; run all five next
   to each other.
 - **Drive the shop without a browser**: `bin/shoprex` (`help` lists all
   commands, `--json` for parsing, `route:call` for any page or form).
@@ -475,6 +476,25 @@ lists what must not get in: it is about signed-in staff only, without form
 contents, IP addresses or names of customers. An action counts as failed when
 the page shows errors (`errors`, `error`) or only an error message was added,
 so report errors that way. Mark pages that hand out data with `->audited()`.
+
+## Accessibility
+
+WCAG 2.2, level AA, for shop, back office and installer.
+
+- `errorList($errors)` (`src/error-list.php`) shows the errors of a form and
+  takes the focus. Use the id of the field as the key
+  (`$errors['email'] = ...`), then the error links to it.
+- `srOnly()` adds text only screen readers get: "Delete" in a row needs the
+  name of the row. `newWindowHint()` goes into every `target="_blank"` link.
+- `assets/js/accessibility.js` is loaded right after `<body>`.
+  `shopRex.announce(text)` has a change read out, `shopRex.moveButtons()` adds
+  up and down to anything that can be dragged. Its texts are in
+  `<body data-texts>`.
+- Tables have an `aria-label`, `scope` on every `<th>`, and a
+  `.table-scroll` (back office) or `.table-responsive` (shop) around them.
+- Required fields get their star from CSS: `<label>` directly before the field.
+- No form is sent by choosing something (`onchange`), and nothing takes the
+  focus ring away.
 
 ## Search engines and images
 

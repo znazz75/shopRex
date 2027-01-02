@@ -20,6 +20,8 @@ use ShopRex\Services\MenuTreeService;
 use ShopRex\Services\SettingsRepository;
 use ShopRex\Services\TaxCalculator;
 
+require_once __DIR__ . '/error-list.php';
+
 /** HTML-escapes a value for safe output in a template (prevents XSS from user-supplied strings like a product name or search term) - short name ('e' for "escape") because it's used constantly throughout every view. */
 function e(?string $value): string
 {
@@ -59,7 +61,7 @@ function ratingStars(float $rating): string
 {
     $html = '';
     for ($i = 1; $i <= 5; $i++) {
-        $html .= '<i class="bi bi-star' . ($rating >= $i - 0.25 ? '-fill' : ($rating >= $i - 0.75 ? '-half' : '')) . '"></i>';
+        $html .= '<i class="bi bi-star' . ($rating >= $i - 0.25 ? '-fill' : ($rating >= $i - 0.75 ? '-half' : '')) . '" aria-hidden="true"></i>';
     }
     return '<span class="text-warning text-nowrap" role="img" aria-label="' . e(__('review.stars', ['n' => str_replace('.', getCurrentLanguage() === 'en' ? '.' : ',', (string)round($rating, 1))])) . '">' . $html . '</span>';
 }
@@ -427,4 +429,16 @@ function formatFileSize(int $bytes): string
         $size /= 1024;
     }
     return number_format($size, $i && $size < 100 ? 1 : 0, \ShopRex\Services\I18n::current() === 'en' ? '.' : ',', '') . ' ' . $units[$i];
+}
+
+/** Text for screen readers only, e.g. which row a "Delete" button belongs to. Starts with a space. */
+function srOnly(?string $text): string
+{
+    return '<span class="visually-hidden"> ' . e($text) . '</span>';
+}
+
+/** Goes into every link with target="_blank": an arrow to see, words to hear. */
+function newWindowHint(): string
+{
+    return '<span aria-hidden="true">&nbsp;&#8599;</span>' . srOnly(__('a11y.new_window'));
 }

@@ -33,7 +33,7 @@
           <p class="text-secondary"><?= e(__('auth.forgot_password_prompt')) ?></p>
           <form method="post">
             <?= csrfField() ?>
-            <div class="mb-3"><label class="form-label" for="email"><?= e(__('common.email')) ?></label><input class="form-control" type="email" id="email" name="email" required></div>
+            <div class="mb-3"><label class="form-label" for="email"><?= e(__('common.email')) ?></label><input class="form-control" type="email" id="email" name="email" autocomplete="email" required></div>
             <button class="btn btn-primary w-100" type="submit"><?= e(__('auth.send_reset_link')) ?></button>
           </form>
         <?php endif; ?>

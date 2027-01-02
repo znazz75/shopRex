@@ -1,8 +1,8 @@
 <?php
 /**
- * For web.php and catalog.php: a throwaway shop with demo data behind a web
- * server, a Mailpit, stand-ins for PayPal and Stripe, and a browser to use
- * them. Sets $base (the shop's address), $pdo, $tmp and $shop.
+ * For web.php, catalog.php and accessibility.php: a throwaway shop with demo
+ * data behind a web server, a Mailpit, stand-ins for PayPal and Stripe, and a
+ * browser to use them. Sets $base (the shop's address), $pdo, $tmp and $shop.
  */
 require __DIR__ . '/shop.php';
 

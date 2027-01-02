@@ -37,7 +37,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
 
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.settings.site_url')) ?></h2>
-  <p style="color:var(--color-muted);font-size:13px;">
+  <p style="color:var(--color-muted);font-size:0.8125rem;">
     <?= e(__('admin.settings.site_url_hint', ['url' => SITE_URL])) ?>
   </p>
   <?php /* This form is standalone (its own action="/site-url", own error slot) rather than part of the big #settingsForm below - changing the site's base URL is disruptive enough (affects every generated link) that it's kept as its own explicit, isolated action. */ ?>
@@ -55,7 +55,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
 <?php /* Branding (favicon). Its own standalone multipart form/POST target for the same reason "Site URL" above is standalone: a file input can't join the big #settingsForm below, which isn't multipart. */ ?>
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.settings.branding_heading')) ?></h2>
-  <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.settings.favicon_hint')) ?></p>
+  <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.settings.favicon_hint')) ?></p>
   <form method="post" action="<?= e($base) ?>/favicon" enctype="multipart/form-data" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
     <?= csrfField() ?>
     <?php if ($favicon = faviconUrl()): ?>
@@ -75,26 +75,26 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
   <?php /* THEME PACKAGE picker (structurally different storefront layouts, e.g. a completely different homepage/header arrangement - not just colors). See this file's top docblock for why $availableThemePackages comes from the storefront-flavored ThemeManager binding even though this is an admin screen. */ ?>
   <div class="card">
     <h2 style="margin-top:0;"><?= e(__('admin.settings.layout_heading')) ?></h2>
-    <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.settings.layout_hint')) ?></p>
-    <div class="form-grid">
+    <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.settings.layout_hint')) ?></p>
+    <div class="form-grid" role="radiogroup" aria-label="<?= e(__('admin.settings.layout_heading')) ?>">
       <?php foreach ($availableThemePackages as $key => $pkg): ?>
         <label style="border:1px solid var(--color-border);border-radius:8px;padding:12px;display:flex;gap:10px;align-items:flex-start;cursor:pointer;">
           <input type="radio" name="site_theme_package" value="<?= e($key) ?>" <?= $activeThemePackageKey === $key ? 'checked' : '' ?> style="width:auto;margin-top:3px;">
           <span>
             <strong><?= e($pkg['name']) ?></strong>
-            <?php if ($pkg['description']): ?><br><span style="color:var(--color-muted);font-size:12px;"><?= e($pkg['description']) ?></span><?php endif; ?>
+            <?php if ($pkg['description']): ?><br><span style="color:var(--color-muted);font-size:0.75rem;"><?= e($pkg['description']) ?></span><?php endif; ?>
           </span>
         </label>
       <?php endforeach; ?>
     </div>
-    <p style="color:var(--color-muted);font-size:13px;margin:10px 0 0;"><?= e(__('admin.settings.layout_add_hint')) ?></p>
+    <p style="color:var(--color-muted);font-size:0.8125rem;margin:10px 0 0;"><?= e(__('admin.settings.layout_add_hint')) ?></p>
   </div>
 
   <?php /* COLOR ACCENT picker - a completely separate mechanism from the layout package above (see claude_architecture.md's "Themes" section): this only swaps CSS variables (accent/navbar colors) within whichever layout package is active, it can't change page structure. Each swatch pair previews the accent color and navbar background so the admin doesn't have to guess from the name alone. */ ?>
   <div class="card">
     <h2 style="margin-top:0;"><?= e(__('admin.settings.frontend_layout')) ?></h2>
-    <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.settings.frontend_layout_hint')) ?></p>
-    <div class="form-grid">
+    <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.settings.frontend_layout_hint')) ?></p>
+    <div class="form-grid" role="radiogroup" aria-label="<?= e(__('admin.settings.frontend_layout')) ?>">
       <?php foreach ($colorThemes as $key => $t): ?>
         <label style="border:1px solid var(--color-border);border-radius:8px;padding:12px;display:flex;gap:10px;align-items:center;cursor:pointer;">
           <input type="radio" name="site_theme" value="<?= e($key) ?>" <?= ($current['site_theme'] ?? 'default') === $key ? 'checked' : '' ?> style="width:auto;">
@@ -110,15 +110,15 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
 
   <div class="card">
     <h2 style="margin-top:0;"><?= e(__('nav.language')) ?></h2>
-    <p style="color:var(--color-muted);font-size:13px;">
+    <p style="color:var(--color-muted);font-size:0.8125rem;">
       <?= e(__('admin.settings.language_hint')) ?>
     </p>
 
     <?php /* Deliberately lists ALL languages that exist on disk (not just currently-enabled ones, see this file's docblock) - this is the one screen where a currently-disabled language needs to still be selectable, to turn it back on. */ ?>
-    <div class="form-group">
-      <label><?= e(__('admin.settings.enabled_languages')) ?></label>
+    <div class="form-group" role="group" aria-labelledby="enabled_languages">
+      <div class="label" id="enabled_languages"><?= e(__('admin.settings.enabled_languages')) ?></div>
       <?php foreach ($allAvailableLangsForForm as $code => $label): ?>
-        <label style="font-weight:normal;display:block;margin:4px 0;">
+        <label style="font-weight:normal;display:block;margin:0;padding:4px 0;">
           <input type="checkbox" name="enabled_languages[]" value="<?= e($code) ?>" style="width:auto;" <?= isset($enabledLangsForForm[$code]) ? 'checked' : '' ?>>
           <?= e($label) ?> (<?= e($code) ?>)
         </label>
@@ -148,7 +148,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
     <h2 style="margin-top:0;"><?= e(__('admin.settings.vat')) ?></h2>
     <div class="form-group">
       <label><input type="checkbox" name="vat_enabled" value="1" style="width:auto;" <?= ($current['vat_enabled'] ?? '1') === '1' ? 'checked' : '' ?>> <?= e(__('admin.settings.enable_vat')) ?></label>
-      <p style="color:var(--color-muted);font-size:13px;margin:6px 0 0;">
+      <p style="color:var(--color-muted);font-size:0.8125rem;margin:6px 0 0;">
         <?= e(__('admin.settings.vat_hint')) ?>
       </p>
     </div>
@@ -157,7 +157,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
 
   <div class="card">
     <h2 style="margin-top:0;"><?= e(__('admin.settings.company_legal_heading')) ?></h2>
-    <p style="color:var(--color-muted);font-size:13px;">
+    <p style="color:var(--color-muted);font-size:0.8125rem;">
       <?= e(__('admin.settings.company_legal_hint')) ?>
     </p>
     <div class="form-grid">
@@ -176,7 +176,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
 
   <div class="card">
     <h2 style="margin-top:0;"><?= e(__('admin.settings.payment_methods_heading')) ?></h2>
-    <p style="color:var(--color-muted);font-size:13px;">
+    <p style="color:var(--color-muted);font-size:0.8125rem;">
       <?= e(__('admin.settings.payment_methods_hint')) ?>
     </p>
     <div class="form-group">
@@ -188,15 +188,15 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
     <div class="form-group mb-0">
       <label><input type="checkbox" name="payment_method_credit_card_enabled" value="1" style="width:auto;" <?= ($current['payment_method_credit_card_enabled'] ?? '1') === '1' ? 'checked' : '' ?>> <?= e(__('admin.settings.enable_credit_card')) ?></label>
     </div>
-    <p style="color:var(--color-muted);font-size:13px;margin:10px 0 0;"><?= e(__('admin.settings.invoice_note')) ?></p>
+    <p style="color:var(--color-muted);font-size:0.8125rem;margin:10px 0 0;"><?= e(__('admin.settings.invoice_note')) ?></p>
   </div>
 
   <div class="card">
     <h2 style="margin-top:0;"><?= e(__('admin.settings.payment_heading')) ?></h2>
-    <p style="color:var(--color-muted);font-size:13px;">
+    <p style="color:var(--color-muted);font-size:0.8125rem;">
       <?= e(__('admin.settings.payment_hint')) ?>
     </p>
-    <p style="font-size:13px;"><?= e(__('admin.settings.webhook_hint')) ?><br>
+    <p style="font-size:0.8125rem;"><?= e(__('admin.settings.webhook_hint')) ?><br>
       PayPal: <code style="word-break:break-all;"><?= e(rtrim(SITE_URL, '/')) ?>/webhooks/paypal</code> (CHECKOUT.ORDER.APPROVED, PAYMENT.CAPTURE.COMPLETED)<br>
       Stripe: <code style="word-break:break-all;"><?= e(rtrim(SITE_URL, '/')) ?>/webhooks/stripe</code> (checkout.session.completed)</p>
     <div class="form-group" style="max-width:280px;">
@@ -226,7 +226,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
 
   <div class="card">
     <h2 id="email" style="margin-top:0;"><?= e(__('admin.settings.email_heading')) ?></h2>
-    <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.settings.email_hint')) ?></p>
+    <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.settings.email_hint')) ?></p>
     <div class="form-grid">
       <div class="form-group"><label for="smtp_host"><?= e(__('admin.settings.smtp_host')) ?></label><input type="text" id="smtp_host" name="smtp_host" autocomplete="off" placeholder="smtp.example.com" value="<?= e($current['smtp_host'] ?? '') ?>"></div>
       <div class="form-group"><label for="smtp_port"><?= e(__('admin.settings.smtp_port')) ?></label><input type="number" id="smtp_port" name="smtp_port" min="1" max="65535" value="<?= e($current['smtp_port'] ?? '587') ?>"></div>
@@ -263,7 +263,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
 
   <div class="card">
     <h2 style="margin-top:0;"><?= e(__('admin.settings.gdpr_heading')) ?></h2>
-    <p style="color:var(--color-muted);font-size:13px;">
+    <p style="color:var(--color-muted);font-size:0.8125rem;">
       <?= e(__('admin.settings.gdpr_hint')) ?>
     </p>
     <div class="form-group" style="max-width:280px;">
@@ -285,7 +285,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
   <?php /* Services\PaymentReminderService. The days threshold + on/off toggle are saved as part of this same big #settingsForm (unlike Site URL/Favicon above, this has no side effect beyond a plain key/value write); the actual per-order "send now" action lives on the order detail page instead, always available regardless of this toggle. */ ?>
   <div class="card">
     <h2 style="margin-top:0;"><?= e(__('admin.settings.payment_reminders_heading')) ?></h2>
-    <p style="color:var(--color-muted);font-size:13px;">
+    <p style="color:var(--color-muted);font-size:0.8125rem;">
       <?= e(__('admin.settings.payment_reminders_hint')) ?>
     </p>
     <div class="form-grid">

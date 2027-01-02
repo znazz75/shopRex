@@ -50,7 +50,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/customers/' . $id;
 
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.customer_view.payment_heading')) ?></h2>
-  <p style="color:var(--color-muted);font-size:13px;">
+  <p style="color:var(--color-muted);font-size:0.8125rem;">
     <?= e(__('admin.customer_view.payment_hint')) ?>
   </p>
   <?php /* Per-customer override: "invoice" (pay-after-delivery / net terms) is normally not offered as a checkout payment method, but an admin can whitelist a trusted individual customer here - see Payment\InvoiceGateway. */ ?>
@@ -66,20 +66,20 @@ $base = rtrim(SITE_URL, '/') . '/admin/customers/' . $id;
 <?php /* GDPR (data-protection law) tools for this specific customer - see Services\GdprService. Export produces a downloadable copy of everything stored about them; delete permanently erases their personal data (this is the one place a real customer account CAN be deleted from, unlike the simple "block" status above which just locks them out). */ ?>
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.customer_view.data_protection')) ?></h2>
-  <p style="color:var(--color-muted);font-size:13px;">
+  <p style="color:var(--color-muted);font-size:0.8125rem;">
     <?= e(__('admin.customer_view.data_protection_hint')) ?>
   </p>
-  <a class="btn btn-sm btn-secondary" href="<?= e($base) ?>/export"><i class="bi bi-download"></i> <?= e(__('admin.customer_view.export_data')) ?></a>
+  <a class="btn btn-sm btn-secondary" href="<?= e($base) ?>/export"><i class="bi bi-download" aria-hidden="true"></i> <?= e(__('admin.customer_view.export_data')) ?></a>
   <form method="post" action="<?= e($base) ?>/gdpr-delete" style="display:inline;" data-confirm="<?= e(__('admin.customer_view.confirm_gdpr_delete')) ?>">
     <?= csrfField() ?>
-    <button class="btn btn-sm btn-danger" type="submit"><i class="bi bi-trash"></i> <?= e(__('admin.customer_view.delete_account_gdpr')) ?></button>
+    <button class="btn btn-sm btn-danger" type="submit"><i class="bi bi-trash" aria-hidden="true"></i> <?= e(__('admin.customer_view.delete_account_gdpr')) ?></button>
   </form>
 </div>
 
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.orders')) ?></h2>
-  <table class="data-table">
-    <thead><tr><th><?= e(__('admin.dashboard.order_number')) ?></th><th><?= e(__('common.status')) ?></th><th><?= e(__('order.payment')) ?></th><th><?= e(__('common.total')) ?></th><th><?= e(__('common.date')) ?></th></tr></thead>
+  <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.orders')) ?>">
+    <thead><tr><th scope="col"><?= e(__('admin.dashboard.order_number')) ?></th><th scope="col"><?= e(__('common.status')) ?></th><th scope="col"><?= e(__('order.payment')) ?></th><th scope="col"><?= e(__('common.total')) ?></th><th scope="col"><?= e(__('common.date')) ?></th></tr></thead>
     <tbody>
     <?php /* Unlike the dashboard/finance pages, this list is NOT filtered to exclude test orders - a test-account customer's own order history should still show everything they placed, just badge-flagged as test. */ ?>
     <?php foreach ($orders as $order): ?>
@@ -96,5 +96,5 @@ $base = rtrim(SITE_URL, '/') . '/admin/customers/' . $id;
     <?php endforeach; ?>
     <?php if (empty($orders)): ?><tr><td colspan="5"><?= e(__('admin.dashboard.no_orders_yet')) ?></td></tr><?php endif; ?>
     </tbody>
-  </table>
+  </table></div>
 </div>

@@ -23,13 +23,13 @@
 ?>
 <div class="page-header"><h1><?= e(__('admin.categories')) ?></h1></div>
 <?php /* One flash-style error box per validation message (e.g. duplicate slug). */ ?>
-<?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
+<?= errorList($errors) ?>
 
 <?php /* Language tab bar for the intro-text field only - only shown when there's more than one language to switch between. Switching preserves which category is being edited (?edit=) so you don't lose your place. */ ?>
 <?php if (count($availableLangs) > 1): ?>
   <div class="toolbar">
     <?php foreach ($availableLangs as $code => $label): ?>
-      <a class="btn <?= $code === $lang ? '' : 'btn-secondary' ?>" href="<?= rtrim(SITE_URL, '/') ?>/admin/categories?lang=<?= e($code) ?><?= !empty($editCategory['id']) ? '&edit=' . (int)$editCategory['id'] : '' ?>"><?= e($label) ?></a>
+      <a class="btn <?= $code === $lang ? '" aria-current="true' : 'btn-secondary' ?>" href="<?= rtrim(SITE_URL, '/') ?>/admin/categories?lang=<?= e($code) ?><?= !empty($editCategory['id']) ? '&edit=' . (int)$editCategory['id'] : '' ?>"><?= e($label) ?></a>
     <?php endforeach; ?>
   </div>
 <?php endif; ?>
@@ -94,8 +94,8 @@
   </form>
 </div>
 
-<table class="data-table">
-  <thead><tr><th><?= e(__('admin.products.name')) ?></th><th><?= e(__('admin.categories.slug')) ?></th><th><?= e(__('admin.categories.sort_order')) ?></th><th><?= e(__('admin.categories.products_direct')) ?></th><th></th></tr></thead>
+<div class="table-scroll"><table class="data-table" aria-label="<?= e($pageTitle) ?>">
+  <thead><tr><th scope="col"><?= e(__('admin.products.name')) ?></th><th scope="col"><?= e(__('admin.categories.slug')) ?></th><th scope="col"><?= e(__('admin.categories.sort_order')) ?></th><th scope="col"><?= e(__('admin.categories.products_direct')) ?></th><th scope="col"><?= srOnly(__('a11y.actions')) ?></th></tr></thead>
   <tbody>
   <?php /* Same flattened tree as the parent-category dropdown above, but here every category (including the one being edited) is listed, indented by depth with a small "└" corner mark for anything nested under a parent. */ ?>
   <?php foreach ($flatTree as $cat): ?>
@@ -106,12 +106,12 @@
       <?php /* $counts may not have an entry for a category with zero directly-assigned products, hence the ?? 0 fallback. */ ?>
       <td><?= $counts[(int)$cat['id']] ?? 0 ?></td>
       <td>
-        <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/categories?edit=<?= (int)$cat['id'] ?>"><?= e(__('common.edit')) ?></a>
+        <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/categories?edit=<?= (int)$cat['id'] ?>"><?= e(__('common.edit')) ?><?= srOnly($cat['name']) ?></a>
         <?php /* data-confirm triggers a JS "are you sure?" prompt (see admin.js) before this delete form actually submits. */ ?>
         <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/categories" style="display:inline;" data-confirm="<?= e(__('admin.categories.confirm_delete', ['name' => $cat['name']])) ?>">
           <?= csrfField() ?>
           <input type="hidden" name="delete_id" value="<?= (int)$cat['id'] ?>">
-          <button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?></button>
+          <button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?><?= srOnly($cat['name']) ?></button>
         </form>
       </td>
     </tr>
@@ -119,4 +119,4 @@
   <?php /* Empty-state row when no categories exist at all yet. */ ?>
   <?php if (empty($flatTree)): ?><tr><td colspan="5"><?= e(__('admin.categories.none_yet')) ?></td></tr><?php endif; ?>
   </tbody>
-</table>
+</table></div>

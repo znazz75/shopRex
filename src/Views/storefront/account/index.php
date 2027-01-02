@@ -23,15 +23,15 @@
 
 <h1 class="h3 mb-3"><?= e(__('account.title')) ?></h1>
 <p class="text-secondary"><?= e(__('account.signed_in_as', ['name' => $customer['first_name'] . ' ' . $customer['last_name'], 'email' => $customer['email']])) ?></p>
-<p><a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/profile"><i class="bi bi-person-gear me-1"></i><?= e(__('profile.title')) ?></a><?php if (maintenanceMode() === 'off'): ?> <a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/wishlist"><i class="bi bi-heart me-1"></i><?= e(__('wishlist.title')) ?></a><?php endif; ?></p>
+<p><a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/profile"><i class="bi bi-person-gear me-1" aria-hidden="true"></i><?= e(__('profile.title')) ?></a><?php if (maintenanceMode() === 'off'): ?> <a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/wishlist"><i class="bi bi-heart me-1" aria-hidden="true"></i><?= e(__('wishlist.title')) ?></a><?php endif; ?></p>
 
 <h2 class="h5 mt-4"><?= e(__('account.order_history')) ?></h2>
 <?php if (empty($orders)): ?>
   <p class="text-secondary"><?= e(__('account.no_orders')) ?></p>
 <?php else: ?>
   <div class="table-responsive">
-    <table class="table">
-      <thead><tr><th><?= e(__('order.number')) ?></th><th><?= e(__('common.date')) ?></th><th><?= e(__('common.status')) ?></th><th class="text-end"><?= e(__('common.total')) ?></th><th></th></tr></thead>
+    <table class="table" aria-label="<?= e(__('account.order_history')) ?>">
+      <thead><tr><th scope="col"><?= e(__('order.number')) ?></th><th scope="col"><?= e(__('common.date')) ?></th><th scope="col"><?= e(__('common.status')) ?></th><th scope="col" class="text-end"><?= e(__('common.total')) ?></th><th scope="col"><?= srOnly(__('a11y.actions')) ?></th></tr></thead>
       <tbody>
       <?php foreach ($orders as $order): ?>
         <tr>
@@ -44,7 +44,7 @@
                   // has actually been generated for this order (e.g. after
                   // payment) - see $invoicesByOrder above. ?>
             <?php if (isset($invoicesByOrder[$order['id']])): ?>
-              <a class="btn btn-sm btn-outline-secondary" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order['order_number']) ?>/invoice" aria-label="<?= e(__('order.invoice_download')) ?>" title="<?= e(__('order.invoice_download')) ?>"><i class="bi bi-file-earmark-pdf"></i></a>
+              <a class="btn btn-sm btn-outline-secondary" href="<?= rtrim(SITE_URL, '/') ?>/order/<?= urlencode($order['order_number']) ?>/invoice" aria-label="<?= e(__('order.invoice_download') . ' ' . $order['order_number']) ?>" title="<?= e(__('order.invoice_download')) ?>"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></a>
             <?php endif; ?>
           </td>
         </tr>
@@ -61,8 +61,8 @@
       // password-confirmation step in delete_confirm.php below before
       // anything is actually deleted. ?>
 <div class="d-flex gap-2 flex-wrap">
-  <a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/export"><i class="bi bi-download me-1"></i><?= e(__('account.export_data')) ?></a>
+  <a class="btn btn-outline-secondary btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/export"><i class="bi bi-download me-1" aria-hidden="true"></i><?= e(__('account.export_data')) ?></a>
   <?php if (maintenanceMode() === 'off'): // can't be undone, so not during maintenance ?>
-  <a class="btn btn-outline-danger btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/delete"><i class="bi bi-trash me-1"></i><?= e(__('account.delete_account')) ?></a>
+  <a class="btn btn-outline-danger btn-sm" href="<?= rtrim(SITE_URL, '/') ?>/account/delete"><i class="bi bi-trash me-1" aria-hidden="true"></i><?= e(__('account.delete_account')) ?></a>
   <?php endif; ?>
 </div>

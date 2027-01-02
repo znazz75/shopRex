@@ -153,7 +153,7 @@ final class ProductEditController extends AdminCrudController
             } catch (\Throwable $e) {
                 $this->pdo->rollBack();
                 if ($e instanceof \PDOException && ($e->errorInfo[1] ?? 0) === 1062) {
-                    $errors[] = __('admin.product_edit.sku_taken', ['sku' => $values['sku']]);
+                    $errors['sku'] = __('admin.product_edit.sku_taken', ['sku' => $values['sku']]);
                 } else {
                     $errors[] = __('admin.product_edit.save_error', ['message' => $this->reason($e)]);
                 }
@@ -248,22 +248,28 @@ final class ProductEditController extends AdminCrudController
         ], $enteredPrice];
     }
 
-    /** @return string[] What keeps the product from being saved. */
+    /** @return array<string, string> What keeps the product from being saved: id of the field => message. */
     private function problems(array $values, float $enteredPrice, ?int $id): array
     {
         $wrongOrder = fn (string $from, string $until): bool => $values[$from] && $values[$until] && $values[$from] > $values[$until];
         $discount = (float)$values['discount_value'];
         $regular = $this->tax->regularPrice($values + ['tax_rate_percent' => $this->taxPercent($values['tax_rate_id'])]);
-        return array_keys(array_filter([
-            __('admin.product_edit.name_required')           => $values['name'] === '',
-            __('admin.product_edit.sku_required')            => $values['sku'] === '',
-            __('admin.product_edit.sku_taken', ['sku' => $values['sku']]) => $values['sku'] !== '' && Product::skuIsTaken($values['sku'], $id, $this->pdo),
-            __('admin.product_edit.price_required')          => $enteredPrice <= 0,
-            __('admin.product_edit.discount_value_required') => $values['discount_type'] !== 'none' && $discount <= 0,
-            __('admin.product_edit.discount_too_high')       => ($values['discount_type'] === 'percent' && $discount > 100) || ($values['discount_type'] === 'fixed' && $enteredPrice > 0 && $discount > $regular),
-            __('admin.product_edit.discount_date_order')     => $wrongOrder('discount_starts_at', 'discount_ends_at'),
-            __('admin.product_edit.availability_date_order') => $wrongOrder('available_from', 'available_until'),
-        ]));
+        $errors = [];
+        foreach ([
+            ['name', __('admin.product_edit.name_required'), $values['name'] === ''],
+            ['sku', __('admin.product_edit.sku_required'), $values['sku'] === ''],
+            ['sku', __('admin.product_edit.sku_taken', ['sku' => $values['sku']]), $values['sku'] !== '' && Product::skuIsTaken($values['sku'], $id, $this->pdo)],
+            ['price_input', __('admin.product_edit.price_required'), $enteredPrice <= 0],
+            ['discount_value', __('admin.product_edit.discount_value_required'), $values['discount_type'] !== 'none' && $discount <= 0],
+            ['discount_value', __('admin.product_edit.discount_too_high'), ($values['discount_type'] === 'percent' && $discount > 100) || ($values['discount_type'] === 'fixed' && $enteredPrice > 0 && $discount > $regular)],
+            ['discount_starts_at', __('admin.product_edit.discount_date_order'), $wrongOrder('discount_starts_at', 'discount_ends_at')],
+            ['available_from', __('admin.product_edit.availability_date_order'), $wrongOrder('available_from', 'available_until')],
+        ] as [$field, $message, $wrong]) {
+            if ($wrong) {
+                $errors[$field] ??= $message;
+            }
+        }
+        return $errors;
     }
 
     private function taxPercent(?int $taxRateId): float

@@ -112,20 +112,20 @@ final class AdminUserAdminController extends AdminCrudController
         $password = (string)$request->post('password', '');
 
         if ($username === '') {
-            $errors[] = __('admin.admins.username_required');
+            $errors['username'] = __('admin.admins.username_required');
         }
         if (!$email) {
-            $errors[] = __('admin.admins.valid_email_required');
+            $errors['email'] = __('admin.admins.valid_email_required');
         }
         // Password is required (and must meet the length minimum) when creating
         // a brand new account (!$id); when editing an existing account, an
         // empty password field means "leave the current password unchanged" -
         // it's only validated for length if the admin actually typed one.
         if (!$id && strlen($password) < 8) {
-            $errors[] = __('validation.password_min_length');
+            $errors['password'] = __('validation.password_min_length');
         }
         if ($password !== '' && strlen($password) < 8) {
-            $errors[] = __('validation.password_min_length');
+            $errors['password'] = __('validation.password_min_length');
         }
 
         // Safety check for edits: if this save would change an existing
@@ -141,7 +141,7 @@ final class AdminUserAdminController extends AdminCrudController
             $stmt->execute([$id]);
             $existing = $stmt->fetch();
             if ($existing && $existing['role'] === 'super_admin' && $existing['status'] === 'active') {
-                $errors[] = __('admin.admins.cannot_demote_last_super_admin');
+                $errors['role'] = __('admin.admins.cannot_demote_last_super_admin');
             }
         }
 

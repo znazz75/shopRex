@@ -47,12 +47,12 @@
           <div class="alert alert-danger"><?= e(__('auth.reset_link_invalid')) ?></div>
           <a href="<?= rtrim(SITE_URL, '/') ?>/forgot-password"><?= e(__('auth.reset_password')) ?></a>
         <?php else: ?>
-          <?php foreach ($errors as $error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endforeach; ?>
+          <?= errorList($errors, 'alert alert-danger') ?>
           <form method="post">
             <?= csrfField() ?>
             <input type="hidden" name="token" value="<?= e($token) ?>">
-            <div class="mb-3"><label class="form-label" for="password"><?= e(__('auth.new_password')) ?></label><input class="form-control" type="password" id="password" name="password" minlength="8" required></div>
-            <div class="mb-3"><label class="form-label" for="password_confirm"><?= e(__('auth.confirm_password')) ?></label><input class="form-control" type="password" id="password_confirm" name="password_confirm" minlength="8" required></div>
+            <div class="mb-3"><label class="form-label" for="password"><?= e(__('auth.new_password')) ?></label><input class="form-control" type="password" id="password" name="password" autocomplete="new-password" minlength="8" required></div>
+            <div class="mb-3"><label class="form-label" for="password_confirm"><?= e(__('auth.confirm_password')) ?></label><input class="form-control" type="password" id="password_confirm" name="password_confirm" autocomplete="new-password" minlength="8" required></div>
             <button class="btn btn-primary w-100" type="submit"><?= e(__('auth.reset_password')) ?></button>
           </form>
         <?php endif; ?>

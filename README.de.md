@@ -2,7 +2,7 @@
 
 [English](README.md) | **Deutsch**
 
-[![Version](https://img.shields.io/badge/version-4.00-blue.svg)](https://github.com/znazz75/shopRex/releases)
+[![Version](https://img.shields.io/badge/version-4.01-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
@@ -53,6 +53,7 @@ unten.
 - Bestellbestätigungsseite + editierbare HTML-E-Mails für Registrierung, Passwort-Reset und jedes Bestellereignis — siehe [E-Mail-Vorlagen](#e-mail-vorlagen)
 - Kundenkonten (Registrierung/Login/Bestellhistorie, eigene Daten, Passwort, E-Mail-Adresse, mehrere Anschriften) mit **Selbstbedienungs-Datenexport und Kontolöschung** — siehe [Datenschutz (DSGVO)](#datenschutz-dsgvo)
 - **Editierbare CMS-Seiten** — Impressum, Datenschutzerklärung, Über uns, Copyright kommen als editierbare Startinhalte mit, plus eigene Seiten lassen sich ergänzen (`/page/{slug}`)
+- **Barrierefrei bedienbar** — für Screenreader, Tastatur und vergrößerte Schrift, nach WCAG 2.2 AA — siehe [Barrierefreiheit](#barrierefreiheit)
 - **Editierbares Hauptmenü und Footer-Untermenü**, beide verschachtelbar, beide im Backend verwaltbar ([Menüs](#menüs))
 - **Kontaktformular** (ratenbegrenzt, Honeypot-Feld) mit Admin-Posteingang
 - **Funktionierendes Widerrufsrecht** — ein Kunde kann eine berechtigte Bestellung öffnen, oder ohne Konto Bestellnummer und E-Mail-Adresse angeben, und einen Widerruf mit Selbstbedienung einreichen (welche Artikel, optionaler Grund), der im Backend geprüft/genehmigt wird; Hygieneartikel werden automatisch ausgeschlossen
@@ -412,6 +413,30 @@ ohne Codeänderungen auf jeder Seite aufzunehmen:
   unter Admin → Kategorien. CMS-Seiten (Tabelle `pages`) sind wieder anders
   aufgebaut: eine komplette Zeile pro Sprache - siehe
   Admin → Seiten.
+
+## Barrierefreiheit
+
+Shop, Adminbereich und Installer richten sich nach den Web Content
+Accessibility Guidelines (WCAG) 2.2, Stufe AA. Das heißt: Jede Funktion geht
+mit der Tastatur, auch Sortieren und Zuschneiden. Felder, Knöpfe, Bilder und
+Tabellen haben Namen. Fehler führen zu ihrem Feld. Die Farben haben in allen
+drei Farbschemata genug Kontrast. Texte lassen sich auf 400 % vergrößern.
+
+Was von Ihnen abhängt:
+
+- **Beschreiben Sie Ihre Artikelbilder** (Artikel → Bilder). Screenreader
+  lesen den Text vor.
+- Nutzen Sie in Ihren Seiten die Überschriften und Listen des Editors und
+  Links, die sagen, wohin sie führen.
+- Neue Shops haben im Fußmenü eine Seite „Barrierefreiheit“. **Sie ist eine
+  Vorlage**: prüfen, ergänzen oder den Menüpunkt ausblenden. In der EU können
+  Gesetze (in Deutschland das BFSG) solche Angaben und einen barrierefreien
+  Shop verlangen.
+
+Bekannte Grenzen: PDF-Dateien (Rechnungen, Jahresbericht) sind nicht für
+Screenreader aufbereitet; die Seite der Bestellung enthält dieselben Angaben.
+Geprüft wurde mit automatischen Tests, im Browser und mit der Tastatur, aber
+nicht von einer unabhängigen Stelle und nicht mit jedem Screenreader.
 
 ## Menüs
 
@@ -848,6 +873,7 @@ themes/                 Installierbare Layout-Pakete (siehe Frontend-Theme oben)
                        themes/sidebar/ und alle, die Sie hinzufügen; jedes ist eine theme.json +
                        style.css (die PHP-Vorlagen selbst liegen unter src/Views/storefront/theme/<key>/)
 tests/cli.php          Test des ganzen Shops in einer Wegwerf-Kopie mit eigener Datenbank
+tests/accessibility.php  Namen, Überschriften, Gruppen und Kontrast für Screenreader und Tastatur
 tests/catalog.php      Suche, Filter, Kategorien, Optionen, Bilder und Listen über HTTP
 tests/parallel.php     Mehrere Personen im selben Moment, Doppelklicks
 tests/web.php          Dasselbe über HTTP: Sitzungen, Rechte, Kasse, Zahlung, alle E-Mails (braucht Mailpit)
@@ -917,7 +943,7 @@ Tests stehen in [docs/LOAD_TEST.md](docs/LOAD_TEST.md) (Englisch).
   rückwirkend - siehe [Datenschutz (DSGVO)](#datenschutz-dsgvo) für die
   Begründung und wo das anzupassen ist, falls Ihre
   Aufbewahrungspflichten abweichen.
-- `tests/cli.php` (Kommandozeile), `tests/web.php`, `tests/catalog.php` und `tests/parallel.php`
+- `tests/cli.php` (Kommandozeile), `tests/web.php`, `tests/catalog.php`, `tests/accessibility.php` und `tests/parallel.php`
   (HTTP, E-Mails über Mailpit) testen den Shop von Anfang bis Ende, in einer Wegwerf-Kopie mit
   eigener Datenbank - siehe
   [CONTRIBUTING.md](CONTRIBUTING.md#tests). JavaScript und die echten

@@ -44,6 +44,7 @@ docs corrections, and translations don't need this step.
 SHOPREX_TEST_DB_USER=root SHOPREX_TEST_DB_PASS=secret php tests/cli.php
 SHOPREX_TEST_DB_USER=root SHOPREX_TEST_DB_PASS=secret php tests/web.php
 SHOPREX_TEST_DB_USER=root SHOPREX_TEST_DB_PASS=secret php tests/catalog.php
+SHOPREX_TEST_DB_USER=root SHOPREX_TEST_DB_PASS=secret php tests/accessibility.php
 SHOPREX_TEST_DB_USER=root SHOPREX_TEST_DB_PASS=secret php tests/parallel.php
 ```
 
@@ -61,7 +62,23 @@ Stripe on free local ports and checks every email that arrives; set
 `SHOPREX_TEST_MAILS=folder` to keep the emails and look at them.
 `tests/catalog.php` covers search, filters, categories, options, images and the
 product lists the same way, `tests/parallel.php` what several people do at the
-same moment and double clicks. All four can run at the same time.
+same moment and double clicks, and `tests/accessibility.php` looks through the
+HTML of about 100 pages. All five can run at the same time.
+
+## Accessibility
+
+Everything has to work for people who can't see the page or don't use a mouse
+(WCAG 2.2, level AA). `tests/accessibility.php` finds missing names, labels,
+headings and references. Please try by hand what it can't see:
+
+- Put the mouse away: reach and use the new function with Tab, Enter, Space,
+  the arrow keys and Escape. You always see where you are.
+- Zoom to 400 % or make the window 320 px wide: nothing is cut off.
+- Dragging and hovering are fine as a second way, never as the only one.
+- Color alone says nothing: add a word or a sign.
+
+The helpers are described in
+[claude_architecture.md](claude_architecture.md#accessibility).
 
 ## Adding a language
 
@@ -83,7 +100,7 @@ heading of the changelog, and the badge at the top of both READMEs.
 To publish a release:
 
 1. Set the version in those places and date the changelog entry.
-2. All four tests pass, here and on GitHub.
+2. All five tests pass, here and on GitHub.
 3. Tag the commit `vX.XX` and push the tag, then create a
    [release](../../releases) from it with the notes.
 
@@ -101,6 +118,6 @@ Please don't open a public issue for a vulnerability, see [SECURITY.md](SECURITY
 - Keep PRs focused - one feature/fix per PR.
 - Describe what changed and why in the PR description; link the issue if
   there is one.
-- Make sure `php -l` passes on every changed file, all four tests pass and the
+- Make sure `php -l` passes on every changed file, all five tests pass and the
   relevant flow still works end-to-end in a browser. GitHub runs the tests on
   every pull request, with the oldest and the newest supported PHP version.

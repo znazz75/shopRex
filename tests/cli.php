@@ -322,7 +322,8 @@ same('with the update both are the same', [], $differences($build('_old', $older
 // The real thing: a shop installed with 4.00, updated with the files in sql/
 $published = (string)shell_exec('git -C ' . escapeshellarg($source) . ' show v4.00:sql/schema.sql 2>/dev/null');
 if ($published !== '') {
-    same('an updated 4.00 equals a new shop', [], $differences($build('_old', $published, "$source/sql"), $new));
+    // Except for the page about accessibility: an update doesn't publish a statement nobody has checked
+    same('an updated 4.00 equals a new shop', ['rows' => ['page accessibility de', 'page accessibility en', 'page accessibility fr']], $differences($build('_old', $published, "$source/sql"), $new));
 } else {
     echo "Skipped: updating a shop from 4.00 (needs git and the tag v4.00).\n";
 }

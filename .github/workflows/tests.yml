@@ -69,6 +69,10 @@ jobs:
         if: always()
         run: php tests/catalog.php
 
+      - name: Accessibility
+        if: always()
+        run: php tests/accessibility.php
+
       - name: Several people at the same time
         if: always()
         run: php tests/parallel.php

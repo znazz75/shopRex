@@ -51,15 +51,17 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
   <style>:root{--shop-accent: <?= e($theme['accent']) ?>;}</style>
   <?= themeStylesheetTag() ?>
 </head>
-<body>
+<body data-texts="<?= e(json_encode(['error' => __('a11y.error')])) ?>" style="--required-note: '<?= e(__('a11y.required')) ?>';">
+<a class="skip-link" href="#main"><?= e(__('a11y.skip')) ?></a>
+<script src="<?= rtrim(SITE_URL, '/') ?>/assets/js/accessibility.js"></script>
 <header>
-  <nav class="navbar shop-navbar navbar-expand-lg navbar-dark sticky-top shadow-sm" style="background-color:<?= e($theme['navbar_bg']) ?>;">
+  <nav aria-label="<?= e(__('a11y.main_menu')) ?>" class="navbar shop-navbar navbar-expand-lg navbar-dark sticky-top shadow-sm" style="background-color:<?= e($theme['navbar_bg']) ?>;">
     <div class="container">
       <a class="navbar-brand fw-bold" href="<?= rtrim(SITE_URL, '/') ?>/"><?= e($shopName) ?></a>
       <?php // Outside the collapsing menu, so that a phone shows it without opening the menu. ?>
       <?php if ($shopOpen): $cartItemCount = getCartItemCount(); ?>
       <a class="shop-cart text-white order-lg-last ms-auto ms-lg-3 me-3 me-lg-0" href="<?= rtrim(SITE_URL, '/') ?>/cart" aria-label="<?= e(__('nav.cart')) ?><?= $cartItemCount > 0 ? ' (' . $cartItemCount . ')' : '' ?>">
-        <i class="bi bi-cart3 fs-5"></i>
+        <i class="bi bi-cart3 fs-5" aria-hidden="true"></i>
         <?php if ($cartItemCount > 0): ?><span class="badge rounded-pill bg-danger"><?= $cartItemCount ?></span><?php endif; ?>
       </a>
       <?php endif; ?>
@@ -78,7 +80,7 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
         <?php if ($shopOpen): ?>
         <form class="shop-search d-flex me-lg-2 mb-2 mb-lg-0" role="search" method="get" action="<?= rtrim(SITE_URL, '/') ?>/search">
           <input class="form-control form-control-sm" type="search" name="q" aria-label="<?= e(__('nav.search_placeholder')) ?>" placeholder="<?= e(__('nav.search_placeholder')) ?>" value="<?= e($searchQuery) ?>">
-          <button class="btn btn-sm btn-outline-light ms-2" type="submit" aria-label="<?= e(__('common.search')) ?>"><i class="bi bi-search"></i></button>
+          <button class="btn btn-sm btn-outline-light ms-2" type="submit" aria-label="<?= e(__('common.search')) ?>"><i class="bi bi-search" aria-hidden="true"></i></button>
         </form>
         <?php endif; ?>
         <ul class="navbar-nav align-items-lg-center gap-lg-2 ms-lg-auto">
@@ -87,25 +89,25 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
                 // shop doesn't need it cluttering the navbar. ?>
           <?php if (count($availableLangs) > 1): ?>
           <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-              <i class="bi bi-globe2"></i> <?= e(strtoupper($currentLang)) ?>
-            </a>
+            <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="bi bi-globe2" aria-hidden="true"></i> <span class="visually-hidden"><?= e(withColon(__('nav.language'))) ?></span> <?= e(strtoupper($currentLang)) ?>
+            </button>
             <ul class="dropdown-menu dropdown-menu-end">
               <?php // languageSwitchUrl() builds a link that re-requests the
                     // current page in a different language (see I18n::switchUrl())
                     // - "active" just highlights whichever one we're on now. ?>
               <?php foreach ($availableLangs as $code => $label): ?>
-                <li><a class="dropdown-item<?= $code === $currentLang ? ' active' : '' ?>" href="<?= e(languageSwitchUrl($code)) ?>"><?= e($label) ?></a></li>
+                <li><a class="dropdown-item<?= $code === $currentLang ? ' active" aria-current="true' : '' ?>" lang="<?= e($code) ?>" hreflang="<?= e($code) ?>" href="<?= e(languageSwitchUrl($code)) ?>"><?= e($label) ?></a></li>
               <?php endforeach; ?>
             </ul>
           </li>
           <?php endif; ?>
           <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
               <?php // Logged-in visitors see their own first name instead of
                     // the generic "Account" label as a quick logged-in cue. ?>
-              <i class="bi bi-person-circle"></i> <?= $customer ? e($customer['first_name']) : e(__('nav.account')) ?>
-            </a>
+              <i class="bi bi-person-circle" aria-hidden="true"></i> <?= $customer ? e($customer['first_name']) : e(__('nav.account')) ?>
+            </button>
             <ul class="dropdown-menu dropdown-menu-end">
               <?php // Swap the whole dropdown's contents based on login state
                     // - logged-in gets account/logout links, guests get
@@ -130,19 +132,22 @@ $availableLangs = getEnabledLanguages(); // Only admin-enabled languages - the l
         // where orders don't decrement real stock or count in reports. ?>
   <?php if ($customer && !empty($customer['is_test_account'])): ?>
     <div class="bg-warning text-dark text-center small py-1">
-      <i class="bi bi-flask me-1"></i><strong><?= e(__('nav.test_mode_title')) ?></strong> &mdash; <?= e(__('nav.test_mode_text')) ?>
+      <i class="bi bi-flask me-1" aria-hidden="true"></i><strong><?= e(__('nav.test_mode_title')) ?></strong> &mdash; <?= e(__('nav.test_mode_text')) ?>
     </div>
   <?php endif; ?>
 </header>
-<main class="container py-4">
+<main class="container py-4" id="main" tabindex="-1">
   <?php // One-shot flash messages queued by the previous request (e.g. "item
         // added to cart", "order placed", a validation error after a
         // redirect) - getFlashes() both reads AND clears them (FlashBag::pull()),
         // so they show exactly once and won't reappear on a page refresh.
         // Bootstrap's alert color class is picked from the flash's 'type'. ?>
-  <?php foreach (getFlashes() as $flash): ?>
+  <?php $flashes = getFlashes(); ?>
+  <?php if ($flashes): ?><div class="flashes" tabindex="-1" autofocus><?php endif; ?>
+  <?php foreach ($flashes as $flash): ?>
     <div class="alert alert-<?= e($flash['type'] === 'error' ? 'danger' : ($flash['type'] === 'success' ? 'success' : 'info')) ?> alert-dismissible fade show" role="alert">
       <?= e($flash['message']) ?>
       <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="<?= e(__('common.close')) ?>"></button>
     </div>
   <?php endforeach; ?>
+  <?php if ($flashes): ?></div><?php endif; ?>

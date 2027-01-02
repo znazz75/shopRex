@@ -9,7 +9,7 @@
  */
 ?>
 <div class="page-header"><h1><?= e(__('admin.update')) ?></h1></div>
-<?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
+<?= errorList($errors) ?>
 <div class="card">
   <?php if (!$supported): ?>
     <p style="margin:0;"><strong><?= e(__('admin.update.too_old')) ?></strong></p>

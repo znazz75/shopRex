@@ -59,8 +59,8 @@
 <?php if ($isSuperAdmin): ?>
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.dashboard.recent_orders')) ?></h2>
-  <table class="data-table">
-    <thead><tr><th><?= e(__('admin.dashboard.order_number')) ?></th><th><?= e(__('admin.dashboard.customer')) ?></th><th><?= e(__('common.status')) ?></th><th><?= e(__('order.payment')) ?></th><th><?= e(__('common.total')) ?></th><th><?= e(__('common.date')) ?></th></tr></thead>
+  <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.dashboard.recent_orders')) ?>">
+    <thead><tr><th scope="col"><?= e(__('admin.dashboard.order_number')) ?></th><th scope="col"><?= e(__('admin.dashboard.customer')) ?></th><th scope="col"><?= e(__('common.status')) ?></th><th scope="col"><?= e(__('order.payment')) ?></th><th scope="col"><?= e(__('common.total')) ?></th><th scope="col"><?= e(__('common.date')) ?></th></tr></thead>
     <tbody>
     <?php foreach ($recentOrders as $order): ?>
       <tr>
@@ -79,14 +79,14 @@
     <?php /* Friendly empty-state row instead of a blank table when there are no orders yet. */ ?>
     <?php if (empty($recentOrders)): ?><tr><td colspan="6"><?= e(__('admin.dashboard.no_orders_yet')) ?></td></tr><?php endif; ?>
     </tbody>
-  </table>
+  </table></div>
 </div>
 <?php endif; ?>
 
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.dashboard.low_stock_alerts')) ?></h2>
-  <table class="data-table">
-    <thead><tr><th><?= e(__('admin.product')) ?></th><th><?= e(__('admin.dashboard.sku')) ?></th><th><?= e(__('admin.dashboard.stock')) ?></th><th><?= e(__('admin.dashboard.threshold')) ?></th></tr></thead>
+  <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.dashboard.low_stock_alerts')) ?>">
+    <thead><tr><th scope="col"><?= e(__('admin.product')) ?></th><th scope="col"><?= e(__('admin.dashboard.sku')) ?></th><th scope="col"><?= e(__('admin.dashboard.stock')) ?></th><th scope="col"><?= e(__('admin.dashboard.threshold')) ?></th></tr></thead>
     <tbody>
     <?php foreach ($lowStock as $p): ?>
       <tr>
@@ -99,5 +99,5 @@
     <?php /* Empty-state row shown when nothing is low on stock. */ ?>
     <?php if (empty($lowStock)): ?><tr><td colspan="4"><?= e(__('admin.dashboard.well_stocked')) ?></td></tr><?php endif; ?>
     </tbody>
-  </table>
+  </table></div>
 </div>

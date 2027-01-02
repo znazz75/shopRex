@@ -87,10 +87,10 @@ final class TaxRateAdminController extends AdminCrudController
         $isDefault = (bool)$request->post('is_default');
 
         if ($name === '') {
-            $errors[] = __('admin.categories.name_required');
+            $errors['name'] = __('admin.categories.name_required');
         }
         if ($rate < 0 || $rate > 100) {
-            $errors[] = __('admin.tax_rates.rate_range');
+            $errors['rate'] = __('admin.tax_rates.rate_range');
         }
 
         $errors = [...$errors, ...$this->outdated('tax_rate', $id)];

@@ -156,7 +156,7 @@ final class PageAdminController extends AdminCrudController
         }
 
         if ($title === '') {
-            $errors[] = __('admin.pages.title_required');
+            $errors['title'] = __('admin.pages.title_required');
         }
 
         $errors = [...$errors, ...$this->outdated('page', $id)];

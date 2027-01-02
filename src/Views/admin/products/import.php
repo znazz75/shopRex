@@ -11,7 +11,7 @@ $show = fn ($value) => $value === null || $value === '' ? '–' : mb_strimwidth(
 $badges = ['new' => 'completed', 'changed' => 'processing', 'same' => 'pending', 'error' => 'failed'];
 ?>
 <div class="page-header"><h1><?= e(__('admin.import.title')) ?></h1><a class="btn btn-secondary" href="<?= $base ?>"><?= e(__('admin.products')) ?></a></div>
-<?php if ($error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endif; ?>
+<?= errorList($error) ?>
 
 <?php if ($preview): ?>
 <div class="card">
@@ -24,8 +24,8 @@ $badges = ['new' => 'completed', 'changed' => 'processing', 'same' => 'pending',
   </form>
   <?php endif; ?>
 </div>
-<table class="data-table">
-  <thead><tr><th><?= e(__('admin.import.line')) ?></th><th><?= e(__('admin.dashboard.sku')) ?></th><th><?= e(__('admin.products.name')) ?></th><th><?= e(__('common.status')) ?></th><th><?= e(__('admin.import.changes')) ?></th></tr></thead>
+<div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.import.preview')) ?>">
+  <thead><tr><th scope="col"><?= e(__('admin.import.line')) ?></th><th scope="col"><?= e(__('admin.dashboard.sku')) ?></th><th scope="col"><?= e(__('admin.products.name')) ?></th><th scope="col"><?= e(__('common.status')) ?></th><th scope="col"><?= e(__('admin.import.changes')) ?></th></tr></thead>
   <tbody>
   <?php foreach (array_slice(array_filter($preview['rows'], fn ($r) => $r['state'] !== 'same'), 0, 500) as $row): ?>
     <tr>
@@ -37,12 +37,12 @@ $badges = ['new' => 'completed', 'changed' => 'processing', 'same' => 'pending',
     </tr>
   <?php endforeach; ?>
   </tbody>
-</table>
+</table></div>
 <?php endif; ?>
 
 <div class="card">
   <p><?= e(__('admin.import.hint')) ?></p>
-  <p style="font-size:13px;"><?= e(__('admin.import.columns')) ?> <code><?= e(implode(', ', $columns)) ?></code></p>
+  <p style="font-size:0.8125rem;"><?= e(__('admin.import.columns')) ?> <code><?= e(implode(', ', $columns)) ?></code></p>
   <form method="post" action="<?= $base ?>/import" enctype="multipart/form-data">
     <?= csrfField() ?>
     <div class="form-group"><label for="file"><?= e(__('admin.import.file')) ?></label><input type="file" id="file" name="file" accept=".csv,text/csv" required></div>

@@ -59,18 +59,18 @@
             <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/account/orders/<?= urlencode($order->orderNumber) ?>/rma" enctype="multipart/form-data">
               <?= csrfField() . onceField() ?>
               <input type="hidden" name="order_item_id" value="<?= (int)$item['id'] ?>">
-              <div class="mb-2">
-                <label class="form-label"><?= e(__('rma.claim_type')) ?></label><br>
+              <fieldset class="mb-2">
+                <legend class="form-label fs-6"><?= e(__('rma.claim_type')) ?></legend>
                 <?php // Only offer the radio options that are actually still
                       // eligible; whichever one is offered first is pre-checked
                       // so a single-eligibility item needs no extra click. ?>
                 <?php if ($item['statutory_eligible']): ?>
-                  <label class="me-3"><input type="radio" name="warranty_claim_type" value="statutory" checked> <?= e(__('rma.statutory_warranty')) ?></label>
+                  <label class="me-3"><input class="form-check-input" type="radio" name="warranty_claim_type" value="statutory" checked> <?= e(__('rma.statutory_warranty')) ?></label>
                 <?php endif; ?>
                 <?php if ($item['manufacturer_eligible']): ?>
-                  <label><input type="radio" name="warranty_claim_type" value="manufacturer" <?= !$item['statutory_eligible'] ? 'checked' : '' ?>> <?= e(__('rma.manufacturer_warranty')) ?></label>
+                  <label><input class="form-check-input" type="radio" name="warranty_claim_type" value="manufacturer" <?= !$item['statutory_eligible'] ? 'checked' : '' ?>> <?= e(__('rma.manufacturer_warranty')) ?></label>
                 <?php endif; ?>
-              </div>
+              </fieldset>
               <div class="mb-2">
                 <label class="form-label" for="defect-<?= (int)$item['id'] ?>"><?= e(__('rma.defect_description')) ?></label>
                 <textarea class="form-control" id="defect-<?= (int)$item['id'] ?>" name="defect_description" rows="3" required></textarea>

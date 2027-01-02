@@ -22,10 +22,9 @@ final class StorefrontMenuRenderer
             $children = $node['children'] ?? [];
             if ($children) {
                 // Has sub-items -> render as a Bootstrap dropdown toggle
-                // (href="#" since the label itself isn't a real link, just
-                // something to click/hover to reveal the dropdown).
+                // (a button, since it opens something and leads nowhere).
                 echo '<li class="nav-item dropdown">';
-                echo '<a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">' . e($node['label']) . '</a>';
+                echo '<button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">' . e($node['label']) . '</button>';
                 echo '<ul class="dropdown-menu">';
                 self::renderDropdownItems($children);
                 echo '</ul></li>';
@@ -34,7 +33,7 @@ final class StorefrontMenuRenderer
                 // src/view-helpers.php) figures out the actual href based on
                 // this menu item's configured link type (product/category/
                 // page/custom URL/...).
-                echo '<li class="nav-item"><a class="nav-link" href="' . e(resolveMenuUrl($node)) . '"' . ($node['open_new_tab'] ? ' target="_blank" rel="noopener"' : '') . '>' . e($node['label']) . '</a></li>';
+                echo '<li class="nav-item"><a class="nav-link" href="' . e(resolveMenuUrl($node)) . '"' . ($node['open_new_tab'] ? ' target="_blank" rel="noopener"' : '') . self::current(resolveMenuUrl($node)) . '>' . e($node['label']) . ($node['open_new_tab'] ? newWindowHint() : '') . '</a></li>';
             }
         }
     }
@@ -44,14 +43,14 @@ final class StorefrontMenuRenderer
     {
         foreach ($nodes as $node) {
             $children = $node['children'] ?? [];
-            echo '<li><a class="dropdown-item" href="' . e(resolveMenuUrl($node)) . '"' . ($node['open_new_tab'] ? ' target="_blank" rel="noopener"' : '') . '>' . e($node['label']) . '</a></li>';
+            echo '<li><a class="dropdown-item" href="' . e(resolveMenuUrl($node)) . '"' . ($node['open_new_tab'] ? ' target="_blank" rel="noopener"' : '') . self::current(resolveMenuUrl($node)) . '>' . e($node['label']) . ($node['open_new_tab'] ? newWindowHint() : '') . '</a></li>';
             if ($children) {
                 // A dropdown item can itself have children - shown as
                 // extra-indented (ps-4 = left-padding) items directly under
                 // it rather than a further nested dropdown, keeping the
                 // menu simple to navigate with a mouse.
                 foreach ($children as $child) {
-                    echo '<li><a class="dropdown-item ps-4" href="' . e(resolveMenuUrl($child)) . '">' . e($child['label']) . '</a></li>';
+                    echo '<li><a class="dropdown-item ps-4" href="' . e(resolveMenuUrl($child)) . '"' . self::current(resolveMenuUrl($child)) . '>' . e($child['label']) . '</a></li>';
                 }
             }
         }
@@ -68,7 +67,7 @@ final class StorefrontMenuRenderer
                 // rendering the parent again here would duplicate it.
                 continue;
             }
-            echo '<li class="mb-2"><a class="link-light link-underline-opacity-0 link-underline-opacity-75-hover" href="' . e(resolveMenuUrl($node)) . '"' . ($node['open_new_tab'] ? ' target="_blank" rel="noopener"' : '') . '>' . e($node['label']) . '</a></li>';
+            echo '<li class="mb-2"><a class="link-light link-underline-opacity-0 link-underline-opacity-75-hover" href="' . e(resolveMenuUrl($node)) . '"' . ($node['open_new_tab'] ? ' target="_blank" rel="noopener"' : '') . self::current(resolveMenuUrl($node)) . '>' . e($node['label']) . ($node['open_new_tab'] ? newWindowHint() : '') . '</a></li>';
         }
     }
 
@@ -107,7 +106,7 @@ final class StorefrontMenuRenderer
             $isInChain = in_array((int)$node['id'], $activeChainIds, true);
             echo '<li>';
             echo '<a href="' . e(getCategoryUrl($node)) . '"'
-                . ' class="' . ($isActive ? 'active' : '') . '">' . e($node['name']) . '</a>';
+                . ($isActive ? ' class="active" aria-current="page"' : '') . '>' . e($node['name']) . '</a>';
             // Only recurse into (i.e. render/expand) this branch's children
             // if it's on the path to (or is itself) the active category -
             // every other branch stays collapsed, keeping a deep catalog's
@@ -118,5 +117,12 @@ final class StorefrontMenuRenderer
             echo '</li>';
         }
         echo '</ul>';
+    }
+
+    /** Marks the link to the page being shown, for screen readers. */
+    private static function current(string $url): string
+    {
+        $here = rtrim(SITE_URL, '/') . rtrim(currentPath(), '/');
+        return rtrim($url, '/') === $here ? ' aria-current="page"' : '';
     }
 }

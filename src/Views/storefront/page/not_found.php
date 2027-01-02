@@ -11,4 +11,5 @@
  *                         for the full explanation of why it's in scope here).
  */
 ?>
+<h1 class="h3 mb-3"><?= e($pageTitle) ?></h1>
 <div class="alert alert-warning"><?= e(__('page.not_found_text')) ?></div>

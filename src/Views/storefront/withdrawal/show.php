@@ -59,7 +59,8 @@
 
       <form method="post">
         <?= csrfField() . onceField() ?>
-        <div class="mb-3">
+        <fieldset class="mb-3">
+          <legend class="fs-6"><?= e(__('withdrawal.choose_items')) ?></legend>
           <?php // Hygiene-flagged items get a disabled, unchecked checkbox
                 // plus an explanatory note instead of a real form field, so
                 // they simply won't be included in items[] on submit - the
@@ -68,8 +69,8 @@
           <?php foreach ($items as $item): ?>
             <div class="form-check mb-1">
               <?php if ($item['excluded']): ?>
-                <input class="form-check-input" type="checkbox" disabled>
-                <label class="form-check-label text-secondary">
+                <input class="form-check-input" type="checkbox" id="item-<?= (int)$item['id'] ?>" disabled>
+                <label class="form-check-label text-secondary" for="item-<?= (int)$item['id'] ?>">
                   <?= e($item['product_name']) ?> <?= $item['option_summary'] ? '(' . e($item['option_summary']) . ')' : '' ?>
                   <br><small><?= e(__('withdrawal.' . $item['excluded'] . '_excluded')) ?></small>
                 </label>
@@ -81,7 +82,7 @@
               <?php endif; ?>
             </div>
           <?php endforeach; ?>
-        </div>
+        </fieldset>
         <?php if (array_filter($items, fn ($item) => !$item['excluded'])): ?>
         <div class="mb-3">
           <label class="form-label" for="reason"><?= e(__('withdrawal.reason_optional')) ?></label>

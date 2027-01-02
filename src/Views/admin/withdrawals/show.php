@@ -40,8 +40,8 @@ $base = rtrim(SITE_URL, '/') . '/admin/withdrawals/' . (int)$withdrawal->id;
 
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.withdrawal_view.covered_items')) ?></h2>
-  <table class="data-table">
-    <thead><tr><th><?= e(__('admin.products.name')) ?></th><th><?= e(__('admin.order_view.qty')) ?></th><th><?= e(__('common.total')) ?></th></tr></thead>
+  <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.withdrawal_view.covered_items')) ?>">
+    <thead><tr><th scope="col"><?= e(__('admin.products.name')) ?></th><th scope="col"><?= e(__('admin.order_view.qty')) ?></th><th scope="col"><?= e(__('common.total')) ?></th></tr></thead>
     <tbody>
       <?php /* Only the specific items THIS withdrawal request covers - not necessarily the order's full item list, since a customer can withdraw from just part of an order (and hygiene-flagged items may be excluded, see this file's top docblock). */ ?>
       <?php foreach ($items as $item): ?>
@@ -52,7 +52,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/withdrawals/' . (int)$withdrawal->id;
         </tr>
       <?php endforeach; ?>
     </tbody>
-  </table>
+  </table></div>
 </div>
 
 <div class="card">

@@ -1002,7 +1002,8 @@ INSERT INTO menu_items (location, label, link_type, link_value, sort_order) VALU
     ('footer', 'Copyright', 'page', 'copyright', 4),
     ('footer', 'Contact', 'custom', 'contact', 5),
     ('footer', 'Terms & Conditions', 'page', 'terms-conditions', 6),
-    ('footer', 'Right of Withdrawal', 'page', 'right-of-withdrawal', 7);
+    ('footer', 'Right of Withdrawal', 'page', 'right-of-withdrawal', 7),
+    ('footer', 'Accessibility', 'page', 'accessibility', 8);
 
 -- ------------------------------------------------------------
 -- Per-language menu item labels (mirrors category_translations
@@ -1030,7 +1031,8 @@ INSERT INTO menu_item_translations (menu_item_id, language, label) VALUES
     (6, 'de', 'Urheberrecht'), (6, 'fr', 'Droits d''auteur'),
     (7, 'de', 'Kontakt'), (7, 'fr', 'Contact'),
     (8, 'de', 'AGB'), (8, 'fr', 'CGV'),
-    (9, 'de', 'Widerrufsrecht'), (9, 'fr', 'Droit de rétractation');
+    (9, 'de', 'Widerrufsrecht'), (9, 'fr', 'Droit de rétractation'),
+    (10, 'de', 'Barrierefreiheit'), (10, 'fr', 'Accessibilité');
 
 -- ================================================================
 -- Legal/compliance features. See
@@ -1069,6 +1071,59 @@ INSERT INTO settings (setting_key, setting_value) VALUES
     -- Shown by search engines for the home page (one or two sentences)
     ('shop_description', '');
 
+-- The page about accessibility: a template as well, since only the seller knows
+-- the barriers of the shop's own content.
+INSERT INTO pages (slug, language, title, content, is_system) VALUES
+    ('accessibility', 'en', 'Accessibility',
+     '<p><strong>Starting template - check it against your shop and complete it before going live. Sellers to
+      consumers in the EU may be required by law to publish such information.</strong></p>
+      <p>We want everybody to be able to use this shop, also with a screen reader, only with the keyboard, or with
+      enlarged text. We follow the Web Content Accessibility Guidelines (WCAG) 2.2, level AA.</p>
+      <h2>What you can rely on</h2>
+      <ul><li>Every function can be reached with the keyboard, and you can see where you are.</li>
+      <li>Headings, form fields, tables and buttons have names that screen readers announce.</li>
+      <li>Errors in forms are described in words and lead to the field.</li>
+      <li>Text can be enlarged to 400 percent and has sufficient contrast.</li></ul>
+      <h2>What does not work yet</h2>
+      <p>PDF files such as invoices are not tagged for screen readers. The page of the order has the same
+      information. List further barriers here, for example in your images, texts or videos.</p>
+      <h2>Tell us about barriers</h2>
+      <p>Did something not work? Write to us through the contact page, and we will help you and improve it.</p>
+      <p>Market surveillance authority responsible: ...<br>Last checked on: ...</p>', 1),
+    ('accessibility', 'de', 'Barrierefreiheit',
+     '<p><strong>Vorlage - vor dem Livegang mit Ihrem Shop abgleichen und ergänzen. Wer in der EU an Verbraucher
+      verkauft, kann gesetzlich zu solchen Angaben verpflichtet sein.</strong></p>
+      <p>Alle sollen diesen Shop benutzen können, auch mit einem Screenreader, nur mit der Tastatur oder mit
+      vergrößerter Schrift. Wir richten uns nach den Web Content Accessibility Guidelines (WCAG) 2.2, Stufe AA.</p>
+      <h2>Worauf Sie sich verlassen können</h2>
+      <ul><li>Alle Funktionen sind mit der Tastatur erreichbar, und Sie sehen, wo Sie gerade sind.</li>
+      <li>Überschriften, Formularfelder, Tabellen und Knöpfe haben Namen, die Screenreader vorlesen.</li>
+      <li>Fehler in Formularen werden in Worten beschrieben und führen zum Feld.</li>
+      <li>Texte lassen sich auf 400 Prozent vergrößern und haben ausreichend Kontrast.</li></ul>
+      <h2>Was noch nicht geht</h2>
+      <p>PDF-Dateien wie Rechnungen sind nicht für Screenreader aufbereitet. Die Seite der Bestellung enthält
+      dieselben Angaben. Nennen Sie hier weitere Barrieren, zum Beispiel in Ihren Bildern, Texten oder Videos.</p>
+      <h2>Barrieren melden</h2>
+      <p>Etwas hat nicht funktioniert? Schreiben Sie uns über die Kontaktseite. Wir helfen Ihnen und bessern nach.</p>
+      <p>Zuständige Marktüberwachungsbehörde: ...<br>Zuletzt geprüft am: ...</p>', 1),
+    ('accessibility', 'fr', 'Accessibilité',
+     '<p><strong>Modèle - à vérifier et à compléter pour votre boutique avant la mise en ligne. Dans l''UE, la loi
+      peut obliger les vendeurs à publier ces informations pour les consommateurs.</strong></p>
+      <p>Tout le monde doit pouvoir utiliser cette boutique, y compris avec un lecteur d''écran, uniquement au
+      clavier ou avec un texte agrandi. Nous suivons les Web Content Accessibility Guidelines (WCAG) 2.2, niveau AA.</p>
+      <h2>Ce sur quoi vous pouvez compter</h2>
+      <ul><li>Toutes les fonctions sont accessibles au clavier, et vous voyez où vous vous trouvez.</li>
+      <li>Les titres, champs, tableaux et boutons portent des noms que les lecteurs d''écran annoncent.</li>
+      <li>Les erreurs de formulaire sont décrites par des mots et mènent au champ concerné.</li>
+      <li>Le texte peut être agrandi jusqu''à 400 % et son contraste est suffisant.</li></ul>
+      <h2>Ce qui ne fonctionne pas encore</h2>
+      <p>Les fichiers PDF, comme les factures, ne sont pas balisés pour les lecteurs d''écran. La page de la commande
+      contient les mêmes informations. Indiquez ici d''autres obstacles, par exemple dans vos images, textes ou vidéos.</p>
+      <h2>Signaler un obstacle</h2>
+      <p>Quelque chose n''a pas fonctionné ? Écrivez-nous depuis la page de contact : nous vous aiderons et nous
+      corrigerons le problème.</p>
+      <p>Autorité de surveillance du marché compétente : ...<br>Dernière vérification : ...</p>', 1);
+
 -- ------------------------------------------------------------
 -- New CMS pages (placeholder-labeled the same way as legal-notice/
 -- privacy-policy above - a starting template, not certified legal advice).
@@ -1099,7 +1154,7 @@ INSERT INTO pages (slug, language, title, content, is_system) VALUES
     ('right-of-withdrawal', 'en', 'Right of Withdrawal',
      '<p><strong>Template content based on the standard EU model instructions - replace the bracketed details with
       your own and have it reviewed before going live.</strong></p>
-      <h3>Right of Withdrawal</h3>
+      <h2>Right of Withdrawal</h2>
       <p>You have the right to withdraw from this contract within 14 days without giving any reason. The withdrawal
       period will expire 14 days from the day on which you (or a third party you named) acquire physical possession
       of the goods. To exercise the right of withdrawal, you must inform us ([Company name], [Address], [Email]) of
@@ -1107,19 +1162,19 @@ INSERT INTO pages (slug, language, title, content, is_system) VALUES
       form available from your account order history. To meet the withdrawal deadline, it is sufficient for you to
       send your communication concerning your exercise of the right of withdrawal before the withdrawal period has
       expired.</p>
-      <h3>Effects of Withdrawal</h3>
+      <h2>Effects of Withdrawal</h2>
       <p>If you withdraw from this contract, we will reimburse all payments received from you, including delivery
       costs (except for supplementary costs from choosing a delivery type other than the least expensive standard
       delivery we offer), without undue delay and in any event not later than 14 days from the day on which we are
       informed of your decision to withdraw. You will have to bear the direct cost of returning the goods.</p>
-      <h3>Exceptions</h3>
+      <h2>Exceptions</h2>
       <p>The right of withdrawal does not apply to goods that are not suitable for return due to health protection
       or hygiene reasons once unsealed after delivery (products flagged as such are marked at checkout and in your
       order history).</p>
       <p>For digital content that is not supplied on a physical medium (downloads), the right of withdrawal expires
       once we have begun performance of the contract, if you have expressly agreed to this beginning before the end of
       the withdrawal period and have acknowledged that you thereby lose your right of withdrawal.</p>
-      <h3>Model Withdrawal Form</h3>
+      <h2>Model Withdrawal Form</h2>
       <p>(complete and submit this form only if you wish to withdraw from the contract) - or use the withdrawal
       request form linked from your order in your account.<br>
       To [Company name, Address, Email]:<br>
@@ -1129,20 +1184,20 @@ INSERT INTO pages (slug, language, title, content, is_system) VALUES
     ('right-of-withdrawal', 'de', 'Widerrufsrecht',
      '<p><strong>Vorlage auf Basis der EU-Muster-Widerrufsbelehrung - Angaben in Klammern durch Ihre eigenen ersetzen
       und vor dem Livegang prüfen lassen.</strong></p>
-      <h3>Widerrufsrecht</h3>
+      <h2>Widerrufsrecht</h2>
       <p>Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen. Die
       Widerrufsfrist beträgt vierzehn Tage ab dem Tag, an dem Sie oder ein von Ihnen benannter Dritter die Waren in
       Besitz genommen haben. Um Ihr Widerrufsrecht auszuüben, müssen Sie uns ([Firmenname], [Adresse], [E-Mail])
       mittels einer eindeutigen Erklärung (z. B. Brief oder E-Mail) über Ihren Entschluss informieren, oder das
       Widerrufsformular in Ihrem Kundenkonto bei der jeweiligen Bestellung nutzen. Zur Wahrung der Widerrufsfrist
       reicht es aus, dass Sie die Mitteilung vor Ablauf der Widerrufsfrist absenden.</p>
-      <h3>Folgen des Widerrufs</h3>
+      <h2>Folgen des Widerrufs</h2>
       <p>Wenn Sie diesen Vertrag widerrufen, erstatten wir Ihnen alle Zahlungen, die wir von Ihnen erhalten haben,
       einschließlich der Lieferkosten (mit Ausnahme der zusätzlichen Kosten, die sich daraus ergeben, dass Sie eine
       andere Art der Lieferung als die von uns angebotene, günstigste Standardlieferung gewählt haben), unverzüglich
       und spätestens binnen vierzehn Tagen ab dem Tag, an dem die Mitteilung über Ihren Widerruf bei uns eingegangen
       ist. Sie tragen die unmittelbaren Kosten der Rücksendung der Waren.</p>
-      <h3>Ausnahmen</h3>
+      <h2>Ausnahmen</h2>
       <p>Das Widerrufsrecht besteht nicht bei Waren, die aus Gründen des Gesundheitsschutzes oder der Hygiene nicht
       zur Rückgabe geeignet sind, wenn ihre Versiegelung nach der Lieferung entfernt wurde (entsprechend
       gekennzeichnete Produkte werden beim Checkout und in Ihrer Bestellhistorie markiert).</p>
@@ -1150,7 +1205,7 @@ INSERT INTO pages (slug, language, title, content, is_system) VALUES
       das Widerrufsrecht, sobald wir mit der Ausführung des Vertrags begonnen haben, wenn Sie ausdrücklich zugestimmt
       haben, dass wir vor Ablauf der Widerrufsfrist damit beginnen, und bestätigt haben, dass Sie dadurch Ihr
       Widerrufsrecht verlieren.</p>
-      <h3>Muster-Widerrufsformular</h3>
+      <h2>Muster-Widerrufsformular</h2>
       <p>(wenn Sie den Vertrag widerrufen wollen, füllen Sie dieses Formular aus und senden Sie es zurück) - oder
       nutzen Sie das Widerrufsformular bei Ihrer Bestellung im Kundenkonto.<br>
       An [Firmenname, Adresse, E-Mail]:<br>
@@ -1160,27 +1215,27 @@ INSERT INTO pages (slug, language, title, content, is_system) VALUES
     ('right-of-withdrawal', 'fr', 'Droit de rétractation',
      '<p><strong>Modèle basé sur les instructions types de l''UE - remplacez les mentions entre crochets par les
       vôtres et faites relire ce contenu avant la mise en ligne.</strong></p>
-      <h3>Droit de rétractation</h3>
+      <h2>Droit de rétractation</h2>
       <p>Vous disposez d''un délai de 14 jours pour exercer votre droit de rétractation sans avoir à justifier de
       motifs. Le délai de rétractation expire 14 jours après le jour où vous (ou un tiers que vous avez désigné)
       prenez physiquement possession des biens. Pour exercer ce droit, vous devez nous notifier ([Raison sociale],
       [Adresse], [E-mail]) votre décision au moyen d''une déclaration dénuée d''ambiguïté (lettre ou e-mail), ou en
       utilisant le formulaire de rétractation disponible depuis votre compte client. Pour respecter le délai, il
       suffit que vous transmettiez votre communication avant l''expiration du délai de rétractation.</p>
-      <h3>Effets de la rétractation</h3>
+      <h2>Effets de la rétractation</h2>
       <p>En cas de rétractation, nous vous remboursons tous les paiements reçus, y compris les frais de livraison
       (à l''exception des frais supplémentaires découlant du choix d''un mode de livraison autre que le mode standard
       le moins coûteux que nous proposons), sans retard excessif et au plus tard 14 jours à compter du jour où nous
       sommes informés de votre décision de rétractation. Les frais directs de renvoi des biens restent à votre
       charge.</p>
-      <h3>Exceptions</h3>
+      <h2>Exceptions</h2>
       <p>Le droit de rétractation ne s''applique pas aux biens descellés après livraison qui ne peuvent être renvoyés
       pour des raisons d''hygiène ou de protection de la santé (les produits concernés sont signalés lors du
       paiement et dans votre historique de commandes).</p>
       <p>Pour les contenus numériques qui ne sont pas fournis sur un support matériel (téléchargements), le droit de
       rétractation s''éteint dès que nous avons commencé l''exécution du contrat, si vous avez expressément accepté
       qu''elle commence avant la fin du délai de rétractation et reconnu que vous perdez ainsi ce droit.</p>
-      <h3>Formulaire type de rétractation</h3>
+      <h2>Formulaire type de rétractation</h2>
       <p>(veuillez compléter et renvoyer ce formulaire uniquement si vous souhaitez vous rétracter) - ou utilisez le
       formulaire de rétractation lié à votre commande dans votre compte.<br>
       À l''attention de [Raison sociale, Adresse, E-mail] :<br>

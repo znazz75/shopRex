@@ -14,27 +14,28 @@ $base = rtrim(SITE_URL, '/') . '/admin/contact-messages';
 
 <?php /* Auto-submits on change, same pattern as the Orders list filter - no separate "Apply" button needed. */ ?>
 <form class="toolbar" method="get">
-  <select name="status" onchange="this.form.submit()" aria-label="<?= e(__('common.status')) ?>">
+  <select name="status" aria-label="<?= e(__('common.status')) ?>">
     <option value=""><?= e(__('admin.contact_messages.all_statuses')) ?></option>
     <?php foreach ($statuses as $s): ?>
       <option value="<?= e($s) ?>" <?= $statusFilter === $s ? 'selected' : '' ?>><?= e(codeLabel($s)) ?></option>
     <?php endforeach; ?>
   </select>
+  <button class="btn btn-secondary" type="submit"><?= e(__('common.apply')) ?></button>
 </form>
 
-<table class="data-table">
-  <thead><tr><th><?= e(__('admin.contact_messages.from')) ?></th><th><?= e(__('admin.contact_messages.subject')) ?></th><th><?= e(__('common.status')) ?></th><th><?= e(__('common.date')) ?></th><th></th></tr></thead>
+<div class="table-scroll"><table class="data-table" aria-label="<?= e($pageTitle) ?>">
+  <thead><tr><th scope="col"><?= e(__('admin.contact_messages.from')) ?></th><th scope="col"><?= e(__('admin.contact_messages.subject')) ?></th><th scope="col"><?= e(__('common.status')) ?></th><th scope="col"><?= e(__('common.date')) ?></th><th scope="col"><?= srOnly(__('a11y.actions')) ?></th></tr></thead>
   <tbody>
     <?php /* 'new' gets the attention-grabbing pending badge, 'closed' the muted cancelled-style badge, and everything else (e.g. 'read'/'in progress') falls into the neutral "completed" badge style. */ ?>
     <?php foreach ($messages as $m): ?>
       <tr>
-        <td><a href="<?= e($base) ?>/<?= (int)$m['id'] ?>"><?= e($m['name']) ?></a><br><span style="color:var(--color-muted);font-size:12px;"><?= e($m['email']) ?></span></td>
+        <td><a href="<?= e($base) ?>/<?= (int)$m['id'] ?>"><?= e($m['name']) ?></a><br><span style="color:var(--color-muted);font-size:0.75rem;"><?= e($m['email']) ?></span></td>
         <td><?= e($m['subject'] ?: __('admin.contact_messages.no_subject')) ?></td>
         <td><span class="badge badge-<?= $m['status'] === 'new' ? 'pending' : ($m['status'] === 'closed' ? 'cancelled' : 'completed') ?>"><?= e(codeLabel($m['status'])) ?></span></td>
         <td><?= e(formatLocalDate($m['created_at'], true)) ?></td>
-        <td><a class="btn btn-sm btn-secondary" href="<?= e($base) ?>/<?= (int)$m['id'] ?>"><?= e(__('admin.customers.view')) ?></a></td>
+        <td><a class="btn btn-sm btn-secondary" href="<?= e($base) ?>/<?= (int)$m['id'] ?>"><?= e(__('admin.customers.view')) ?><?= srOnly($m['name']) ?></a></td>
       </tr>
     <?php endforeach; ?>
     <?php if (empty($messages)): ?><tr><td colspan="5"><?= e(__('admin.contact_messages.none_yet')) ?></td></tr><?php endif; ?>
   </tbody>
-</table>
+</table></div>

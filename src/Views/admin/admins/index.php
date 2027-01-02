@@ -14,7 +14,7 @@
  */
 ?>
 <div class="page-header"><h1><?= e(__('admin.admin_accounts')) ?></h1></div>
-<?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
+<?= errorList($errors) ?>
 
 <div class="card">
   <h2 style="margin-top:0;"><?= $editAdmin && !empty($editAdmin['id']) ? e(__('admin.admins.edit_title')) : e(__('admin.admins.add_title')) ?></h2>
@@ -58,8 +58,8 @@
   </form>
 </div>
 
-<table class="data-table">
-  <thead><tr><th><?= e(__('admin.username')) ?></th><th><?= e(__('common.email')) ?></th><th><?= e(__('admin.admins.role')) ?></th><th><?= e(__('common.status')) ?></th><th><?= e(__('admin.admins.last_login')) ?></th><th></th></tr></thead>
+<div class="table-scroll"><table class="data-table" aria-label="<?= e($pageTitle) ?>">
+  <thead><tr><th scope="col"><?= e(__('admin.username')) ?></th><th scope="col"><?= e(__('common.email')) ?></th><th scope="col"><?= e(__('admin.admins.role')) ?></th><th scope="col"><?= e(__('common.status')) ?></th><th scope="col"><?= e(__('admin.admins.last_login')) ?></th><th scope="col"><?= srOnly(__('a11y.actions')) ?></th></tr></thead>
   <tbody>
   <?php foreach ($admins as $a): ?>
     <tr>
@@ -70,17 +70,17 @@
       <td><span class="badge badge-<?= $a['status'] === 'active' ? 'completed' : 'cancelled' ?>"><?= e(codeLabel($a['status'])) ?></span><?= $a['totp_secret'] !== null ? ' <span class="badge badge-completed">2FA</span>' : '' ?></td>
       <td><?= $a['last_login'] ? e(formatLocalDate($a['last_login'], true)) : e(__('admin.admins.never')) ?></td>
       <td>
-        <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/admins?edit=<?= (int)$a['id'] ?>"><?= e(__('common.edit')) ?></a>
+        <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/admins?edit=<?= (int)$a['id'] ?>"><?= e(__('common.edit')) ?><?= srOnly($a['username']) ?></a>
         <?php /* No delete button on your own row - stops an admin from accidentally locking themselves out by deleting the account they're currently signed in as. */ ?>
         <?php if ((int)$a['id'] !== (int)$me['id']): ?>
           <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/admins" style="display:inline;" data-confirm="<?= e(__('admin.admins.confirm_delete', ['username' => $a['username']])) ?>">
             <?= csrfField() ?>
             <input type="hidden" name="delete_id" value="<?= (int)$a['id'] ?>">
-            <button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?></button>
+            <button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?><?= srOnly($a['username']) ?></button>
           </form>
         <?php endif; ?>
       </td>
     </tr>
   <?php endforeach; ?>
   </tbody>
-</table>
+</table></div>

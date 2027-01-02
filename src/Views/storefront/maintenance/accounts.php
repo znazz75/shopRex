@@ -11,7 +11,7 @@ $base = rtrim(SITE_URL, '/');
 ?>
 <div class="row justify-content-center">
   <div class="col-lg-8 text-center py-5">
-    <i class="bi bi-tools display-4 text-secondary"></i>
+    <i class="bi bi-tools display-4 text-secondary" aria-hidden="true"></i>
     <h1 class="h2 mt-3"><?= e($title) ?></h1>
     <p class="lead"><?= nl2br(e($text)) ?></p>
     <p class="mt-4 mb-0 d-flex gap-2 flex-wrap justify-content-center">

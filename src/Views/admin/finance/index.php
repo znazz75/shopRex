@@ -41,9 +41,9 @@
 <?php /* Services\PaymentReminderService. Visibility only - no send button here, the one "send a reminder" action lives on each order's own detail page (Controllers\Admin\OrderAdminController::sendPaymentReminderNow()), so there's exactly one code path that can trigger it. */ ?>
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.finance.overdue_orders.heading', ['days' => $reminderDays])) ?></h2>
-  <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.finance.overdue_orders.hint')) ?></p>
-  <table class="data-table">
-    <thead><tr><th><?= e(__('admin.finance.order')) ?></th><th><?= e(__('common.date')) ?></th><th><?= e(__('admin.order_view.method')) ?></th><th><?= e(__('admin.order_view.amount')) ?></th><th><?= e(__('admin.orders.payment_reminder.submit')) ?></th></tr></thead>
+  <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.finance.overdue_orders.hint')) ?></p>
+  <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.finance.overdue_orders.heading', ['days' => $reminderDays])) ?>">
+    <thead><tr><th scope="col"><?= e(__('admin.finance.order')) ?></th><th scope="col"><?= e(__('common.date')) ?></th><th scope="col"><?= e(__('admin.order_view.method')) ?></th><th scope="col"><?= e(__('admin.order_view.amount')) ?></th><th scope="col"><?= e(__('admin.orders.payment_reminder.submit')) ?></th></tr></thead>
     <tbody>
     <?php foreach ($overdueUnpaidOrders as $o): ?>
       <tr>
@@ -56,12 +56,12 @@
     <?php endforeach; ?>
     <?php if (empty($overdueUnpaidOrders)): ?><tr><td colspan="5"><?= e(__('admin.finance.overdue_orders.none')) ?></td></tr><?php endif; ?>
     </tbody>
-  </table>
+  </table></div>
 </div>
 
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.finance.annual_report.heading')) ?></h2>
-  <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.finance.annual_report.hint')) ?></p>
+  <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.finance.annual_report.hint')) ?></p>
   <?php if (empty($reportYears)): ?>
     <p style="color:var(--color-muted);"><?= e(__('admin.finance.annual_report.no_years')) ?></p>
   <?php else: ?>
@@ -74,14 +74,14 @@
           <?php endforeach; ?>
         </select>
       </div>
-      <button class="btn btn-sm" type="submit"><?= e(__('admin.finance.annual_report.submit')) ?></button>
+      <button class="btn btn-sm" type="submit"><?= e(__('admin.finance.annual_report.submit')) ?><?= newWindowHint() ?></button>
     </form>
   <?php endif; ?>
 </div>
 
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.finance.export')) ?></h2>
-  <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.finance.export_hint')) ?></p>
+  <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.finance.export_hint')) ?></p>
   <form method="get" action="<?= rtrim(SITE_URL, '/') ?>/admin/finance/export" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
     <div class="form-group" style="margin-bottom:0;"><label for="export_from"><?= e(__('admin.finance.from')) ?></label><input type="date" id="export_from" name="from" value="<?= date('Y-01-01') ?>"></div>
     <div class="form-group" style="margin-bottom:0;"><label for="export_to"><?= e(__('admin.finance.to')) ?></label><input type="date" id="export_to" name="to" value="<?= date('Y-m-d') ?>"></div>
@@ -91,8 +91,8 @@
 
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.finance.revenue_by_month')) ?></h2>
-  <table class="data-table">
-    <thead><tr><th><?= e(__('admin.finance.month')) ?></th><th><?= e(__('admin.orders')) ?></th><th><?= e(__('admin.finance.revenue')) ?></th></tr></thead>
+  <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.finance.revenue_by_month')) ?>">
+    <thead><tr><th scope="col"><?= e(__('admin.finance.month')) ?></th><th scope="col"><?= e(__('admin.orders')) ?></th><th scope="col"><?= e(__('admin.finance.revenue')) ?></th></tr></thead>
     <tbody>
     <?php foreach ($monthly as $m): ?>
       <tr><td><?= e($m['ym']) ?></td><td><?= (int)$m['orders'] ?></td><td><?= formatPrice((float)$m['revenue']) ?></td></tr>
@@ -100,13 +100,13 @@
     <?php /* Empty-state row for a shop with no paid orders yet. */ ?>
     <?php if (empty($monthly)): ?><tr><td colspan="3"><?= e(__('admin.finance.no_paid_orders')) ?></td></tr><?php endif; ?>
     </tbody>
-  </table>
+  </table></div>
 </div>
 
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.finance.revenue_by_payment_method')) ?></h2>
-  <table class="data-table">
-    <thead><tr><th><?= e(__('admin.order_view.method')) ?></th><th><?= e(__('admin.orders')) ?></th><th><?= e(__('admin.finance.revenue')) ?></th></tr></thead>
+  <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.finance.revenue_by_payment_method')) ?>">
+    <thead><tr><th scope="col"><?= e(__('admin.order_view.method')) ?></th><th scope="col"><?= e(__('admin.orders')) ?></th><th scope="col"><?= e(__('admin.finance.revenue')) ?></th></tr></thead>
     <tbody>
     <?php /* payment_method is a raw internal code like "bank_transfer" or "credit_card" - ucwords(str_replace(...)) turns it into a human-friendly "Bank Transfer" for display only, the underlying value is untouched. */ ?>
     <?php foreach ($paymentMethodBreakdown as $m): ?>
@@ -114,13 +114,13 @@
     <?php endforeach; ?>
     <?php if (empty($paymentMethodBreakdown)): ?><tr><td colspan="3"><?= e(__('admin.finance.no_paid_orders')) ?></td></tr><?php endif; ?>
     </tbody>
-  </table>
+  </table></div>
 </div>
 
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.finance.transaction_ledger')) ?></h2>
-  <table class="data-table">
-    <thead><tr><th><?= e(__('common.date')) ?></th><th><?= e(__('admin.finance.order')) ?></th><th><?= e(__('admin.finance.type')) ?></th><th><?= e(__('admin.order_view.amount')) ?></th><th><?= e(__('admin.finance.note')) ?></th><th><?= e(__('admin.finance.by')) ?></th></tr></thead>
+  <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.finance.transaction_ledger')) ?>">
+    <thead><tr><th scope="col"><?= e(__('common.date')) ?></th><th scope="col"><?= e(__('admin.finance.order')) ?></th><th scope="col"><?= e(__('admin.finance.type')) ?></th><th scope="col"><?= e(__('admin.order_view.amount')) ?></th><th scope="col"><?= e(__('admin.finance.note')) ?></th><th scope="col"><?= e(__('admin.finance.by')) ?></th></tr></thead>
     <tbody>
     <?php foreach ($transactions as $t): ?>
       <tr>
@@ -137,5 +137,5 @@
     <?php endforeach; ?>
     <?php if (empty($transactions)): ?><tr><td colspan="6"><?= e(__('admin.finance.no_transactions')) ?></td></tr><?php endif; ?>
     </tbody>
-  </table>
+  </table></div>
 </div>

@@ -13,12 +13,12 @@
  */
 ?>
 <div class="page-header"><h1><?= e(__('admin.customers')) ?></h1></div>
-<?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
+<?= errorList($errors) ?>
 
 <?php /* Creates a real customers row flagged is_test_account = 1 - from then on, an admin can log into the storefront as this account (or hand its credentials to a tester) and every order it places is automatically routed through TestGateway instead of a real payment gateway. */ ?>
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.customers.create_test_user')) ?></h2>
-  <p style="color:var(--color-muted);font-size:13px;margin-top:0;">
+  <p style="color:var(--color-muted);font-size:0.8125rem;margin-top:0;">
     <?= e(__('admin.customers.test_user_hint')) ?>
   </p>
   <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/customers/create-test-user" class="form-grid">
@@ -37,8 +37,8 @@
   <button class="btn btn-secondary" type="submit"><?= e(__('common.search')) ?></button>
 </form>
 
-<table class="data-table">
-  <thead><tr><th><?= e(__('admin.numbering.one_customer')) ?></th><th><?= e(__('admin.products.name')) ?></th><th><?= e(__('common.email')) ?></th><th><?= e(__('admin.customers.phone')) ?></th><th><?= e(__('admin.orders')) ?></th><th><?= e(__('admin.customers.lifetime_value')) ?></th><th><?= e(__('common.status')) ?></th><th><?= e(__('admin.customers.joined')) ?></th><th></th></tr></thead>
+<div class="table-scroll"><table class="data-table" aria-label="<?= e($pageTitle) ?>">
+  <thead><tr><th scope="col"><?= e(__('admin.numbering.one_customer')) ?></th><th scope="col"><?= e(__('admin.products.name')) ?></th><th scope="col"><?= e(__('common.email')) ?></th><th scope="col"><?= e(__('admin.customers.phone')) ?></th><th scope="col"><?= e(__('admin.orders')) ?></th><th scope="col"><?= e(__('admin.customers.lifetime_value')) ?></th><th scope="col"><?= e(__('common.status')) ?></th><th scope="col"><?= e(__('admin.customers.joined')) ?></th><th scope="col"><?= srOnly(__('a11y.actions')) ?></th></tr></thead>
   <tbody>
   <?php foreach ($customers as $c): ?>
     <tr>
@@ -58,9 +58,9 @@
       <td><?= formatPrice((float)$c['lifetime_value']) ?></td>
       <td><span class="badge badge-<?= $c['status'] === 'active' ? 'completed' : 'cancelled' ?>"><?= e(codeLabel($c['status'])) ?></span></td>
       <td><?= e(formatLocalDate($c['created_at'])) ?></td>
-      <td><a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/customers/<?= (int)$c['id'] ?>"><?= e(__('admin.customers.view')) ?></a></td>
+      <td><a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/customers/<?= (int)$c['id'] ?>"><?= e(__('admin.customers.view')) ?><?= srOnly($c['first_name'] . ' ' . $c['last_name']) ?></a></td>
     </tr>
   <?php endforeach; ?>
   <?php if (empty($customers)): ?><tr><td colspan="9"><?= e(__('admin.customers.none_found')) ?></td></tr><?php endif; ?>
   </tbody>
-</table>
+</table></div>

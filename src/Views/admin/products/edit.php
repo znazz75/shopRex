@@ -34,7 +34,7 @@
 $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edit' : '/create');
 ?>
 <div class="page-header"><h1><?= e($pageTitle) ?></h1></div>
-<?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
+<?= errorList($errors) ?>
 
 <form method="post" action="<?= e($actionUrl) ?>" enctype="multipart/form-data">
   <?= csrfField() . seenField('product', $product['id'] ?? null) ?>
@@ -43,9 +43,9 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
 
     <?php /* Tab buttons only needed when there's more than one language to switch between - clicking one is pure client-side JS (see the "lang-tab-btn" script further down), no page reload. */ ?>
     <?php if (count($availableLangs) > 1): ?>
-      <div class="lang-tabs" role="tablist">
+      <div class="lang-tabs" role="group" aria-label="<?= e(__('nav.language')) ?>">
         <?php foreach ($availableLangs as $code => $label): ?>
-          <button type="button" class="btn btn-sm lang-tab-btn <?= $code === $defaultLang ? '' : 'btn-secondary' ?>" data-lang-tab="<?= e($code) ?>"><?= e($label) ?></button>
+          <button type="button" class="btn btn-sm lang-tab-btn <?= $code === $defaultLang ? '' : 'btn-secondary' ?>" data-lang-tab="<?= e($code) ?>" aria-pressed="<?= $code === $defaultLang ? 'true' : 'false' ?>"><?= e($label) ?></button>
         <?php endforeach; ?>
       </div>
     <?php endif; ?>
@@ -59,7 +59,7 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
           <div class="form-group"><label for="short_description"><?= e(__('admin.product_edit.short_description')) ?></label><input type="text" id="short_description" name="short_description" value="<?= e($product['short_description'] ?? '') ?>"></div>
           <div class="form-group"><label for="description"><?= e(__('product.description')) ?></label><textarea id="description" name="description" rows="4"><?= e($product['description'] ?? '') ?></textarea></div>
         <?php else: ?>
-          <p style="color:var(--color-muted);font-size:13px;margin-top:0;"><?= e(__('admin.product_edit.translation_hint', ['lang' => $availableLangs[$defaultLang]])) ?></p>
+          <p style="color:var(--color-muted);font-size:0.8125rem;margin-top:0;"><?= e(__('admin.product_edit.translation_hint', ['lang' => $availableLangs[$defaultLang]])) ?></p>
           <div class="form-group">
             <label for="name_translations_<?= e($code) ?>"><?= e(__('admin.products.name')) ?></label>
             <input type="text" id="name_translations_<?= e($code) ?>" name="name_translations[<?= e($code) ?>]" value="<?= e($productTranslations[$code]['name'] ?? '') ?>">
@@ -132,11 +132,11 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
     }
     ?>
     <fieldset style="margin:0 0 16px;">
-      <legend style="font-size:15px;"><?= e(__('common.price')) ?><?= $vatEnabled ? ' &amp; ' . e(__('common.tax')) : '' ?></legend>
+      <legend style="font-size:0.9375rem;"><?= e(__('common.price')) ?><?= $vatEnabled ? ' &amp; ' . e(__('common.tax')) : '' ?></legend>
       <?php /* Lets the admin type EITHER the net or the gross price, whichever they know off-hand (e.g. copying a competitor's displayed price, which is gross) - the controller converts back to net for storage using $prefillPrice's same math. When VAT is disabled shop-wide there's no tax to convert, so the mode is hard-locked to "net" via a hidden field instead of offering a meaningless choice. */ ?>
       <?php if ($vatEnabled): ?>
-        <div class="form-group">
-          <label><?= e(__('admin.product_edit.enter_price_as')) ?></label>
+        <div class="form-group" role="radiogroup" aria-labelledby="price_mode">
+          <div class="label" id="price_mode"><?= e(__('admin.product_edit.enter_price_as')) ?></div>
           <label style="font-weight:normal;margin-right:16px;"><input type="radio" name="price_entry_mode" value="net" <?= $currentMode !== 'gross' ? 'checked' : '' ?> style="width:auto;" onchange="syncPriceMode()"> <?= e(__('admin.product_edit.price_net')) ?></label>
           <label style="font-weight:normal;"><input type="radio" name="price_entry_mode" value="gross" <?= $currentMode === 'gross' ? 'checked' : '' ?> style="width:auto;" onchange="syncPriceMode()"> <?= e(__('admin.product_edit.price_gross')) ?></label>
         </div>
@@ -233,7 +233,7 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
   <?php /* A discount can be scheduled (starts_at/ends_at optional) - whether it's actually "live" right now (vs. scheduled for later or already expired) is computed on read by Services\DiscountCalculator, e.g. for the badge shown on the products list page and the price shown on the storefront - saving this form doesn't itself judge whether the discount is currently active. */ ?>
   <fieldset>
     <legend><?= e(__('admin.product_edit.discount')) ?></legend>
-    <p style="color:var(--color-muted);font-size:13px;margin-top:0;">
+    <p style="color:var(--color-muted);font-size:0.8125rem;margin-top:0;">
       <?= e(__('admin.product_edit.discount_hint')) ?>
     </p>
     <div class="form-grid">
@@ -263,7 +263,7 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
   <?php /* Independent of the discount window above: this controls whether the product is purchasable/visible on the storefront at all (e.g. a seasonal item), whereas discount dates just control pricing on an already-available product. Checked by \ShopRex\Models\Product::isRowCurrentlyAvailable() (used on the products list page and the storefront). */ ?>
   <fieldset>
     <legend><?= e(__('admin.product_edit.availability_window')) ?></legend>
-    <p style="color:var(--color-muted);font-size:13px;margin-top:0;">
+    <p style="color:var(--color-muted);font-size:0.8125rem;margin-top:0;">
       <?= e(__('admin.product_edit.availability_window_hint')) ?>
     </p>
     <div class="form-grid">
@@ -281,7 +281,7 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
   <?php /* These fields feed the legal/compliance domain (RMA tickets and withdrawal requests - see claude_architecture.md's "New legal/compliance domain" section), not just informational display text. */ ?>
   <fieldset>
     <legend><?= e(__('admin.product_edit.legal_legend')) ?></legend>
-    <p style="color:var(--color-muted);font-size:13px;margin-top:0;"><?= e(__('admin.product_edit.legal_hint')) ?></p>
+    <p style="color:var(--color-muted);font-size:0.8125rem;margin-top:0;"><?= e(__('admin.product_edit.legal_hint')) ?></p>
     <?php /* statutory_warranty_months feeds RmaTicket::isEligible()'s warranty-length check (defaults to 24, the EU statutory minimum); manufacturer_warranty_months is a separate, optional, typically-longer warranty some products carry on top of that. */ ?>
     <div class="form-grid">
       <div class="form-group">
@@ -334,7 +334,7 @@ $actionUrl = rtrim(SITE_URL, '/') . '/admin/products' . ($id ? '/' . $id . '/edi
     data-images="<?= e(json_encode(array_map(fn ($image, $i) => ['id' => (int)$image['id'], 'label' => trim(($i + 1) . ' ' . ($image['description'] ?? ''))], $images, array_keys($images)))) ?>"
     data-texts="<?= e(json_encode(array_map(fn ($key) => __('admin.product_edit.' . $key), ['option' => 'option_name', 'placeholder' => 'option_name_placeholder', 'value' => 'option_value', 'surcharge' => 'surcharge', 'addValue' => 'add_value', 'addOption' => 'add_option', 'removeOption' => 'remove_option', 'remove' => 'remove_value', 'combination' => 'combination', 'stock' => 'stock_quantity', 'sku' => 'variant_sku', 'skuPlaceholder' => 'variant_sku_placeholder', 'image' => 'variant_image', 'noImage' => 'variant_no_image', 'stockLost' => 'stock_lost', 'fillAll' => 'fill_all', 'tooMany' => 'too_many_variants']))) ?>">
     <legend><?= e(__('admin.product_edit.options_legend')) ?></legend>
-    <p style="color:var(--color-muted);font-size:13px;margin-top:0;"><?= e(__('admin.product_edit.options_hint')) ?></p>
+    <p style="color:var(--color-muted);font-size:0.8125rem;margin-top:0;"><?= e(__('admin.product_edit.options_hint')) ?></p>
     <input type="hidden" name="options_json" value="<?= e(json_encode($options)) ?>">
     <div data-groups></div>
     <div data-variants></div>

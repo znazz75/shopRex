@@ -2,7 +2,7 @@
 
 **English** | [Deutsch](README.de.md)
 
-[![Version](https://img.shields.io/badge/version-4.00-blue.svg)](https://github.com/znazz75/shopRex/releases)
+[![Version](https://img.shields.io/badge/version-4.01-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
@@ -48,6 +48,7 @@ list below.
 - Order confirmation page + editable HTML emails for registration, password reset, and every order event — see [Email templates](#email-templates)
 - Customer accounts (register/login/order history, own details, password, email address, several addresses) with **self-service data export and account deletion** — see [Data protection (GDPR)](#data-protection-gdpr)
 - **Editable CMS pages** — Legal Notice, Privacy Policy, About Us, Copyright ship as editable seed content, plus you can add your own (`/page/{slug}`)
+- **Accessible** — made for screen readers, keyboard and enlarged text, after WCAG 2.2 AA — see [Accessibility](#accessibility)
 - **Editable main menu and footer submenu**, both nestable, both managed from the back office ([Menus](#menus))
 - **Contact form** (rate-limited, honeypot field) with an admin inbox
 - **Functional right of withdrawal (Widerrufsrecht)** — a customer can open an eligible order, or enter order number and email address without an account, and submit a self-service withdrawal request (which items, an optional reason), reviewed/approved from the back office; hygiene-flagged items and released downloads are excluded automatically
@@ -381,6 +382,29 @@ changes to every page:
   same way in Admin → Categories. CMS pages (`pages` table) remain
   structured differently again: one whole row per language - see
   Admin → Pages.
+
+## Accessibility
+
+Shop, back office and installer follow the Web Content Accessibility
+Guidelines (WCAG) 2.2, level AA. In practice: every function works with the
+keyboard, including sorting and cropping; fields, buttons, images and tables
+have names; errors lead to their field; colors have enough contrast in all
+three color themes; text can be enlarged to 400 %.
+
+What depends on you:
+
+- **Describe your product images** (Product → Images). Screen readers read
+  the text out.
+- Use headings and lists from the editor in your pages, and links that say
+  where they lead.
+- New shops have a page "Accessibility" in the footer. **It is a template**:
+  check it, complete it, or hide the menu item. In the EU, the European
+  Accessibility Act may require such information and an accessible shop.
+
+Known limits: PDF files (invoices, annual report) are not tagged for screen
+readers; the page of an order has the same information. The shop was checked
+with automatic tests, in a browser and with the keyboard, but not by an
+independent expert and not with every screen reader.
 
 ## Menus
 
@@ -771,6 +795,7 @@ themes/                 Installable layout packages (see Frontend theme below) -
                        themes/sidebar/, and any you add; each is a theme.json + style.css (the
                        PHP templates themselves live under src/Views/storefront/theme/<key>/)
 tests/cli.php          End-to-end test in a temporary copy with its own database
+tests/accessibility.php  Names, headings, groups and contrast for screen readers and keyboard
 tests/catalog.php      Search, filters, categories, options, images and lists over HTTP
 tests/parallel.php     Several people at the same moment, double clicks
 tests/web.php          The same over HTTP: sessions, permissions, checkout, payment, all emails (needs Mailpit)
@@ -831,7 +856,7 @@ the server settings and the limits of the test.
   deleting them outright, and does not retroactively edit already-generated
   invoice PDFs - see [Data protection (GDPR)](#data-protection-gdpr) for
   the reasoning and where to adjust it if your retention obligations differ.
-- `tests/cli.php` (command line), `tests/web.php`, `tests/catalog.php` and `tests/parallel.php`
+- `tests/cli.php` (command line), `tests/web.php`, `tests/catalog.php`, `tests/accessibility.php` and `tests/parallel.php`
   (HTTP, emails through Mailpit) test the shop end to end, in a temporary copy with its own
   database - see
   [CONTRIBUTING.md](CONTRIBUTING.md#tests). JavaScript and the real

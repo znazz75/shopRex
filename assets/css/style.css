@@ -8,6 +8,32 @@
   --shop-accent: #0d6efd;
 }
 
+/* Keyboard focus: a white and a dark blue ring, so that one of them stands out
+   on every background. */
+:focus-visible, input[type^="date"]:focus, input[type^="date"]:focus-within, .form-control:focus-visible, .form-select:focus-visible, .form-check-input:focus-visible, .btn:focus-visible, .page-link:focus-visible {
+  outline: 2px solid #fff !important;
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px #1d4ed8 !important;
+}
+/* Takes the focus only so that reading starts here */
+[tabindex="-1"]:focus { outline: none !important; box-shadow: none !important; }
+.skip-link { position: absolute; left: .5rem; top: -6rem; z-index: 2000; padding: .6rem 1rem; background: #fff; color: #1d4ed8; font-weight: 600; border-radius: .35rem; }
+.skip-link:focus { top: .5rem; }
+.form-errors a { color: inherit !important; text-decoration: underline; }
+/* Required fields get a star, and the form says what it means. Screen readers
+   announce such fields by themselves, so the text is for the eye only. */
+label:has(+ :required)::after { content: " *"; color: var(--bs-danger-text-emphasis); }
+@supports (content: "x" / "y") { label:has(+ :required)::after { content: " *" / ""; } }
+form:has(label + :required)::before { content: var(--required-note); display: block; flex-basis: 100%; grid-column: 1 / -1; margin-bottom: .75rem; font-size: .875rem; color: var(--bs-secondary-color); }
+@supports (content: "x" / "y") { form:has(label + :required)::before { content: var(--required-note) / ""; } }
+.form-control, .form-select, .form-check-input { border-color: #7d868f; }
+/* Bootstrap's own shades are too pale on the ocean menu bar and in the dark scheme */
+.shop-navbar .navbar-nav .nav-link { color: rgba(255, 255, 255, .92); }
+.shop-navbar .navbar-nav .nav-link:hover, .shop-navbar .navbar-nav .nav-link[aria-current] { color: #fff; text-decoration: underline; text-underline-offset: .3em; }
+[data-bs-theme="dark"] .btn-outline-danger { --bs-btn-color: #ea868f; --bs-btn-border-color: #ea868f; }
+.table-responsive { position: relative; /* keeps hidden texts inside, or else they make the page wider */ }
+.form-control[aria-invalid="true"], .form-select[aria-invalid="true"] { border: 2px solid var(--bs-danger); }
+
 a, a:hover { color: var(--shop-accent); }
 .btn-link { --bs-btn-color: var(--shop-accent); --bs-btn-hover-color: var(--shop-accent); --bs-btn-active-color: var(--shop-accent); }
 .pagination { --bs-pagination-active-bg: var(--shop-accent); --bs-pagination-active-border-color: var(--shop-accent); --bs-pagination-hover-color: var(--shop-accent); }
@@ -64,6 +90,8 @@ a, a:hover { color: var(--shop-accent); }
 @media (min-width: 1400px) { .shop-navbar .navbar-brand { max-width: 26rem; } }
 
 /* Product grid */
+.product-card:has(.stretched-link:focus-visible) { outline: 2px solid #fff; box-shadow: 0 0 0 4px #1d4ed8; }
+.product-card .stretched-link:focus-visible { outline: none !important; box-shadow: none !important; }
 .product-card { transition: box-shadow .15s ease, transform .15s ease; height: 100%; }
 .product-card:hover { box-shadow: 0 .5rem 1rem rgba(0,0,0,.1); transform: translateY(-2px); }
 .product-card .card-img-top { aspect-ratio: 1/1; object-fit: cover; background: #f0f0f0; }
@@ -75,8 +103,12 @@ a, a:hover { color: var(--shop-accent); }
 
 /* Product gallery */
 .product-gallery .carousel-item img { width: 100%; aspect-ratio: 1/1; object-fit: contain; background: #f8f9fa; border-radius: .5rem; }
-.gallery-thumb { width: 64px; height: 64px; object-fit: cover; border-radius: .35rem; cursor: pointer; border: 2px solid transparent; opacity: .75; }
-.gallery-thumb.active, .gallery-thumb:hover { border-color: var(--shop-accent); opacity: 1; }
+.gallery-thumb { padding: 0; background: none; border-radius: .35rem; border: 3px solid transparent; }
+.gallery-thumb img { display: block; width: 62px; height: 62px; object-fit: cover; border-radius: .2rem; }
+.gallery-thumb.active, .gallery-thumb:hover { border-color: var(--shop-accent); }
+/* The arrows have to be seen on light pictures too */
+.product-gallery .carousel-control-prev, .product-gallery .carousel-control-next { opacity: 1; width: 3.5rem; }
+.product-gallery .carousel-control-prev-icon, .product-gallery .carousel-control-next-icon { background-color: rgba(0, 0, 0, .7); background-size: 55%; border-radius: 50%; width: 2.5rem; height: 2.5rem; }
 .carousel-caption-static { background: var(--bs-tertiary-bg); border-radius: .5rem; padding: .5rem 1rem; font-size: .9rem; margin-top: .5rem; }
 
 /* Dark scheme: its accent colour is light, so text on it is dark; greyed text is readable */
@@ -96,7 +128,7 @@ a, a:hover { color: var(--shop-accent); }
 /* On phones each line becomes a small block instead of a table that is cut off */
 @media (max-width: 575.98px) {
   .cart-table, .cart-table tbody { display: block; }
-  .cart-table thead { display: none; }
+  .cart-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .cart-table tr { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; gap: .35rem .75rem; align-items: center; padding: .9rem 0; border-bottom: 1px solid var(--bs-border-color); }
   .cart-table td { padding: 0; border: 0; }
   .cart-table td:nth-child(1) { grid-area: 1 / 1 / 4 / 2; align-self: start; }
@@ -115,8 +147,12 @@ a, a:hover { color: var(--shop-accent); }
 .cms-content { line-height: 1.7; }
 .cms-content figure { margin: 0 0 1rem; overflow-x: auto; }
 .cms-content table { width: 100%; margin-bottom: 1rem; border-collapse: collapse; }
-.cms-content td, .cms-content th { padding: .4rem .6rem; border: 1px solid #dee2e6; vertical-align: top; }
+.cms-content td, .cms-content th { padding: .4rem .6rem; border: 1px solid var(--bs-border-color); vertical-align: top; }
 
 footer a.link-light:hover { color: var(--shop-accent) !important; }
 .subcategory-chips .with-image { display: inline-flex; align-items: center; gap: .5rem; padding: .25rem .9rem .25rem .25rem; }
 .subcategory-chips .with-image img { width: 44px; height: 44px; object-fit: cover; border-radius: 50%; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
+}

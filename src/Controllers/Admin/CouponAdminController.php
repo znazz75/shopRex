@@ -47,24 +47,24 @@ final class CouponAdminController extends AdminCrudController
         ];
         $errors = [];
         if (!preg_match('/^[\p{L}\p{N}_-]{3,40}$/u', $row['code'])) {
-            $errors[] = __('admin.coupons.bad_code');
+            $errors['code'] = __('admin.coupons.bad_code');
         }
         if (!in_array($type, Coupons::TYPES, true) || ($type !== 'shipping' && ($row['value'] === null || $row['value'] <= 0 || $row['value'] > ($type === 'percent' ? 100 : 99999999)))) {
-            $errors[] = __('admin.coupons.bad_value');
+            $errors['value'] = __('admin.coupons.bad_value');
         }
         if (($text('min_order_value') !== '' && ($row['min_order_value'] === null || $row['min_order_value'] < 0 || $row['min_order_value'] > 99999999)) || ($row['max_uses'] !== null && ($row['max_uses'] < 1 || $row['max_uses'] > 4000000000))) {
-            $errors[] = __('admin.coupons.bad_limits');
+            $errors['min_order_value'] = __('admin.coupons.bad_limits');
         }
         $isDate = fn (?string $d) => $d === null || (($parsed = \DateTime::createFromFormat('!Y-m-d', $d)) && $parsed->format('Y-m-d') === $d);
         if (!$isDate($row['starts_at']) || !$isDate($row['ends_at']) || ($row['starts_at'] && $row['ends_at'] && $row['ends_at'] < $row['starts_at'])) {
-            $errors[] = __('admin.coupons.bad_dates');
+            $errors['starts_at'] = __('admin.coupons.bad_dates');
         }
         $errors = [...$errors, ...$this->outdated('coupon', $id)];
         if (!$errors) {
             $double = $pdo->prepare('SELECT 1 FROM coupons WHERE code = ? AND id <> ?');
             $double->execute([$row['code'], $id]);
             if ($double->fetchColumn()) {
-                $errors[] = __('admin.coupons.double');
+                $errors['code'] = __('admin.coupons.double');
             }
         }
         if ($errors) {

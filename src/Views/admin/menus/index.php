@@ -26,19 +26,19 @@
  */
 ?>
 <div class="page-header"><h1><?= e(__('admin.menus')) ?></h1></div>
-<?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
+<?= errorList($errors) ?>
 
 <?php /* Switches which of the two menu locations (main nav / footer nav) the whole rest of this page is managing - everything below (form + item list) only ever shows $activeLocation's items. Carries the active language tab along too, so switching location doesn't reset it. */ ?>
 <div class="toolbar">
-  <a class="btn <?= $activeLocation === 'main' ? '' : 'btn-secondary' ?>" href="<?= rtrim(SITE_URL, '/') ?>/admin/menus?location=main&lang=<?= e($lang) ?>"><?= e(__('admin.menus.main_menu')) ?></a>
-  <a class="btn <?= $activeLocation === 'footer' ? '' : 'btn-secondary' ?>" href="<?= rtrim(SITE_URL, '/') ?>/admin/menus?location=footer&lang=<?= e($lang) ?>"><?= e(__('admin.menus.footer_menu')) ?></a>
+  <a class="btn <?= $activeLocation === 'main' ? '" aria-current="true' : 'btn-secondary' ?>" href="<?= rtrim(SITE_URL, '/') ?>/admin/menus?location=main&lang=<?= e($lang) ?>"><?= e(__('admin.menus.main_menu')) ?></a>
+  <a class="btn <?= $activeLocation === 'footer' ? '" aria-current="true' : 'btn-secondary' ?>" href="<?= rtrim(SITE_URL, '/') ?>/admin/menus?location=footer&lang=<?= e($lang) ?>"><?= e(__('admin.menus.footer_menu')) ?></a>
 </div>
 
 <?php /* Language tab bar for the item Label field - only shown when there's more than one language to switch between. Switching preserves which item is being edited (?edit=) and which location tab is active, so you don't lose your place. Same mechanism as Admin -> Categories' name/intro-text tabs (v3.09/v3.10). */ ?>
 <?php if (count($availableLangs) > 1): ?>
   <div class="toolbar">
     <?php foreach ($availableLangs as $code => $label): ?>
-      <a class="btn <?= $code === $lang ? '' : 'btn-secondary' ?>" href="<?= rtrim(SITE_URL, '/') ?>/admin/menus?location=<?= e($activeLocation) ?>&lang=<?= e($code) ?><?= !empty($editItem['id']) ? '&edit=' . (int)$editItem['id'] : '' ?>"><?= e($label) ?></a>
+      <a class="btn <?= $code === $lang ? '" aria-current="true' : 'btn-secondary' ?>" href="<?= rtrim(SITE_URL, '/') ?>/admin/menus?location=<?= e($activeLocation) ?>&lang=<?= e($code) ?><?= !empty($editItem['id']) ? '&edit=' . (int)$editItem['id'] : '' ?>"><?= e($label) ?></a>
     <?php endforeach; ?>
   </div>
 <?php endif; ?>
@@ -126,8 +126,8 @@
 
 <div class="card">
   <h2 style="margin-top:0;"><?= $activeLocation === 'main' ? e(__('admin.menus.main_menu_items')) : e(__('admin.menus.footer_menu_items')) ?></h2>
-  <p style="color:var(--color-muted);font-size:13px;">
-    <?= str_replace('%icon%', '<i class="bi-arrows-move" style="font-style:normal;">&#10021;</i>', e(__('admin.menus.drag_hint'))) ?>
+  <p style="color:var(--color-muted);font-size:0.8125rem;">
+    <?= str_replace('%icon%', '<span aria-hidden="true">&#10021;</span>', e(__('admin.menus.drag_hint'))) ?>
   </p>
   <?php /* Renders the nested <ul>/<li> drag-and-drop item list (with the ↕ drag handle, edit/delete links per item, etc.) - this Support class is a presentation-only static renderer, not a service; it just turns $menuTree into the matching HTML. See claude_architecture.md's Support/ section. */ ?>
   <?php \ShopRex\Support\MenuAdminTreeRenderer::render($menuTree, $activeLocation); ?>
@@ -167,4 +167,9 @@
   .menu-item-row { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--color-border); border-radius: 6px; padding: 8px 12px; margin-bottom: 6px; }
   .menu-item-row .drag-handle { cursor: grab; color: var(--color-muted); }
   .menu-item-row .label { flex: 1; }
+  @media (max-width: 800px) {
+    .menu-item-row { flex-wrap: wrap; }
+    .menu-item-row .drag-handle { display: none; } /* no room, and the buttons do the same */
+    .menu-item-row .label { flex: 1 1 60%; }
+  }
 </style>

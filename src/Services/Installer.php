@@ -71,17 +71,17 @@ final class Installer
     {
         $errors = [];
         if ($host === '' || $name === '' || $user === '') {
-            $errors[] = self::text('err_database');
+            $errors[$host === '' ? 'db_host' : ($name === '' ? 'db_name' : 'db_user')] = self::text('err_database');
         }
         // Identifiers can't be bound as PDO parameters, so $name is put
         // directly into CREATE DATABASE/USE below - this whitelist is the
         // only thing between it and SQL injection. Keep it at least this
         // strict (see docs/SECURITY_AUDIT.md finding #9).
         if (!preg_match('/^[A-Za-z0-9_]+$/', $name)) {
-            $errors[] = self::text('err_db_name');
+            $errors['db_name'] = self::text('err_db_name');
         }
         if (!preg_match('~^https?://~i', $siteUrl)) {
-            $errors[] = self::text('err_site_url');
+            $errors['site_url'] = self::text('err_site_url');
         }
         if ($errors) {
             return $errors;
@@ -158,13 +158,13 @@ final class Installer
     {
         $errors = [];
         if ($username === '') {
-            $errors[] = self::text('err_username');
+            $errors['username'] = self::text('err_username');
         }
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $errors[] = self::text('err_email');
+            $errors['email'] = self::text('err_email');
         }
         if (strlen($password) < 8) {
-            $errors[] = self::text('err_password');
+            $errors['password'] = self::text('err_password');
         }
         if (!$errors) {
             $pdo->prepare('INSERT INTO admin_users (username, email, password_hash, role, status) VALUES (?, ?, ?, "super_admin", "active")')

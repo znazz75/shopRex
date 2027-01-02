@@ -10,7 +10,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/coupons';
 $number = fn ($value) => $value === null || $value === '' ? '' : (is_numeric($value) ? (string)(float)$value : $value);
 ?>
 <div class="page-header"><h1><?= e(__('admin.coupons')) ?></h1></div>
-<?php foreach ($errors as $error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endforeach; ?>
+<?= errorList($errors) ?>
 
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__(!empty($edit['id']) ? 'admin.coupons.edit' : 'admin.coupons.add')) ?></h2>
@@ -29,14 +29,14 @@ $number = fn ($value) => $value === null || $value === '' ? '' : (is_numeric($va
     </div>
     <div class="form-group"><label><input type="checkbox" name="once_per_customer" value="1" style="width:auto;"<?= !empty($edit['once_per_customer']) ? ' checked' : '' ?>> <?= e(__('admin.coupons.once')) ?></label></div>
     <div class="form-group"><label><input type="checkbox" name="is_active" value="1" style="width:auto;"<?= $edit === null || !empty($edit['is_active']) ? ' checked' : '' ?>> <?= e(__('admin.coupons.active')) ?></label></div>
-    <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.coupons.hint')) ?></p>
+    <p style="color:var(--color-muted);font-size:0.8125rem;"><?= e(__('admin.coupons.hint')) ?></p>
     <button class="btn" type="submit"><?= e(__('common.save')) ?></button>
     <?php if (!empty($edit['id'])): ?><a class="btn btn-secondary" href="<?= $base ?>"><?= e(__('common.cancel')) ?></a><?php endif; ?>
   </form>
 </div>
 
-<table class="data-table">
-  <thead><tr><th><?= e(__('coupon.code')) ?></th><th><?= e(__('admin.coupons.value')) ?></th><th><?= e(__('admin.coupons.valid')) ?></th><th><?= e(__('admin.coupons.uses')) ?></th><th><?= e(__('common.status')) ?></th><th></th></tr></thead>
+<div class="table-scroll"><table class="data-table" aria-label="<?= e($pageTitle) ?>">
+  <thead><tr><th scope="col"><?= e(__('coupon.code')) ?></th><th scope="col"><?= e(__('admin.coupons.value')) ?></th><th scope="col"><?= e(__('admin.coupons.valid')) ?></th><th scope="col"><?= e(__('admin.coupons.uses')) ?></th><th scope="col"><?= e(__('common.status')) ?></th><th scope="col"><?= srOnly(__('a11y.actions')) ?></th></tr></thead>
   <tbody>
   <?php foreach ($coupons as $c): ?>
     <tr>
@@ -46,13 +46,13 @@ $number = fn ($value) => $value === null || $value === '' ? '' : (is_numeric($va
       <td><?= (int)$c['uses'] ?><?= $c['max_uses'] !== null ? ' / ' . (int)$c['max_uses'] : '' ?></td>
       <td><span class="badge badge-<?= $c['is_active'] ? 'completed' : 'cancelled' ?>"><?= e(__($c['is_active'] ? 'admin.coupons.on' : 'admin.coupons.off')) ?></span></td>
       <td>
-        <a class="btn btn-sm btn-secondary" href="<?= $base ?>?edit=<?= (int)$c['id'] ?>"><?= e(__('common.edit')) ?></a>
+        <a class="btn btn-sm btn-secondary" href="<?= $base ?>?edit=<?= (int)$c['id'] ?>"><?= e(__('common.edit')) ?><?= srOnly($c['code']) ?></a>
         <form method="post" action="<?= $base ?>" style="display:inline;" data-confirm="<?= e(__('admin.coupons.confirm_delete', ['code' => $c['code']])) ?>">
-          <?= csrfField() ?><input type="hidden" name="delete_id" value="<?= (int)$c['id'] ?>"><button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?></button>
+          <?= csrfField() ?><input type="hidden" name="delete_id" value="<?= (int)$c['id'] ?>"><button class="btn btn-sm btn-danger" type="submit"><?= e(__('common.delete')) ?><?= srOnly($c['code']) ?></button>
         </form>
       </td>
     </tr>
   <?php endforeach; ?>
   <?php if (!$coupons): ?><tr><td colspan="6"><?= e(__('admin.coupons.none')) ?></td></tr><?php endif; ?>
   </tbody>
-</table>
+</table></div>

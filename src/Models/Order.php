@@ -30,7 +30,7 @@ class Order extends Model
         }
         $known = self::CARRIERS[$carrier ?? ''] ?? null;
         return $known
-            ? e($known[0]) . ' <a href="' . e(sprintf($known[1], rawurlencode($number))) . '" target="_blank" rel="noopener">' . e($number) . '</a>'
+            ? e($known[0]) . ' <a href="' . e(sprintf($known[1], rawurlencode($number))) . '">' . e($number) . '</a>'
             : e($number);
     }
 

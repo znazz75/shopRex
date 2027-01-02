@@ -41,7 +41,7 @@ final class ContactController extends Controller
         return $this->render('contact/show', [
             'errors' => [], 'sent' => $request->get('sent') === '1',
             'name' => trim(($customer['first_name'] ?? '') . ' ' . ($customer['last_name'] ?? '')),
-            'email' => $customer['email'] ?? '',
+            'email' => $customer['email'] ?? '', 'orderNumber' => '', 'subject' => '', 'message' => '',
             'pageTitle' => __('contact.title'),
         ]);
     }
@@ -79,13 +79,13 @@ final class ContactController extends Controller
 
         $errors = [];
         if ($name === '') {
-            $errors[] = __('validation.full_name_required');
+            $errors['name'] = __('validation.full_name_required');
         }
         if (!$email) {
-            $errors[] = __('validation.valid_email_required');
+            $errors['email'] = __('validation.valid_email_required');
         }
         if ($message === '') {
-            $errors[] = __('contact.message_required');
+            $errors['message'] = __('contact.message_required');
         }
 
         // Only check the rate limit once the basic fields are valid - no
@@ -107,6 +107,7 @@ final class ContactController extends Controller
         if ($errors) {
             return $this->render('contact/show', [
                 'errors' => $errors, 'sent' => false, 'name' => $name, 'email' => (string)$request->post('email', ''),
+                'orderNumber' => $orderNumber, 'subject' => $subject, 'message' => $message,
                 'pageTitle' => __('contact.title'),
             ]);
         }

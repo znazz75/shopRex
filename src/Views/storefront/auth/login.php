@@ -21,13 +21,13 @@
     <div class="card">
       <div class="card-body p-4">
         <h1 class="h3 mb-3"><?= e(__('auth.sign_in')) ?></h1>
-        <?php if ($error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endif; ?>
+        <?= errorList($error, 'alert alert-danger') ?>
         <form method="post">
           <?= csrfField() ?>
-          <div class="mb-3"><label class="form-label" for="email"><?= e(__('common.email')) ?></label><input class="form-control" type="email" id="email" name="email" required></div>
+          <div class="mb-3"><label class="form-label" for="email"><?= e(__('common.email')) ?></label><input class="form-control" type="email" id="email" name="email" autocomplete="username" required></div>
           <div class="mb-3">
             <label class="form-label" for="password"><?= e(__('common.password')) ?></label>
-            <input class="form-control" type="password" id="password" name="password" required>
+            <input class="form-control" type="password" id="password" name="password" autocomplete="current-password" required>
           </div>
           <button class="btn btn-primary w-100" type="submit"><?= e(__('auth.sign_in')) ?></button>
         </form>

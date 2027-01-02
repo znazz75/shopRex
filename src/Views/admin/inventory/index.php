@@ -14,7 +14,7 @@ $url = rtrim(SITE_URL, '/') . '/admin/inventory';
 
 <form class="toolbar" method="get">
   <input type="search" name="q" aria-label="<?= e(__('admin.products.search_placeholder')) ?>" placeholder="<?= e(__('admin.products.search_placeholder')) ?>" value="<?= e($filter['q']) ?>">
-  <select name="stock" aria-label="<?= e(__('admin.dashboard.stock')) ?>" onchange="this.form.submit()">
+  <select name="stock" aria-label="<?= e(__('admin.dashboard.stock')) ?>">
     <?php foreach (['', 'low', 'out'] as $key): ?><option value="<?= $key ?>" <?= $filter['stock'] === $key ? 'selected' : '' ?>><?= e(__('admin.list.stock_' . ($key ?: 'all'))) ?></option><?php endforeach; ?>
   </select>
   <button class="btn btn-secondary" type="submit"><?= e(__('common.search')) ?></button>
@@ -22,8 +22,8 @@ $url = rtrim(SITE_URL, '/') . '/admin/inventory';
 
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.inventory.stock_levels')) ?> <small style="color:var(--color-muted);font-weight:normal;">(<?= (int)$total ?>)</small></h2>
-  <table class="data-table">
-    <thead><tr><th><?= e(__('admin.product')) ?></th><th><?= e(__('admin.dashboard.sku')) ?></th><th><?= e(__('admin.dashboard.stock')) ?></th><th><?= e(__('admin.dashboard.threshold')) ?></th><th><?= e(__('admin.inventory.adjust')) ?></th></tr></thead>
+  <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.inventory.stock_levels')) ?>">
+    <thead><tr><th scope="col"><?= e(__('admin.product')) ?></th><th scope="col"><?= e(__('admin.dashboard.sku')) ?></th><th scope="col"><?= e(__('admin.dashboard.stock')) ?></th><th scope="col"><?= e(__('admin.dashboard.threshold')) ?></th><th scope="col"><?= e(__('admin.inventory.adjust')) ?></th></tr></thead>
     <tbody>
     <?php foreach ($items as $item): ?>
       <tr>
@@ -42,21 +42,21 @@ $url = rtrim(SITE_URL, '/') . '/admin/inventory';
             <select name="reason" aria-label="<?= e(__('admin.inventory.reason')) ?>">
               <?php foreach (['restock', 'return', 'adjustment'] as $reason): ?><option value="<?= $reason ?>"><?= e(__('admin.inventory.reason_' . $reason)) ?></option><?php endforeach; ?>
             </select>
-            <button class="btn btn-sm" type="submit"><?= e(__('admin.inventory.apply')) ?></button>
+            <button class="btn btn-sm" type="submit"><?= e(__('admin.inventory.apply')) ?><?= srOnly($item['name'] . ' ' . $item['combination']) ?></button>
           </form>
         </td>
       </tr>
     <?php endforeach; ?>
     <?php if (!$items): ?><tr><td colspan="5"><?= e(__('admin.products.none_found')) ?></td></tr><?php endif; ?>
     </tbody>
-  </table>
+  </table></div>
   <?php renderPagination($filter['page'], $pages, array_filter(['q' => $filter['q'], 'stock' => $filter['stock']])); ?>
 </div>
 
 <div class="card">
   <h2 style="margin-top:0;"><?= e(__('admin.inventory.recent_movements')) ?></h2>
-  <table class="data-table">
-    <thead><tr><th><?= e(__('common.date')) ?></th><th><?= e(__('admin.product')) ?></th><th><?= e(__('admin.inventory.change')) ?></th><th><?= e(__('admin.inventory.reason')) ?></th><th><?= e(__('admin.inventory.reference')) ?></th></tr></thead>
+  <div class="table-scroll"><table class="data-table" aria-label="<?= e(__('admin.inventory.recent_movements')) ?>">
+    <thead><tr><th scope="col"><?= e(__('common.date')) ?></th><th scope="col"><?= e(__('admin.product')) ?></th><th scope="col"><?= e(__('admin.inventory.change')) ?></th><th scope="col"><?= e(__('admin.inventory.reason')) ?></th><th scope="col"><?= e(__('admin.inventory.reference')) ?></th></tr></thead>
     <tbody>
     <?php foreach ($recentLog as $log): ?>
       <tr>
@@ -75,5 +75,5 @@ $url = rtrim(SITE_URL, '/') . '/admin/inventory';
     <?php endforeach; ?>
     <?php if (empty($recentLog)): ?><tr><td colspan="5"><?= e(__('admin.inventory.none_yet')) ?></td></tr><?php endif; ?>
     </tbody>
-  </table>
+  </table></div>
 </div>
