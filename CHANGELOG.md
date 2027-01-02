@@ -6,11 +6,12 @@ Versioning follows this project's own convention (see
 [CONTRIBUTING.md](CONTRIBUTING.md#versioning), not semver): each release
 raises the version by `0.01`, a whole number marks a new architecture.
 
-## [4.01] - unreleased
+## [4.01] - 2027-01-02
 
 The shop, the back office and the installer can be used with a screen reader,
 with the keyboard alone, and with enlarged text. The yardstick is WCAG 2.2,
-level AA, which the European standard EN 301 549 builds on.
+level AA, which the European standard EN 301 549 builds on. Images and files
+are easier to add to products, and the source code is explained for beginners.
 
 **Updating from 4.00:** copy the new files over the old ones, then start the
 database update in the back office (or run `bin/shoprex db:update`).
@@ -31,13 +32,6 @@ database update in the back office (or run `bin/shoprex db:update`).
 - **A page "Accessibility"** in the footer of new shops, in three languages, as
   a template to check and complete. Existing shops don't get it, since an
   update must not publish a statement nobody has checked.
-- `tests/accessibility.php` checks about 100 pages.
-- **For developers who are just starting:** every function has a comment on
-  what it does and what it is for, longer ones explain their steps, all comments are in English, and [docs/CODE_GUIDE.md](docs/CODE_GUIDE.md)
-  follows a page through the code and explains the techniques behind it.
-- PHPDoc for every function, property and view, with the content of arrays, and
-  JSDoc in JavaScript: editors like PhpStorm complete code and warn about
-  mistakes. `tests/phpdoc.php` finds what is missing.
 - **An image for an option**, such as "Color": the product page shows it when a
   customer chooses something for that option. Options and combinations can also
   be linked to images that are uploaded with the same form.
@@ -46,6 +40,14 @@ database update in the back office (or run `bin/shoprex db:update`).
   the first.
 - **Files of a digital product** can be chosen right in the product form, also
   while creating it. Before, the product had to be saved without files first.
+- `tests/accessibility.php` checks about 100 pages.
+- **For developers who are just starting:** every function has a comment on
+  what it does and what it is for, and longer ones explain their steps, all in
+  English. [docs/CODE_GUIDE.md](docs/CODE_GUIDE.md) follows a page through the
+  code and explains the techniques behind it.
+- **PHPDoc** for every function, property and view, with the content of arrays,
+  and JSDoc in JavaScript: editors like PhpStorm complete code and warn about
+  mistakes. `tests/phpdoc.php` finds what is missing.
 
 ### Changed
 

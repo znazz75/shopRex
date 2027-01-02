@@ -799,6 +799,7 @@ tests/cli.php          End-to-end test in a temporary copy with its own database
 tests/accessibility.php  Names, headings, groups and contrast for screen readers and keyboard
 tests/catalog.php      Search, filters, categories, options, images and lists over HTTP
 tests/parallel.php     Several people at the same moment, double clicks
+tests/phpdoc.php       Every function described? (needs no database)
 tests/web.php          The same over HTTP: sessions, permissions, checkout, payment, all emails (needs Mailpit)
 uploads/products/      Uploaded product images (originals, cropped versions, and smaller copies in thumbs/)
 storage/invoices/      Generated invoice PDFs (never web-accessible, see Security)

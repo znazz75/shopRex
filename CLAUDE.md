@@ -13,7 +13,7 @@ Other assistants: open and read both before changing anything.
 
 ## Always
 
-- `php -l` on every PHP file you touch, then `tests/cli.php`,
+- `php -l` on every PHP file you touch, then `tests/phpdoc.php`, `tests/cli.php`,
   `tests/web.php`, `tests/catalog.php`, `tests/accessibility.php` and
   `tests/parallel.php`. Look at layout and JavaScript in a browser, and use
   what you built with the keyboard only.

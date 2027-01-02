@@ -20,7 +20,7 @@ file, the code is right: fix the file.
 
 Open a terminal in this folder, start `claude` and send this:
 
-> Set up a local test shop as described in claude_takeover.md, run both
+> Set up a local test shop as described in claude_takeover.md, run all
 > tests, and tell me in plain words what works, what doesn't, and what you
 > need from me. Don't change any code yet.
 

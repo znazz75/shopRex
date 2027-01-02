@@ -1,4 +1,4 @@
-# Runs all four tests for every pull request and every push to main.
+# Runs all tests for every pull request and every push to main.
 name: Tests
 
 on:

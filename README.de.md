@@ -877,6 +877,7 @@ tests/cli.php          Test des ganzen Shops in einer Wegwerf-Kopie mit eigener 
 tests/accessibility.php  Namen, Überschriften, Gruppen und Kontrast für Screenreader und Tastatur
 tests/catalog.php      Suche, Filter, Kategorien, Optionen, Bilder und Listen über HTTP
 tests/parallel.php     Mehrere Personen im selben Moment, Doppelklicks
+tests/phpdoc.php       Ist jede Funktion beschrieben? (braucht keine Datenbank)
 tests/web.php          Dasselbe über HTTP: Sitzungen, Rechte, Kasse, Zahlung, alle E-Mails (braucht Mailpit)
 uploads/products/      Hochgeladene Produktbilder (Originale + erzeugte zugeschnittene Derivate)
 storage/invoices/      Erzeugte Rechnungs-PDFs (nie über den Browser erreichbar, siehe Sicherheit)
