@@ -85,7 +85,12 @@ final class Migrator
         $errors = [];
         try {
             foreach ($this->pending() as $version) {
-                if ($errors = Installer::runSqlFile($this->pdo, $this->folder . "/upgrade-$version.sql")) {
+                $file = $this->folder . "/upgrade-$version.sql";
+                if (!is_readable($file)) { // or it would count as applied
+                    $errors = [__('admin.update.unreadable', ['file' => 'sql/' . basename($file)])];
+                    break;
+                }
+                if ($errors = Installer::runSqlFile($this->pdo, $file)) {
                     break;
                 }
                 $this->settings->upsert(self::SETTING, $version);

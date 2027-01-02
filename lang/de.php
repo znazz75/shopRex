@@ -1659,4 +1659,5 @@ return [
     'admin.product_edit.option_image' => 'Bild zu dieser Option',
     'admin.product_edit.option_no_image' => 'kein Bild',
     'admin.product_edit.option_image_hint' => 'Wählt ein Kunde bei dieser Option etwas aus, zeigt der Artikel dieses Bild. Ein Bild bei der Kombination geht vor.',
+    'admin.update.unreadable' => 'Der Webserver darf die Datei {file} nicht lesen. Bitte die Dateirechte prüfen.',
 ];

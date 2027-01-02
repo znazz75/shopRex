@@ -343,6 +343,13 @@ same('with its content', ["a;b'c", 1], [$pdo->query("SELECT setting_value FROM s
 file_put_contents("$shop/sql/upgrade-99.03.sql", 'ALTER TABLE no_such_table ADD COLUMN x INT;');
 fails('no_such_table', 'db:update');
 same('a failed update stays waiting', ['99.03'], ok('db:status')['waiting']);
+unlink("$shop/sql/upgrade-99.03.sql");
+file_put_contents("$shop/sql/upgrade-99.04.sql", 'SELECT 1;');
+chmod("$shop/sql/upgrade-99.04.sql", 0);
+if (!is_readable("$shop/sql/upgrade-99.04.sql")) { // root reads everything
+    fails('upgrade-99.04.sql', 'db:update');
+    same('an unreadable update stays waiting', ['99.04'], ok('db:status')['waiting']);
+}
 array_map('unlink', glob("$shop/sql/upgrade-*.sql"));
 $pdo->exec("DELETE FROM settings WHERE setting_key = 'db_version'");
 fails('4.00', 'db:update');

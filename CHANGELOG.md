@@ -58,6 +58,7 @@ database update in the back office (or run `bin/shoprex db:update`).
 - The groups of payment and shipping methods had no name for screen readers.
 - Page numbers in the back office were a bare list; they stand in one line now.
 - The values of options were cut off on phones.
+- A database update whose file the web server may not read was marked as done.
 - Long folder names were cut off on the first page of the installer.
 
 ## [4.00] - 2027-01-02

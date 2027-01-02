@@ -1664,4 +1664,5 @@ return [
     'admin.product_edit.option_image' => 'Image for this option',
     'admin.product_edit.option_no_image' => 'no image',
     'admin.product_edit.option_image_hint' => 'When a customer chooses something for this option, the product shows this image. An image of the combination comes first.',
+    'admin.update.unreadable' => 'The web server may not read the file {file}. Please check its permissions.',
 ];

@@ -1659,4 +1659,5 @@ return [
     'admin.product_edit.option_image' => 'Image pour cette option',
     'admin.product_edit.option_no_image' => 'aucune image',
     'admin.product_edit.option_image_hint' => 'Quand un client choisit une valeur de cette option, le produit affiche cette image. L’image de la combinaison est prioritaire.',
+    'admin.update.unreadable' => 'Le serveur web ne peut pas lire le fichier {file}. Veuillez vérifier les droits du fichier.',
 ];
