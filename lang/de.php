@@ -644,7 +644,7 @@ return [
     'admin.settings.default_items_per_page'               => 'Standardanzahl Artikel pro Seite',
     'admin.settings.items_per_page_hint'                   => 'Wird verwendet, bis ein Besucher auf der Shop-Seite eine eigene Wahl trifft (20/50/200/Alle); diese Wahl gilt dann für den Rest seiner Sitzung.',
     'admin.settings.gdpr_heading'                           => 'Datenaufbewahrung (DSGVO)',
-    'admin.settings.gdpr_hint'                               => 'Kundenkonten, die so lange inaktiv sind, werden automatisch gelöscht. 3 Monate vorher erhalten sie eine Warn-E-Mail; eine erneute Anmeldung storniert die Löschung. Testkonten sind davon nie betroffen. Läuft automatisch einmal täglich über einen System-Cron, der admin/cron/gdpr_cleanup.php aufruft (siehe README.md).',
+    'admin.settings.gdpr_hint'                               => 'Kundenkonten, die so lange inaktiv sind, werden automatisch gelöscht. 3 Monate vorher erhalten sie eine Warn-E-Mail; eine erneute Anmeldung storniert die Löschung. Testkonten sind davon nie betroffen. Läuft automatisch einmal täglich über einen System-Cron, der bin/shoprex cron:gdpr aufruft (siehe README.md).',
     'admin.settings.gdpr_months_label'                        => 'Konten löschen nach (Monate Inaktivität)',
     'admin.settings.shop_details'                              => 'Shop-Details',
     'admin.settings.save_settings'                              => 'Einstellungen speichern',

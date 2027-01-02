@@ -644,7 +644,7 @@ return [
     'admin.settings.default_items_per_page'               => 'Nombre d\'articles par page par défaut',
     'admin.settings.items_per_page_hint'                   => "Utilisé jusqu'à ce qu'un visiteur fasse son propre choix sur la page boutique (20/50/200/Tout) ; son choix est ensuite conservé pour le reste de sa session.",
     'admin.settings.gdpr_heading'                           => 'Conservation des données (RGPD)',
-    'admin.settings.gdpr_hint'                               => "Les comptes clients inactifs depuis cette durée sont automatiquement supprimés. Un e-mail d'avertissement est envoyé 3 mois avant ; se reconnecter annule la suppression. Les comptes de test ne sont jamais concernés. Exécuté automatiquement une fois par jour via une tâche cron système appelant admin/cron/gdpr_cleanup.php (voir README.md).",
+    'admin.settings.gdpr_hint'                               => "Les comptes clients inactifs depuis cette durée sont automatiquement supprimés. Un e-mail d'avertissement est envoyé 3 mois avant ; se reconnecter annule la suppression. Les comptes de test ne sont jamais concernés. Exécuté automatiquement une fois par jour via une tâche cron système appelant bin/shoprex cron:gdpr (voir README.md).",
     'admin.settings.gdpr_months_label'                        => "Supprimer les comptes après (mois d'inactivité)",
     'admin.settings.shop_details'                              => 'Coordonnées de la boutique',
     'admin.settings.save_settings'                              => 'Enregistrer les paramètres',

@@ -649,7 +649,7 @@ return [
     'admin.settings.default_items_per_page'               => 'Default items per page',
     'admin.settings.items_per_page_hint'                   => "Used until a visitor picks their own on the shop page (20/50/200/All); their choice then persists for the rest of their session.",
     'admin.settings.gdpr_heading'                           => 'Data Retention (GDPR)',
-    'admin.settings.gdpr_hint'                               => "Customer accounts inactive for this long are automatically erased. They're emailed a warning 3 months before that happens; logging back in cancels the deletion. Test accounts are never affected. Run automatically once a day via a system cron calling admin/cron/gdpr_cleanup.php (see README.md).",
+    'admin.settings.gdpr_hint'                               => "Customer accounts inactive for this long are automatically erased. They're emailed a warning 3 months before that happens; logging back in cancels the deletion. Test accounts are never affected. Run automatically once a day via a system cron calling bin/shoprex cron:gdpr (see README.md).",
     'admin.settings.gdpr_months_label'                        => 'Delete accounts after (months of inactivity)',
     'admin.settings.shop_details'                              => 'Shop Details',
     'admin.settings.save_settings'                              => 'Save Settings',
