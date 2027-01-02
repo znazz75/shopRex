@@ -8,6 +8,7 @@ use ShopRex\Core\Container;
 use ShopRex\Core\Controller;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
+use ShopRex\Services\AuditLogService;
 use ShopRex\Services\I18n;
 use ShopRex\Services\Mailer;
 use ShopRex\Services\RateLimiter;
@@ -248,6 +249,7 @@ final class AdminAuthController extends Controller
         if ($request->header('Sec-Fetch-Site') === 'cross-site') {
             return $this->redirect('/admin');
         }
+        $this->container->make(AuditLogService::class)->record(['section' => 'logout', 'action' => 'logout', 'id' => 0, 'subject' => null], 'ok');
         AdminAuth::logout();
         $this->request->session()->regenerate();
         $this->csrf->rotate();

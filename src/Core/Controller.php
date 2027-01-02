@@ -43,7 +43,9 @@ abstract class Controller
     /** Renders a full page template (through the theme's header/footer layout) and wraps the resulting HTML in a 200 Response - the normal way a controller action produces its output. */
     protected function render(string $template, array $data = []): Response
     {
-        return Response::html($this->view->render($template, $data));
+        $response = Response::html($this->view->render($template, $data));
+        $response->hasErrors = !empty($data['errors']) || !empty($data['error']) || !empty($data['siteUrlError']);
+        return $response;
     }
 
     /** See Renderer::renderStandalone()'s docblock. */

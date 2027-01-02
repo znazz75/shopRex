@@ -703,6 +703,17 @@ embedded font.
   second manual send is still always allowed). Test orders
   (`is_test_order`) are never touched by any of this.
 
+- **Audit log of staff** (**Admin → Audit Log**, Super Admin only): which
+  account did what and when, on which record, and whether it worked; also
+  exports and attempts to open something not allowed. It records staff only,
+  not visitors, failed sign-ins or customers' actions, and no form contents,
+  IP addresses or customer names (a customer appears as a number). Entries are
+  deleted after 90 days, adjustable from 1 to 365 under **Data Retention**;
+  this happens by itself while the back office is used, and with `cron:gdpr`.
+  Everybody with an account is told about it on **My account**. If you have
+  employees, mention the log in your privacy information for them; where there
+  is a works council, it may have a say.
+
 ## External libraries
 
 All included in `assets/vendor/` and `src/vendor/`, each with its license - no

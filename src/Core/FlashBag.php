@@ -14,6 +14,9 @@ namespace ShopRex\Core;
  */
 final class FlashBag
 {
+    /** @var string[] Types of the messages added during this request */
+    private array $added = [];
+
     public function __construct(private readonly Session $session)
     {
     }
@@ -28,6 +31,13 @@ final class FlashBag
         $flashes = $this->session->get('flash', []);
         $flashes[] = ['type' => $type, 'message' => $message];
         $this->session->set('flash', $flashes);
+        $this->added[] = $type;
+    }
+
+    /** Whether this request reported an error and no success - an error next to a success is only a note. */
+    public function reportedFailure(): bool
+    {
+        return in_array('error', $this->added, true) && !in_array('success', $this->added, true);
     }
 
     /**

@@ -7,6 +7,7 @@ use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Core\ThemeManager;
 use ShopRex\Services\DefaultLanguage;
+use ShopRex\Services\AuditLogService;
 use ShopRex\Services\GdprService;
 use ShopRex\Services\I18n;
 use ShopRex\Services\Installer;
@@ -343,6 +344,7 @@ final class SettingsAdminController extends AdminCrudController
         // immediately.
         $gdprMonths = max(4, (int)$request->post('gdpr_inactivity_months', 24));
         $this->settings->update('gdpr_inactivity_months', (string)$gdprMonths);
+        $this->settings->update('audit_log_days', (string)min(AuditLogService::MAX_DAYS, max(1, (int)$request->post('audit_log_days', AuditLogService::DEFAULT_DAYS))));
 
         // Clamped to a 1-day minimum, same defensive reasoning as GDPR's
         // month floor just above.

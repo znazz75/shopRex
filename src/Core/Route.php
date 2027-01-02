@@ -27,6 +27,9 @@ final class Route
     /** Who may open this storefront page while the shop is in maintenance (Services\Maintenance::OPEN_...), or null: closed. */
     public ?string $maintenance = null;
 
+    /** An admin page that is recorded although it only shows something, see audited(). */
+    public bool $audited = false;
+
     /** Optional human-readable name for this route, set via name() - not currently used for URL generation, just a label. */
     public ?string $name = null;
 
@@ -45,6 +48,13 @@ final class Route
     public function capability(string $capability): self
     {
         $this->capability = $capability;
+        return $this;
+    }
+
+    /** Records this GET page in the audit log, e.g. exports. Forms are always recorded. */
+    public function audited(): self
+    {
+        $this->audited = true;
         return $this;
     }
 

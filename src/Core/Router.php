@@ -3,6 +3,7 @@
 namespace ShopRex\Core;
 
 use ShopRex\Core\Auth\AdminAuth;
+use ShopRex\Services\AuditLogService;
 
 /**
  * The "customizable router" - adding a new page anywhere in the app is one
@@ -127,31 +128,23 @@ final class Router
             // this route (see Core\Auth\AdminAuth::CAPABILITIES). This keeps
             // permission checks centralized in the router instead of being
             // re-implemented at the top of every admin controller method.
-            if ($route->capability !== null && !AdminAuth::can($route->capability)) {
+            $denied = $route->capability !== null && !AdminAuth::can($route->capability);
+
+            // The audit log of the back office: see Services\AuditLogService
+            // for what it records and what it must not.
+            $isAdmin = !($route->handler instanceof \Closure) && str_starts_with($route->handler[0], 'ShopRex\\Controllers\\Admin\\');
+            $log = $isAdmin && ($denied || $request->method() === 'POST' || $route->audited) ? $this->container->make(AuditLogService::class) : null;
+            $entry = $log?->prepare($request, $route->pattern);
+            if ($denied) {
+                $log?->record($entry, 'denied');
                 return AdminAuth::denyResponse();
             }
 
             $response = $route->invoke($this->container, $request, $params);
 
-            // Admin action audit log (see Services\AuditLogService's
-            // docblock for why this lives here instead of a logging call
-            // in every admin controller): every mutating POST request
-            // dispatched to a Controllers\Admin\* handler is recorded,
-            // regardless of whether its route happens to be capability-
-            // gated (a couple of AJAX routes, e.g. /admin/menus/reorder,
-            // do their own inline check instead - they still pass through
-            // here normally). AuditLogService::record() itself no-ops when
-            // nobody is logged in, so this is a no-op for e.g. the
-            // /admin/login POST. Read-only GET admin pages and every
-            // storefront route (a Closure handler, or a controller outside
-            // the Admin namespace) are skipped by the checks below.
-            if (
-                $request->method() === 'POST'
-                && !($route->handler instanceof \Closure)
-                && str_starts_with($route->handler[0], 'ShopRex\\Controllers\\Admin\\')
-            ) {
-                $this->container->make(\ShopRex\Services\AuditLogService::class)
-                    ->record($request->method(), $path, $route->capability, $response->status());
+            if ($log) {
+                $failed = $response->status() >= 400 || $response->hasErrors || $this->container->make(FlashBag::class)->reportedFailure();
+                $log->record($entry, $failed ? 'failed' : 'ok');
             }
 
             return $response;

@@ -6,6 +6,7 @@ use ShopRex\Cli\CliError;
 use ShopRex\Cli\Command;
 use ShopRex\Cli\Input;
 use ShopRex\Cli\Kernel;
+use ShopRex\Services\AuditLogService;
 use ShopRex\Services\GdprService;
 use ShopRex\Services\Installer;
 use ShopRex\Services\PaymentReminderService;
@@ -43,11 +44,11 @@ final class SystemCommands
                 $data['recentOrders'] = CatalogCommands::pick($data['recentOrders'], ['id', 'order_number', 'created_at', 'customer_email', 'total', 'payment_status', 'status']);
                 return $data;
             }),
-            new Command('audit:list', 'Who changed what (back office and command line)', [], ['admin=' => 'Only this user name', 'page=' => 'Page (default: 1)'], function (Input $in, Kernel $k) {
-                $data = $k->get('/admin/audit-log', ['admin' => (string)$in->get('admin', ''), 'page' => $in->get('page', 1)]);
-                return CatalogCommands::pick($data['entries'], ['id', 'created_at', 'username', 'role', 'method', 'path', 'capability', 'status_code']);
+            new Command('audit:list', 'Who changed what (back office and command line)', [], ['admin=' => 'Only this user name', 'section=' => 'Only this area, e.g. orders', 'result=' => 'ok, failed or denied', 'from=' => 'From this day (YYYY-MM-DD)', 'to=' => 'Until this day', 'page=' => 'Page (default: 1)'], function (Input $in, Kernel $k) {
+                $data = $k->get('/admin/audit-log', array_map(strval(...), ['admin' => $in->get('admin', ''), 'section' => $in->get('section', ''), 'result' => $in->get('result', ''), 'from' => $in->get('from', ''), 'to' => $in->get('to', ''), 'page' => $in->get('page', 1)]));
+                return CatalogCommands::pick($data['entries'], ['id', 'created_at', 'username', 'role', 'section', 'action', 'record_id', 'subject', 'result']);
             }),
-            new Command('cron:gdpr', 'Warn and delete inactive customers (daily job)', [], [], fn (Input $in, Kernel $k) => $k->container()->make(GdprService::class)->runInactivityCleanup()),
+            new Command('cron:gdpr', 'Warn and delete inactive customers, delete old entries of the audit log (daily job)', [], [], fn (Input $in, Kernel $k) => $k->container()->make(GdprService::class)->runInactivityCleanup() + ['log_entries_deleted' => $k->container()->make(AuditLogService::class)->purge()]),
             new Command('cron:reminders', 'Send due payment reminders, if enabled (daily job)', [], [], fn (Input $in, Kernel $k) => $k->container()->make(PaymentReminderService::class)->runAutomaticReminders()),
             new Command('route:list', 'List every page and form of the shop', [], [], self::routes(...)),
             new Command('route:call', 'Open any page or submit any form directly', ['method', 'path'], ['data=*' => 'Form field or query parameter: "name=value", "ids[]=3"', 'file=*' => 'File for an upload field: "image=photo.jpg"', 'customer=' => 'As this customer (id or email)', 'output=' => 'Save the response (e.g. a PDF) to this file'], self::call(...), help: "For everything that has no command of its own. Prints the data behind the page.\nExample: bin/shoprex route:call GET /search --data q=shirt"),

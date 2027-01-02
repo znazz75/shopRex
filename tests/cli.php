@@ -523,6 +523,8 @@ same('one reminder', 1, ok('cron:reminders')['sent']);
 check('reminder in English', str_contains(implode(mails()), 'Payment reminder'));
 $pdo->exec("UPDATE customers SET created_at = NOW() - INTERVAL 5 YEAR, last_login_at = NULL WHERE email = 'eva@example.com'");
 $pdo->exec("UPDATE orders SET created_at = NOW() - INTERVAL 4 YEAR WHERE customer_id = $customer");
+same('audit log: this area, newest first, in words that can be filtered', ['products', 'ok'], array_values(array_intersect_key(ok('audit:list', '--section=products', '--result=ok')[0], ['section' => 1, 'result' => 1])));
+fails('at least 1', 'setting:set', 'audit_log_days', '0');
 same('inactive customer warned', 1, ok('cron:gdpr')['warned']);
 check('customer:export', ok('customer:export', 'eva@example.com')['orders'][0]['order_number'] === $number);
 ok('customer:delete', 'tim@example.com', '--yes');

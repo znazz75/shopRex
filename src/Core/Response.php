@@ -30,6 +30,9 @@ final class Response
 
     private bool $isError = false;
 
+    /** A page that shows what was wrong with the form, see Controller::render(). */
+    public bool $hasErrors = false;
+
     /** Sent instead of $body, piece by piece: a download may be bigger than the memory. */
     private ?string $file = null;
 

@@ -774,6 +774,18 @@ Schriftart.
   ist weiterhin jederzeit möglich). Testbestellungen (`is_test_order`) sind
   davon nie betroffen.
 
+- **Protokoll der Mitarbeiter** (**Admin → Audit-Log**, nur Super Admin):
+  welches Konto wann was an welchem Vorgang getan hat und ob es geklappt hat;
+  auch Exporte und Versuche, etwas nicht Erlaubtes zu öffnen. Erfasst werden
+  nur Mitarbeiter, keine Besucher, keine fehlgeschlagenen Anmeldungen und
+  nichts, was Kunden tun, außerdem keine Eingaben, IP-Adressen oder Kundennamen
+  (ein Kunde erscheint als Nummer). Einträge werden nach 90 Tagen gelöscht,
+  einstellbar von 1 bis 365 in den Einstellungen; das geschieht von selbst,
+  während der Adminbereich benutzt wird, und mit `cron:gdpr`. Jeder mit einem
+  Konto liest das unter **Mein Konto**. Wer Mitarbeiter hat, sollte das
+  Protokoll in deren Datenschutzhinweisen nennen; ein Betriebsrat kann
+  mitzubestimmen haben.
+
 ## Externe Bibliotheken
 
 Alle liegen samt Lizenz in `assets/vendor/` und `src/vendor/` - kein

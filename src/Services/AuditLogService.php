@@ -3,67 +3,148 @@
 namespace ShopRex\Services;
 
 use ShopRex\Core\Auth\AdminAuth;
+use ShopRex\Core\Request;
 
 /**
- * Records "who did what when" for every mutating admin-back-office
- * request, in `admin_action_log` - a single, generic table filled from a
- * single choke point (Core\Router::dispatch(), right after a POST route
- * whose handler is a Controllers\Admin\* controller returns), rather than
- * a hand-written logging call scattered across every admin controller's
- * save()/delete() method the way the older, domain-specific
- * `order_edit_log`/`inventory_log` tables work. Chosen deliberately for
- * *this* log because "all actions... must be logged" is a completeness
- * guarantee that per-call-site logging can't make - a 24th admin
- * controller added next year is automatically covered here, with zero
- * changes to it, whereas a hand-written call is trivially forgotten.
+ * What signed-in staff do in the back office (and on the command line), in
+ * `admin_action_log`. Written in one place, Core\Router::dispatch(), so new
+ * controllers are covered without doing anything: every form sent (POST),
+ * every page marked ->audited() (exports), and every page somebody isn't
+ * allowed to open. Signing out is recorded by AdminAuthController.
  *
- * Deliberately records only method + path + capability + status code, no
- * POST body snapshot - several admin forms carry plaintext-sensitive
- * fields (a new admin user's password, a payment gateway's secret key on
- * Admin -> Settings) and this app has no field-level redaction mechanism
- * to safely pick out only the "changed" bits. method + path is sufficient
- * for this app's clean-URL routing (e.g. "POST /admin/orders/123/cancel"
- * already says exactly what happened) without ever risking a credential
- * ending up in a log table. See Controllers\Admin\AuditLogAdminController
- * for the (Super-Admin-only) screen that displays this table.
+ * Data protection - keep it this way:
+ * - Staff only. Nobody signed in: nothing recorded, so no failed sign-ins
+ *   and nothing visitors or customers do.
+ * - Only who, when, what, on which record, and whether it worked. No form
+ *   contents, no IP address, no names or addresses of customers; a customer
+ *   appears as a number, which means nothing once the account is deleted.
+ * - Entries are deleted after `audit_log_days` (at most MAX_DAYS). That
+ *   happens with every new entry, when the page is opened and in cron:gdpr.
  */
 final class AuditLogService
 {
-    public function __construct(private readonly \PDO $pdo)
-    {
-    }
+    public const DEFAULT_DAYS = 90;
+    public const MAX_DAYS = 365;
+    public const RESULTS = ['ok', 'failed', 'denied'];
 
-    /** What happened, in words: "Bestellungen 6: storniert" for /admin/orders/6/cancel. */
-    public static function describe(string $path): string
+    /** Values of a form's "action" or "decision" field worth telling apart; anything else a form sends is not stored. */
+    private const ACTIONS = ['delete', 'upload', 'renew', 'send', 'approved', 'rejected', 'start', 'confirm', 'codes', 'disable', 'delivery', 'packing', 'status'];
+
+    /** What a record is called, by section. Only things of the shop and its staff, never customers. */
+    private const SUBJECTS = [
+        'products' => ['products', 'sku'], 'images' => ['product_images i JOIN products p ON p.id = i.product_id', 'p.sku', 'i.id'], 'categories' => ['categories', 'name'],
+        'coupons' => ['coupons', 'code'], 'pages' => ['pages', 'slug'], 'shipping' => ['shipping_methods', 'name'],
+        'tax-rates' => ['tax_rates', 'name'], 'admins' => ['admin_users', 'username'], 'orders' => ['orders', 'order_number'],
+    ];
+
+    public function __construct(private readonly \PDO $pdo, private readonly SettingsRepository $settings)
     {
-        $parts = array_slice(array_values(array_filter(explode('/', $path), fn ($part) => $part !== '')), 1);
-        $section = ['admins' => 'admin_accounts', 'images' => 'products'][$parts[0] ?? ''] ?? str_replace('-', '_', $parts[0] ?? 'dashboard');
-        if ($section === 'login') {
-            return __('admin.audit_log.do.login');
-        }
-        $words = array_values(array_filter(array_slice($parts, 1), fn ($part) => !ctype_digit($part)));
-        $number = ctype_digit($parts[1] ?? '') && $section !== 'products' ? ' ' . $parts[1] : '';
-        $action = 'admin.audit_log.do.' . (end($words) ?: 'save');
-        $text = __($action);
-        return __("admin.$section") . $number . ': ' . ($text === $action ? end($words) : $text);
     }
 
     /**
-     * Called from Router::dispatch() for every POST request dispatched to
-     * an admin controller. Silently no-ops when nobody is logged in (e.g.
-     * the /admin/login POST itself) - an unauthenticated request isn't
-     * "an action performed by an administrator".
+     * What the request is about. The words come from the route, never from the
+     * address, which could contain anything. Asked before the request runs,
+     * since afterwards a deleted record has no name any more.
      */
-    public function record(string $method, string $path, ?string $capability, int $statusCode): void
+    public function prepare(Request $request, string $pattern): array
+    {
+        $parts = explode('/', trim($request->path(), '/'));
+        $section = $parts[1] ?? '';
+        $delete = $request->post('delete_id');
+        $id = $parts[2] ?? '';
+        if (!ctype_digit($id)) {
+            $id = is_scalar($delete ?? $request->post('id')) ? (string)($delete ?? $request->post('id')) : '';
+        }
+        $id = ctype_digit($id) && strlen($id) < 10 ? (int)$id : 0;
+
+        $words = array_values(array_filter(array_slice(explode('/', trim($pattern, '/')), 2), fn ($part) => $part[0] !== '{'));
+        $sent = $request->post('action') ?? $request->post('decision');
+        if ($section === 'login') {
+            $action = 'login';
+        } elseif ($delete !== null) {
+            $action = 'delete';
+        } elseif (is_string($sent) && in_array($sent, self::ACTIONS, true)) {
+            $action = $sent;
+        } elseif ($words) {
+            $action = end($words);
+        } elseif ($request->method() !== 'POST') {
+            $action = 'view';
+        } else {
+            $action = !$id && isset(self::SUBJECTS[$section]) ? 'create' : 'save';
+        }
+        return ['section' => $section, 'action' => mb_substr($action, 0, 40), 'id' => $id, 'subject' => $id ? $this->subject($section, $id) : null];
+    }
+
+    /** Does nothing when nobody is signed in. $entry comes from prepare(). */
+    public function record(array $entry, string $result): void
     {
         $admin = AdminAuth::current();
         if (!$admin) {
             return;
         }
+        if ($entry['action'] === 'create' && $result === 'ok' && !$entry['id'] && isset(self::SUBJECTS[$entry['section']])) {
+            $table = strtok(self::SUBJECTS[$entry['section']][0], ' ');
+            $entry['id'] = (int)$this->pdo->query("SELECT MAX(id) FROM $table")->fetchColumn();
+            $entry['subject'] = $this->subject($entry['section'], $entry['id']);
+        }
+        $this->pdo->prepare('INSERT INTO admin_action_log (admin_id, username, role, section, action, record_id, subject, result) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$admin['id'], $admin['username'], $admin['role'], mb_substr($entry['section'], 0, 40), $entry['action'], $entry['id'] ?: null, $entry['subject'], $result]);
+        $this->purge();
+    }
 
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO admin_action_log (admin_id, username, role, method, path, capability, status_code) VALUES (?, ?, ?, ?, ?, ?, ?)'
-        );
-        $stmt->execute([$admin['id'], $admin['username'], $admin['role'], $method, $path, $capability, $statusCode]);
+    public function days(): int
+    {
+        return min(self::MAX_DAYS, max(1, (int)$this->settings->get('audit_log_days', (string)self::DEFAULT_DAYS)));
+    }
+
+    /** Deletes what is older than allowed. @return int Number of entries deleted */
+    public function purge(): int
+    {
+        return (int)$this->pdo->exec('DELETE FROM admin_action_log WHERE created_at < NOW() - INTERVAL ' . $this->days() . ' DAY');
+    }
+
+    /** In words: "Bestellungen SR20270101-AB12CD: storniert". */
+    public static function describe(array $entry): string
+    {
+        $action = self::word($entry['action']);
+        if (in_array($entry['section'], ['login', 'logout'], true)) {
+            return __('admin.audit_log.do.' . $entry['section']);
+        }
+        $name = $entry['subject'] ?? ($entry['record_id'] !== null ? __('admin.audit_log.number', ['n' => $entry['record_id']]) : null);
+        return self::sectionLabel($entry['section']) . ($name !== null ? ' ' . $name : '') . ': ' . $action;
+    }
+
+    public static function sectionLabel(string $section): string
+    {
+        $key = 'admin.' . (['' => 'dashboard', 'admins' => 'admin_accounts', 'images' => 'products'][$section] ?? str_replace('-', '_', $section));
+        $label = __($key);
+        return $label === $key ? $section : $label;
+    }
+
+    /** Page of the record, if it has one. */
+    public static function link(array $entry): ?string
+    {
+        $page = ['orders' => '/admin/orders/%d', 'products' => '/admin/products/%d/edit', 'customers' => '/admin/customers/%d', 'withdrawals' => '/admin/withdrawals/%d', 'rma-tickets' => '/admin/rma-tickets/%d', 'contact-messages' => '/admin/contact-messages/%d'][$entry['section']] ?? null;
+        $gone = in_array($entry['action'], ['delete', 'gdpr-delete', 'delete-test-account'], true) && $entry['result'] === 'ok';
+        return $page && $entry['record_id'] !== null && !$gone ? sprintf($page, $entry['record_id']) : null;
+    }
+
+    private static function word(string $action): string
+    {
+        $key = 'admin.audit_log.do.' . $action;
+        $text = __($key);
+        return $text === $key ? $action : $text;
+    }
+
+    private function subject(string $section, int $id): ?string
+    {
+        if (!isset(self::SUBJECTS[$section])) {
+            return null;
+        }
+        [$from, $column, $key] = self::SUBJECTS[$section] + [2 => 'id'];
+        $stmt = $this->pdo->prepare("SELECT $column FROM $from WHERE $key = ?");
+        $stmt->execute([$id]);
+        $name = $stmt->fetchColumn();
+        return $name === false || $name === null || $name === '' ? null : mb_substr((string)$name, 0, 150);
     }
 }

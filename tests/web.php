@@ -707,7 +707,7 @@ $rows = array_column($csv($boss->body), null, 'order_number');
 same('orders as CSV: comma, no formulas', [str_replace('.', ',', (string)(float)$two[0]['total']), "'=HYPERLINK(\"http://x\")"], [$rows[$two[0]['order_number']]['order_total'] ?? '', $rows[$two[0]['order_number']]['name'] ?? '']);
 check('notes of the bookings are in words', !$boss->get('/admin/finance')->has('finance.note.') && !$boss->has('by admin'));
 $boss->get('/admin/audit-log');
-check('audit log in words, the address on top of it', !$boss->has('admin.audit_log.do.') && preg_match('~<td title="POST /admin/orders/\\d+[^"]*">[^<]*\\d+: [^<]+</td>~u', $boss->body) === 1 && !$boss->has('<td>super_admin</td>'));
+check('audit log in words, with the order number and a link', !$boss->has('admin.audit_log.') && preg_match('~<a href="[^"]*/admin/orders/\\d+">Bestellungen [A-Z]+\\d+-\\w+: [^<]+</a>~u', $boss->body) === 1 && !$boss->has('<td>super_admin</td>'));
 $boss->get('/admin/finance/export');
 $sum = array_sum(array_map(fn ($r) => (float)str_replace(',', '.', $r['amount']), $csv($boss->body)));
 $parts = array_sum(array_map(fn ($r) => (float)str_replace(',', '.', $r['net_goods']) + (float)str_replace(',', '.', $r['net_shipping']) + (float)str_replace(',', '.', $r['tax']), $csv($boss->body)));
@@ -1340,6 +1340,61 @@ check('deleting the product asks about its buyers', $boss->get('/admin/products'
 $stored = row("SELECT stored_name s FROM product_files WHERE product_id = $foreign")['s'];
 ok('product:delete', 'GEHEIM', '--yes');
 same('its files go with it, the order stays readable', [false, true], [is_file("$shop/storage/downloads/$stored"), browser()->get("/download/{$order['download_token']}")->has('zurzeit keine Dateien')]);
+mails();
+
+// ----------------------------------------------- audit log: staff only
+$pdo->exec('DELETE FROM login_attempts');
+$pdo->exec('DELETE FROM admin_action_log');
+$logged = function () use ($pdo): array {
+    $rows = $pdo->query('SELECT username, section, action, subject, result FROM admin_action_log ORDER BY id')->fetchAll(PDO::FETCH_NUM);
+    $pdo->exec('DELETE FROM admin_action_log');
+    return array_map(fn ($r) => implode('|', $r), $rows);
+};
+$clerk = browser();
+$clerk->get('/admin/login')->post('/admin/login', ['username' => 'service', 'password' => 'falsch']);
+browser()->get('/admin/login')->post('/admin/login', ['username' => 'eva@example.com', 'password' => 'geheim']);
+browser()->get('/admin/forgot-password')->post('/admin/forgot-password', ['email' => 'service@example.com']);
+$eva->get('/contact')->post('/contact', ['name' => 'Eva', 'email' => 'eva@example.com', 'subject' => 'x', 'message' => 'x', 'website' => '']);
+browser()->get('/admin/customers');
+same('nobody signed in: nothing in the log', [], $logged());
+$clerk->get('/admin/login')->post('/admin/login', ['username' => 'service', 'password' => 'service-third']);
+$clerk->get('/admin/customers/1/export');
+$clerk->get('/admin/account')->post("/admin/orders/{$own['id']}/cancel");
+$clerk->get('/admin/orders');
+$clerk->get('/admin/logout');
+same('sign-in, what is not allowed, sign-out; looking around is not recorded', ['service|login|login||ok', 'service|customers|export||denied', "service|orders|cancel|{$own['order_number']}|denied", 'service|logout|logout||ok'], $logged());
+$boss->get('/admin/categories')->post('/admin/categories', ['name' => 'Probe', 'slug' => '', 'parent_id' => '', 'sort_order' => '0', 'is_active' => '1', 'id' => '']);
+$category = (int)row("SELECT id FROM categories WHERE name = 'Probe'")['id'];
+$boss->get('/admin/categories')->post('/admin/categories', ['delete_id' => $category]);
+same('created and deleted, each with its name', ['boss|categories|create|Probe|ok', 'boss|categories|delete|Probe|ok'], $logged());
+$boss->get('/admin/coupons')->post('/admin/coupons', ['code' => '!', 'type' => 'percent', 'value' => '5']);
+$boss->get("/admin/orders/{$own['id']}")->post("/admin/orders/{$own['id']}/refund", ['amount' => '99999', 'refund_count' => 0]);
+$boss->post("/admin/orders/{$own['id']}", ['status' => 'shipped', 'csrf_token' => 'falsch']);
+same('what the shop refused is not a success', ['boss|coupons|create||failed', "boss|orders|refund|{$own['order_number']}|failed", "boss|orders|save|{$own['order_number']}|failed"], $logged());
+$customer = (int)row("SELECT id FROM customers WHERE email = 'eva@example.com'")['id'];
+$boss->get('/admin/orders/export');
+$boss->get("/admin/customers/$customer/export");
+$boss->get("/admin/products/$lamp/files")->post("/admin/products/$lamp/files", ['action' => 'eva@example.com']);
+$boss->post('/admin/menus/reorder', ['location' => 'main', 'ids' => ['1']]);
+$rows = $pdo->query('SELECT * FROM admin_action_log')->fetchAll(PDO::FETCH_ASSOC);
+check('exports are recorded, without names, addresses or form contents', array_column($rows, 'action') === ['export', 'export', 'files', 'reorder'] && (int)$rows[1]['record_id'] === $customer && !preg_match('/eva|127\.0|@/i', (string)json_encode($rows)), $rows);
+same('only these fields exist', ['id', 'admin_id', 'username', 'role', 'section', 'action', 'record_id', 'subject', 'result', 'created_at'], array_keys($rows[0]));
+$page = $boss->get('/admin/audit-log');
+check('the page says what is kept and for how long', $page->has('Nach 90 Tagen werden') && $page->has('Kunden Nr. ' . $customer . ': exportiert') && $service->get('/admin/account')->has('Nach 90 Tagen werden'));
+check('filters', $boss->get('/admin/audit-log?section=customers&result=ok&from=' . date('Y-m-d', time() - 86400))->has(': exportiert') && !$boss->has('Bestellungen: exportiert') && $boss->get('/admin/audit-log?to=2001-01-01')->has('Noch keine Aktionen') && $boss->get('/admin/audit-log?from=x%27&admin[]=1&result=x')->status === 200);
+$logged();
+foreach ([89 => 1, 91 => 0] as $age => $left) {
+    $pdo->exec("INSERT INTO admin_action_log (username, role, section, action, result, created_at) VALUES ('alt', 'manager', 'orders', 'save', 'ok', NOW() - INTERVAL $age DAY)");
+    $boss->get('/admin/audit-log');
+    same("entry of $age days ago", $left, (int)row("SELECT COUNT(*) n FROM admin_action_log WHERE username = 'alt'")['n']);
+    $logged();
+}
+ok('setting:set', 'audit_log_days', '30');
+$pdo->exec("INSERT INTO admin_action_log (username, role, section, action, result, created_at) VALUES ('alt', 'manager', 'orders', 'save', 'ok', NOW() - INTERVAL 31 DAY)");
+same('shorter period, daily job', 1, ok('cron:gdpr')['log_entries_deleted']);
+ok('setting:set', 'audit_log_days', '5000');
+same('never longer than a year', '365', row("SELECT setting_value v FROM settings WHERE setting_key = 'audit_log_days'")['v']);
+ok('setting:set', 'audit_log_days', '90');
 mails();
 
 $open = $buy($payer, 'paypal');

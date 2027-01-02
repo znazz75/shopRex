@@ -118,6 +118,7 @@ final class AccountAdminController extends AdminController
         $admin = AdminAuth::current() ?? $this->admin;
         $shop = (string)getSetting('shop_name', SITE_NAME) ?: SITE_NAME;
         return $this->render('account/index', [
+            'logDays' => $this->container->make(\ShopRex\Services\AuditLogService::class)->days(),
             'on' => ($admin['totp_secret'] ?? null) !== null, 'left' => count(json_decode((string)($admin['totp_recovery'] ?? ''), true) ?: []),
             'error' => $error, 'setup' => $setup, 'codes' => $codes, 'email' => $admin['email'] ?? '',
             'qr' => $setup !== '' ? QrCode::svg(Totp::uri($setup, $shop, $admin['username'])) : null,

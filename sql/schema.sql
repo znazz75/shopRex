@@ -636,27 +636,24 @@ CREATE TABLE order_edit_log (
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
--- General admin-action audit log (Services\AuditLogService),
--- distinct from the domain-specific order_edit_log/inventory_log above:
--- written from a single choke point (Core\Router::dispatch()) for every
--- mutating (POST) admin request, so it covers every admin controller
--- automatically rather than relying on a hand-written call per action.
--- username/role are denormalized snapshots so a row stays readable/
--- attributable even after the admin account is later deleted (admin_id
--- goes NULL, same reasoning as order_edit_log.admin_id). Deliberately no
--- POST-body column - see Services\AuditLogService's docblock for why.
--- Admin -> Audit Log (Controllers\Admin\AuditLogAdminController) is
--- Super Admin only.
+-- What signed-in staff do in the back office (Services\AuditLogService, which
+-- also says what must not be stored here: nothing about visitors, no names of
+-- customers, no form contents, no IP address). Entries are deleted after
+-- settings.audit_log_days. username/role are kept as they were, so an entry
+-- stays readable when the account has been deleted in the meantime.
+-- section/action are the words of the address, e.g. orders/cancel; subject is
+-- an order number, SKU or the like.
 -- ------------------------------------------------------------
 CREATE TABLE admin_action_log (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     admin_id INT UNSIGNED NULL,
     username VARCHAR(150) NOT NULL,
     role VARCHAR(20) NOT NULL,
-    method VARCHAR(10) NOT NULL,
-    path VARCHAR(255) NOT NULL,
-    capability VARCHAR(50) NULL,
-    status_code SMALLINT UNSIGNED NOT NULL,
+    section VARCHAR(40) NOT NULL,
+    action VARCHAR(40) NOT NULL,
+    record_id INT UNSIGNED NULL,
+    subject VARCHAR(150) NULL,
+    result ENUM('ok','failed','denied') NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (admin_id) REFERENCES admin_users(id) ON DELETE SET NULL,
     INDEX idx_admin_action_log_created_at (created_at)
@@ -741,6 +738,8 @@ INSERT INTO settings (setting_key, setting_value) VALUES
     ('default_language', 'en'),
     ('vat_enabled', '1'),
     ('gdpr_inactivity_months', '24'),
+    -- Days until entries of the audit log are deleted (1-365)
+    ('audit_log_days', '90'),
     -- Services\PaymentReminderService. Days-unpaid threshold before
     -- an order becomes eligible for a reminder; auto_send is off by
     -- default (a manager still always has the manual "Send Reminder Now"

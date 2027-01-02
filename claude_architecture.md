@@ -406,6 +406,14 @@ may have them.
 - `WithdrawalRequest::EXCLUSION` is the one rule for what can't be withdrawn
   from; a download is excluded only with consent *and* after its release.
 
+## Audit log
+
+`Services\AuditLogService`, called from `Router::dispatch()`. Its docblock
+lists what must not get in: it is about signed-in staff only, without form
+contents, IP addresses or names of customers. An action counts as failed when
+the page shows errors (`errors`, `error`) or only an error message was added,
+so report errors that way. Mark pages that hand out data with `->audited()`.
+
 ## Search engines and images
 
 `Support\PageMeta::tags()` runs in the storefront header. Everything that isn't in

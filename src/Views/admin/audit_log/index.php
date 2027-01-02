@@ -1,32 +1,46 @@
 <?php
 /**
- * Admin -> Audit Log: read-only, newest-first list of every mutating admin
- * action (see Services\AuditLogService/sql/schema.sql's admin_action_log
- * table docblock for what gets recorded and why - method + path +
- * capability + status code, deliberately no POST-body snapshot). Reachable
- * only by Super Admin (the 'audit_log' capability - see Core\Auth\AdminAuth).
+ * Admin -> Audit Log - see Controllers\Admin\AuditLogAdminController.
  *
- * @var array  $entries          This page's rows (admin_id, username, role, method, path, capability, status_code, created_at), newest first.
- * @var array  $adminUsernames   Every distinct username that has ever appeared in the log, for the filter dropdown - includes usernames of since-deleted admin accounts.
- * @var string $adminFilter      The currently active ?admin= filter value, or '' for "all admins".
- * @var int    $page             Current page number.
- * @var int    $totalPages       Total number of pages.
- * @var array  $paginationParams Extra query params (the admin filter, when set) to preserve across pagination links - see renderPagination().
+ * @var array    $entries        Rows of admin_action_log, newest first.
+ * @var array    $filters        Active filters: admin, section, result, from, to.
+ * @var string[] $adminUsernames
+ * @var array    $sections       section => label
+ * @var int      $days           How long entries are kept.
+ * @var int      $page
+ * @var int      $totalPages
  */
-?>
-<div class="page-header"><h1><?= e(__('admin.audit_log')) ?></h1></div>
+use ShopRex\Services\AuditLogService;
 
-<div class="toolbar">
-  <form method="get" action="<?= rtrim(SITE_URL, '/') ?>/admin/audit-log" style="display:flex;gap:10px;align-items:flex-end;">
+$base = rtrim(SITE_URL, '/');
+$select = function (string $name, string $label, string $all, array $options) use ($filters): void { ?>
     <div class="form-group" style="margin-bottom:0;">
-      <label for="admin_filter"><?= e(__('admin.audit_log.filter_by_admin')) ?></label>
-      <select id="admin_filter" name="admin" onchange="this.form.submit()">
-        <option value=""><?= e(__('admin.audit_log.all_admins')) ?></option>
-        <?php foreach ($adminUsernames as $username): ?>
-          <option value="<?= e($username) ?>" <?= $adminFilter === $username ? 'selected' : '' ?>><?= e($username) ?></option>
+      <label for="filter_<?= $name ?>"><?= e($label) ?></label>
+      <select id="filter_<?= $name ?>" name="<?= $name ?>" onchange="this.form.submit()">
+        <option value=""><?= e($all) ?></option>
+        <?php foreach ($options as $value => $text): ?>
+          <option value="<?= e($value) ?>" <?= ($filters[$name] ?? '') === (string)$value ? 'selected' : '' ?>><?= e($text) ?></option>
         <?php endforeach; ?>
       </select>
     </div>
+<?php };
+?>
+<div class="page-header"><h1><?= e(__('admin.audit_log')) ?></h1></div>
+<p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.audit_log.notice', ['days' => $days])) ?> <a href="<?= $base ?>/admin/settings#audit_log_days"><?= e(__('admin.settings')) ?></a></p>
+
+<div class="toolbar">
+  <form method="get" action="<?= $base ?>/admin/audit-log" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+    <?php
+    $select('admin', __('admin.audit_log.filter_by_admin'), __('admin.audit_log.all_admins'), array_combine($adminUsernames, $adminUsernames));
+    $select('section', __('admin.audit_log.section'), __('admin.audit_log.all_sections'), $sections);
+    $select('result', __('admin.audit_log.result'), __('admin.audit_log.all_results'), array_combine(AuditLogService::RESULTS, array_map(fn ($r) => __('admin.audit_log.result_' . $r), AuditLogService::RESULTS)));
+    ?>
+    <?php foreach (['from', 'to'] as $field): ?>
+      <div class="form-group" style="margin-bottom:0;">
+        <label for="filter_<?= $field ?>"><?= e(__('admin.audit_log.' . $field)) ?></label>
+        <input type="date" id="filter_<?= $field ?>" name="<?= $field ?>" value="<?= e($filters[$field] ?? '') ?>" onchange="this.form.submit()">
+      </div>
+    <?php endforeach; ?>
   </form>
 </div>
 
@@ -37,22 +51,21 @@
       <th><?= e(__('admin.audit_log.admin')) ?></th>
       <th><?= e(__('admin.audit_log.role')) ?></th>
       <th><?= e(__('admin.audit_log.action')) ?></th>
-      <th><?= e(__('admin.audit_log.status')) ?></th>
+      <th><?= e(__('admin.audit_log.result')) ?></th>
     </tr>
   </thead>
   <tbody>
-  <?php foreach ($entries as $entry): ?>
+  <?php foreach ($entries as $entry): $link = AuditLogService::link($entry); ?>
     <tr>
       <td><?= e(formatLocalDate($entry['created_at'], true)) ?></td>
       <td><?= e($entry['username']) ?></td>
       <td><?= e(adminRoleLabel($entry['role'])) ?></td>
-      <td title="<?= e($entry['method'] . ' ' . $entry['path']) ?>"><?= e(\ShopRex\Services\AuditLogService::describe($entry['path'])) ?></td>
-      <?php /* Color-codes the status the same way the Finance ledger color-codes amounts - a quick visual cue for "this action was denied/failed" (4xx/5xx) vs succeeded. */ ?>
-      <td style="color: <?= (int)$entry['status_code'] >= 400 ? 'var(--color-error)' : 'var(--color-success)' ?>;"><?= e((int)$entry['status_code'] >= 400 ? __('admin.audit_log.failed', ['code' => (int)$entry['status_code']]) : __('admin.audit_log.ok')) ?></td>
+      <td><?= $link ? '<a href="' . e($base . $link) . '">' : '' ?><?= e(AuditLogService::describe($entry)) ?><?= $link ? '</a>' : '' ?></td>
+      <td style="color:<?= $entry['result'] === 'ok' ? 'var(--color-success)' : 'var(--color-error)' ?>;"><?= e(__('admin.audit_log.result_' . $entry['result'])) ?></td>
     </tr>
   <?php endforeach; ?>
-  <?php if (empty($entries)): ?><tr><td colspan="5"><?= e(__('admin.audit_log.none')) ?></td></tr><?php endif; ?>
+  <?php if (!$entries): ?><tr><td colspan="5"><?= e(__('admin.audit_log.none')) ?></td></tr><?php endif; ?>
   </tbody>
 </table>
 
-<?php renderPagination($page, $totalPages, $paginationParams); ?>
+<?php renderPagination($page, $totalPages, $filters); ?>

@@ -9,6 +9,7 @@
  * @var string|null $qr    The same as an SVG image.
  * @var string[]    $codes New recovery codes, shown only now.
  * @var string      $email Address of this account.
+ * @var int         $logDays How long the audit log is kept.
  */
 $base = rtrim(SITE_URL, '/') . '/admin/account';
 $password = fn (string $id) => '<div class="form-group"><label for="' . $id . '">' . e(__('profile.current_password')) . '</label><input type="password" id="' . $id . '" name="current_password" autocomplete="current-password" required></div>';
@@ -61,4 +62,9 @@ $code = fn (string $id) => '<div class="form-group"><label for="' . $id . '">' .
     <button class="btn" type="submit"><?= e(__('profile.change_password')) ?></button>
   </form>
   <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.account.email_hint', ['email' => $email])) ?></p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;"><?= e(__('admin.audit_log.notice_title')) ?></h2>
+  <p><?= e(__('admin.audit_log.notice', ['days' => $logDays])) ?></p>
 </div>

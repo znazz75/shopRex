@@ -99,8 +99,8 @@ return function (Router $router, Container $container): void {
     $router->get('/admin', [DashboardController::class, 'index'])->capability('dashboard');
 
     $router->get('/admin/finance', [FinanceAdminController::class, 'index'])->capability('finance');
-    $router->get('/admin/finance/export', [FinanceAdminController::class, 'export'])->capability('finance');
-    $router->get('/admin/finance/annual-report', [FinanceAdminController::class, 'annualReport'])->capability('finance');
+    $router->get('/admin/finance/export', [FinanceAdminController::class, 'export'])->capability('finance')->audited();
+    $router->get('/admin/finance/annual-report', [FinanceAdminController::class, 'annualReport'])->capability('finance')->audited();
     $router->get('/admin/audit-log', [AuditLogAdminController::class, 'index'])->capability('audit_log');
 
     $router->get('/admin/orders', [OrderAdminController::class, 'index'])->capability('orders_view');
@@ -111,7 +111,7 @@ return function (Router $router, Container $container): void {
     // i.e. id=0 - first).
     $router->get('/admin/orders/create', [OrderAdminController::class, 'create'])->capability('orders');
     $router->post('/admin/orders/create', [OrderAdminController::class, 'store'])->capability('orders');
-    $router->get('/admin/orders/export', [OrderAdminController::class, 'export'])->capability('orders');
+    $router->get('/admin/orders/export', [OrderAdminController::class, 'export'])->capability('orders')->audited();
     $router->post('/admin/orders/bulk', [OrderAdminController::class, 'bulk'])->capability('orders');
     $router->get('/admin/orders/{id}', [OrderAdminController::class, 'show'])->capability('orders_view');
     $router->post('/admin/orders/{id}', [OrderAdminController::class, 'save'])->capability('orders');
@@ -135,14 +135,14 @@ return function (Router $router, Container $container): void {
     $router->get('/admin/customers', [CustomerAdminController::class, 'index'])->capability('customers');
     $router->post('/admin/customers/create-test-user', [CustomerAdminController::class, 'createTestUser'])->capability('customers');
     $router->get('/admin/customers/{id}', [CustomerAdminController::class, 'show'])->capability('customers');
-    $router->get('/admin/customers/{id}/export', [CustomerAdminController::class, 'export'])->capability('customers');
+    $router->get('/admin/customers/{id}/export', [CustomerAdminController::class, 'export'])->capability('customers')->audited();
     $router->post('/admin/customers/{id}/status', [CustomerAdminController::class, 'saveStatus'])->capability('customers');
     $router->post('/admin/customers/{id}/delete-test-account', [CustomerAdminController::class, 'deleteTestAccount'])->capability('customers');
     $router->post('/admin/customers/{id}/payment', [CustomerAdminController::class, 'savePayment'])->capability('customers');
     $router->post('/admin/customers/{id}/gdpr-delete', [CustomerAdminController::class, 'gdprDelete'])->capability('customers');
 
     $router->get('/admin/products', [ProductAdminController::class, 'index'])->capability('products');
-    $router->get('/admin/products/export', [ProductCsvController::class, 'export'])->capability('products');
+    $router->get('/admin/products/export', [ProductCsvController::class, 'export'])->capability('products')->audited();
     $router->get('/admin/products/import', [ProductCsvController::class, 'form'])->capability('products');
     $router->post('/admin/products/import', [ProductCsvController::class, 'import'])->capability('products');
     $router->post('/admin/products/delete', [ProductAdminController::class, 'delete'])->capability('products');

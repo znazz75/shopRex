@@ -2,76 +2,49 @@
 
 namespace ShopRex\Controllers\Admin;
 
-use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
+use ShopRex\Services\AuditLogService;
 
-/**
- * Admin -> Audit Log: read-only, Super-Admin-only view of
- * `admin_action_log` (see Services\AuditLogService for how rows get
- * written - one row per mutating admin request, from a single choke point
- * in Core\Router::dispatch(), not a hand-written call in this or any
- * other controller). No create/edit/delete here - this table is a record
- * of the past, not something an admin manages.
- */
+/** Admin -> Audit Log: what staff did, newest first, Super Admin only. Nothing can be changed here - see Services\AuditLogService. */
 final class AuditLogAdminController extends AdminCrudController
 {
     private const PER_PAGE = 50;
 
-    /** Raw database handle for this controller's read-only queries against `admin_action_log`. */
-    private readonly \PDO $pdo;
-
-    public function __construct(Request $request, Container $container)
-    {
-        parent::__construct($request, $container);
-        $this->pdo = $container->make(\PDO::class);
-    }
-
-    /** GET /admin/audit-log - newest-first, paginated, optionally filtered to one admin's username via ?admin=. */
     public function index(Request $request): Response
     {
-        $adminFilter = trim((string)$request->get('admin', ''));
-        $page = max(1, (int)$request->get('page', 1));
+        $pdo = $this->container->make(\PDO::class);
+        $log = $this->container->make(AuditLogService::class);
+        $log->purge();
 
-        $where = '';
-        $params = [];
-        if ($adminFilter !== '') {
-            $where = 'WHERE username = ?';
-            $params[] = $adminFilter;
+        $day = fn (string $field) => preg_match('/^\d{4}-\d\d-\d\d$/', $value = trim((string)$request->get($field, ''))) && checkdate((int)substr($value, 5, 2), (int)substr($value, 8), (int)$value) ? $value : '';
+        $result = (string)$request->get('result', '');
+        $filters = [
+            'admin' => trim((string)$request->get('admin', '')), 'section' => trim((string)$request->get('section', '')),
+            'result' => in_array($result, AuditLogService::RESULTS, true) ? $result : '', 'from' => $day('from'), 'to' => $day('to'),
+        ];
+        $conditions = ['admin' => 'username = ?', 'section' => 'section = ?', 'result' => 'result = ?', 'from' => 'created_at >= ?', 'to' => 'created_at < ? + INTERVAL 1 DAY'];
+        $filters = array_filter($filters, fn ($value) => $value !== '');
+        $where = $filters ? 'WHERE ' . implode(' AND ', array_intersect_key($conditions, $filters)) : '';
+
+        $count = $pdo->prepare("SELECT COUNT(*) FROM admin_action_log $where");
+        $count->execute(array_values($filters));
+        $totalPages = max(1, (int)ceil((int)$count->fetchColumn() / self::PER_PAGE));
+        $page = min($totalPages, max(1, (int)$request->get('page', 1)));
+        $entries = $pdo->prepare("SELECT * FROM admin_action_log $where ORDER BY id DESC LIMIT " . self::PER_PAGE . ' OFFSET ' . ($page - 1) * self::PER_PAGE);
+        $entries->execute(array_values($filters));
+
+        // From the log itself, so that deleted accounts can be chosen too
+        $sections = [];
+        foreach ($pdo->query("SELECT DISTINCT section FROM admin_action_log WHERE section NOT IN ('login', 'logout')")->fetchAll(\PDO::FETCH_COLUMN) as $section) {
+            $sections[$section] = AuditLogService::sectionLabel($section);
         }
-
-        $countStmt = $this->pdo->prepare("SELECT COUNT(*) FROM admin_action_log $where");
-        $countStmt->execute($params);
-        $total = (int)$countStmt->fetchColumn();
-        $totalPages = max(1, (int)ceil($total / self::PER_PAGE));
-        $page = min($page, $totalPages);
-        $offset = ($page - 1) * self::PER_PAGE;
-
-        // $offset/self::PER_PAGE are computed ints, never raw user input,
-        // so interpolating them directly into LIMIT/OFFSET is safe (same
-        // reasoning as every other hand-paginated admin/storefront query
-        // in this app).
-        $stmt = $this->pdo->prepare(
-            "SELECT * FROM admin_action_log $where ORDER BY created_at DESC LIMIT " . self::PER_PAGE . " OFFSET $offset"
-        );
-        $stmt->execute($params);
-        $entries = $stmt->fetchAll();
-
-        // For the "filter by admin" dropdown - every username that has
-        // ever appeared in the log (not just admin_users' current roster,
-        // since a since-deleted admin's past entries still show a
-        // username via the denormalized column).
-        $adminUsernames = array_column(
-            $this->pdo->query('SELECT DISTINCT username FROM admin_action_log ORDER BY username')->fetchAll(),
-            'username'
-        );
-
-        $paginationParams = array_filter(['admin' => $adminFilter !== '' ? $adminFilter : null], fn ($v) => $v !== null && $v !== '');
+        asort($sections);
 
         return $this->render('audit_log/index', [
-            'entries' => $entries, 'adminUsernames' => $adminUsernames, 'adminFilter' => $adminFilter,
-            'page' => $page, 'totalPages' => $totalPages, 'paginationParams' => $paginationParams,
-            'pageTitle' => __('admin.audit_log'),
+            'entries' => $entries->fetchAll(), 'filters' => $filters, 'sections' => $sections, 'days' => $log->days(),
+            'adminUsernames' => $pdo->query('SELECT DISTINCT username FROM admin_action_log ORDER BY username')->fetchAll(\PDO::FETCH_COLUMN),
+            'page' => $page, 'totalPages' => $totalPages, 'pageTitle' => __('admin.audit_log'),
         ]);
     }
 }

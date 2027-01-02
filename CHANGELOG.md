@@ -84,6 +84,12 @@ All of it also works on the command line.
 - **Invoice and annual report** have aligned columns; long names wrap.
 - **On phones**, the cart is always in reach and no longer cut off, and the
   menu of the back office opens with a button.
+- **Audit log with data protection in mind:** it records only what signed-in
+  staff do: who, when, what, on which record and whether it worked. No form
+  contents, IP addresses or customer names. Entries are deleted after 90 days
+  (1 to 365 in the settings), and everybody with an account can read on "My
+  account" what is recorded. New: sign-out, exports, actions that weren't
+  allowed, names of products and orders with a link, and filters.
 - **Menu of the back office** in groups, orders first. The audit log and the
   notes of bookings are in words and in the chosen language.
 - **"Page not found"** comes with menu and search.
@@ -119,6 +125,7 @@ All of it also works on the command line.
 - Hard to read colors in the dark and the Ocean scheme, and fields and buttons
   without a name for screen readers.
 - Customer service saw links on the dashboard it may not open.
+- The audit log called refused actions "OK" and deleted records "saved".
 - **VAT rates with decimals:** a rate like 5.5 % appeared as 5 % in the sums of
   cart, checkout and invoice, and was added to a real 5 %. The amounts charged
   were right.
