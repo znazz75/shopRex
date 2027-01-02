@@ -244,7 +244,7 @@ foreach ($public as $path) {
 foreach (['/product/nichtda', '/category/nichtda', '/page/nichtda', '/nichtda'] as $path) {
     $look($path, $guest->get($path), 404);
 }
-foreach (['en', 'fr'] as $language) {
+foreach (['en', 'es', 'fr', 'nl', 'pl'] as $language) {
     $foreign = browser();
     foreach (['/?lang=' . $language, "/product/$slug", '/contact', '/page/accessibility'] as $path) {
         $look("$path ($language)", $foreign->get($path));
@@ -313,7 +313,7 @@ $look('/account/profile with a newsletter', $customer->get('/account/profile'));
 $look('/register with a newsletter', browser()->get('/register'));
 $look('product with errors', $boss->get('/admin/products/create')->post('/admin/products/create', ['name' => '', 'sku' => '', 'options_json' => '']));
 check('product: errors lead to their fields', $boss->has('<a href="#name">') && $boss->has('<a href="#sku">') && $boss->has('<a href="#price_input">'));
-foreach (['en', 'fr'] as $language) {
+foreach (['en', 'es', 'fr', 'nl', 'pl'] as $language) {
     $foreign = browser()->get('/admin/login?lang=' . $language)->post('/admin/login', ['username' => 'boss', 'password' => 'first-password']);
     foreach (['/admin', '/admin/orders', "/admin/products/$shirt/edit"] as $path) {
         $look("$path ($language)", $foreign->get($path));

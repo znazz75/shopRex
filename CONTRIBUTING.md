@@ -25,7 +25,7 @@ docs corrections, and translations don't need this step.
   another server. See [docs/LIBRARIES.md](docs/LIBRARIES.md).
 - **Match the existing style**: small classes without a framework, prepared
   statements for all queries, `__()` for any user-facing string (see
-  [Languages](README.md#languages) - `en.php`, `de.php`, and `fr.php` all
+  [Languages](README.md#languages) - the six files in `lang/` all
   need the new keys), CSRF protection on every state-changing form
   (`csrfField()` / `requireCsrf()`).
 - **Write comments for somebody who is just starting**, in English: every class
@@ -43,7 +43,7 @@ docs corrections, and translations don't need this step.
   handling, admin access control - get extra scrutiny; explain your
   reasoning in the PR description.
 - **Update the README** alongside any behavior change it documents, in all
-  three languages (`README.md`, `README.de.md`, `README.fr.md`). This project treats the README as the spec.
+  six languages (`README.md` and `README.de.md`, `.fr.md`, `.es.md`, `.nl.md`, `.pl.md`). This project treats the README as the spec.
 - Lint your PHP before submitting: `php -l path/to/file.php` on every file
   you touched, and run the [tests](#tests).
 - **Keep the command line complete**: a new function in the back office needs
@@ -109,7 +109,7 @@ the [changelog](CHANGELOG.md) until that version is published.
 
 The number is in four places, and `tests/cli.php` fails if they differ:
 [VERSION](VERSION), `SHOPREX_VERSION` in `config/config.php`, the newest
-heading of the changelog, and the badge at the top of all three READMEs.
+heading of the changelog, and the badge at the top of all six READMEs.
 
 To publish a release:
 

@@ -6,6 +6,24 @@ Versioning follows this project's own convention (see
 [CONTRIBUTING.md](CONTRIBUTING.md#versioning), not semver): each release
 raises the version by `0.01`, a whole number marks a new architecture.
 
+## [4.04] - unreleased
+
+**Updating from 4.03:** copy the new files over the old ones, then start the
+update of the database (**Admin → Dashboard** or `bin/shoprex db:update`).
+
+### Added
+
+- **Spanish, Dutch and Polish**: storefront, back office, emails, invoices, country
+  names, installer, demo products and README. Prices, percentages and dates are written
+  as usual in each language. The editor for pages and emails speaks them too.
+- New shops offer all six languages, as chosen under **Admin → Settings**.
+
+### Changed
+
+- Shops that are updated keep offering the languages they had. Tick the new ones under
+  **Admin → Settings** if you want them. The update adds emails and menu names, but no
+  legal pages: until you write them, visitors see the ones in your default language.
+
 ## [4.03] - 2027-01-02
 
 **Updating from 4.02:** copy the new files over the old ones. The web server

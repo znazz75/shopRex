@@ -13,9 +13,9 @@ final class ColorThemes
 {
     /** key => name per language (English is enough), Bootstrap's light/dark mode, accent colour and colour of the navigation bar */
     public const ALL = [
-        'default' => ['label' => ['en' => 'Default (light)', 'de' => 'Standard (hell)', 'fr' => 'Standard (clair)'], 'bs_theme' => 'light', 'accent' => '#0d6efd', 'navbar_bg' => '#212529'],
-        'dark'    => ['label' => ['en' => 'Midnight (dark)', 'de' => 'Mitternacht (dunkel)', 'fr' => 'Minuit (sombre)'], 'bs_theme' => 'dark', 'accent' => '#6ea8fe', 'navbar_bg' => '#000000'],
-        'ocean'   => ['label' => ['en' => 'Ocean (teal)', 'de' => 'Ozean (blaugrün)', 'fr' => 'Océan (bleu-vert)'], 'bs_theme' => 'light', 'accent' => '#0f766e', 'navbar_bg' => '#0f766e'],
+        'default' => ['label' => ['en' => 'Default (light)', 'de' => 'Standard (hell)', 'fr' => 'Standard (clair)', 'es' => 'Estándar (claro)', 'nl' => 'Standaard (licht)', 'pl' => 'Standardowy (jasny)'], 'bs_theme' => 'light', 'accent' => '#0d6efd', 'navbar_bg' => '#212529'],
+        'dark'    => ['label' => ['en' => 'Midnight (dark)', 'de' => 'Mitternacht (dunkel)', 'fr' => 'Minuit (sombre)', 'es' => 'Medianoche (oscuro)', 'nl' => 'Middernacht (donker)', 'pl' => 'Północ (ciemny)'], 'bs_theme' => 'dark', 'accent' => '#6ea8fe', 'navbar_bg' => '#000000'],
+        'ocean'   => ['label' => ['en' => 'Ocean (teal)', 'de' => 'Ozean (blaugrün)', 'fr' => 'Océan (bleu-vert)', 'es' => 'Océano (verde azulado)', 'nl' => 'Oceaan (blauwgroen)', 'pl' => 'Ocean (morski)'], 'bs_theme' => 'light', 'accent' => '#0f766e', 'navbar_bg' => '#0f766e'],
     ];
 
     /**

@@ -30,6 +30,8 @@ tests.
 - `phpmailer`: only `PHPMailer.php`, `SMTP.php`, `Exception.php` and `LICENSE`.
 - `suneditor`: the three files from `dist/` of the npm package without
   `suneditor-contents.min.css`, plus `src/langs/de.js` and `fr.js` in `lang/`.
+  `es.js`, `nl.js` and `pl.js` there were written for shopRex: keep them, and add
+  keys a new version brings.
 - `tfpdf`: `tfpdf.php` and `font/unifont/ttfonts.php`. The files
   `dejavusanscondensed*` are measurements tFPDF writes the first time it uses a
   font. They are included so that the shop never has to write into its program

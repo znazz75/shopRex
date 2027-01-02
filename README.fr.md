@@ -1,8 +1,8 @@
 # shopRex
 
-[English](README.md) | [Deutsch](README.de.md) | **Français**
+[English](README.md) | [Deutsch](README.de.md) | **Français** | [Español](README.es.md) | [Nederlands](README.nl.md) | [Polski](README.pl.md)
 
-[![Version](https://img.shields.io/badge/version-4.03-blue.svg)](https://github.com/znazz75/shopRex/releases)
+[![Version](https://img.shields.io/badge/version-4.04-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
@@ -24,8 +24,8 @@ plutôt que comme un produit fini. La boutique repose sur Bootstrap 5
 (+ SortableJS pour le tri, SunEditor pour le texte enrichi, Cropper.js pour le
 recadrage des images — tous inclus, voir
 [Bibliothèques externes](#bibliothèques-externes)). L'ensemble du site
-(boutique et administration) est d'emblée trilingue (anglais/allemand/
-français) ; vous pouvez activer ou désactiver chaque langue (jusqu'à n'en
+(boutique et administration) existe d'emblée en six langues (anglais/allemand/
+français/espagnol/néerlandais/polonais) ; vous pouvez activer ou désactiver chaque langue (jusqu'à n'en
 garder qu'une, ce qui fait disparaître tout sélecteur de langue) ou en ajouter
 d'autres. La TVA est entièrement configurable, le passage en caisse produit une
 vraie facture PDF, et la boutique comprend un droit de rétractation
@@ -104,7 +104,7 @@ connaissance aucun ne l'offre d'emblée sous cette forme :
 
 **Boutique**
 - Mise en page **Bootstrap 5** moderne, **modifiable depuis l'administration** (Admin → Paramètres → 3 thèmes fournis : Standard, Minuit/sombre, Océan) — voir [Thème de la boutique](#thème-de-la-boutique)
-- **Trilingue (anglais/allemand/français) d'emblée, extensible à toute autre langue, chaque langue pouvant être désactivée depuis l'administration** — un sélecteur de langue figure dans l'en-tête dès que plus d'une langue est activée ; voir [Langues](#langues)
+- **Six langues (anglais/allemand/français/espagnol/néerlandais/polonais) d'emblée, extensible à toute autre langue, chaque langue pouvant être désactivée depuis l'administration** — un sélecteur de langue figure dans l'en-tête dès que plus d'une langue est activée ; voir [Langues](#langues)
 - Liste de produits avec tri (nouveautés, prix, nom), **filtres** (prix, disponibilité, options comme la taille et la couleur) et **pagination réglable** (20/50/200/tous, mémorisée par visiteur) — voir [Pagination](#pagination)
 - Catégories **imbriquées sans limite** (catégorie > sous-catégorie > sous-catégorie > ...), avec fil d'Ariane, menu déroulant au survol, image et ordre propres
 - **Recherche** dans les produits et les catégories (`/search`) : mots dans n'importe quel ordre, pluriels, trémas et accents, fautes de frappe, références avec ou sans traits d'union, valeurs d'options — les meilleurs résultats d'abord, avec le même tri et les mêmes filtres que les catégories
@@ -414,17 +414,17 @@ recolorer autre chose que ce que `style.css` prévoit déjà.
 
 ## Langues
 
-Livrée en trois langues (anglais + allemand + français), **à la fois** dans la
+Livrée en anglais, allemand, français, espagnol, néerlandais et polonais, **à la fois** dans la
 boutique et dans l'administration, et conçue pour en accueillir d'autres sans
 modifier chaque page :
 
-- `lang/en.php`, `de.php` et `fr.php` renvoient chacun un tableau plat
-  `'namespace.key' => 'string'` (plus de 1 500 clés, identiques dans les trois) ;
+- `lang/en.php`, `de.php`, `fr.php`, `es.php`, `nl.php` et `pl.php` renvoient chacun un tableau plat
+  `'namespace.key' => 'string'` (plus de 1 900 clés, identiques dans tous) ;
   `__('key', ['token' => $value])` (`Services\I18n::t()`) cherche dans la langue
   actuelle, se rabat sur l'anglais pour ce qui manque et remplace les `{token}`.
 - **Ajouter une langue** : déposez un nouveau fichier `lang/xx.php` avec les
   mêmes clés (une entrée `_meta_name` donne son nom affiché, p. ex.
-  `'Español'`) - il est détecté partout où un choix de langue apparaît, sans
+  `'Italiano'`) - il est détecté partout où un choix de langue apparaît, sans
   autre changement. **Admin → Paramètres → Langues activées** l'explique aussi
   directement dans l'administration.
 - **Activer ou désactiver une langue** sous **Admin → Paramètres → Langues
@@ -437,6 +437,8 @@ modifier chaque page :
   qu'une langue fait disparaître tout sélecteur** - il ne s'affiche que s'il y
   en a plus d'une. Au moins une langue reste toujours activée ; enregistrer
   sans aucune case cochée les réactive toutes au lieu de bloquer le site.
+  Une boutique mise à jour depuis une version antérieure à 4.04 garde ses
+  langues ; cochez-y l'espagnol, le néerlandais ou le polonais si vous le voulez.
 - Visiteurs et administrateurs peuvent **changer de langue à tout moment** avec
   le sélecteur de la barre de navigation (boutique) ou du menu latéral
   (administration) - `?lang=xx` est mémorisé dans `$_SESSION['language']` pour
@@ -658,9 +660,9 @@ expert-comptable.
 ## Fichiers CSV
 
 Les produits, les commandes (listes, une ligne par article) et les écritures
-(**Finances**) peuvent être enregistrés en CSV. En allemand et en français, les
-fichiers utilisent le point-virgule et la virgule décimale, en anglais la
-virgule et le point ; les tableurs les ouvrent directement dans les deux cas.
+(**Finances**) peuvent être enregistrés en CSV. En anglais, les
+fichiers utilisent la virgule et le point, dans toutes les autres langues le
+point-virgule et la virgule décimale ; les tableurs les ouvrent directement dans les deux cas.
 
 **Admin → Produits → Import CSV** relit le format exporté. Les produits sont
 reconnus à leur `sku` ; les colonnes absentes du fichier restent inchangées et
@@ -992,7 +994,7 @@ anglais) pour le détail (espaces de noms, rôle des classes, et pourquoi
 install.php           Assistant de première installation (voir Installation) - autonome, hors de src/,
                        avec ses propres petites copies de e()/CSRF ; partage src/Services/Installer.php avec bin/shoprex
 config/                Configuration de la base et du site ; installed.php est généré, non versionné
-lang/en.php, de.php, fr.php   Traductions (ajouter une langue : déposer un nouveau xx.php ici)
+lang/en.php, de.php, ...      Traductions (ajouter une langue : déposer un nouveau xx.php ici)
 bin/shoprex            La ligne de commande (voir Ligne de commande) - bloquée à l'accès web
 src/                   L'application orientée objet - bloquée à l'accès web direct (src/.htaccess) ;
                        atteinte uniquement par index.php
@@ -1077,7 +1079,7 @@ pour les chiffres, les réglages du serveur et les limites du test.
   l'ajout au panier et à la caisse) - si vous changez le calcul, modifiez les
   deux.
 - **Étendue des traductions** : l'interface de la boutique et de
-  l'administration et tous les e-mails sont entièrement traduits EN/DE/FR, les
+  l'administration et tous les e-mails sont entièrement traduits EN/DE/FR/ES/NL/PL, les
   pages ont une ligne par langue, et nom, description courte, description et
   libellés d'options des produits existent aussi par langue (Admin → Produits →
   modifier) - voir [Langues](#langues). De même pour les noms et textes

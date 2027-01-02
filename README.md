@@ -1,8 +1,8 @@
 # shopRex
 
-**English** | [Deutsch](README.de.md) | [Français](README.fr.md)
+**English** | [Deutsch](README.de.md) | [Français](README.fr.md) | [Español](README.es.md) | [Nederlands](README.nl.md) | [Polski](README.pl.md)
 
-[![Version](https://img.shields.io/badge/version-4.03-blue.svg)](https://github.com/znazz75/shopRex/releases)
+[![Version](https://img.shields.io/badge/version-4.04-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
@@ -20,8 +20,8 @@ structure, meant as a starting point you extend rather than a finished
 product. The storefront runs on Bootstrap 5 (+ SortableJS for
 sorting, SunEditor for rich text, Cropper.js for
 image cropping — all included, see [External libraries](#external-libraries)).
-The whole site (storefront and back office) ships trilingual out of the
-box (English/German/French), lets you enable/disable individual languages
+The whole site (storefront and back office) ships in six languages out of the
+box (English/German/French/Spanish/Dutch/Polish), lets you enable/disable individual languages
 (down to just one, which removes language-switching UI entirely) or add
 more, VAT is fully configurable, checkout generates a real PDF invoice,
 and it includes a functional right-of-withdrawal flow, RMA/warranty
@@ -95,7 +95,7 @@ has it in this form out of the box:
 
 **Storefront**
 - Modern **Bootstrap 5** layout, **switchable from the back office** (Admin → Settings → 3 built-in themes: Default, Midnight/Dark, Ocean) — see [Frontend theme](#frontend-theme)
-- **Trilingual (English/German/French) out of the box, extensible to any language, and toggleable per-language from the back office** — a language switcher is available in the header whenever more than one language is enabled; see [Languages](#languages)
+- **Six languages (English/German/French/Spanish/Dutch/Polish) out of the box, extensible to any language, and toggleable per-language from the back office** — a language switcher is available in the header whenever more than one language is enabled; see [Languages](#languages)
 - Product listing with sorting (newest, price, name), **filters** (price, availability, options such as size and color) and **configurable pagination** (20/50/200/all, persisted per visitor) — see [Pagination](#pagination)
 - Categories with **unlimited nesting** (category > subcategory > subcategory > ...), with breadcrumbs, a hover-dropdown nav, and an image and order of their own
 - **Site search** across products and categories (`/search`): words in any order, plurals, umlauts, typos, SKUs with or without hyphens, option values — best matches first, with the same sorting and filters as the categories
@@ -391,17 +391,17 @@ what's already listed in `style.css`.
 
 ## Languages
 
-Ships trilingual (English + German + French) across **both** the storefront
+Ships in English, German, French, Spanish, Dutch and Polish across **both** the storefront
 and the back office, and is built to take more languages without code
 changes to every page:
 
-- `lang/en.php`, `de.php`, and `fr.php` each return a flat
-  `'namespace.key' => 'string'` array (more than 1,500 keys, kept in lockstep across all
-  three); `__('key', ['token' => $value])` (`Services\I18n::t()`) looks up
+- `lang/en.php`, `de.php`, `fr.php`, `es.php`, `nl.php` and `pl.php` each return a flat
+  `'namespace.key' => 'string'` array (more than 1,900 keys, the same ones in every
+  file); `__('key', ['token' => $value])` (`Services\I18n::t()`) looks up
   the current language, falls back to English for anything missing, and
   does `{token}` substitution.
 - **Add a language** by dropping a new `lang/xx.php` file with the
-  same keys (a `_meta_name` entry sets its display name, e.g. `'Español'`)
+  same keys (a `_meta_name` entry sets its display name, e.g. `'Italiano'`)
   - it's auto-detected everywhere a language picker appears, no other
     changes needed. **Admin → Settings → Languages** shows this same
     how-to directly in the back office too.
@@ -416,7 +416,8 @@ changes to every page:
   one language removes language-switching UI entirely** - the picker only
   ever renders when more than one is enabled. At least one language always
   stays enabled; saving with none checked re-enables all of them rather
-  than locking the site out.
+  than locking the site out. A shop updated from before 4.04 keeps the
+  languages it had; tick Spanish, Dutch or Polish there if you want them.
 - Visitors and admins can **switch language at any time** via the picker in
   the navbar (storefront) or sidebar (admin) - `?lang=xx` persists to
   `$_SESSION['language']` for the rest of the visit (`getCurrentLanguage()`/
@@ -625,8 +626,8 @@ ask your tax adviser.
 ## CSV files
 
 Products, orders (lists, one line per article) and bookings (**Finance**) can
-be saved as CSV. In German and French the files use semicolons and decimal
-commas, in English commas and points; spreadsheets open either directly.
+be saved as CSV. In English the files use commas and points, in all other
+languages semicolons and decimal commas; spreadsheets open either directly.
 
 **Admin → Products → CSV import** reads the exported format again. Products
 are recognised by `sku`; columns missing in the file stay as they are, and
@@ -943,7 +944,7 @@ through `src/`).
 install.php           First-run setup wizard (see Setup above) - runs standalone, outside src/,
                        with its own small copies of e()/CSRF; shares src/Services/Installer.php with bin/shoprex
 config/                DB + site configuration; installed.php is generated, not committed
-lang/en.php, de.php, fr.php   Translation strings (add a language: drop a new xx.php here)
+lang/en.php, de.php, ...      Translation strings (add a language: drop a new xx.php here)
 bin/shoprex            The command line (see Command line) - blocked from web access
 src/                   The OOP application - blocked from direct web access (src/.htaccess);
                        reached only through index.php
@@ -1026,7 +1027,7 @@ the server settings and the limits of the test.
   directly by `Models\Cart` for the authoritative price at add-to-cart/
   checkout time) - if you change the discount math, update both.
 - **Language coverage**: the storefront/admin UI chrome and all emails are
-  fully translated EN/DE/FR, CMS pages support one row per language, and
+  fully translated EN/DE/FR/ES/NL/PL, CMS pages support one row per language, and
   product name/short description/description/option labels are
   per-language too (Admin → Products → edit) - see [Languages](#languages).
   Category names and intro texts are too.

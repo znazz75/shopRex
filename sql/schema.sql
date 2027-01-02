@@ -91,7 +91,9 @@ CREATE TABLE tax_rate_translations (
 
 INSERT INTO tax_rate_translations (tax_rate_id, language, name) VALUES
     (1, 'de', 'Regelsteuersatz'), (1, 'fr', 'Taux normal'),
-    (2, 'de', 'Ermäßigter Steuersatz'), (2, 'fr', 'Taux réduit');
+    (1, 'es', 'Tipo general'), (1, 'nl', 'Standaardtarief'), (1, 'pl', 'Stawka podstawowa'),
+    (2, 'de', 'Ermäßigter Steuersatz'), (2, 'fr', 'Taux réduit'),
+    (2, 'es', 'Tipo reducido'), (2, 'nl', 'Verlaagd tarief'), (2, 'pl', 'Stawka obniżona');
 
 -- ------------------------------------------------------------
 -- Products
@@ -536,7 +538,8 @@ CREATE TABLE shipping_method_translations (
 ) ENGINE=InnoDB;
 
 INSERT INTO shipping_method_translations (shipping_method_id, language, name) VALUES
-    (1, 'de', 'Standardversand'), (1, 'fr', 'Livraison standard');
+    (1, 'de', 'Standardversand'), (1, 'fr', 'Livraison standard'),
+    (1, 'es', 'Envío estándar'), (1, 'nl', 'Standaardverzending'), (1, 'pl', 'Wysyłka standardowa');
 INSERT INTO shipping_weight_tiers (shipping_method_id, up_to_weight_kg, price, sort_order) VALUES
     (1, 1000.00, 4.90, 1);
 
@@ -958,7 +961,7 @@ CREATE TABLE settings (
 
 INSERT INTO settings (setting_key, setting_value) VALUES
     -- Newest change to the tables; raise it together with sql/upgrade-X.XX.sql
-    ('db_version', '4.02'),
+    ('db_version', '4.04'),
     ('shop_name', 'shopRex'),
     ('shop_email', 'shop@example.com'),
     ('currency', 'EUR'),
@@ -1220,15 +1223,25 @@ CREATE TABLE menu_item_translations (
 
 INSERT INTO menu_item_translations (menu_item_id, language, label) VALUES
     (1, 'de', 'Startseite'), (1, 'fr', 'Accueil'),
+    (1, 'es', 'Inicio'), (1, 'nl', 'Startpagina'), (1, 'pl', 'Strona główna'),
     (2, 'de', 'Über uns'), (2, 'fr', 'À propos de nous'),
+    (2, 'es', 'Sobre nosotros'), (2, 'nl', 'Over ons'), (2, 'pl', 'O nas'),
     (3, 'de', 'Über uns'), (3, 'fr', 'À propos de nous'),
+    (3, 'es', 'Sobre nosotros'), (3, 'nl', 'Over ons'), (3, 'pl', 'O nas'),
     (4, 'de', 'Impressum'), (4, 'fr', 'Mentions légales'),
+    (4, 'es', 'Aviso legal'), (4, 'nl', 'Juridische informatie'), (4, 'pl', 'Informacje prawne'),
     (5, 'de', 'Datenschutz'), (5, 'fr', 'Confidentialité'),
+    (5, 'es', 'Privacidad'), (5, 'nl', 'Privacy'), (5, 'pl', 'Prywatność'),
     (6, 'de', 'Urheberrecht'), (6, 'fr', 'Droits d''auteur'),
+    (6, 'es', 'Derechos de autor'), (6, 'nl', 'Auteursrecht'), (6, 'pl', 'Prawa autorskie'),
     (7, 'de', 'Kontakt'), (7, 'fr', 'Contact'),
+    (7, 'es', 'Contacto'), (7, 'nl', 'Contact'), (7, 'pl', 'Kontakt'),
     (8, 'de', 'AGB'), (8, 'fr', 'CGV'),
+    (8, 'es', 'Condiciones generales'), (8, 'nl', 'Algemene voorwaarden'), (8, 'pl', 'Regulamin'),
     (9, 'de', 'Widerrufsrecht'), (9, 'fr', 'Droit de rétractation'),
-    (10, 'de', 'Barrierefreiheit'), (10, 'fr', 'Accessibilité');
+    (9, 'es', 'Derecho de desistimiento'), (9, 'nl', 'Herroepingsrecht'), (9, 'pl', 'Prawo odstąpienia od umowy'),
+    (10, 'de', 'Barrierefreiheit'), (10, 'fr', 'Accessibilité'),
+    (10, 'es', 'Accesibilidad'), (10, 'nl', 'Toegankelijkheid'), (10, 'pl', 'Dostępność');
 
 -- ================================================================
 -- Legal/compliance features. See
@@ -1891,3 +1904,446 @@ INSERT IGNORE INTO email_templates (template_key, language, subject, body_html) 
      '{{newsletter_content}}<p style="color:#666;font-size:12px;border-top:1px solid #e5e7eb;margin-top:32px;padding-top:12px;">Sie erhalten diese E-Mail, weil Sie unseren Newsletter abonniert haben. <a href="{{unsubscribe_url}}">Abmelden</a></p>'),
     ('newsletter', 'fr', '{{newsletter_subject}}',
      '{{newsletter_content}}<p style="color:#666;font-size:12px;border-top:1px solid #e5e7eb;margin-top:32px;padding-top:12px;">Vous recevez cet e-mail car vous êtes abonné à notre newsletter. <a href="{{unsubscribe_url}}">Se désabonner</a></p>');
+
+-- ------------------------------------------------------------
+-- Spanish, Dutch and Polish: emails and page templates
+-- ------------------------------------------------------------
+INSERT IGNORE INTO email_templates (template_key, language, subject, body_html) VALUES
+    ('_header', 'es', NULL,
+     '<div style="background:#1f2937;color:#fff;padding:20px 24px;"><h1 style="margin:0;font-size:20px;">{{shop_name}}</h1></div><div style="padding:24px;">'),
+    ('_footer', 'es', NULL,
+     '<p style="margin-top:24px;color:#666;font-size:13px;">Si tiene alguna pregunta, responda simplemente a este correo.</p><p style="margin-top:12px;color:#666;font-size:12px;">{{shop_details}}</p></div>'),
+    ('order_confirmation', 'es', 'Hemos recibido su pedido {{order_number}} en {{shop_name}}',
+     '<h2 style="margin-top:0;">¡Gracias por su pedido, {{customer_name}}!</h2><p>Hemos recibido su pedido <strong>{{order_number}}</strong> y lo tramitaremos en breve. Le escribiremos en cuanto haya novedades.</p>{{order_items_table}}{{bank_transfer_details}}{{legal_info}}'),
+    ('order_notify_shop', 'es', 'Nuevo pedido {{order_number}} de {{customer_name}}',
+     '<h2 style="margin-top:0;">Nuevo pedido</h2><p><a href="{{order_url}}">{{order_number}}</a></p><p>{{shipping_address}}<br>{{customer_email}}</p><p><strong>Pago:</strong> {{payment_method}}</p>{{customer_notes}}{{order_items_table}}'),
+    ('payment_problem_notify_shop', 'es', 'Compruebe el pago del pedido {{order_number}}',
+     '<h2 style="margin-top:0;">Compruebe este pago</h2><p>{{problem}}</p><p>Pedido: <a href="{{order_url}}">{{order_number}}</a></p>'),
+    ('download_ready', 'es', 'Sus descargas del pedido {{order_number}} en {{shop_name}}',
+     '<h2 style="margin-top:0;">Sus descargas están listas, {{customer_name}}</h2><p>Estos son los archivos de su pedido <strong>{{order_number}}</strong>:</p>{{download_files}}<p><a href="{{download_url}}">Ir a sus descargas</a></p><p style="color:#666;font-size:13px;">{{download_terms}}</p><p style="color:#666;font-size:13px;">Este enlace es solo para usted. No lo comparta con nadie.</p>'),
+    ('invoice_resend', 'es', 'Su factura del pedido {{order_number}} en {{shop_name}}',
+     '<h2 style="margin-top:0;">Aquí tiene su factura, {{customer_name}}</h2><p>Como ha solicitado, adjuntamos la factura <strong>{{invoice_number}}</strong> de su pedido <strong>{{order_number}}</strong>.</p>'),
+    ('payment_reminder', 'es', 'Recordatorio de pago: su pedido {{order_number}} en {{shop_name}}',
+     '<h2 style="margin-top:0;">Pago pendiente, {{customer_name}}</h2><p>El pedido <strong>{{order_number}}</strong> del {{order_date}} (importe total <strong>{{order_total}}</strong>) todavía no consta como pagado. Días transcurridos desde el pedido: {{days_since_order}}. Realice el pago lo antes posible o póngase en contacto con nosotros si ya ha pagado.</p>'),
+    ('order_status_update', 'es', 'Novedades sobre su pedido {{order_number}} en {{shop_name}}',
+     '<h2 style="margin-top:0;">El estado de su pedido ha cambiado</h2><p>El pedido <strong>{{order_number}}</strong> tiene ahora el estado:</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;color:#1f2937;">{{status}}</p>{{tracking}}{{admin_notes}}'),
+    ('registration_welcome', 'es', 'Le damos la bienvenida a {{shop_name}}, {{customer_name}}',
+     '<h2 style="margin-top:0;">¡Hola, {{customer_name}}!</h2><p>Su cuenta en {{shop_name}} se ha creado. Puede iniciar sesión en cualquier momento para ver sus pedidos y los datos de su cuenta.</p><p><a href="{{account_url}}">Ir a mi cuenta</a></p>'),
+    ('password_reset', 'es', 'Restablezca su contraseña en {{shop_name}}',
+     '<h2 style="margin-top:0;">Restablecer la contraseña</h2><p>Hola, {{customer_name}}: haga clic en el enlace de abajo para elegir una contraseña nueva. El enlace es válido durante 1 hora.</p><p><a href="{{reset_link}}">Restablecer mi contraseña</a></p><p style="color:#666;font-size:13px;">Si no lo ha solicitado, puede ignorar este correo.</p>'),
+    ('account_deletion_warning', 'es', 'Su cuenta en {{shop_name}} se eliminará pronto',
+     '<h2 style="margin-top:0;">Está prevista la eliminación de su cuenta</h2><p>Hola, {{customer_name}}: su cuenta lleva mucho tiempo inactiva. Según nuestra política de conservación de datos, se eliminará automáticamente el <strong>{{deletion_date}}</strong>, a menos que inicie sesión antes. Los pedidos se conservan sin sus datos personales, como exige la ley.</p><p><a href="{{login_url}}">Iniciar sesión para conservar mi cuenta</a></p>'),
+    ('contact_form_notify_shop', 'es', 'Nuevo mensaje de {{name}}',
+     '<h2 style="margin-top:0;">Nuevo mensaje del formulario de contacto</h2><p><strong>De:</strong> {{name}} ({{email}})</p><p><strong>Asunto:</strong> {{subject}}</p><p>{{message}}</p>'),
+    ('contact_form_confirmation', 'es', 'Hemos recibido su mensaje - {{shop_name}}',
+     '<h2 style="margin-top:0;">¡Gracias por escribirnos, {{name}}!</h2><p>Hemos recibido su mensaje y le responderemos lo antes posible.</p>'),
+    ('withdrawal_request_received', 'es', 'Hemos recibido su desistimiento del pedido {{order_number}}',
+     '<h2 style="margin-top:0;">Desistimiento recibido</h2><p>Hola, {{customer_name}}: hemos recibido su desistimiento del pedido <strong>{{order_number}}</strong> el {{submitted_at}}. Afecta a:</p>{{withdrawal_items}}<p>Motivo indicado: {{reason}}</p><p>Su desistimiento tiene el número {{request_number}}. En breve le escribiremos sobre la devolución y el reembolso.</p>'),
+    ('withdrawal_request_notify_shop', 'es', 'Desistimiento del pedido {{order_number}}',
+     '<h2 style="margin-top:0;">Nuevo desistimiento</h2><p>Pedido <strong>{{order_number}}</strong>, desistimiento {{request_number}} de {{customer_name}} ({{customer_email}}), recibido el {{submitted_at}}:</p>{{withdrawal_items}}<p>Motivo indicado: {{reason}}</p>'),
+    ('withdrawal_request_approved', 'es', 'Su desistimiento del pedido {{order_number}} se ha aceptado',
+     '<h2 style="margin-top:0;">Desistimiento aceptado</h2><p>Hola, {{customer_name}}: su desistimiento del pedido <strong>{{order_number}}</strong> se ha aceptado. {{admin_notes}}</p>'),
+    ('withdrawal_request_rejected', 'es', 'Su desistimiento del pedido {{order_number}} se ha rechazado',
+     '<h2 style="margin-top:0;">Desistimiento rechazado</h2><p>Hola, {{customer_name}}: su desistimiento del pedido <strong>{{order_number}}</strong> se ha rechazado. {{admin_notes}}</p>'),
+    ('rma_ticket_received', 'es', 'Hemos recibido su reclamación del pedido {{order_number}}',
+     '<h2 style="margin-top:0;">Reclamación recibida</h2><p>Hola, {{customer_name}}: hemos recibido su reclamación sobre <strong>{{product_name}}</strong> del pedido {{order_number}}. La revisaremos y le responderemos.</p>'),
+    ('rma_ticket_notify_shop', 'es', 'Reclamación del pedido {{order_number}}',
+     '<h2 style="margin-top:0;">Nueva reclamación</h2><p>Pedido <strong>{{order_number}}</strong>, producto: {{product_name}}, tipo de garantía: {{warranty_claim_type}}</p><p>{{defect_description}}</p>'),
+    ('rma_ticket_status_update', 'es', 'Novedades sobre su reclamación del pedido {{order_number}}',
+     '<h2 style="margin-top:0;">Novedades sobre su reclamación</h2><p>Su reclamación del pedido <strong>{{order_number}}</strong> tiene ahora el estado:</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;">{{status}}</p>{{resolution_notes}}'),
+    ('email_change_confirm', 'es', 'Confirme su nueva dirección de correo',
+     '<h2 style="margin-top:0;">Confirme su nueva dirección de correo</h2><p>Hola, {{customer_name}}: confirme que esta es la nueva dirección de correo de su cuenta en {{shop_name}}. El enlace es válido durante 24 horas.</p><p style="text-align:center;margin:24px 0;"><a href="{{confirm_link}}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Confirmar la dirección</a></p><p>Si no lo ha solicitado, ignore este correo. No cambiará nada.</p>'),
+    ('email_changed', 'es', 'La dirección de correo de su cuenta ha cambiado',
+     '<h2 style="margin-top:0;">La dirección de correo de su cuenta ha cambiado</h2><p>Hola, {{customer_name}}: su cuenta en {{shop_name}} usa ahora otra dirección de correo. Con esta dirección ya no se puede iniciar sesión.</p><p>Si no ha sido usted, póngase en contacto con nosotros de inmediato: {{shop_email}}</p>'),
+    ('terms_changed', 'es', 'Nuevas condiciones generales en {{shop_name}}',
+     '<h2 style="margin-top:0;">Nuestras condiciones generales han cambiado</h2><p>Hola, {{customer_name}}: hemos modificado nuestras condiciones generales. Puede leer la nueva versión aquí:</p><p><a href="{{terms_url}}">Leer las nuevas condiciones generales</a></p><p>{{what_to_do}}</p>'),
+    ('company_request_notify_shop', 'es', 'Nueva cuenta de empresa: {{company}}',
+     '<h2 style="margin-top:0;">Una empresa quiere registrarse</h2><p>{{customer_name}} se ha registrado para una empresa. Compruebe los datos y apruebe la cuenta.</p><p>Empresa: {{company}}<br>NIF-IVA: {{vat_id}}</p><p style="text-align:center;margin:24px 0;"><a href="{{admin_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Comprobar la empresa</a></p>'),
+    ('company_approved', 'es', 'Su cuenta de empresa en {{shop_name}} está aprobada',
+     '<h2 style="margin-top:0;">Su cuenta de empresa está aprobada</h2><p>Hola, {{customer_name}}: hemos aprobado la cuenta de {{company}}. Sus precios se aplican desde ahora en cuanto inicie sesión.</p><p style="text-align:center;margin:24px 0;"><a href="{{login_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Iniciar sesión</a></p>'),
+    ('company_rejected', 'es', 'Su cuenta de empresa en {{shop_name}}',
+     '<h2 style="margin-top:0;">No hemos podido aprobar su cuenta de empresa</h2><p>Hola, {{customer_name}}: lamentablemente no hemos podido aprobar la cuenta de {{company}}. Puede seguir comprando como cliente particular. Si tiene alguna pregunta, responda simplemente a este correo.</p>'),
+    ('quote_request_notify_shop', 'es', 'Solicitud de presupuesto {{quote_number}}',
+     '<h2 style="margin-top:0;">Un cliente pide un presupuesto</h2><p>{{customer_name}} pide un presupuesto ({{quote_number}}).</p><p>{{message}}</p><p style="text-align:center;margin:24px 0;"><a href="{{admin_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Responder a la solicitud</a></p>'),
+    ('quote_offered', 'es', 'Nuestro presupuesto {{quote_number}}',
+     '<h2 style="margin-top:0;">Nuestro presupuesto para usted</h2><p>Hola, {{customer_name}}: aquí tiene nuestro presupuesto {{quote_number}}. {{valid_until}}</p><p>{{answer}}</p><p style="text-align:center;margin:24px 0;"><a href="{{quote_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Ver y pedir</a></p>'),
+    ('quote_rejected', 'es', 'Su solicitud de presupuesto {{quote_number}}',
+     '<h2 style="margin-top:0;">No podemos hacerle una oferta</h2><p>Hola, {{customer_name}}: lamentablemente no podemos hacerle una oferta para su solicitud {{quote_number}}.</p><p>{{answer}}</p>'),
+    ('license_keys', 'es', 'Su clave de licencia del pedido {{order_number}}',
+     '<h2 style="margin-top:0;">Aquí tiene su clave de licencia</h2><p>Hola, {{customer_name}}: esta es la clave de licencia de su pedido {{order_number}}. Guárdela en un lugar seguro.</p>{{license_keys}}<p style="text-align:center;margin:24px 0;"><a href="{{download_url}}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Ir a sus descargas</a></p>'),
+    ('newsletter_confirm', 'es', 'Confirme, por favor: boletín de {{shop_name}}',
+     '<h2 style="margin-top:0;">Solo un clic más</h2><p>Alguien ha introducido esta dirección para nuestro boletín. Si ha sido usted, confírmelo:</p><p style="text-align:center;margin:24px 0;"><a href="{{confirm_url}}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Confirmar</a></p><p>Si no, ignore este correo. No volveremos a escribirle y la dirección se eliminará.</p>'),
+    ('newsletter', 'es', '{{newsletter_subject}}',
+     '{{newsletter_content}}<p style="color:#666;font-size:12px;border-top:1px solid #e5e7eb;margin-top:32px;padding-top:12px;">Recibe este correo porque se ha suscrito a nuestro boletín. <a href="{{unsubscribe_url}}">Darse de baja</a></p>'),
+    ('_header', 'nl', NULL,
+     '<div style="background:#1f2937;color:#fff;padding:20px 24px;"><h1 style="margin:0;font-size:20px;">{{shop_name}}</h1></div><div style="padding:24px;">'),
+    ('_footer', 'nl', NULL,
+     '<p style="margin-top:24px;color:#666;font-size:13px;">Hebt u vragen, beantwoord dan gewoon deze e-mail.</p><p style="margin-top:12px;color:#666;font-size:12px;">{{shop_details}}</p></div>'),
+    ('order_confirmation', 'nl', 'Uw bestelling {{order_number}} bij {{shop_name}} is ontvangen',
+     '<h2 style="margin-top:0;">Bedankt voor uw bestelling, {{customer_name}}!</h2><p>Wij hebben uw bestelling <strong>{{order_number}}</strong> ontvangen en verwerken ze binnenkort. Zodra er nieuws is, sturen wij u een e-mail.</p>{{order_items_table}}{{bank_transfer_details}}{{legal_info}}'),
+    ('order_notify_shop', 'nl', 'Nieuwe bestelling {{order_number}} van {{customer_name}}',
+     '<h2 style="margin-top:0;">Nieuwe bestelling</h2><p><a href="{{order_url}}">{{order_number}}</a></p><p>{{shipping_address}}<br>{{customer_email}}</p><p><strong>Betaling:</strong> {{payment_method}}</p>{{customer_notes}}{{order_items_table}}'),
+    ('payment_problem_notify_shop', 'nl', 'Controleer de betaling van bestelling {{order_number}}',
+     '<h2 style="margin-top:0;">Controleer deze betaling</h2><p>{{problem}}</p><p>Bestelling: <a href="{{order_url}}">{{order_number}}</a></p>'),
+    ('download_ready', 'nl', 'Uw downloads van bestelling {{order_number}} bij {{shop_name}}',
+     '<h2 style="margin-top:0;">Uw downloads staan klaar, {{customer_name}}</h2><p>Hier zijn de bestanden van uw bestelling <strong>{{order_number}}</strong>:</p>{{download_files}}<p><a href="{{download_url}}">Naar uw downloads</a></p><p style="color:#666;font-size:13px;">{{download_terms}}</p><p style="color:#666;font-size:13px;">Deze link is alleen voor u bestemd. Geef hem niet door aan anderen.</p>'),
+    ('invoice_resend', 'nl', 'Uw factuur voor bestelling {{order_number}} bij {{shop_name}}',
+     '<h2 style="margin-top:0;">Hier is uw factuur, {{customer_name}}</h2><p>Zoals gevraagd vindt u in de bijlage factuur <strong>{{invoice_number}}</strong> voor uw bestelling <strong>{{order_number}}</strong>.</p>'),
+    ('payment_reminder', 'nl', 'Betalingsherinnering: uw bestelling {{order_number}} bij {{shop_name}}',
+     '<h2 style="margin-top:0;">Betaling openstaand, {{customer_name}}</h2><p>Bestelling <strong>{{order_number}}</strong> van {{order_date}} (totaalbedrag <strong>{{order_total}}</strong>) staat nog niet als betaald geregistreerd. Dagen sinds de bestelling: {{days_since_order}}. Betaal zo snel mogelijk, of neem contact met ons op als u al hebt betaald.</p>'),
+    ('order_status_update', 'nl', 'Nieuws over uw bestelling {{order_number}} bij {{shop_name}}',
+     '<h2 style="margin-top:0;">De status van uw bestelling is gewijzigd</h2><p>Bestelling <strong>{{order_number}}</strong> heeft nu de status:</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;color:#1f2937;">{{status}}</p>{{tracking}}{{admin_notes}}'),
+    ('registration_welcome', 'nl', 'Welkom bij {{shop_name}}, {{customer_name}}!',
+     '<h2 style="margin-top:0;">Welkom, {{customer_name}}!</h2><p>Uw account bij {{shop_name}} is aangemaakt. U kunt op elk moment inloggen om uw bestellingen en accountgegevens te bekijken.</p><p><a href="{{account_url}}">Naar mijn account</a></p>'),
+    ('password_reset', 'nl', 'Stel uw wachtwoord bij {{shop_name}} opnieuw in',
+     '<h2 style="margin-top:0;">Wachtwoord opnieuw instellen</h2><p>Hallo {{customer_name}}, klik op de link hieronder om een nieuw wachtwoord te kiezen. De link is 1 uur geldig.</p><p><a href="{{reset_link}}">Mijn wachtwoord opnieuw instellen</a></p><p style="color:#666;font-size:13px;">Hebt u dit niet aangevraagd, dan kunt u deze e-mail negeren.</p>'),
+    ('account_deletion_warning', 'nl', 'Uw account bij {{shop_name}} wordt binnenkort verwijderd',
+     '<h2 style="margin-top:0;">Uw account wordt binnenkort verwijderd</h2><p>Hallo {{customer_name}}, uw account is al lange tijd niet gebruikt. Volgens ons bewaarbeleid wordt het op <strong>{{deletion_date}}</strong> automatisch verwijderd, tenzij u voor die tijd inlogt. Bestellingen worden zonder uw persoonsgegevens bewaard, zoals de wet vereist.</p><p><a href="{{login_url}}">Inloggen om mijn account te behouden</a></p>'),
+    ('contact_form_notify_shop', 'nl', 'Nieuw bericht van {{name}}',
+     '<h2 style="margin-top:0;">Nieuw bericht via het contactformulier</h2><p><strong>Van:</strong> {{name}} ({{email}})</p><p><strong>Onderwerp:</strong> {{subject}}</p><p>{{message}}</p>'),
+    ('contact_form_confirmation', 'nl', 'Wij hebben uw bericht ontvangen - {{shop_name}}',
+     '<h2 style="margin-top:0;">Bedankt voor uw bericht, {{name}}!</h2><p>Wij hebben uw bericht ontvangen en antwoorden u zo snel mogelijk.</p>'),
+    ('withdrawal_request_received', 'nl', 'Wij hebben uw herroeping van bestelling {{order_number}} ontvangen',
+     '<h2 style="margin-top:0;">Herroeping ontvangen</h2><p>Hallo {{customer_name}}, wij hebben uw herroeping van bestelling <strong>{{order_number}}</strong> ontvangen op {{submitted_at}}. Ze betreft:</p>{{withdrawal_items}}<p>Opgegeven reden: {{reason}}</p><p>Uw herroeping heeft nummer {{request_number}}. Wij nemen binnenkort contact met u op over de retourzending en de terugbetaling.</p>'),
+    ('withdrawal_request_notify_shop', 'nl', 'Herroeping van bestelling {{order_number}}',
+     '<h2 style="margin-top:0;">Nieuwe herroeping</h2><p>Bestelling <strong>{{order_number}}</strong>, herroeping {{request_number}} van {{customer_name}} ({{customer_email}}), ontvangen op {{submitted_at}}:</p>{{withdrawal_items}}<p>Opgegeven reden: {{reason}}</p>'),
+    ('withdrawal_request_approved', 'nl', 'Uw herroeping van bestelling {{order_number}} is goedgekeurd',
+     '<h2 style="margin-top:0;">Herroeping goedgekeurd</h2><p>Hallo {{customer_name}}, uw herroeping van bestelling <strong>{{order_number}}</strong> is goedgekeurd. {{admin_notes}}</p>'),
+    ('withdrawal_request_rejected', 'nl', 'Uw herroeping van bestelling {{order_number}} is afgewezen',
+     '<h2 style="margin-top:0;">Herroeping afgewezen</h2><p>Hallo {{customer_name}}, uw herroeping van bestelling <strong>{{order_number}}</strong> is afgewezen. {{admin_notes}}</p>'),
+    ('rma_ticket_received', 'nl', 'Wij hebben uw garantiemelding voor bestelling {{order_number}} ontvangen',
+     '<h2 style="margin-top:0;">Garantiemelding ontvangen</h2><p>Hallo {{customer_name}}, wij hebben uw melding over <strong>{{product_name}}</strong> uit bestelling {{order_number}} ontvangen. Wij bekijken ze en nemen contact met u op.</p>'),
+    ('rma_ticket_notify_shop', 'nl', 'Garantiemelding voor bestelling {{order_number}}',
+     '<h2 style="margin-top:0;">Nieuwe garantiemelding</h2><p>Bestelling <strong>{{order_number}}</strong>, product: {{product_name}}, soort aanspraak: {{warranty_claim_type}}</p><p>{{defect_description}}</p>'),
+    ('rma_ticket_status_update', 'nl', 'Nieuws over uw garantiemelding voor bestelling {{order_number}}',
+     '<h2 style="margin-top:0;">Nieuws over uw garantiemelding</h2><p>Uw melding voor bestelling <strong>{{order_number}}</strong> heeft nu de status:</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;">{{status}}</p>{{resolution_notes}}'),
+    ('email_change_confirm', 'nl', 'Bevestig uw nieuwe e-mailadres',
+     '<h2 style="margin-top:0;">Bevestig uw nieuwe e-mailadres</h2><p>Hallo {{customer_name}}, bevestig dat dit het nieuwe e-mailadres van uw account bij {{shop_name}} is. De link is 24 uur geldig.</p><p style="text-align:center;margin:24px 0;"><a href="{{confirm_link}}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Adres bevestigen</a></p><p>Hebt u dit niet aangevraagd, negeer deze e-mail dan. Er verandert niets.</p>'),
+    ('email_changed', 'nl', 'Het e-mailadres van uw account is gewijzigd',
+     '<h2 style="margin-top:0;">Het e-mailadres van uw account is gewijzigd</h2><p>Hallo {{customer_name}}, uw account bij {{shop_name}} gebruikt nu een ander e-mailadres. Met dit adres kunt u niet meer inloggen.</p><p>Was u dit niet, neem dan direct contact met ons op: {{shop_email}}</p>'),
+    ('terms_changed', 'nl', 'Nieuwe algemene voorwaarden bij {{shop_name}}',
+     '<h2 style="margin-top:0;">Onze algemene voorwaarden zijn gewijzigd</h2><p>Hallo {{customer_name}}, wij hebben onze algemene voorwaarden gewijzigd. U kunt de nieuwe versie hier lezen:</p><p><a href="{{terms_url}}">Nieuwe algemene voorwaarden lezen</a></p><p>{{what_to_do}}</p>'),
+    ('company_request_notify_shop', 'nl', 'Nieuw bedrijfsaccount: {{company}}',
+     '<h2 style="margin-top:0;">Een bedrijf wil zich registreren</h2><p>{{customer_name}} heeft zich voor een bedrijf geregistreerd. Controleer de gegevens en keur het account goed.</p><p>Bedrijf: {{company}}<br>Btw-nummer: {{vat_id}}</p><p style="text-align:center;margin:24px 0;"><a href="{{admin_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Bedrijf controleren</a></p>'),
+    ('company_approved', 'nl', 'Uw bedrijfsaccount bij {{shop_name}} is goedgekeurd',
+     '<h2 style="margin-top:0;">Uw bedrijfsaccount is goedgekeurd</h2><p>Hallo {{customer_name}}, wij hebben het account voor {{company}} goedgekeurd. Uw prijzen gelden vanaf nu zodra u bent ingelogd.</p><p style="text-align:center;margin:24px 0;"><a href="{{login_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Inloggen</a></p>'),
+    ('company_rejected', 'nl', 'Uw bedrijfsaccount bij {{shop_name}}',
+     '<h2 style="margin-top:0;">Wij konden uw bedrijfsaccount niet goedkeuren</h2><p>Hallo {{customer_name}}, helaas konden wij het account voor {{company}} niet goedkeuren. U kunt nog steeds als particuliere klant bestellen. Hebt u vragen, beantwoord dan gewoon deze e-mail.</p>'),
+    ('quote_request_notify_shop', 'nl', 'Offerteaanvraag {{quote_number}}',
+     '<h2 style="margin-top:0;">Een klant vraagt een offerte aan</h2><p>{{customer_name}} vraagt een offerte aan ({{quote_number}}).</p><p>{{message}}</p><p style="text-align:center;margin:24px 0;"><a href="{{admin_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Aanvraag beantwoorden</a></p>'),
+    ('quote_offered', 'nl', 'Onze offerte {{quote_number}}',
+     '<h2 style="margin-top:0;">Onze offerte voor u</h2><p>Hallo {{customer_name}}, hier is onze offerte {{quote_number}}. {{valid_until}}</p><p>{{answer}}</p><p style="text-align:center;margin:24px 0;"><a href="{{quote_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Bekijken en bestellen</a></p>'),
+    ('quote_rejected', 'nl', 'Uw offerteaanvraag {{quote_number}}',
+     '<h2 style="margin-top:0;">Wij kunnen u geen offerte doen</h2><p>Hallo {{customer_name}}, helaas kunnen wij u voor uw aanvraag {{quote_number}} geen offerte doen.</p><p>{{answer}}</p>'),
+    ('license_keys', 'nl', 'Uw licentiesleutel voor bestelling {{order_number}}',
+     '<h2 style="margin-top:0;">Hier is uw licentiesleutel</h2><p>Hallo {{customer_name}}, dit is de licentiesleutel voor uw bestelling {{order_number}}. Bewaar hem goed.</p>{{license_keys}}<p style="text-align:center;margin:24px 0;"><a href="{{download_url}}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Naar uw downloads</a></p>'),
+    ('newsletter_confirm', 'nl', 'Graag bevestigen: nieuwsbrief van {{shop_name}}',
+     '<h2 style="margin-top:0;">Nog één klik</h2><p>Iemand heeft dit adres voor onze nieuwsbrief opgegeven. Was u dat, bevestig het dan:</p><p style="text-align:center;margin:24px 0;"><a href="{{confirm_url}}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Bevestigen</a></p><p>Zo niet, negeer deze e-mail dan gewoon. U hoort dan niets meer van ons en het adres wordt verwijderd.</p>'),
+    ('newsletter', 'nl', '{{newsletter_subject}}',
+     '{{newsletter_content}}<p style="color:#666;font-size:12px;border-top:1px solid #e5e7eb;margin-top:32px;padding-top:12px;">U ontvangt deze e-mail omdat u zich voor onze nieuwsbrief hebt aangemeld. <a href="{{unsubscribe_url}}">Afmelden</a></p>'),
+    ('_header', 'pl', NULL,
+     '<div style="background:#1f2937;color:#fff;padding:20px 24px;"><h1 style="margin:0;font-size:20px;">{{shop_name}}</h1></div><div style="padding:24px;">'),
+    ('_footer', 'pl', NULL,
+     '<p style="margin-top:24px;color:#666;font-size:13px;">W razie pytań po prostu odpowiedz na tego e-maila.</p><p style="margin-top:12px;color:#666;font-size:12px;">{{shop_details}}</p></div>'),
+    ('order_confirmation', 'pl', 'Otrzymaliśmy Twoje zamówienie {{order_number}} w {{shop_name}}',
+     '<h2 style="margin-top:0;">Dziękujemy za zamówienie, {{customer_name}}!</h2><p>Otrzymaliśmy zamówienie <strong>{{order_number}}</strong> i wkrótce je zrealizujemy. Napiszemy, gdy tylko będzie coś nowego.</p>{{order_items_table}}{{bank_transfer_details}}{{legal_info}}'),
+    ('order_notify_shop', 'pl', 'Nowe zamówienie {{order_number}} – {{customer_name}}',
+     '<h2 style="margin-top:0;">Nowe zamówienie</h2><p><a href="{{order_url}}">{{order_number}}</a></p><p>{{shipping_address}}<br>{{customer_email}}</p><p><strong>Płatność:</strong> {{payment_method}}</p>{{customer_notes}}{{order_items_table}}'),
+    ('payment_problem_notify_shop', 'pl', 'Sprawdź płatność za zamówienie {{order_number}}',
+     '<h2 style="margin-top:0;">Sprawdź tę płatność</h2><p>{{problem}}</p><p>Zamówienie: <a href="{{order_url}}">{{order_number}}</a></p>'),
+    ('download_ready', 'pl', 'Twoje pliki z zamówienia {{order_number}} w {{shop_name}}',
+     '<h2 style="margin-top:0;">Twoje pliki są gotowe, {{customer_name}}</h2><p>Oto pliki z zamówienia <strong>{{order_number}}</strong>:</p>{{download_files}}<p><a href="{{download_url}}">Przejdź do plików</a></p><p style="color:#666;font-size:13px;">{{download_terms}}</p><p style="color:#666;font-size:13px;">Ten link jest przeznaczony tylko dla Ciebie. Nie przekazuj go nikomu.</p>'),
+    ('invoice_resend', 'pl', 'Faktura do zamówienia {{order_number}} w {{shop_name}}',
+     '<h2 style="margin-top:0;">Oto Twoja faktura, {{customer_name}}</h2><p>Zgodnie z prośbą w załączniku przesyłamy fakturę <strong>{{invoice_number}}</strong> do zamówienia <strong>{{order_number}}</strong>.</p>'),
+    ('payment_reminder', 'pl', 'Przypomnienie o płatności: zamówienie {{order_number}} w {{shop_name}}',
+     '<h2 style="margin-top:0;">Oczekujemy na płatność, {{customer_name}}</h2><p>Zamówienie <strong>{{order_number}}</strong> z dnia {{order_date}} (łączna kwota <strong>{{order_total}}</strong>) nie jest jeszcze oznaczone jako opłacone. Liczba dni od złożenia zamówienia: {{days_since_order}}. Prosimy o jak najszybszą płatność lub o kontakt, jeśli została już wykonana.</p>'),
+    ('order_status_update', 'pl', 'Aktualizacja zamówienia {{order_number}} w {{shop_name}}',
+     '<h2 style="margin-top:0;">Status Twojego zamówienia się zmienił</h2><p>Zamówienie <strong>{{order_number}}</strong> ma teraz status:</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;color:#1f2937;">{{status}}</p>{{tracking}}{{admin_notes}}'),
+    ('registration_welcome', 'pl', 'Witamy w {{shop_name}}, {{customer_name}}!',
+     '<h2 style="margin-top:0;">Witamy, {{customer_name}}!</h2><p>Twoje konto w {{shop_name}} zostało utworzone. W każdej chwili możesz się zalogować, aby zobaczyć swoje zamówienia i dane konta.</p><p><a href="{{account_url}}">Przejdź do konta</a></p>'),
+    ('password_reset', 'pl', 'Zresetuj hasło w {{shop_name}}',
+     '<h2 style="margin-top:0;">Resetowanie hasła</h2><p>Cześć {{customer_name}}, kliknij poniższy link, aby wybrać nowe hasło. Link jest ważny 1 godzinę.</p><p><a href="{{reset_link}}">Zresetuj hasło</a></p><p style="color:#666;font-size:13px;">Jeśli to nie Twoja prośba, zignoruj tego e-maila.</p>'),
+    ('account_deletion_warning', 'pl', 'Twoje konto w {{shop_name}} zostanie wkrótce usunięte',
+     '<h2 style="margin-top:0;">Planujemy usunięcie Twojego konta</h2><p>Cześć {{customer_name}}, Twoje konto jest od dawna nieaktywne. Zgodnie z naszymi zasadami przechowywania danych zostanie automatycznie usunięte <strong>{{deletion_date}}</strong>, chyba że wcześniej się zalogujesz. Zamówienia przechowujemy bez Twoich danych osobowych, zgodnie z wymogami prawa.</p><p><a href="{{login_url}}">Zaloguj się, aby zachować konto</a></p>'),
+    ('contact_form_notify_shop', 'pl', 'Nowa wiadomość: {{name}}',
+     '<h2 style="margin-top:0;">Nowa wiadomość z formularza kontaktowego</h2><p><strong>Od:</strong> {{name}} ({{email}})</p><p><strong>Temat:</strong> {{subject}}</p><p>{{message}}</p>'),
+    ('contact_form_confirmation', 'pl', 'Otrzymaliśmy Twoją wiadomość - {{shop_name}}',
+     '<h2 style="margin-top:0;">Dziękujemy za wiadomość, {{name}}!</h2><p>Otrzymaliśmy Twoją wiadomość i odpowiemy najszybciej, jak to możliwe.</p>'),
+    ('withdrawal_request_received', 'pl', 'Otrzymaliśmy odstąpienie od umowy dotyczące zamówienia {{order_number}}',
+     '<h2 style="margin-top:0;">Otrzymaliśmy odstąpienie od umowy</h2><p>Cześć {{customer_name}}, otrzymaliśmy Twoje odstąpienie od umowy dotyczące zamówienia <strong>{{order_number}}</strong> dnia {{submitted_at}}. Obejmuje ono:</p>{{withdrawal_items}}<p>Podany powód: {{reason}}</p><p>Twoje odstąpienie ma numer {{request_number}}. Wkrótce napiszemy w sprawie zwrotu towaru i pieniędzy.</p>'),
+    ('withdrawal_request_notify_shop', 'pl', 'Odstąpienie od umowy dotyczące zamówienia {{order_number}}',
+     '<h2 style="margin-top:0;">Nowe odstąpienie od umowy</h2><p>Zamówienie <strong>{{order_number}}</strong>, odstąpienie {{request_number}}, {{customer_name}} ({{customer_email}}), otrzymano {{submitted_at}}:</p>{{withdrawal_items}}<p>Podany powód: {{reason}}</p>'),
+    ('withdrawal_request_approved', 'pl', 'Odstąpienie od umowy dotyczące zamówienia {{order_number}} zostało uznane',
+     '<h2 style="margin-top:0;">Odstąpienie uznane</h2><p>Cześć {{customer_name}}, Twoje odstąpienie od umowy dotyczące zamówienia <strong>{{order_number}}</strong> zostało uznane. {{admin_notes}}</p>'),
+    ('withdrawal_request_rejected', 'pl', 'Odstąpienie od umowy dotyczące zamówienia {{order_number}} zostało odrzucone',
+     '<h2 style="margin-top:0;">Odstąpienie odrzucone</h2><p>Cześć {{customer_name}}, Twoje odstąpienie od umowy dotyczące zamówienia <strong>{{order_number}}</strong> zostało odrzucone. {{admin_notes}}</p>'),
+    ('rma_ticket_received', 'pl', 'Otrzymaliśmy reklamację dotyczącą zamówienia {{order_number}}',
+     '<h2 style="margin-top:0;">Otrzymaliśmy reklamację</h2><p>Cześć {{customer_name}}, otrzymaliśmy Twoje zgłoszenie dotyczące <strong>{{product_name}}</strong> z zamówienia {{order_number}}. Sprawdzimy je i odpowiemy.</p>'),
+    ('rma_ticket_notify_shop', 'pl', 'Reklamacja dotycząca zamówienia {{order_number}}',
+     '<h2 style="margin-top:0;">Nowa reklamacja</h2><p>Zamówienie <strong>{{order_number}}</strong>, produkt: {{product_name}}, rodzaj roszczenia: {{warranty_claim_type}}</p><p>{{defect_description}}</p>'),
+    ('rma_ticket_status_update', 'pl', 'Aktualizacja reklamacji dotyczącej zamówienia {{order_number}}',
+     '<h2 style="margin-top:0;">Aktualizacja Twojej reklamacji</h2><p>Twoja reklamacja dotycząca zamówienia <strong>{{order_number}}</strong> ma teraz status:</p><p style="font-size:18px;font-weight:bold;text-transform:uppercase;">{{status}}</p>{{resolution_notes}}'),
+    ('email_change_confirm', 'pl', 'Potwierdź nowy adres e-mail',
+     '<h2 style="margin-top:0;">Potwierdź nowy adres e-mail</h2><p>Cześć {{customer_name}}, potwierdź, że to nowy adres e-mail Twojego konta w {{shop_name}}. Link jest ważny 24 godziny.</p><p style="text-align:center;margin:24px 0;"><a href="{{confirm_link}}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Potwierdź adres</a></p><p>Jeśli to nie Twoja prośba, zignoruj tego e-maila. Nic się nie zmieni.</p>'),
+    ('email_changed', 'pl', 'Adres e-mail Twojego konta został zmieniony',
+     '<h2 style="margin-top:0;">Adres e-mail Twojego konta został zmieniony</h2><p>Cześć {{customer_name}}, Twoje konto w {{shop_name}} używa teraz innego adresu e-mail. Tym adresem nie można się już zalogować.</p><p>Jeśli to nie Twoja zmiana, natychmiast się z nami skontaktuj: {{shop_email}}</p>'),
+    ('terms_changed', 'pl', 'Nowy regulamin w {{shop_name}}',
+     '<h2 style="margin-top:0;">Zmieniliśmy regulamin</h2><p>Cześć {{customer_name}}, zmieniliśmy nasz regulamin. Nową wersję znajdziesz tutaj:</p><p><a href="{{terms_url}}">Przeczytaj nowy regulamin</a></p><p>{{what_to_do}}</p>'),
+    ('company_request_notify_shop', 'pl', 'Nowe konto firmowe: {{company}}',
+     '<h2 style="margin-top:0;">Firma chce się zarejestrować</h2><p>{{customer_name}} – nowa rejestracja w imieniu firmy. Sprawdź dane i zatwierdź konto.</p><p>Firma: {{company}}<br>Numer VAT UE: {{vat_id}}</p><p style="text-align:center;margin:24px 0;"><a href="{{admin_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Sprawdź firmę</a></p>'),
+    ('company_approved', 'pl', 'Twoje konto firmowe w {{shop_name}} zostało zatwierdzone',
+     '<h2 style="margin-top:0;">Twoje konto firmowe zostało zatwierdzone</h2><p>Cześć {{customer_name}}, zatwierdziliśmy konto firmy {{company}}. Twoje ceny obowiązują od teraz, gdy tylko się zalogujesz.</p><p style="text-align:center;margin:24px 0;"><a href="{{login_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Zaloguj się</a></p>'),
+    ('company_rejected', 'pl', 'Twoje konto firmowe w {{shop_name}}',
+     '<h2 style="margin-top:0;">Nie mogliśmy zatwierdzić Twojego konta firmowego</h2><p>Cześć {{customer_name}}, niestety nie mogliśmy zatwierdzić konta firmy {{company}}. Nadal możesz zamawiać jako klient prywatny. W razie pytań po prostu odpowiedz na tego e-maila.</p>'),
+    ('quote_request_notify_shop', 'pl', 'Zapytanie o ofertę {{quote_number}}',
+     '<h2 style="margin-top:0;">Klient prosi o ofertę</h2><p>{{customer_name}} prosi o ofertę ({{quote_number}}).</p><p>{{message}}</p><p style="text-align:center;margin:24px 0;"><a href="{{admin_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Odpowiedz na zapytanie</a></p>'),
+    ('quote_offered', 'pl', 'Nasza oferta {{quote_number}}',
+     '<h2 style="margin-top:0;">Nasza oferta dla Ciebie</h2><p>Cześć {{customer_name}}, oto nasza oferta {{quote_number}}. {{valid_until}}</p><p>{{answer}}</p><p style="text-align:center;margin:24px 0;"><a href="{{quote_url}}" style="display:inline-block;background:#111827;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Zobacz i zamów</a></p>'),
+    ('quote_rejected', 'pl', 'Twoje zapytanie o ofertę {{quote_number}}',
+     '<h2 style="margin-top:0;">Nie możemy przedstawić oferty</h2><p>Cześć {{customer_name}}, niestety nie możemy przedstawić oferty na Twoje zapytanie {{quote_number}}.</p><p>{{answer}}</p>'),
+    ('license_keys', 'pl', 'Klucz licencyjny do zamówienia {{order_number}}',
+     '<h2 style="margin-top:0;">Oto Twój klucz licencyjny</h2><p>Cześć {{customer_name}}, oto klucz licencyjny do zamówienia {{order_number}}. Przechowuj go w bezpiecznym miejscu.</p>{{license_keys}}<p style="text-align:center;margin:24px 0;"><a href="{{download_url}}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Przejdź do plików</a></p>'),
+    ('newsletter_confirm', 'pl', 'Potwierdź: newsletter {{shop_name}}',
+     '<h2 style="margin-top:0;">Jeszcze jedno kliknięcie</h2><p>Ktoś podał ten adres do naszego newslettera. Jeśli to Ty, potwierdź:</p><p style="text-align:center;margin:24px 0;"><a href="{{confirm_url}}" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;">Potwierdź</a></p><p>W przeciwnym razie zignoruj tego e-maila. Nie napiszemy więcej, a adres zostanie usunięty.</p>'),
+    ('newsletter', 'pl', '{{newsletter_subject}}',
+     '{{newsletter_content}}<p style="color:#666;font-size:12px;border-top:1px solid #e5e7eb;margin-top:32px;padding-top:12px;">Otrzymujesz tego e-maila, ponieważ subskrybujesz nasz newsletter. <a href="{{unsubscribe_url}}">Wypisz się</a></p>');
+
+INSERT INTO pages (slug, language, title, content, is_system) VALUES
+    ('legal-notice', 'es', 'Aviso legal',
+     '<p><strong>Contenido provisional: sustitúyalo por su aviso legal real antes de abrir la tienda.</strong></p>
+      <p>Nombre de la empresa<br>Calle y número<br>Código postal, localidad<br>País</p>
+      <p>Representada por: ...<br>Contacto: shop@example.com</p>
+      <p>Registro mercantil: ...<br>NIF-IVA: ...</p>', 1),
+    ('privacy-policy', 'es', 'Política de privacidad',
+     '<p><strong>Contenido provisional: sustitúyalo por su política de privacidad real antes de abrir la tienda.</strong></p>
+      <p>Describa qué datos personales recoge (p. ej. nombre, dirección, correo, historial de pedidos, datos de
+      pago), por qué los recoge, cuánto tiempo los conserva, qué terceros (proveedores de pago, transportistas,
+      servicio de correo) los reciben y cómo pueden los clientes ejercer sus derechos (acceso, rectificación,
+      supresión).</p>', 1),
+    ('about-us', 'es', 'Sobre nosotros',
+     '<p>Cuente a sus clientes quién es, qué vende y por qué deberían confiar en usted.
+      Sustituya este texto provisional por su propia historia.</p>', 1),
+    ('copyright', 'es', 'Derechos de autor',
+     '<p>Todo el contenido de este sitio web, incluidos textos, imágenes, logotipos y fotografías de productos,
+      es propiedad de esta tienda o de sus licenciantes y no se puede reproducir, distribuir ni utilizar sin
+      autorización previa por escrito. Sustituya este texto provisional por su propia declaración de derechos de
+      autor.</p>', 1),
+    ('accessibility', 'es', 'Accesibilidad',
+     '<p><strong>Plantilla: compruébela con su tienda y complétela antes de abrirla. En la UE, la ley puede obligar a
+      quienes venden a consumidores a publicar esta información.</strong></p>
+      <p>Queremos que todo el mundo pueda usar esta tienda, también con un lector de pantalla, solo con el teclado o
+      con el texto ampliado. Seguimos las Pautas de Accesibilidad para el Contenido Web (WCAG) 2.2, nivel AA.</p>
+      <h2>Con qué puede contar</h2>
+      <ul><li>Todas las funciones se pueden usar con el teclado y siempre se ve dónde está.</li>
+      <li>Los títulos, campos, tablas y botones tienen nombres que anuncian los lectores de pantalla.</li>
+      <li>Los errores de los formularios se describen con palabras y llevan al campo.</li>
+      <li>El texto se puede ampliar al 400 por ciento y tiene suficiente contraste.</li></ul>
+      <h2>Qué no funciona todavía</h2>
+      <p>Los archivos PDF, como las facturas, no están etiquetados para lectores de pantalla. La página del pedido
+      contiene la misma información. Indique aquí otras barreras, por ejemplo en sus imágenes, textos o vídeos.</p>
+      <h2>Infórmenos de las barreras</h2>
+      <p>¿Algo no ha funcionado? Escríbanos desde la página de contacto: le ayudaremos y lo mejoraremos.</p>
+      <p>Autoridad de vigilancia del mercado competente: ...<br>Última comprobación: ...</p>', 1),
+    ('terms-conditions', 'es', 'Condiciones generales',
+     '<p><strong>Contenido provisional: sustitúyalo por sus condiciones generales reales antes de abrir la tienda.</strong></p>
+      <p>Las condiciones de una tienda suelen tratar: la celebración del contrato (cuándo un pedido es vinculante),
+      los precios y formas de pago, las condiciones y plazos de entrega, la reserva de dominio hasta el pago, la
+      garantía y la responsabilidad, y la resolución de conflictos. Haga que las revise un profesional cualificado
+      en su país.</p>', 1),
+    ('right-of-withdrawal', 'es', 'Derecho de desistimiento',
+     '<p><strong>Plantilla basada en el modelo de instrucciones de la UE: sustituya los datos entre corchetes por los
+      suyos y haga revisar el texto antes de abrir la tienda.</strong></p>
+      <h2>Derecho de desistimiento</h2>
+      <p>Tiene derecho a desistir del presente contrato en un plazo de 14 días sin necesidad de justificación. El
+      plazo de desistimiento expirará a los 14 días del día en que usted (o un tercero por usted indicado) adquiera
+      la posesión material de los bienes. Para ejercer el derecho de desistimiento, deberá notificarnos ([Nombre de
+      la empresa], [Dirección], [Correo]) su decisión a través de una declaración inequívoca (por ejemplo, una carta
+      enviada por correo postal o un correo electrónico), o utilizar el formulario de desistimiento disponible en el
+      historial de pedidos de su cuenta. Para cumplir el plazo de desistimiento, basta con que envíe la comunicación
+      antes de que venza el plazo correspondiente.</p>
+      <h2>Consecuencias del desistimiento</h2>
+      <p>En caso de desistimiento, le devolveremos todos los pagos recibidos de usted, incluidos los gastos de
+      entrega (con la excepción de los gastos adicionales resultantes de la elección de una modalidad de entrega
+      diferente a la modalidad menos costosa de entrega ordinaria que ofrezcamos), sin ninguna demora indebida y, en
+      todo caso, a más tardar 14 días a partir de la fecha en la que se nos informe de su decisión de desistir.
+      Deberá usted asumir el coste directo de devolución de los bienes.</p>
+      <h2>Excepciones</h2>
+      <p>El derecho de desistimiento no se aplica a los bienes que no sean aptos para ser devueltos por razones de
+      protección de la salud o de higiene y que se hayan desprecintado tras la entrega (estos productos están
+      señalados en la caja y en su historial de pedidos).</p>
+      <p>En el caso de contenidos digitales que no se suministren en un soporte material (descargas), el derecho de
+      desistimiento se extingue cuando hayamos comenzado la ejecución del contrato, si usted ha aceptado
+      expresamente que comience antes de que termine el plazo de desistimiento y ha reconocido que con ello pierde
+      ese derecho.</p>
+      <h2>Modelo de formulario de desistimiento</h2>
+      <p>(solo debe cumplimentar y enviar el presente formulario si desea desistir del contrato) - o use el
+      formulario de desistimiento enlazado desde el pedido en su cuenta.<br>
+      A la atención de [Nombre de la empresa, Dirección, Correo]:<br>
+      Por la presente le comunico/comunicamos que desisto de mi/desistimos de nuestro contrato de venta del
+      siguiente bien: [descripción], pedido el [fecha], recibido el [fecha].<br>
+      Nombre del consumidor o de los consumidores, domicilio, fecha.</p>', 1),
+    ('battery-return', 'es', 'Devolución de pilas y baterías',
+     '<p><strong>Contenido provisional: sustitúyalo por su sistema real de recogida de pilas antes de abrir la tienda.</strong></p>
+      <p>Los productos señalados como portadores de una pila o batería se pueden devolver gratuitamente, separados de
+      los demás residuos, en [dirección de nuestra tienda/punto de recogida] o en cualquier punto público de recogida
+      de pilas cercano. Las pilas y baterías no se deben tirar a la basura doméstica: así lo indica el símbolo del
+      contenedor tachado en la pila o en su embalaje. Devolver las pilas usadas ayuda a evitar los daños que sus
+      sustancias pueden causar al medio ambiente.</p>', 1),
+    ('legal-notice', 'nl', 'Juridische informatie',
+     '<p><strong>Voorlopige inhoud - vervang deze door uw eigen juridische informatie voordat u live gaat.</strong></p>
+      <p>Bedrijfsnaam<br>Straat en huisnummer<br>Postcode, plaats<br>Land</p>
+      <p>Vertegenwoordigd door: ...<br>Contact: shop@example.com</p>
+      <p>Handelsregister: ...<br>Btw-nummer: ...</p>', 1),
+    ('privacy-policy', 'nl', 'Privacyverklaring',
+     '<p><strong>Voorlopige inhoud - vervang deze door uw eigen privacyverklaring voordat u live gaat.</strong></p>
+      <p>Beschrijf welke persoonsgegevens u verzamelt (bijv. naam, adres, e-mail, bestelgeschiedenis,
+      betaalgegevens), waarom u ze verzamelt, hoe lang u ze bewaart, welke derden (betaalproviders, vervoerders,
+      e-maildienst) ze ontvangen en hoe klanten hun rechten (inzage, correctie, verwijdering) kunnen
+      uitoefenen.</p>', 1),
+    ('about-us', 'nl', 'Over ons',
+     '<p>Vertel uw klanten wie u bent, wat u verkoopt en waarom ze u kunnen vertrouwen.
+      Vervang deze voorlopige tekst door uw eigen verhaal.</p>', 1),
+    ('copyright', 'nl', 'Auteursrecht',
+     '<p>Alle inhoud van deze website - waaronder teksten, afbeeldingen, logo''s en productfoto''s - is eigendom
+      van deze winkel of haar licentiegevers en mag niet zonder voorafgaande schriftelijke toestemming worden
+      gereproduceerd, verspreid of gebruikt. Vervang deze voorlopige tekst door uw eigen
+      auteursrechtverklaring.</p>', 1),
+    ('accessibility', 'nl', 'Toegankelijkheid',
+     '<p><strong>Sjabloon - controleer deze tekst voor uw winkel en vul hem aan voordat u live gaat. In de EU kunnen
+      verkopers aan consumenten wettelijk verplicht zijn deze informatie te publiceren.</strong></p>
+      <p>Iedereen moet deze winkel kunnen gebruiken, ook met een schermlezer, alleen met het toetsenbord of met
+      vergrote tekst. Wij volgen de Web Content Accessibility Guidelines (WCAG) 2.2, niveau AA.</p>
+      <h2>Waarop u kunt rekenen</h2>
+      <ul><li>Elke functie is met het toetsenbord bereikbaar en u ziet waar u bent.</li>
+      <li>Koppen, formuliervelden, tabellen en knoppen hebben namen die schermlezers voorlezen.</li>
+      <li>Fouten in formulieren worden in woorden beschreven en leiden naar het veld.</li>
+      <li>Tekst kan tot 400 procent worden vergroot en heeft voldoende contrast.</li></ul>
+      <h2>Wat nog niet werkt</h2>
+      <p>Pdf-bestanden zoals facturen zijn niet gelabeld voor schermlezers. Op de pagina van de bestelling staat
+      dezelfde informatie. Noem hier andere drempels, bijvoorbeeld in uw afbeeldingen, teksten of video''s.</p>
+      <h2>Meld drempels aan ons</h2>
+      <p>Werkte er iets niet? Schrijf ons via de contactpagina, dan helpen wij u en verbeteren wij het.</p>
+      <p>Verantwoordelijke markttoezichthouder: ...<br>Laatst gecontroleerd op: ...</p>', 1),
+    ('terms-conditions', 'nl', 'Algemene voorwaarden',
+     '<p><strong>Voorlopige inhoud - vervang deze door uw eigen algemene voorwaarden voordat u live gaat.</strong></p>
+      <p>De voorwaarden van een winkel behandelen meestal: het tot stand komen van de overeenkomst (wanneer een
+      bestelling bindend wordt), prijzen en betaalmethoden, leveringsvoorwaarden en levertijden,
+      eigendomsvoorbehoud tot de betaling is ontvangen, garantie en aansprakelijkheid, en het oplossen van
+      geschillen. Laat ze controleren door een deskundige in uw rechtsgebied.</p>', 1),
+    ('right-of-withdrawal', 'nl', 'Herroepingsrecht',
+     '<p><strong>Sjabloon op basis van de modelinstructies van de EU - vervang de gegevens tussen haakjes door uw eigen
+      gegevens en laat de tekst controleren voordat u live gaat.</strong></p>
+      <h2>Herroepingsrecht</h2>
+      <p>U hebt het recht om binnen een termijn van 14 dagen zonder opgave van redenen de overeenkomst te herroepen.
+      De herroepingstermijn verstrijkt 14 dagen na de dag waarop u (of een door u aangewezen derde) de goederen
+      fysiek in bezit krijgt. Om het herroepingsrecht uit te oefenen, moet u ons ([Bedrijfsnaam], [Adres], [E-mail])
+      via een ondubbelzinnige verklaring (bijv. schriftelijk per post of e-mail) op de hoogte stellen van uw
+      beslissing, of het herroepingsformulier gebruiken bij de bestellingen in uw account. Om de herroepingstermijn
+      na te leven volstaat het om uw mededeling te verzenden voordat de herroepingstermijn is verstreken.</p>
+      <h2>Gevolgen van de herroeping</h2>
+      <p>Als u de overeenkomst herroept, ontvangt u alle betalingen die u tot op dat moment hebt gedaan, inclusief
+      leveringskosten (met uitzondering van eventuele extra kosten ten gevolge van uw keuze voor een andere wijze
+      van levering dan de door ons geboden goedkoopste standaardlevering) onverwijld en in ieder geval niet later
+      dan 14 dagen nadat wij op de hoogte zijn gesteld van uw beslissing van ons terug. De directe kosten van het
+      terugzenden van de goederen komen voor uw rekening.</p>
+      <h2>Uitzonderingen</h2>
+      <p>Het herroepingsrecht geldt niet voor goederen die om redenen van gezondheidsbescherming of hygiëne niet
+      geschikt zijn om te worden teruggezonden en waarvan de verzegeling na de levering is verbroken (zulke
+      producten zijn bij het afrekenen en in uw bestelgeschiedenis gemarkeerd).</p>
+      <p>Voor digitale inhoud die niet op een materiële drager wordt geleverd (downloads), vervalt het
+      herroepingsrecht zodra wij met de uitvoering van de overeenkomst zijn begonnen, als u er uitdrukkelijk mee
+      hebt ingestemd dat dit voor het einde van de herroepingstermijn gebeurt en hebt erkend dat u daarmee uw
+      herroepingsrecht verliest.</p>
+      <h2>Modelformulier voor herroeping</h2>
+      <p>(dit formulier alleen invullen en terugzenden als u de overeenkomst wilt herroepen) - of gebruik het
+      herroepingsformulier bij de bestelling in uw account.<br>
+      Aan [Bedrijfsnaam, Adres, E-mail]:<br>
+      Ik/Wij deel/delen u hierbij mede dat ik/wij onze overeenkomst betreffende de verkoop van de volgende goederen
+      herroep/herroepen: [omschrijving van de goederen], besteld op [datum], ontvangen op [datum].<br>
+      Naam/namen consument(en), adres, datum.</p>', 1),
+    ('battery-return', 'nl', 'Terugname van batterijen',
+     '<p><strong>Voorlopige inhoud - vervang deze door uw eigen regeling voor batterijen voordat u live gaat.</strong></p>
+      <p>Producten die zijn gemarkeerd met een batterij of accu kunnen gratis worden ingeleverd, gescheiden van ander
+      afval, bij [adres van onze winkel/ons inzamelpunt] of bij elk openbaar inzamelpunt voor batterijen in uw buurt.
+      Batterijen horen niet bij het huisvuil - dat geeft het symbool van de doorgestreepte afvalbak op de batterij
+      of de verpakking aan. Door gebruikte batterijen in te leveren helpt u milieuschade door de stoffen erin te
+      voorkomen.</p>', 1),
+    ('legal-notice', 'pl', 'Informacje prawne',
+     '<p><strong>Treść tymczasowa - przed uruchomieniem sklepu zastąp ją prawdziwymi danymi sprzedawcy.</strong></p>
+      <p>Nazwa firmy<br>Ulica i numer<br>Kod pocztowy, miejscowość<br>Kraj</p>
+      <p>Reprezentowana przez: ...<br>Kontakt: shop@example.com</p>
+      <p>Rejestr handlowy: ...<br>Numer VAT UE: ...</p>', 1),
+    ('privacy-policy', 'pl', 'Polityka prywatności',
+     '<p><strong>Treść tymczasowa - przed uruchomieniem sklepu zastąp ją prawdziwą polityką prywatności.</strong></p>
+      <p>Opisz, jakie dane osobowe zbierasz (np. imię i nazwisko, adres, e-mail, historia zamówień, dane
+      płatności), w jakim celu, jak długo je przechowujesz, jakie podmioty trzecie (dostawcy płatności, firmy
+      kurierskie, usługa e-mail) je otrzymują oraz jak klienci mogą korzystać ze swoich praw (dostęp,
+      sprostowanie, usunięcie).</p>', 1),
+    ('about-us', 'pl', 'O nas',
+     '<p>Opowiedz klientom, kim jesteś, co sprzedajesz i dlaczego warto Ci zaufać.
+      Zastąp ten tymczasowy tekst własną historią.</p>', 1),
+    ('copyright', 'pl', 'Prawa autorskie',
+     '<p>Wszystkie treści na tej stronie - w tym teksty, obrazy, logotypy i zdjęcia produktów - są własnością
+      tego sklepu lub jego licencjodawców i nie mogą być powielane, rozpowszechniane ani wykorzystywane bez
+      uprzedniej pisemnej zgody. Zastąp ten tymczasowy tekst własną informacją o prawach autorskich.</p>', 1),
+    ('accessibility', 'pl', 'Dostępność',
+     '<p><strong>Szablon - przed uruchomieniem sklepu sprawdź go i uzupełnij. W UE prawo może zobowiązywać sprzedawców
+      do publikowania takich informacji dla konsumentów.</strong></p>
+      <p>Chcemy, aby każdy mógł korzystać z tego sklepu, także z czytnikiem ekranu, samą klawiaturą lub
+      z powiększonym tekstem. Stosujemy wytyczne Web Content Accessibility Guidelines (WCAG) 2.2, poziom AA.</p>
+      <h2>Na co możesz liczyć</h2>
+      <ul><li>Każda funkcja jest dostępna z klawiatury i widać, gdzie się znajdujesz.</li>
+      <li>Nagłówki, pola formularzy, tabele i przyciski mają nazwy odczytywane przez czytniki ekranu.</li>
+      <li>Błędy w formularzach są opisane słowami i prowadzą do właściwego pola.</li>
+      <li>Tekst można powiększyć do 400 procent i ma wystarczający kontrast.</li></ul>
+      <h2>Co jeszcze nie działa</h2>
+      <p>Pliki PDF, np. faktury, nie są oznaczone dla czytników ekranu. Strona zamówienia zawiera te same
+      informacje. Wymień tu inne bariery, na przykład w zdjęciach, tekstach lub filmach.</p>
+      <h2>Powiedz nam o barierach</h2>
+      <p>Coś nie zadziałało? Napisz do nas przez stronę kontaktową, a pomożemy i to poprawimy.</p>
+      <p>Właściwy organ nadzoru rynku: ...<br>Ostatnie sprawdzenie: ...</p>', 1),
+    ('terms-conditions', 'pl', 'Regulamin',
+     '<p><strong>Treść tymczasowa - przed uruchomieniem sklepu zastąp ją prawdziwym regulaminem.</strong></p>
+      <p>Regulamin sklepu zwykle obejmuje: zawarcie umowy (kiedy zamówienie staje się wiążące), ceny i metody
+      płatności, warunki i terminy dostawy, zastrzeżenie własności do chwili zapłaty, gwarancję
+      i odpowiedzialność oraz rozstrzyganie sporów. Zleć jego sprawdzenie osobie znającej prawo w Twoim
+      kraju.</p>', 1),
+    ('right-of-withdrawal', 'pl', 'Prawo odstąpienia od umowy',
+     '<p><strong>Szablon oparty na wzorze pouczenia UE - zastąp dane w nawiasach własnymi i zleć sprawdzenie tekstu przed
+      uruchomieniem sklepu.</strong></p>
+      <h2>Prawo odstąpienia od umowy</h2>
+      <p>Mają Państwo prawo odstąpić od niniejszej umowy w terminie 14 dni bez podania jakiejkolwiek przyczyny.
+      Termin do odstąpienia od umowy wygasa po upływie 14 dni od dnia, w którym weszli Państwo w posiadanie rzeczy
+      lub w którym osoba trzecia wskazana przez Państwa weszła w posiadanie rzeczy. Aby skorzystać z prawa
+      odstąpienia od umowy, muszą Państwo poinformować nas ([Nazwa firmy], [Adres], [E-mail]) o swojej decyzji
+      w drodze jednoznacznego oświadczenia (na przykład pismo wysłane pocztą lub pocztą elektroniczną) albo skorzystać
+      z formularza odstąpienia dostępnego w historii zamówień na koncie. Aby zachować termin do odstąpienia od umowy,
+      wystarczy, aby wysłali Państwo informację dotyczącą wykonania przysługującego Państwu prawa odstąpienia przed
+      upływem terminu do odstąpienia od umowy.</p>
+      <h2>Skutki odstąpienia od umowy</h2>
+      <p>W przypadku odstąpienia od niniejszej umowy zwracamy Państwu wszystkie otrzymane od Państwa płatności, w tym
+      koszty dostarczenia rzeczy (z wyjątkiem dodatkowych kosztów wynikających z wybranego przez Państwa sposobu
+      dostarczenia innego niż najtańszy zwykły sposób dostarczenia oferowany przez nas), niezwłocznie, a w każdym
+      przypadku nie później niż 14 dni od dnia, w którym zostaliśmy poinformowani o Państwa decyzji. Bezpośrednie
+      koszty zwrotu rzeczy ponoszą Państwo.</p>
+      <h2>Wyjątki</h2>
+      <p>Prawo odstąpienia nie dotyczy rzeczy, których ze względu na ochronę zdrowia lub ze względów higienicznych nie
+      można zwrócić po otwarciu zapieczętowanego opakowania po dostarczeniu (takie produkty są oznaczone w kasie
+      i w historii zamówień).</p>
+      <p>W przypadku treści cyfrowych niedostarczanych na nośniku materialnym (pliki do pobrania) prawo odstąpienia
+      wygasa z chwilą rozpoczęcia przez nas wykonywania umowy, jeżeli wyraźnie zgodzili się Państwo na jego
+      rozpoczęcie przed upływem terminu do odstąpienia i przyjęli do wiadomości utratę tego prawa.</p>
+      <h2>Wzór formularza odstąpienia od umowy</h2>
+      <p>(formularz ten należy wypełnić i odesłać tylko w przypadku chęci odstąpienia od umowy) - lub skorzystaj
+      z formularza odstąpienia przy zamówieniu na swoim koncie.<br>
+      Adresat: [Nazwa firmy, Adres, E-mail]:<br>
+      Ja/My niniejszym informuję/informujemy o moim/naszym odstąpieniu od umowy sprzedaży następujących rzeczy:
+      [opis rzeczy], zamówionych dnia [data], odebranych dnia [data].<br>
+      Imię i nazwisko konsumenta(-ów), adres, data.</p>', 1),
+    ('battery-return', 'pl', 'Zwrot baterii',
+     '<p><strong>Treść tymczasowa - przed uruchomieniem sklepu zastąp ją rzeczywistymi zasadami zwrotu baterii.</strong></p>
+      <p>Produkty oznaczone jako zawierające baterię lub akumulator można bezpłatnie oddać, oddzielnie od innych
+      odpadów, w [adres naszego sklepu/punktu zbiórki] lub w dowolnym publicznym punkcie zbiórki baterii w okolicy.
+      Baterii nie wolno wyrzucać do odpadów domowych - informuje o tym symbol przekreślonego kosza na baterii lub
+      opakowaniu. Oddawanie zużytych baterii pomaga zapobiegać szkodom dla środowiska powodowanym przez zawarte
+      w nich substancje.</p>', 1);

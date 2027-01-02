@@ -623,7 +623,7 @@ same('canonical address, also of pages and languages', ["$base/product/buch", "$
     $meta('/product/buch?x=1', $canonical)[0] ?? '', $meta('/product/buch?lang=en', $canonical)[0] ?? '', $meta('/?sort=price_asc', $canonical)[0] ?? '',
 ]);
 same('description', ['Ein &quot;gutes&quot; Buch &amp; mehr'], $meta('/product/buch', '~<meta name="description" content="([^"]*)">~'));
-same('every language is linked', ['de', 'en', 'fr'], $meta('/product/buch', '~<link rel="alternate" hreflang="(..)"~'));
+same('every language is linked', ['de', 'en', 'es', 'fr', 'nl', 'pl'], $meta('/product/buch', '~<link rel="alternate" hreflang="(..)"~'));
 $data = array_map(fn ($json) => json_decode($json, true), $meta('/product/buch', '~<script type="application/ld\+json">(.*?)</script>~s'));
 same('structured data: product and price', ['Product', 'BreadcrumbList', 'BUCH', '10.70', 'https://schema.org/InStock'], [$data[0]['@type'] ?? '', $data[1]['@type'] ?? '', $data[0]['sku'] ?? '', $data[0]['offers']['price'] ?? '', $data[0]['offers']['availability'] ?? '']);
 foreach (['/cart', '/login', '/search?q=Buch', '/?q=Buch', '/product/gibt-es-nicht', '/withdrawal'] as $page) {
@@ -1220,8 +1220,8 @@ foreach (mails() as $mail) {
     $all[$key][$language] = $mail['Subject'];
 }
 unset($all['newsletter']); // its subject is whatever somebody wrote
-$incomplete = array_filter($all, fn ($languages) => count(array_unique($languages)) < 3);
-same(count($all) . ' emails exist in three languages', [30, []], [count($all), $incomplete]);
+$incomplete = array_filter($all, fn ($languages) => count(array_unique($languages)) < 6);
+same(count($all) . ' emails exist in six languages', [30, []], [count($all), $incomplete]);
 $html = mailApi('message/' . $mail['ID'] . '/html-check');
 check('email programs support the layout (' . round($html['Total']['Supported'] ?? 0) . ' %)', ($html['Total']['Supported'] ?? 0) > 80, $html['Total'] ?? null);
 
@@ -1370,7 +1370,7 @@ check('choosing the shipping of an order: French names', $office->get('/admin/or
 $rate = (int)row('SELECT id FROM tax_rates WHERE rate = 19.00 ORDER BY id LIMIT 1')['id'];
 check('product list: name and number of the tax rate', $office->get('/admin/products?q=LAMPE')->has("Taux normal (19$nbsp%)") && $boss->get('/admin/products?q=LAMPE')->has("Regelsteuersatz (19$nbsp%)") && browser()->get('/')->status === 200);
 $boss->get("/admin/tax-rates?edit=$rate")->post('/admin/tax-rates', ['id' => $rate, 'name' => 'Voller Satz', 'rate' => '19', 'is_default' => '1', 'name_translations' => ['en' => 'Full', 'fr' => '', 'de' => 'no', 'xx' => 'no', 'es' => ['no']]]);
-same('tax rate: only the other languages are saved', ['de' => 'Regelsteuersatz', 'en' => 'Full', 'fr' => null], $pdo->query("SELECT language, name FROM tax_rate_translations WHERE tax_rate_id = $rate ORDER BY language")->fetchAll(PDO::FETCH_KEY_PAIR));
+same('tax rate: only the other languages are saved', ['de' => 'Regelsteuersatz', 'en' => 'Full', 'es' => null, 'fr' => null, 'nl' => 'Standaardtarief', 'pl' => 'Stawka podstawowa'], $pdo->query("SELECT language, name FROM tax_rate_translations WHERE tax_rate_id = $rate ORDER BY language")->fetchAll(PDO::FETCH_KEY_PAIR));
 check('tax rate: without a translation the own name', $office->get('/admin/products?q=LAMPE')->has("Voller Satz (19$nbsp%)"));
 $one = browser();
 $one->get('/admin/login')->post('/admin/login', ['username' => 'boss', 'password' => 'second-password']);
@@ -1430,7 +1430,7 @@ check('so does its login page', browser()->get('/admin/login')->has('Laden &lt;N
 $state = fn () => $pdo->query('CHECKSUM TABLE ' . implode(',', $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN)))->fetchAll(PDO::FETCH_ASSOC);
 $setup = ['site_url' => $base, 'db_host' => $db['host'], 'db_port' => $db['port'], 'db_name' => $db['name'], 'db_user' => $db['user'], 'db_pass' => $db['pass'], 'install_demo' => '1'];
 $new = browser();
-check('installer is locked, in German too', browser()->get('/install.php?lang=de')->has('bereits installiert') && browser()->get('/install.php', [CURLOPT_HTTPHEADER => ['Accept-Language: es, fr-CA;q=0.9, en;q=0.5']])->has('<html lang="fr">'));
+check('installer is locked, in German too', browser()->get('/install.php?lang=de')->has('bereits installiert') && browser()->get('/install.php', [CURLOPT_HTTPHEADER => ['Accept-Language: it, fr-CA;q=0.9, en;q=0.5']])->has('<html lang="fr">'));
 check('installer is locked', $new->get('/install.php?step=database')->has('already installed') && !$new->has('db_pass'));
 rename("$shop/config/installed.php", "$tmp/installed.php");
 $before = $state();

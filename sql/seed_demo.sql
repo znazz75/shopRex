@@ -75,21 +75,28 @@ INSERT INTO menu_items (location, label, link_type, link_value, sort_order) VALU
 INSERT INTO menu_item_translations (menu_item_id, language, label)
     SELECT m.id, t.language, t.label FROM menu_items m JOIN (
         SELECT 'Apparel' AS name, 'de' AS language, 'Kleidung' AS label UNION ALL SELECT 'Apparel', 'fr', 'Vêtements'
+        UNION ALL SELECT 'Apparel', 'es', 'Ropa' UNION ALL SELECT 'Apparel', 'nl', 'Kleding' UNION ALL SELECT 'Apparel', 'pl', 'Odzież'
         UNION ALL SELECT 'Accessories', 'de', 'Accessoires' UNION ALL SELECT 'Accessories', 'fr', 'Accessoires'
+        UNION ALL SELECT 'Accessories', 'es', 'Accesorios' UNION ALL SELECT 'Accessories', 'nl', 'Accessoires' UNION ALL SELECT 'Accessories', 'pl', 'Akcesoria'
     ) t ON t.name = m.label WHERE m.link_type = 'category';
 
 INSERT INTO category_translations (category_id, language, name) VALUES
     (1, 'de', 'Kleidung'), (1, 'fr', 'Vêtements'),
+    (1, 'es', 'Ropa'), (1, 'nl', 'Kleding'), (1, 'pl', 'Odzież'),
     (2, 'de', 'Herren'), (2, 'fr', 'Hommes'),
+    (2, 'es', 'Hombre'), (2, 'nl', 'Heren'), (2, 'pl', 'Mężczyźni'),
     (3, 'de', 'T-Shirts'), (3, 'fr', 'T-shirts'),
+    (3, 'es', 'Camisetas'), (3, 'nl', 'T-shirts'), (3, 'pl', 'T-shirty'),
     (4, 'de', 'Damen'), (4, 'fr', 'Femmes'),
-    (5, 'de', 'Accessoires'), (5, 'fr', 'Accessoires');
+    (4, 'es', 'Mujer'), (4, 'nl', 'Dames'), (4, 'pl', 'Kobiety'),
+    (5, 'de', 'Accessoires'), (5, 'fr', 'Accessoires'),
+    (5, 'es', 'Accesorios'), (5, 'nl', 'Accessoires'), (5, 'pl', 'Akcesoria');
 
--- German/French translations for the demo products and their options - the
+-- Translations for the demo products and their options - the
 -- point of this file is to show the shop working out of the box, and that
--- includes the trilingual product/option translation feature itself (see
+-- includes the multilingual product/option translation feature itself (see
 -- README.md's "Language coverage" note); without these rows, switching to
--- DE/FR silently falls back to the English text everywhere via
+-- another language silently falls back to the English text everywhere via
 -- Services\TranslationOverlay, which looked like the feature was untested
 -- rather than just untranslated. Services\DefaultLanguage swaps them with
 -- the English texts if the shop gets another default language.
@@ -99,22 +106,36 @@ INSERT INTO product_translations (product_id, language, name, short_description,
     (2, 'de', 'Kuschel-Hoodie', 'Warmer Fleece-Hoodie mit Bauchtasche.', 'Bleiben Sie warm mit diesem strapazierfähigen Fleece-Hoodie mit Kängurutasche und verstellbarer Kordelzug-Kapuze.'),
     (2, 'fr', 'Sweat à capuche confortable', 'Sweat à capuche chaud en polaire avec poche kangourou.', 'Restez au chaud avec ce sweat à capuche épais en polaire, doté d''une poche kangourou et d''une capuche ajustable à cordon.'),
     (3, 'de', 'Baseballkappe', 'Verstellbare Baseballkappe aus Baumwolle.', 'Verstellbare Baseballkappe in Einheitsgröße mit gesticktem Logo.'),
-    (3, 'fr', 'Casquette de baseball', 'Casquette de baseball réglable en coton.', 'Casquette de baseball réglable taille unique avec logo brodé.');
+    (3, 'fr', 'Casquette de baseball', 'Casquette de baseball réglable en coton.', 'Casquette de baseball réglable taille unique avec logo brodé.'),
+    (1, 'es', 'Camiseta clásica', 'Camiseta suave de algodón para el día a día.', 'Una camiseta de corte clásico de algodón 100 % peinado. Disponible en varias tallas y colores.'),
+    (1, 'nl', 'Klassiek T-shirt', 'Zacht katoenen T-shirt voor elke dag.', 'Een klassiek gesneden T-shirt van 100% gekamd katoen. Verkrijgbaar in meerdere maten en kleuren.'),
+    (1, 'pl', 'Klasyczny T-shirt', 'Miękki bawełniany T-shirt na co dzień.', 'T-shirt o klasycznym kroju ze 100% bawełny czesanej. Dostępny w kilku rozmiarach i kolorach.'),
+    (2, 'es', 'Sudadera cómoda con capucha', 'Sudadera cálida de forro polar con bolsillo delantero.', 'Manténgase abrigado con esta sudadera gruesa de forro polar con bolsillo canguro y capucha ajustable con cordón.'),
+    (2, 'nl', 'Comfortabele hoodie', 'Warme fleecehoodie met voorzak.', 'Blijf warm met deze stevige fleecehoodie met kangoeroezak en verstelbare capuchon met trekkoord.'),
+    (2, 'pl', 'Wygodna bluza z kapturem', 'Ciepła bluza polarowa z kieszenią z przodu.', 'Gruba bluza polarowa z kieszenią typu kangurek i regulowanym kapturem ze sznurkiem, która zapewni Ci ciepło.'),
+    (3, 'es', 'Gorra de béisbol', 'Gorra de béisbol ajustable de algodón.', 'Gorra de béisbol ajustable de talla única con logotipo bordado.'),
+    (3, 'nl', 'Baseballpet', 'Verstelbare katoenen baseballpet.', 'Verstelbare baseballpet in één maat met geborduurd logo.'),
+    (3, 'pl', 'Czapka z daszkiem', 'Regulowana bawełniana czapka z daszkiem.', 'Regulowana czapka z daszkiem w uniwersalnym rozmiarze z haftowanym logo.');
 
--- Option group names ("Size"/"Color" -> "Größe"/"Farbe"/"Taille"/"Couleur").
+-- Option group names ("Size"/"Color" -> "Größe"/"Farbe"/"Taille"/"Couleur"/...).
 -- Relies on product_options auto-assigning ids 1-3 in the insertion order
 -- above (Size=1, Color=2, product 2's Size=3).
 INSERT INTO product_option_translations (product_option_id, language, name) VALUES
     (1, 'de', 'Größe'), (1, 'fr', 'Taille'),
+    (1, 'es', 'Talla'), (1, 'nl', 'Maat'), (1, 'pl', 'Rozmiar'),
     (2, 'de', 'Farbe'), (2, 'fr', 'Couleur'),
-    (3, 'de', 'Größe'), (3, 'fr', 'Taille');
+    (2, 'es', 'Color'), (2, 'nl', 'Kleur'), (2, 'pl', 'Kolor'),
+    (3, 'de', 'Größe'), (3, 'fr', 'Taille'),
+    (3, 'es', 'Talla'), (3, 'nl', 'Maat'), (3, 'pl', 'Rozmiar');
 
 -- Option *values* - only Color needs real translation (White/Black); the
--- S/M/L size letters are the same abbreviation in all three languages, so
+-- S/M/L size letters are the same abbreviation in all languages, so
 -- those intentionally have no row here and fall back to the base value,
 -- which doubles as a demonstration of that fallback behavior. Relies on
 -- product_option_values' ids 1-8 as documented in the INSERT above
 -- (White=4, Black=5).
 INSERT INTO product_option_value_translations (product_option_value_id, language, value) VALUES
     (4, 'de', 'Weiß'), (4, 'fr', 'Blanc'),
-    (5, 'de', 'Schwarz'), (5, 'fr', 'Noir');
+    (4, 'es', 'Blanco'), (4, 'nl', 'Wit'), (4, 'pl', 'Biały'),
+    (5, 'de', 'Schwarz'), (5, 'fr', 'Noir'),
+    (5, 'es', 'Negro'), (5, 'nl', 'Zwart'), (5, 'pl', 'Czarny');

@@ -171,7 +171,7 @@ function codeLabel(?string $code): string
 }
 
 /**
- * Returns the current request's active language code ('en'/'de'/'fr').
+ * Returns the current request's active language code (e.g. 'en' or 'de').
  *
  * @return string
  */

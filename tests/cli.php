@@ -332,12 +332,21 @@ ok('error:clear', '--yes');
 $published = (string)shell_exec('git -C ' . escapeshellarg($source) . ' show v4.00:sql/schema.sql 2>/dev/null');
 if ($published !== '') {
     // Except for the page about accessibility: an update doesn't publish a statement nobody has checked
-    same('an updated 4.00 equals a new shop', ['rows' => ['page accessibility de', 'page accessibility en', 'page accessibility fr']], $differences($build('_old', $published, "$source/sql"), $new));
+    // or a legal text in a further language. It writes down the languages the shop has had so far.
+    $notUpdated = ['page accessibility de', 'page accessibility en', 'page accessibility fr'];
+    foreach (['es', 'nl', 'pl'] as $l) {
+        foreach (['about-us', 'accessibility', 'battery-return', 'copyright', 'legal-notice', 'privacy-policy', 'right-of-withdrawal', 'terms-conditions'] as $legal) {
+            $notUpdated[] = "page $legal $l";
+        }
+    }
+    sort($notUpdated);
+    array_unshift($notUpdated, 'setting enabled_languages');
+    same('an updated 4.00 equals a new shop', ['rows' => $notUpdated], $differences($build('_old', $published, "$source/sql"), $new));
 } else {
     echo "Skipped: updating a shop from 4.00 (needs git and the tag v4.00).\n";
 }
 
-same('a new shop is up to date', ['4.02', []], [ok('db:status')['database'], ok('db:status')['waiting']]);
+same('a new shop is up to date', ['4.04', []], [ok('db:status')['database'], ok('db:status')['waiting']]);
 ok('db:update');
 file_put_contents("$shop/sql/upgrade-99.01.sql", "-- test\nALTER TABLE products ADD COLUMN test_a INT NULL;\nALTER TABLE products ADD COLUMN test_b INT NULL;");
 file_put_contents("$shop/sql/upgrade-99.02.sql", "INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('test_setting', 'a;b''c');");
@@ -682,13 +691,27 @@ preg_match_all("/__\\('([a-z_]+\\.[a-z0-9_.]*[a-z0-9])'/", implode(array_map(fn 
 same('every text used exists', [], array_values(array_diff(array_unique($used[1]), array_keys(require "$source/lang/en.php"))));
 preg_match_all('~/(assets/[a-z0-9_./-]+\.[a-z]+)~', implode(array_map(fn ($f) => file_get_contents($f->getPathname()), array_filter(iterator_to_array(new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$source/src", FilesystemIterator::SKIP_DOTS))), fn ($f) => $f->getExtension() === 'php'))) . file_get_contents("$source/install.php"), $files);
 same('every style and script used exists', [], array_values(array_filter(array_unique($files[1]), fn ($f) => !is_file("$source/$f"))));
-$keys = array_map(fn ($l) => array_keys(require "$source/lang/$l.php"), ['en', 'de', 'fr']);
-same('languages have the same texts', [[], []], [array_merge(array_diff($keys[0], $keys[1]), array_diff($keys[1], $keys[0])), array_merge(array_diff($keys[0], $keys[2]), array_diff($keys[2], $keys[0]))]);
+// Every language has every text, with the same placeholders
+$english = require "$source/lang/en.php";
+$placeholders = function (string $text): array {
+    preg_match_all('/\{\w+\}|%\w+%/', $text, $m);
+    $found = array_unique($m[0]);
+    sort($found);
+    return $found;
+};
+foreach (glob("$source/lang/*.php") as $file) {
+    $texts = require $file;
+    same('languages have the same texts: ' . basename($file, '.php'), [[], [], []], [
+        array_values(array_diff(array_keys($english), array_keys($texts))), array_values(array_diff(array_keys($texts), array_keys($english))),
+        array_keys(array_filter(array_intersect_key($texts, $english), fn ($text, $key) => $placeholders($text) !== $placeholders($english[$key]), ARRAY_FILTER_USE_BOTH)),
+    ]);
+}
 $version = trim((string)file_get_contents("$source/VERSION"));
 $named = fn (string $file, string $pattern) => preg_match($pattern, (string)file_get_contents("$source/$file"), $m) ? $m[1] : null;
-same('the same version everywhere', [$version, $version, $version, $version, $version], [
+$readmes = glob("$source/README*.md");
+same('the same version everywhere', array_fill(0, 2 + count($readmes), $version), [
     $named('config/config.php', "/'SHOPREX_VERSION', '([^']+)'/"), $named('CHANGELOG.md', '/^## \[([^]]+)\]/m'),
-    $named('README.md', '~badge/version-([0-9.]+)-~'), $named('README.de.md', '~badge/version-([0-9.]+)-~'), $named('README.fr.md', '~badge/version-([0-9.]+)-~'),
+    ...array_map(fn ($file) => $named(basename($file), '~badge/version-([0-9.]+)-~'), $readmes),
 ]);
 $log = is_file("$tmp/php.log") ? (string)file_get_contents("$tmp/php.log") : '';
 same('no PHP errors logged', '', $log);

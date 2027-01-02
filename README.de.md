@@ -1,8 +1,8 @@
 # shopRex
 
-[English](README.md) | **Deutsch** | [Français](README.fr.md)
+[English](README.md) | **Deutsch** | [Français](README.fr.md) | [Español](README.es.md) | [Nederlands](README.nl.md) | [Polski](README.pl.md)
 
-[![Version](https://img.shields.io/badge/version-4.03-blue.svg)](https://github.com/znazz75/shopRex/releases)
+[![Version](https://img.shields.io/badge/version-4.04-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
@@ -24,8 +24,8 @@ Weiterbauen, nicht als fertiges Produkt. Das Frontend läuft auf Bootstrap 5
 (+ SortableJS zum Sortieren, SunEditor für
 Rich-Text, Cropper.js für den Bildzuschnitt — alle liegen bei,
 siehe [Externe Bibliotheken](#externe-bibliotheken)). Die gesamte
-Seite (Shop und Backend) ist von Haus aus dreisprachig (Englisch/Deutsch/
-Französisch), einzelne Sprachen lassen sich aktivieren/deaktivieren (bis
+Seite (Shop und Backend) gibt es von Haus aus in sechs Sprachen (Englisch/Deutsch/
+Französisch/Spanisch/Niederländisch/Polnisch), einzelne Sprachen lassen sich aktivieren/deaktivieren (bis
 hin zu nur einer, wodurch die Sprachumschaltung komplett entfällt) oder
 weitere hinzufügen, die MwSt. ist vollständig konfigurierbar, die Kasse
 erzeugt eine echte PDF-Rechnung, und ein funktionierendes Widerrufsrecht,
@@ -102,7 +102,7 @@ Wissens in keinem so von Haus aus:
 
 **Shop**
 - Modernes **Bootstrap-5-Layout**, **umschaltbar im Backend** (Admin → Einstellungen → 3 integrierte Themes: Default, Midnight/Dunkel, Ocean) — siehe [Frontend-Theme](#frontend-theme)
-- **Dreisprachig (Englisch/Deutsch/Französisch) ab Werk, erweiterbar auf jede Sprache, und pro Sprache im Backend umschaltbar** — eine Sprachauswahl ist im Header verfügbar, sobald mehr als eine Sprache aktiviert ist; siehe [Sprachen](#sprachen)
+- **Sechs Sprachen (Englisch/Deutsch/Französisch/Spanisch/Niederländisch/Polnisch) ab Werk, erweiterbar auf jede Sprache, und pro Sprache im Backend umschaltbar** — eine Sprachauswahl ist im Header verfügbar, sobald mehr als eine Sprache aktiviert ist; siehe [Sprachen](#sprachen)
 - Produktliste mit Sortierung (neueste, Preis, Name), **Filtern** (Preis, Verfügbarkeit, Optionen wie Größe und Farbe) und **konfigurierbarer Paginierung** (20/50/200/alle, pro Besucher gemerkt) — siehe [Paginierung](#paginierung)
 - Kategorien mit **unbegrenzter Verschachtelung** (Kategorie > Unterkategorie > Unterkategorie > ...), mit Breadcrumbs, Dropdown-Navigation, eigenem Bild und eigener Reihenfolge
 - **Seitensuche** über Produkte und Kategorien hinweg (`/search`): Wörter in beliebiger Reihenfolge, Mehrzahl, Umlaute, Tippfehler, Artikelnummern mit und ohne Bindestrich, Werte der Optionen — beste Treffer zuerst, mit derselben Sortierung und denselben Filtern wie in den Kategorien
@@ -417,18 +417,18 @@ CSS-Änderungen nötig, außer Sie möchten etwas über die bereits in
 
 ## Sprachen
 
-Ist von Haus aus dreisprachig (Englisch + Deutsch + Französisch), sowohl
+Gibt es von Haus aus auf Englisch, Deutsch, Französisch, Spanisch, Niederländisch und Polnisch, sowohl
 im **Shop** als auch im **Backend**, und darauf ausgelegt, weitere Sprachen
 ohne Codeänderungen auf jeder Seite aufzunehmen:
 
-- `lang/en.php`, `de.php` und `fr.php` geben jeweils ein flaches
-  Array `'namespace.key' => 'string'` zurück (über 1.500 Schlüssel, über alle drei
+- `lang/en.php`, `de.php`, `fr.php`, `es.php`, `nl.php` und `pl.php` geben jeweils ein flaches
+  Array `'namespace.key' => 'string'` zurück (über 1.900 Schlüssel, über alle
   synchron gehalten); `__('key', ['token' => $value])`
   (`Services\I18n::t()`) schlägt die aktuelle Sprache nach, fällt bei
   fehlenden Einträgen auf Englisch zurück und ersetzt `{token}`-Platzhalter.
 - **Eine Sprache hinzufügen**, indem eine neue `lang/xx.php`-Datei
   mit denselben Schlüsseln abgelegt wird (ein Eintrag `_meta_name` legt den
-  Anzeigenamen fest, z. B. `'Español'`) - sie wird überall dort automatisch
+  Anzeigenamen fest, z. B. `'Italiano'`) - sie wird überall dort automatisch
   erkannt, wo eine Sprachauswahl erscheint, keine weiteren Änderungen
   nötig. **Admin → Einstellungen → Sprachen** zeigt diese Anleitung auch
   direkt im Backend.
@@ -445,7 +445,9 @@ ohne Codeänderungen auf jeder Seite aufzunehmen:
   Auswahl wird nur angezeigt, wenn mehr als eine Sprache aktiviert ist.
   Mindestens eine Sprache bleibt immer aktiviert; wird ohne Auswahl
   gespeichert, werden stattdessen wieder alle aktiviert, statt den Shop
-  ganz ohne Sprache dastehen zu lassen.
+  ganz ohne Sprache dastehen zu lassen. Ein Shop, der von einer Version vor
+  4.04 aktualisiert wird, behält seine bisherigen Sprachen; Spanisch,
+  Niederländisch und Polnisch lassen sich dort anhaken.
 - Besucher und Admins können **jederzeit die Sprache wechseln** über die
   Auswahl in der Navigationsleiste (Shop) bzw. der Seitenleiste (Admin) -
   `?lang=xx` wird in `$_SESSION['language']` für den Rest des Besuchs
@@ -671,8 +673,8 @@ können den Steuersatz ihres Landes brauchen, siehe
 ## CSV-Dateien
 
 Artikel, Bestellungen (eine Zeile pro Position) und Buchungen (**Finanzen**)
-lassen sich als CSV speichern. Auf Deutsch und Französisch haben die Dateien
-Strichpunkte und Dezimalkommas, auf Englisch Kommas und Punkte;
+lassen sich als CSV speichern. Auf Englisch haben die Dateien Kommas und
+Punkte, in allen anderen Sprachen Strichpunkte und Dezimalkommas;
 Tabellenprogramme öffnen beides direkt.
 
 **Admin → Produkte → CSV-Import** liest dieses Format wieder ein. Artikel
@@ -1025,7 +1027,7 @@ install.php           Ersteinrichtungsassistent (siehe Installation oben) - läu
                        außerhalb von src/, mit eigenen kleinen Kopien von e()/CSRF;
                        teilt sich src/Services/Installer.php mit bin/shoprex
 config/                DB- und Site-Konfiguration; installed.php wird generiert, nicht eingecheckt
-lang/en.php, de.php, fr.php   Übersetzungsstrings (Sprache hinzufügen: neue xx.php
+lang/en.php, de.php, ...      Übersetzungsstrings (Sprache hinzufügen: neue xx.php
                        hier ablegen)
 bin/shoprex            Die Kommandozeile (siehe Kommandozeile) - vom Web-Zugriff gesperrt
 src/                   Die objektorientierte Anwendung - per src/.htaccess vom direkten Web-
@@ -1115,7 +1117,7 @@ Tests stehen in [docs/LOAD_TEST.md](docs/LOAD_TEST.md) (Englisch).
   für den maßgeblichen Preis beim Hinzufügen zum Warenkorb/an der Kasse)
   - bei Änderungen an der Rabattlogik müssen beide aktualisiert werden.
 - **Sprachabdeckung**: die UI-Umgebung im Shop/Backend und alle E-Mails
-  sind vollständig ins Englische/Deutsche/Französische übersetzt,
+  sind vollständig übersetzt (EN/DE/FR/ES/NL/PL),
   CMS-Seiten unterstützen eine Zeile pro Sprache, und
   Produktname/Kurzbeschreibung/Beschreibung/Optionsbezeichnungen sind
   ebenfalls pro Sprache (Admin → Produkte → bearbeiten) - siehe

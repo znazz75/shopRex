@@ -13,7 +13,7 @@ this folder.
 Claude Code loads [CLAUDE.md](CLAUDE.md) in every session, and that file brings
 both along. With another assistant, tell it to read them.
 
-Describes version 4.03 (January 2027). If the code disagrees with this
+Describes version 4.04 (January 2027). If the code disagrees with this
 file, the code is right: fix the file.
 
 ## Start here
@@ -40,7 +40,7 @@ promise of support, see the [disclaimer](README.md#disclaimer).
 ## What you are getting
 
 An online shop in plain PHP and MySQL: storefront, back office and command
-line, in English, German and French. No framework, no Composer, no npm, no
+line, in English, German, French, Spanish, Dutch and Polish. No framework, no Composer, no npm, no
 build step: edit a file, reload the page.
 
 | Question | Where |
@@ -52,7 +52,7 @@ build step: edit a file, reload the page.
 | Which security holes existed? | [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md), [docs/AUDIT-3.13.de.md](docs/AUDIT-3.13.de.md) (German) |
 | Style, versions, releases | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
-Condition at 4.03: all six automatic tests pass (PHP 8.5, MySQL 8.4, Linux).
+Condition at 4.04: all six automatic tests pass (PHP 8.5, MySQL 8.4, Linux).
 Storefront and back office were checked in Edge, Chrome, Brave, Opera,
 Vivaldi, Firefox and WebKit at desktop and phone size.
 
@@ -124,7 +124,7 @@ shop. They are independent and can run at the same time.
 4. **Look at it in a browser**, on desktop and at about 375 px width. The
    tests do not see layout or JavaScript.
 5. Add a `CHANGELOG.md` entry under the version that isn't published yet, and
-   update README.md, README.de.md *and* README.fr.md if behavior changed. The version number
+   update README.md *and* its five translations if behavior changed. The version number
    is only raised for a release, see [CONTRIBUTING.md](CONTRIBUTING.md#versioning).
 
 `bin/shoprex` is the fastest way to inspect and prepare things: `help` lists
@@ -139,7 +139,7 @@ treat access to it like access to the database.
 | a new page | one line in `src/routes/`, a controller method, a view in `src/Views/`; add `->duringMaintenance()` only if it may stay open while the shop is closed |
 | a new back-office area | additionally `->capability()` on the route, `CAPABILITIES` in `src/Core/Auth/AdminAuth.php`, the menu in `src/Views/admin/layout/header.php`, a command in `src/Cli/Commands/` |
 | a new form field | form, controller, `sql/schema.sql`, **and** the matching command (see traps) |
-| a text | `lang/en.php`, `de.php` and `fr.php`, always all three |
+| a text | all six files in `lang/`, always with the same keys |
 | a language | a new `lang/xx.php` with the same keys |
 | another colour scheme | one line in `src/Support/ColorThemes.php` |
 | another look | a theme, see [README, Frontend theme](README.md#frontend-theme) |
@@ -237,7 +237,7 @@ PDFs.
 
 - [ ] README.md, claude_architecture.md and this file read
 - [ ] Own database user created, test shop runs at localhost
-- [ ] Both tests pass **before** any change
+- [ ] All tests pass **before** any change
 - [ ] Emails arrive in Mailpit, not at real addresses
 - [ ] Own branch or repository ready
 - [ ] First small change made, tested, looked at in the browser, committed

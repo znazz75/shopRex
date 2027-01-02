@@ -13,7 +13,7 @@ shopRex is a plain-PHP + MySQL online shop framework — OOP, PDO-based,
 **zero Composer/npm dependencies to run**. It's a starting point meant to
 be extended, not a finished product (see README.md's "Notes / known
 simplifications" for what's deliberately left simple). Storefront + admin
-back office, trilingual (EN/DE/FR) out of the box, PayPal/Stripe/bank
+back office, six languages (EN/DE/FR/ES/NL/PL) out of the box, PayPal/Stripe/bank
 transfer checkout with PDF invoices, plus a legal/compliance domain
 (contact form, right of withdrawal, RMA/warranty tickets, legal document
 management).
@@ -199,9 +199,9 @@ commands marked `standalone`. Databases from before 4.00 have no
 `db_version` and are refused: such a site needs a fresh install; see CONTRIBUTING.md, "Versioning".
 
 **i18n** (`Services\I18n::boot()`/`::t()`/`::current()`, backed by
-`lang/{en,de,fr}.php`): each lang file returns a flat
+`lang/{en,de,fr,es,nl,pl}.php`): each lang file returns a flat
 `'namespace.key' => 'string'` array (kept in exact key-set sync across
-all three — check with a quick `array_diff` of `array_keys()` before
+all six — check with a quick `array_diff` of `array_keys()` before
 considering an i18n change done), `__('key', ['token' => $val])` looks up
 the current language and falls back to English. Two distinct language
 sets matter:

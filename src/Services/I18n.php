@@ -255,7 +255,7 @@ final class I18n
     }
 
     /**
-     * 1.234,56 in German, 1,234.56 in English, 1 234,56 in French.
+     * 1.234,56 in German, Spanish and Dutch, 1,234.56 in English, 1 234,56 in French and Polish.
      *
      * @param float       $number   The number
      * @param int         $decimals Number of digits after the decimal point
@@ -265,15 +265,15 @@ final class I18n
     public static function formatNumber(float $number, int $decimals = 2, ?string $lang = null): string
     {
         [$point, $thousands] = match ($lang ?? self::current()) {
-            'de' => [',', '.'],
-            'fr' => [',', "\u{A0}"],
+            'de', 'es', 'nl' => [',', '.'],
+            'fr', 'pl' => [',', "\u{A0}"],
             default => ['.', ','],
         };
         return number_format($number, $decimals, $point, $thousands);
     }
 
     /**
-     * "7,5 %" in German and French, "7.5%" in English.
+     * "7,5 %" in German, French and Spanish, "7,5%" in Dutch and Polish, "7.5%" in English.
      *
      * @param float       $percent Percentage, e.g. 19.0
      * @param string|null $lang    Language code, null for the visitor's
@@ -283,7 +283,10 @@ final class I18n
     {
         $lang ??= self::current();
         $number = rtrim(rtrim(number_format($percent, 2, '.', ''), '0'), '.');
-        return in_array($lang, ['de', 'fr'], true) ? str_replace('.', ',', $number) . "\u{A0}%" : "$number%";
+        if ($lang !== 'en') {
+            $number = str_replace('.', ',', $number);
+        }
+        return $number . (in_array($lang, ['de', 'fr', 'es'], true) ? "\u{A0}%" : '%');
     }
 
     /**
@@ -299,7 +302,7 @@ final class I18n
     }
 
     /**
-     * "1,67 €" in German and French, "€1.67" in English. The space never becomes a line break.
+     * "1,67 €" in German, French, Spanish and Polish, "€ 1,67" in Dutch, "€1.67" in English. The space never becomes a line break.
      *
      * @param float       $amount The amount
      * @param string      $symbol The sign, e.g. "€"
@@ -310,13 +313,13 @@ final class I18n
     {
         $lang ??= self::current();
         $number = self::formatNumber(abs($amount), 2, $lang);
-        $letters = preg_match('/\p{L}$/u', $symbol) ? "\u{A0}" : ''; // CHF 5.95
-        return (round($amount, 2) < 0 ? '-' : '') . (in_array($lang, ['de', 'fr'], true) ? "$number\u{A0}$symbol" : $symbol . $letters . $number);
+        $letters = $lang === 'nl' || preg_match('/\p{L}$/u', $symbol) ? "\u{A0}" : ''; // CHF 5.95
+        return (round($amount, 2) < 0 ? '-' : '') . (in_array($lang, ['de', 'fr', 'es', 'pl'], true) ? "$number\u{A0}$symbol" : $symbol . $letters . $number);
     }
 
     /**
      * Formats a MySQL datetime string the way a human in the given language expects to read it, since
-     * PHP's date() has no built-in locale awareness - German uses numeric d.m.Y, French spells the
+     * PHP's date() has no built-in locale awareness - German and Polish use numeric d.m.Y, Spanish d/m/Y, Dutch d-m-Y, French spells the
      * month name out, everything else uses an English-style "M j, Y".
      *
      * @param string      $datetime Date and time as MySQL stores them
@@ -334,8 +337,9 @@ final class I18n
         }
         $lang = $lang ?? self::current();
 
-        if ($lang === 'de') {
-            return date($withTime ? 'd.m.Y H:i' : 'd.m.Y', $ts);
+        $numeric = ['de' => 'd.m.Y', 'pl' => 'd.m.Y', 'es' => 'd/m/Y', 'nl' => 'd-m-Y'][$lang] ?? null;
+        if ($numeric !== null) {
+            return date($withTime ? "$numeric H:i" : $numeric, $ts);
         }
 
         if ($lang === 'fr') {
