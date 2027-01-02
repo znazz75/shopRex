@@ -18,7 +18,12 @@ CREATE TABLE categories (
     parent_id INT UNSIGNED NULL,
     name VARCHAR(150) NOT NULL,
     slug VARCHAR(160) NOT NULL UNIQUE,
-    description TEXT NULL,
+    image_path VARCHAR(255) NULL, -- in uploads/products/, like product images
+    -- Order among its siblings; equal numbers are sorted by name.
+    sort_order INT NOT NULL DEFAULT 0,
+    -- 0 hides it and everything below it from menus and lists. Its products
+    -- can still be found.
+    is_visible TINYINT(1) NOT NULL DEFAULT 1,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (parent_id) REFERENCES categories(id) ON DELETE SET NULL,
     INDEX idx_categories_parent (parent_id)
@@ -45,6 +50,16 @@ CREATE TABLE category_translations (
     intro_text TEXT NULL,
     FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE,
     UNIQUE KEY uniq_category_lang (category_id, language)
+) ENGINE=InnoDB;
+
+-- Addresses that products and categories had before they were renamed. Links
+-- to them are redirected (Support\FormerAddress).
+CREATE TABLE former_addresses (
+    type ENUM('product','category') NOT NULL,
+    slug VARCHAR(220) NOT NULL,
+    record_id INT UNSIGNED NOT NULL,
+    PRIMARY KEY (type, slug),
+    INDEX idx_former_addresses_record (type, record_id)
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
@@ -97,6 +112,11 @@ CREATE TABLE products (
     -- form can show it back to them the way they expect.
     tax_rate_id INT UNSIGNED NULL,
     price_entry_mode ENUM('net','gross') NOT NULL DEFAULT 'net',
+    -- What the cheapest and the dearest choice of options add to the price,
+    -- including tax; kept up to date by Services\ProductOptions.
+    surcharge_from DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    surcharge_to DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    -- Only counts for a product without options, see product_variants.
     stock_quantity INT NOT NULL DEFAULT 0,
     stock_threshold INT NOT NULL DEFAULT 5,
     -- NULL = no cap beyond whatever stock allows (Admin -> Products -> edit).
@@ -213,14 +233,13 @@ CREATE TABLE product_option_values (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     product_option_id INT UNSIGNED NOT NULL,
     value VARCHAR(100) NOT NULL,
-    price_modifier DECIMAL(10,2) NOT NULL DEFAULT 0.00, -- including tax
-    sku_suffix VARCHAR(32) NULL,
+    price_modifier DECIMAL(10,2) NOT NULL DEFAULT 0.00, -- surcharge including tax
     sort_order INT NOT NULL DEFAULT 0,
     FOREIGN KEY (product_option_id) REFERENCES product_options(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- Per-language override for an option group's name (e.g. "Size" -> "Größe").
--- Rewritten on every product save (Services\ProductOptionsWriter): the form
+-- Rewritten on every product save (Services\ProductOptions): the form
 -- submits the fields of every language each time, not just the active tab, so
 -- translations survive a save that only changed the price.
 CREATE TABLE product_option_translations (
@@ -253,9 +272,11 @@ CREATE TABLE product_variants (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     product_id INT UNSIGNED NOT NULL,
     stock_quantity INT NOT NULL DEFAULT 0,
-    sku_suffix VARCHAR(32) NULL,
+    sku VARCHAR(64) NULL UNIQUE, -- NULL = that of the product
+    image_id INT UNSIGNED NULL,  -- shown when this combination is chosen
     sort_order INT NOT NULL DEFAULT 0,
-    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    FOREIGN KEY (image_id) REFERENCES product_images(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 -- Join table: which option value(s) make up each variant. A product with

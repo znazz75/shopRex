@@ -100,7 +100,7 @@ final class Cart
         // were submitted.
         $placeholders = implode(',', array_fill(0, count($optionValueIds), '?'));
         $stmt = $this->pdo->prepare(
-            "SELECT pv.* FROM product_variants pv
+            "SELECT pv.*, (SELECT COALESCE(cropped_path, image_path) FROM product_images WHERE id = pv.image_id) AS image FROM product_variants pv
              JOIN product_variant_values pvv ON pvv.product_variant_id = pv.id
              WHERE pv.product_id = ? AND pvv.product_option_value_id IN ($placeholders)
              GROUP BY pv.id
@@ -325,9 +325,9 @@ final class Cart
             'option_value_ids'   => $optionValueIds,
             'variant_id'         => $variantId,
             'name'               => $product['name'],
-            'sku'                => $product['sku'],
+            'sku'                => $variant['sku'] ?? $product['sku'],
             'slug'               => $product['slug'],
-            'image'              => getPrimaryImage($product),
+            'image'              => !empty($variant['image']) ? UPLOAD_URL . $variant['image'] : getPrimaryImage($product),
             'option_label'       => $optionLabels ? implode(', ', $optionLabels) : null,
             'unit_price'         => $unitPrice,
             'quantity'           => $quantity,

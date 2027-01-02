@@ -28,6 +28,20 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 });
 
+// Images chosen for upload: say so before sending more than the server takes,
+// because it would throw away the whole form.
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('input[type="file"][data-max-file]').forEach(function (field) {
+    field.addEventListener('change', function () {
+      var files = Array.from(field.files);
+      var all = files.reduce(function (sum, file) { return sum + file.size; }, 0);
+      var tooLarge = files.length > field.dataset.maxCount || all > field.dataset.maxAll * 0.98 || files.some(function (file) { return file.size > field.dataset.maxFile; });
+      field.setCustomValidity(tooLarge ? field.dataset.tooLarge : '');
+      if (tooLarge) field.reportValidity();
+    });
+  });
+});
+
 // Rich text: <textarea data-editor="de"> (needs assets/vendor/suneditor/).
 // The textarea stays the form field. It is only written to after a change, so
 // saving a text nobody edited leaves its HTML exactly as it was.

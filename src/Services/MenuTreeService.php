@@ -72,6 +72,9 @@ final class MenuTreeService
     {
         $lang = $lang ?? I18n::current();
         $flat = $this->flatten($this->tree($location));
+        // buildTree() below drops what is under a missing item as well.
+        $visible = array_column($this->categories->flatten($this->categories->visibleTree()), 'id');
+        $flat = array_values(array_filter($flat, fn ($item) => $item['link_type'] !== 'category' || in_array($item['link_value'], $visible)));
         $this->overlayLabels($flat, $lang);
 
         foreach ($flat as &$row) {

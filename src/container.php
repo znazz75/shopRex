@@ -28,6 +28,8 @@ use ShopRex\Core\FlashBag;
 use ShopRex\Core\Renderer;
 use ShopRex\Core\ThemeManager;
 use ShopRex\Services\CategoryTreeService;
+use ShopRex\Services\ProductImages;
+use ShopRex\Services\ProductListing;
 use ShopRex\Services\DiscountCalculator;
 use ShopRex\Services\I18n;
 use ShopRex\Services\MenuTreeService;
@@ -66,6 +68,8 @@ return function (bool $isAdmin = false): Container {
     // sequential numbers) - see Services\NumberSequenceService's docblock.
     $container->singleton(\ShopRex\Services\NumberSequenceService::class, fn (Container $c) => new \ShopRex\Services\NumberSequenceService($c->make(\PDO::class)));
 
+    $container->singleton(ProductListing::class, fn (Container $c) => new ProductListing($c->make(\PDO::class), $c->make(SettingsRepository::class), $c->make(TranslationOverlay::class), $c->make(PerPageResolver::class)));
+    $container->singleton(ProductImages::class, fn (Container $c) => new ProductImages($c->make(\PDO::class)));
     $container->singleton(CategoryTreeService::class, fn (Container $c) => new CategoryTreeService($c->make(\PDO::class), $c->make(SettingsRepository::class)));
     $container->singleton(MenuTreeService::class, fn (Container $c) => new MenuTreeService($c->make(\PDO::class), $c->make(CategoryTreeService::class), $c->make(SettingsRepository::class)));
     $container->singleton(DiscountCalculator::class, fn () => new DiscountCalculator());

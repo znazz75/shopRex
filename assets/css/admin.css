@@ -72,6 +72,10 @@ legend { font-weight: 700; padding: 0 6px; }
 .badge-cancelled, .badge-refunded, .badge-failed { background: #fee2e2; color: #991b1b; }
 .badge-low { background: #fee2e2; color: #991b1b; }
 
+.toolbar input[type="search"] { width: 240px; }
+.stock-form { display: flex; gap: 6px; }
+.stock-form input, .stock-form select { padding: 6px; border: 1px solid var(--color-border); border-radius: 6px; }
+.stock-form input { width: 90px; }
 .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
 .toolbar select, .toolbar input { padding: 8px 10px; border: 1px solid var(--color-border); border-radius: var(--radius); }
 
@@ -118,3 +122,21 @@ input, select, button { font-family: inherit; }
 .choice:has(input:checked) { border-color: currentColor; }
 .choice-group { border: 0; padding: 0; margin: 0 0 20px; }
 .choice-group legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
+
+/* Product form: options and their combinations */
+.lang-tabs { margin-bottom: 10px; }
+.image-strip { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.image-strip img { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; border: 1px solid var(--color-border); }
+.option-group { border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); padding: 14px; margin-bottom: 12px; }
+.option-values { list-style: none; margin: 0; padding: 0; }
+.option-values li, .option-values-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) 130px 36px; gap: 8px; align-items: center; margin-bottom: 6px; }
+.option-values-head { font-size: 13px; color: var(--color-muted); }
+.option-values-head span:first-child { grid-column: 2; }
+.option-values input, .variant-table input, .variant-table select { width: 100%; padding: 7px 9px; border: 1px solid var(--color-border); border-radius: 6px; font: inherit; font-size: 14px; }
+.option-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.variant-table { margin-top: 16px; }
+.variant-table input[type="number"] { width: 90px; }
+.variant-stock { display: flex; gap: 6px; }
+.drag-handle { cursor: grab; color: var(--color-muted); }
+#stock_quantity[readonly] { opacity: .5; }
+

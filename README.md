@@ -33,10 +33,10 @@ list below.
 **Storefront**
 - Modern **Bootstrap 5** layout, **switchable from the back office** (Admin → Settings → 3 built-in themes: Default, Midnight/Dark, Ocean) — see [Frontend theme](#frontend-theme)
 - **Trilingual (English/German/French) out of the box, extensible to any language, and toggleable per-language from the back office** — a language switcher is available in the header whenever more than one language is enabled; see [Languages](#languages)
-- Product listing with sorting (newest, price, name), search, and **configurable pagination** (20/50/200/all, persisted per visitor) — see [Pagination](#pagination)
-- Categories with **unlimited nesting** (category > subcategory > subcategory > ...), with breadcrumbs and a hover-dropdown nav
-- **Site search** across both products and categories (`/search`)
-- Product detail page with option selection (e.g. Size, Color), stock-aware "Add to cart", a **multi-image gallery** (Bootstrap carousel + thumbnails) with a per-image caption, and **time-limited discount badges** with the date range shown — see [Discounts & availability windows](#discounts--availability-windows)
+- Product listing with sorting (newest, price, name), **filters** (price, availability, options such as size and color) and **configurable pagination** (20/50/200/all, persisted per visitor) — see [Pagination](#pagination)
+- Categories with **unlimited nesting** (category > subcategory > subcategory > ...), with breadcrumbs, a hover-dropdown nav, and an image and order of their own
+- **Site search** across products and categories (`/search`): words in any order, plurals, umlauts, typos, SKUs with or without hyphens, option values — best matches first, with the same sorting and filters as the categories
+- Product detail page with option selection (e.g. Size, Color) that shows price, stock, SKU and image of the chosen combination, stock-aware "Add to cart", a **multi-image gallery** (Bootstrap carousel + thumbnails) with a per-image caption, and **time-limited discount badges** with the date range shown — see [Discounts & availability windows](#discounts--availability-windows)
 - **Configurable VAT** — all prices include tax, from the product list to the invoice; cart, checkout and invoice state the tax contained, per rate — see [VAT](#vat)
 - Session-based shopping cart (add/update/remove, live stock checks) with a **"Continue Shopping" button** that returns to the last product you viewed
 - Checkout with **PayPal**, **credit card** (Stripe Checkout), or **online bank transfer**
@@ -62,10 +62,10 @@ list below.
 - **Maintenance mode in two variants** with editable texts: completely closed, or closed for shopping while customers can still look after their orders; see [Maintenance](#maintenance)
 - **Multiple admin accounts with roles** — Super Admin (full access), Manager (products, orders, content) and Customer service (requests and reviews), with optional **two-factor sign-in**; see [Admin roles](#admin-roles)
 - **Test user accounts** for trial runs — orders placed under a test account use a simulated payment, never touch real stock counts, and are excluded from every financial report; see [Test users](#test-users)
-- Product management (CRUD, options/variants, **per-item discount + availability scheduling**, **net/gross price entry with live conversion**, per-product statutory/manufacturer warranty length + battery/hygiene flags) plus a dedicated **image manager**: upload multiple images per product, caption each one, drag to reorder, pick the primary image, and **crop with Cropper.js** (set the crop box and output width/height; a cropped derivative is generated server-side with GD)
+- Product management (CRUD, duplicate, filters, options with **surcharges** and **stock, SKU and image per combination**, **per-item discount + availability scheduling**, **net/gross price entry with live conversion**, per-product statutory/manufacturer warranty length + battery/hygiene flags) plus a dedicated **image manager**: upload several images at once (location and camera data are removed), caption each one, drag to reorder, pick the primary image, and **crop with Cropper.js** (set the crop box and output width/height; a cropped derivative is generated server-side with GD)
 - **CSV export** of products, orders and bookings, and **product import** with a preview — see [CSV files](#csv-files)
-- Category management (unlimited nesting, indented parent picker, cycle prevention)
-- Inventory management (stock levels, manual adjustments, movement log clearly flagging test-order entries, low-stock alerts)
+- Category management (unlimited nesting, order, image, hiding, the same name in different places; old addresses of renamed categories and products are redirected)
+- Inventory management (stock of every product and combination with search and filters, manual adjustments, movement log clearly flagging test-order entries, low-stock alerts)
 - **Tax Rates** — multiple VAT rates with one marked default; toggle VAT on/off entirely — see [VAT](#vat)
 - **Pages** — rich-text editor (SunEditor) with tables and an HTML view for the CMS pages above
 - **Menus** — drag-to-reorder (SortableJS) management of the main nav and footer submenu, with custom-URL/category/page link types and nesting for dropdowns
@@ -374,13 +374,9 @@ changes to every page:
   `product_option_translations` / `product_option_value_translations` row
   (`Services\TranslationOverlay` overlays the visitor's language onto
   those base rows at display time).
-  Storefront search and name-sorting (`Controllers\Storefront\CatalogController`/
-  `SearchController`) match/sort against the translated text too when
-  browsing in a non-default language.
-  **Category names** are the one piece of merchant content that's still
-  single-catalog (only a category's `intro_text` is per-language, same as
-  before) - translating them the same way products are would be a
-  reasonable follow-up if you need it. CMS pages (`pages` table) remain
+  Search and sorting by name (`Services\ProductListing`) use the translated
+  text too. **Category names** and their `intro_text` are translated the
+  same way in Admin → Categories. CMS pages (`pages` table) remain
   structured differently again: one whole row per language - see
   Admin → Pages.
 
@@ -528,7 +524,8 @@ commas, in English commas and points; spreadsheets open either directly.
 **Admin → Products → CSV import** reads the exported format again. Products
 are recognised by `sku`; columns missing in the file stay as they are, and
 lines with errors are left out. The preview lists every change before anything
-is written. The stock of products with variants isn't part of it.
+is written. New products without a `tax_rate` column get the default rate.
+Options, and the stock of products with options, aren't part of it.
 
 ## VAT
 
@@ -767,6 +764,7 @@ themes/                 Installable layout packages (see Frontend theme below) -
                        themes/sidebar/, and any you add; each is a theme.json + style.css (the
                        PHP templates themselves live under src/Views/storefront/theme/<key>/)
 tests/cli.php          End-to-end test in a temporary copy with its own database
+tests/catalog.php      Search, filters, categories, options, images and lists over HTTP
 tests/web.php          The same over HTTP: sessions, permissions, checkout, payment, all emails (needs Mailpit)
 uploads/products/      Uploaded product images (originals, cropped versions, and smaller copies in thumbs/)
 storage/invoices/      Generated invoice PDFs (never web-accessible, see Security)
@@ -809,8 +807,7 @@ the server settings and the limits of the test.
   there's no such thing as a "test guest checkout" (an account is what
   Admin → Customers creates, and `is_test_account` lives on that row).
 - The discounted-price formula is intentionally duplicated once in SQL
-  (`Controllers\Storefront\CatalogController`/`SearchController`, for
-  sorting/filtering) and once in PHP (`Services\DiscountCalculator`,
+  (`Services\ProductListing`, for sorting/filtering) and once in PHP (`Services\DiscountCalculator`,
   used both by the `getActiveDiscount()` view-helper shim for display and
   directly by `Models\Cart` for the authoritative price at add-to-cart/
   checkout time) - if you change the discount math, update both.
@@ -818,9 +815,7 @@ the server settings and the limits of the test.
   fully translated EN/DE/FR, CMS pages support one row per language, and
   product name/short description/description/option labels are
   per-language too (Admin → Products → edit) - see [Languages](#languages).
-  Category *names* remain single-language (only a category's `intro_text`
-  is translatable) - see [Languages](#languages) for why and how to extend
-  that if you need it.
+  Category names and intro texts are too.
 - **PDF files** cover all European scripts including Greek and Cyrillic, but
   not e.g. Arabic, Chinese or emojis; that takes another font in
   `Services\SimplePdf`.
@@ -828,8 +823,8 @@ the server settings and the limits of the test.
   deleting them outright, and does not retroactively edit already-generated
   invoice PDFs - see [Data protection (GDPR)](#data-protection-gdpr) for
   the reasoning and where to adjust it if your retention obligations differ.
-- `tests/cli.php` (command line) and `tests/web.php` (HTTP, emails through
-  Mailpit) test the shop end to end, in a temporary copy with its own
+- `tests/cli.php` (command line), `tests/web.php` and `tests/catalog.php`
+  (HTTP, emails through Mailpit) test the shop end to end, in a temporary copy with its own
   database - see
   [CONTRIBUTING.md](CONTRIBUTING.md#tests). JavaScript and the real
   PayPal/Stripe calls are not covered.

@@ -5,6 +5,7 @@ namespace ShopRex\Services;
 use ShopRex\Models\Product;
 use ShopRex\Support\BasePrice;
 use ShopRex\Support\Csv;
+use ShopRex\Support\FormerAddress;
 use ShopRex\Support\Slugger;
 
 /**
@@ -69,11 +70,18 @@ final class ProductCsv
         foreach ($this->pdo->query('SELECT p.*, t.rate AS tax_rate, EXISTS(SELECT 1 FROM product_variants v WHERE v.product_id = p.id) AS has_variants FROM products p LEFT JOIN tax_rates t ON t.id = p.tax_rate_id') as $p) {
             $known[mb_strtolower($p['sku'])] = $p;
         }
+        $defaultRate = (int)$this->pdo->query('SELECT id FROM tax_rates ORDER BY is_default DESC, id LIMIT 1')->fetchColumn() ?: null;
         $result = ['rows' => [], 'new' => 0, 'changed' => 0, 'same' => 0, 'errors' => 0];
         foreach ($rows as $i => $row) {
             $key = mb_strtolower($row['sku']);
             $product = $known[$key] ?? null;
             [$values, $errors] = $this->values(array_intersect_key($row, array_flip($columns)), $product, $categories, $rates);
+            if (!$product && !in_array('tax_rate', $columns, true)) {
+                $values['tax_rate_id'] = $defaultRate;
+            }
+            if (!$product && Product::skuIsTaken($row['sku'], null, $this->pdo)) {
+                $errors[] = __('admin.product_edit.sku_taken', ['sku' => $row['sku']]);
+            }
             if (isset($seen[$key])) {
                 $errors[] = __('admin.import.twice');
             }
@@ -138,7 +146,7 @@ final class ProductCsv
     /** Imports every row without errors. @return array The preview it is based on. */
     public function import(string $content, ?int $adminId): array
     {
-        $writer = new ProductOptionsWriter($this->pdo);
+        $writer = new ProductOptions($this->pdo);
         $this->pdo->beginTransaction();
         try {
             $this->pdo->query('SELECT id FROM products FOR UPDATE')->fetchAll(); // no sale in between
@@ -150,6 +158,10 @@ final class ProductCsv
                 }
                 if (isset($set['name'])) {
                     $set['slug'] = Product::freeSlug(Slugger::slug($set['name']), $row['id'], $this->pdo);
+                    $renamed = $row['id'] ? $this->pdo->query('SELECT slug FROM products WHERE id = ' . (int)$row['id'])->fetchColumn() : $set['slug'];
+                    if ($renamed !== $set['slug']) {
+                        FormerAddress::remember('product', $renamed, $row['id'], $this->pdo);
+                    }
                 }
                 if ($row['state'] === 'new') {
                     $set += ['status' => 'draft'];

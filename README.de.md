@@ -38,9 +38,9 @@ unten.
 **Shop**
 - Modernes **Bootstrap-5-Layout**, **umschaltbar im Backend** (Admin → Einstellungen → 3 integrierte Themes: Default, Midnight/Dunkel, Ocean) — siehe [Frontend-Theme](#frontend-theme)
 - **Dreisprachig (Englisch/Deutsch/Französisch) ab Werk, erweiterbar auf jede Sprache, und pro Sprache im Backend umschaltbar** — eine Sprachauswahl ist im Header verfügbar, sobald mehr als eine Sprache aktiviert ist; siehe [Sprachen](#sprachen)
-- Produktliste mit Sortierung (neueste, Preis, Name), Suche und **konfigurierbarer Paginierung** (20/50/200/alle, pro Besucher gemerkt) — siehe [Paginierung](#paginierung)
-- Kategorien mit **unbegrenzter Verschachtelung** (Kategorie > Unterkategorie > Unterkategorie > ...), mit Breadcrumbs und Dropdown-Navigation
-- **Seitensuche** über Produkte und Kategorien hinweg (`/search`)
+- Produktliste mit Sortierung (neueste, Preis, Name), **Filtern** (Preis, Verfügbarkeit, Optionen wie Größe und Farbe) und **konfigurierbarer Paginierung** (20/50/200/alle, pro Besucher gemerkt) — siehe [Paginierung](#paginierung)
+- Kategorien mit **unbegrenzter Verschachtelung** (Kategorie > Unterkategorie > Unterkategorie > ...), mit Breadcrumbs, Dropdown-Navigation, eigenem Bild und eigener Reihenfolge
+- **Seitensuche** über Produkte und Kategorien hinweg (`/search`): Wörter in beliebiger Reihenfolge, Mehrzahl, Umlaute, Tippfehler, Artikelnummern mit und ohne Bindestrich, Werte der Optionen — beste Treffer zuerst, mit derselben Sortierung und denselben Filtern wie in den Kategorien
 - Produktdetailseite mit Optionsauswahl (z. B. Größe, Farbe), bestandsbewusstem „In den Warenkorb", einer **Mehrbild-Galerie** (Bootstrap-Carousel + Vorschaubilder) mit Bildunterschrift je Bild, und **zeitlich begrenzten Rabatt-Badges** mit angezeigtem Datumsbereich — siehe [Rabatte & Verfügbarkeitszeiträume](#rabatte--verfügbarkeitszeiträume)
 - **Konfigurierbare MwSt.** — alle Preise enthalten die Steuer, von der Artikelliste bis zur Rechnung; Warenkorb, Kasse und Rechnung nennen die enthaltene Steuer je Satz — siehe [MwSt.](#mwst)
 - Sitzungsbasierter Warenkorb (hinzufügen/ändern/entfernen, Live-Bestandsprüfung) mit einem **„Weiter einkaufen"-Button**, der zum zuletzt angesehenen Produkt zurückführt
@@ -66,10 +66,10 @@ unten.
 - **Installationsgeführte Einrichtung** — kein manueller SQL-Import nötig, siehe unten
 - **Mehrere Admin-Konten mit Rollen** — Super Admin (voller Zugriff), Manager (Artikel, Bestellungen, Inhalte) und Kundendienst (Anfragen und Bewertungen), auf Wunsch mit **Zwei-Faktor-Anmeldung**; siehe [Admin-Rollen](#admin-rollen)
 - **Testbenutzerkonten** für Testläufe — Bestellungen unter einem Testkonto nutzen eine simulierte Zahlung, rühren nie den echten Lagerbestand an und sind aus jedem Finanzbericht ausgeschlossen; siehe [Testbenutzer](#testbenutzer)
-- Produktverwaltung (Anlegen/Bearbeiten/Löschen, Optionen/Varianten, **Rabatt + Verfügbarkeitsplanung je Artikel**, **Netto-/Brutto-Preiseingabe mit Live-Umrechnung**, gesetzliche/Herstellergarantiedauer je Produkt + Batterie-/Hygiene-Kennzeichnung) plus ein eigener **Bildmanager**: mehrere Bilder je Produkt hochladen, jedes beschriften, per Drag & Drop neu anordnen, das Hauptbild festlegen, und **mit Cropper.js zuschneiden** (Zuschneidebereich und Ausgabebreite/-höhe festlegen; ein zugeschnittenes Derivat wird serverseitig mit GD erzeugt)
+- Produktverwaltung (Anlegen/Bearbeiten/Duplizieren/Löschen, Filter, Optionen mit **Aufpreis** sowie **Bestand, Artikelnummer und Bild je Kombination**, **Rabatt + Verfügbarkeitsplanung je Artikel**, **Netto-/Brutto-Preiseingabe mit Live-Umrechnung**, gesetzliche/Herstellergarantiedauer je Produkt + Batterie-/Hygiene-Kennzeichnung) plus ein eigener **Bildmanager**: mehrere Bilder auf einmal hochladen (Aufnahmeort und Kameradaten werden entfernt), jedes beschriften, per Drag & Drop neu anordnen, das Hauptbild festlegen, und **mit Cropper.js zuschneiden** (Zuschneidebereich und Ausgabebreite/-höhe festlegen; ein zugeschnittenes Derivat wird serverseitig mit GD erzeugt)
 - **CSV-Export** von Artikeln, Bestellungen und Buchungen sowie **Artikelimport** mit Vorschau — siehe [CSV-Dateien](#csv-dateien)
-- Kategorieverwaltung (unbegrenzte Verschachtelung, eingerückte Auswahl der übergeordneten Kategorie, Zyklus-Vermeidung)
-- Lagerverwaltung (Bestandsmengen, manuelle Anpassungen, Bewegungsprotokoll mit klarer Kennzeichnung von Testbestellungen, Niedrigbestandswarnungen)
+- Kategorieverwaltung (unbegrenzte Verschachtelung, Reihenfolge, Bild, Ausblenden, gleiche Namen an verschiedenen Stellen; alte Adressen umbenannter Kategorien und Produkte werden weitergeleitet)
+- Lagerverwaltung (Bestand jedes Artikels und jeder Kombination mit Suche und Filter, manuelle Anpassungen, Bewegungsprotokoll mit klarer Kennzeichnung von Testbestellungen, Niedrigbestandswarnungen)
 - **Steuersätze** — mehrere MwSt.-Sätze mit einem als Standard markiert; MwSt. komplett ein-/ausschaltbar — siehe [MwSt.](#mwst)
 - **Seiten** — Rich-Text-Editor (SunEditor) mit Tabellen und HTML-Ansicht für die oben genannten CMS-Seiten
 - **Menüs** — Drag-&-Drop-Verwaltung (SortableJS) des Hauptmenüs und des Footer-Untermenüs, mit Linktypen für benutzerdefinierte URL/Kategorie/Seite und Verschachtelung für Dropdowns
@@ -404,14 +404,10 @@ ohne Codeänderungen auf jeder Seite aufzunehmen:
   eigenen Zeile in `product_translations` /
   `product_option_translations` / `product_option_value_translations`
   (`Services\TranslationOverlay` legt die Sprache des Besuchers bei der
-  Anzeige über diese Basiszeilen). Shop-Suche und Namenssortierung
-  (`Controllers\Storefront\CatalogController`/`SearchController`)
-  durchsuchen/sortieren beim Browsen in einer Nicht-Standardsprache
-  ebenfalls den übersetzten Text.
-  **Kategorienamen** sind das einzige verbliebene einsprachige
-  Katalog-Element (nur der `intro_text` einer Kategorie ist pro Sprache) -
-  sie genauso wie Produkte zu übersetzen wäre eine sinnvolle Erweiterung,
-  falls benötigt. CMS-Seiten (Tabelle `pages`) sind wieder anders
+  Anzeige über diese Basiszeilen). Suche und Sortierung
+  nach Namen (`Services\ProductListing`) nutzen ebenfalls den übersetzten
+  Text. **Kategorienamen** und ihr `intro_text` werden genauso übersetzt,
+  unter Admin → Kategorien. CMS-Seiten (Tabelle `pages`) sind wieder anders
   aufgebaut: eine komplette Zeile pro Sprache - siehe
   Admin → Seiten.
 
@@ -572,7 +568,9 @@ Tabellenprogramme öffnen beides direkt.
 **Admin → Produkte → CSV-Import** liest dieses Format wieder ein. Artikel
 werden an der `sku` erkannt. Fehlende Spalten bleiben unverändert, Zeilen mit
 Fehlern werden ausgelassen. Die Vorschau zeigt jede Änderung, bevor etwas
-geschrieben wird. Der Bestand von Artikeln mit Varianten gehört nicht dazu.
+geschrieben wird. Neue Artikel ohne die Spalte `tax_rate` bekommen den
+Standardsatz. Optionen und der Bestand von Artikeln mit Optionen gehören nicht
+dazu.
 
 ## MwSt.
 
@@ -842,6 +840,7 @@ themes/                 Installierbare Layout-Pakete (siehe Frontend-Theme oben)
                        themes/sidebar/ und alle, die Sie hinzufügen; jedes ist eine theme.json +
                        style.css (die PHP-Vorlagen selbst liegen unter src/Views/storefront/theme/<key>/)
 tests/cli.php          Test des ganzen Shops in einer Wegwerf-Kopie mit eigener Datenbank
+tests/catalog.php      Suche, Filter, Kategorien, Optionen, Bilder und Listen über HTTP
 tests/web.php          Dasselbe über HTTP: Sitzungen, Rechte, Kasse, Zahlung, alle E-Mails (braucht Mailpit)
 uploads/products/      Hochgeladene Produktbilder (Originale + erzeugte zugeschnittene Derivate)
 storage/invoices/      Erzeugte Rechnungs-PDFs (nie über den Browser erreichbar, siehe Sicherheit)
@@ -889,8 +888,7 @@ Tests stehen in [docs/LOAD_TEST.md](docs/LOAD_TEST.md) (Englisch).
   (ein Konto ist das, was Admin → Kunden anlegt, und `is_test_account`
   lebt auf dieser Zeile).
 - Die Formel für den rabattierten Preis ist bewusst zweimal vorhanden:
-  einmal in SQL (`Controllers\Storefront\CatalogController`/
-  `SearchController`, für Sortierung/Filterung) und einmal in PHP
+  einmal in SQL (`Services\ProductListing`, für Sortierung/Filterung) und einmal in PHP
   (`Services\DiscountCalculator`, genutzt sowohl vom View-Helper-Shim
   `getActiveDiscount()` für die Anzeige als auch direkt von `Models\Cart`
   für den maßgeblichen Preis beim Hinzufügen zum Warenkorb/an der Kasse)
@@ -900,10 +898,8 @@ Tests stehen in [docs/LOAD_TEST.md](docs/LOAD_TEST.md) (Englisch).
   CMS-Seiten unterstützen eine Zeile pro Sprache, und
   Produktname/Kurzbeschreibung/Beschreibung/Optionsbezeichnungen sind
   ebenfalls pro Sprache (Admin → Produkte → bearbeiten) - siehe
-  [Sprachen](#sprachen). **Kategorienamen** bleiben einsprachig (nur der
-  `intro_text` einer Kategorie ist übersetzbar) - siehe
-  [Sprachen](#sprachen) für die Gründe und wie sich das bei Bedarf
-  erweitern lässt.
+  [Sprachen](#sprachen). Namen und
+  Einleitungstexte der Kategorien ebenso.
 - **PDF-Dateien** decken alle europäischen Schriften samt Griechisch und
   Kyrillisch ab, aber z. B. nicht Arabisch, Chinesisch oder Emojis; dafür
   braucht es eine andere Schriftart in `Services\SimplePdf`.
@@ -912,8 +908,8 @@ Tests stehen in [docs/LOAD_TEST.md](docs/LOAD_TEST.md) (Englisch).
   rückwirkend - siehe [Datenschutz (DSGVO)](#datenschutz-dsgvo) für die
   Begründung und wo das anzupassen ist, falls Ihre
   Aufbewahrungspflichten abweichen.
-- `tests/cli.php` (Kommandozeile) und `tests/web.php` (HTTP, E-Mails über
-  Mailpit) testen den Shop von Anfang bis Ende, in einer Wegwerf-Kopie mit
+- `tests/cli.php` (Kommandozeile), `tests/web.php` und `tests/catalog.php`
+  (HTTP, E-Mails über Mailpit) testen den Shop von Anfang bis Ende, in einer Wegwerf-Kopie mit
   eigener Datenbank - siehe
   [CONTRIBUTING.md](CONTRIBUTING.md#tests). JavaScript und die echten
   PayPal-/Stripe-Aufrufe sind nicht abgedeckt.

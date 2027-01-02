@@ -52,6 +52,9 @@ class Product extends Model
     // interprets the price field, not how it's stored (price is always
     // stored net internally).
     public string $priceEntryMode = 'net';
+    /** What the cheapest and the dearest choice of options add, including tax (Services\ProductOptions). */
+    public float $surchargeFrom = 0.0;
+    public float $surchargeTo = 0.0;
     public int $stockQuantity = 0;
     // Below this quantity, the admin UI flags the product as "low stock" -
     // purely a display threshold, doesn't block sales by itself.
@@ -179,6 +182,30 @@ class Product extends Model
     public function toArray(): array
     {
         return $this->toRow();
+    }
+
+    /** How many pieces can be bought: with options, of all combinations together. A download only needs a file. */
+    public static function availableStockSql(): string
+    {
+        return '(CASE WHEN p.is_digital = 1 THEN (SELECT COUNT(*) FROM product_files WHERE product_id = p.id)
+            WHEN EXISTS (SELECT 1 FROM product_options WHERE product_id = p.id) THEN (SELECT COALESCE(SUM(stock_quantity), 0) FROM product_variants WHERE product_id = p.id)
+            ELSE p.stock_quantity END)';
+    }
+
+    /** The columns a product needs in a list, see product/card.php. */
+    public static function listColumnsSql(): string
+    {
+        $image = fn (string $column): string => "(SELECT $column FROM product_images WHERE product_id = p.id ORDER BY is_primary DESC, sort_order, id LIMIT 1)";
+        return 'p.*, ' . $image('image_path') . ' AS primary_image, ' . $image('cropped_path') . ' AS primary_cropped_image,
+            (SELECT rate FROM tax_rates WHERE id = p.tax_rate_id) AS tax_rate_percent, ' . self::availableStockSql() . ' AS available_stock';
+    }
+
+    /** Whether another product or one of its variants already uses this SKU. */
+    public static function skuIsTaken(string $sku, ?int $ownId, \PDO $pdo): bool
+    {
+        $stmt = $pdo->prepare('SELECT (SELECT COUNT(*) FROM products WHERE sku = ? AND id != ?) + (SELECT COUNT(*) FROM product_variants WHERE sku = ? AND product_id != ?)');
+        $stmt->execute([$sku, $ownId ?? 0, $sku, $ownId ?? 0]);
+        return (bool)$stmt->fetchColumn();
     }
 
     /** Appends -2, -3, ... if another product already uses this address (two products may well have the same name). */

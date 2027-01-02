@@ -198,7 +198,7 @@ final class OrderCommands
         if ((int)$quantity < 1) {
             throw CliError::usage("Quantity in \"$text\" must be at least 1.");
         }
-        $wanted = $choice === '' ? [] : array_map('trim', explode(',', $choice));
+        $wanted = $choice === '' ? [] : CatalogCommands::split($choice);
         $options = $k->rows('SELECT id, name FROM product_options WHERE product_id = ? ORDER BY sort_order, id', [$product['id']]);
         $chosen = [];
         $choices = [];

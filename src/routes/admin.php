@@ -142,6 +142,7 @@ return function (Router $router, Container $container): void {
     $router->post('/admin/customers/{id}/gdpr-delete', [CustomerAdminController::class, 'gdprDelete'])->capability('customers');
 
     $router->get('/admin/products', [ProductAdminController::class, 'index'])->capability('products');
+    $router->post('/admin/products/{id}/duplicate', [ProductAdminController::class, 'duplicate'])->capability('products');
     $router->get('/admin/products/export', [ProductCsvController::class, 'export'])->capability('products')->audited();
     $router->get('/admin/products/import', [ProductCsvController::class, 'form'])->capability('products');
     $router->post('/admin/products/import', [ProductCsvController::class, 'import'])->capability('products');

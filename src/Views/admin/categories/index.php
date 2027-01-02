@@ -37,7 +37,7 @@
 <div class="card">
   <?php /* Same form serves both "add" and "edit" - only the heading text and the hidden "id" field differ based on whether $editCategory is set. */ ?>
   <h2 style="margin-top:0;"><?= !empty($editCategory['id']) ? e(__('admin.categories.edit_title')) : e(__('admin.categories.add_title')) ?></h2>
-  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/categories">
+  <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/categories" enctype="multipart/form-data">
     <?= csrfField() ?>
     <?php /* Empty "id" value means the controller treats this submission as a create; a non-empty one means update. */ ?>
     <input type="hidden" name="id" value="<?= e($editCategory['id'] ?? '') ?>">
@@ -63,7 +63,26 @@
         </select>
       </div>
     </div>
-    <div class="form-group"><label for="description"><?= e(__('admin.categories.description')) ?></label><input type="text" id="description" name="description" value="<?= e($editCategory['description'] ?? '') ?>"></div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="sort_order"><?= e(__('admin.categories.sort_order')) ?></label>
+        <input type="number" id="sort_order" name="sort_order" value="<?= (int)($editCategory['sort_order'] ?? 0) ?>">
+        <small style="color:var(--color-muted);"><?= e(__('admin.categories.sort_order_hint')) ?></small>
+      </div>
+      <div class="form-group">
+        <label for="image"><?= e(__('admin.categories.image')) ?></label>
+        <?php if (!empty($editCategory['image_path'])): ?>
+          <p style="display:flex;gap:12px;align-items:center;margin:0 0 8px;"><img src="<?= e(UPLOAD_URL . 'thumbs/200/' . rawurlencode($editCategory['image_path'])) ?>" alt="" style="width:60px;height:60px;object-fit:cover;border-radius:6px;"><label style="font-weight:normal;"><input type="checkbox" name="remove_image" value="1" style="width:auto;"> <?= e(__('admin.categories.remove_image')) ?></label></p>
+        <?php endif; ?>
+        <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp">
+        <small style="color:var(--color-muted);"><?= e(__('admin.categories.image_hint')) ?></small>
+      </div>
+    </div>
+    <div class="form-group">
+      <input type="hidden" name="is_visible" value="0">
+      <label><input type="checkbox" name="is_visible" value="1" style="width:auto;" <?= ($editCategory['is_visible'] ?? 1) ? 'checked' : '' ?>> <?= e(__('admin.categories.visible')) ?></label>
+      <small style="color:var(--color-muted);"><?= e(__('admin.categories.visible_hint')) ?></small>
+    </div>
     <div class="form-group">
       <label for="intro_text"><?= e(__('admin.categories.intro_text_label', ['lang' => $availableLangs[$lang]])) ?></label>
       <textarea id="intro_text" name="intro_text" rows="3"><?= e($introText) ?></textarea>
@@ -76,13 +95,14 @@
 </div>
 
 <table class="data-table">
-  <thead><tr><th><?= e(__('admin.products.name')) ?></th><th><?= e(__('admin.categories.slug')) ?></th><th><?= e(__('admin.categories.products_direct')) ?></th><th></th></tr></thead>
+  <thead><tr><th><?= e(__('admin.products.name')) ?></th><th><?= e(__('admin.categories.slug')) ?></th><th><?= e(__('admin.categories.sort_order')) ?></th><th><?= e(__('admin.categories.products_direct')) ?></th><th></th></tr></thead>
   <tbody>
   <?php /* Same flattened tree as the parent-category dropdown above, but here every category (including the one being edited) is listed, indented by depth with a small "└" corner mark for anything nested under a parent. */ ?>
   <?php foreach ($flatTree as $cat): ?>
     <tr>
-      <td><?= str_repeat('&nbsp;&nbsp;&nbsp;&nbsp;', $cat['depth']) ?><?= $cat['depth'] > 0 ? '&#8627; ' : '' ?><?= e($cat['name']) ?></td>
+      <td><?= str_repeat('&nbsp;&nbsp;&nbsp;&nbsp;', $cat['depth']) ?><?= $cat['depth'] > 0 ? '&#8627; ' : '' ?><?= e($cat['name']) ?><?php if (!$cat['is_visible']): ?> <span class="badge badge-pending"><?= e(__('admin.categories.hidden')) ?></span><?php endif; ?></td>
       <td><?= e($cat['slug']) ?></td>
+      <td><?= (int)$cat['sort_order'] ?></td>
       <?php /* $counts may not have an entry for a category with zero directly-assigned products, hence the ?? 0 fallback. */ ?>
       <td><?= $counts[(int)$cat['id']] ?? 0 ?></td>
       <td>
@@ -97,6 +117,6 @@
     </tr>
   <?php endforeach; ?>
   <?php /* Empty-state row when no categories exist at all yet. */ ?>
-  <?php if (empty($flatTree)): ?><tr><td colspan="4"><?= e(__('admin.categories.none_yet')) ?></td></tr><?php endif; ?>
+  <?php if (empty($flatTree)): ?><tr><td colspan="5"><?= e(__('admin.categories.none_yet')) ?></td></tr><?php endif; ?>
   </tbody>
 </table>

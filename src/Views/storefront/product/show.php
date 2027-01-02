@@ -30,20 +30,9 @@
  *                                             (id/value/price_modifier).
  * Empty for a product with no
  * variants.
- * @var array $variantStockByValueIds        Map of "id-id-id" (sorted,
- * hyphen-joined option-value
- * IDs - one per option group,
- * matching Models\Cart::key()'s
- * own key format) => remaining
- * stock for that EXACT
- * combination. Only meaningful
- * when $options is non-empty;
- * read by the inline <script>
- * below to live-update
- * availability as the visitor
- * picks options - the server
- * re-validates stock again on
- * add-to-cart regardless.
+ * @var array $variants                     What changes with the chosen
+ *                                             combination, see
+ *                                             ProductController::variants().
  * @var array|null $discount                 The product's currently-active
  * discount record (percent/
  * fixed, within its date
@@ -142,19 +131,21 @@
   <div class="col-lg-6">
     <h1 class="h3"><?= e($product->name) ?></h1>
     <?php if ($reviewsEnabled && $product->ratingCount > 0): ?><p class="mb-2"><a class="text-decoration-none small" href="#reviews"><?= ratingStars((float)$product->ratingAverage) ?> (<?= $product->ratingCount ?>)</a></p><?php endif; ?>
-    <p class="text-secondary"><?= e($product->shortDescription) ?></p>
+    <p class="text-secondary mb-2"><?= e($product->shortDescription) ?></p>
+    <p class="small text-secondary"><?= e(__('product.sku')) ?>: <span id="productSku"><?= e($product->sku) ?></span></p>
+    <?php $priceText = $product->surchargeTo > $product->surchargeFrom ? e(__('shop.price_from', ['price' => formatPrice($grossCurrent)])) : formatPrice($grossCurrent); ?>
     <div class="fs-3 mb-1">
       <?php // Struck-through old price + discounted price + a badge naming
             // the discount, when one applies; otherwise just the plain
             // current price. ?>
       <?php if ($discount): ?>
-        <span class="price-old"><?= formatPrice($grossRegular) ?></span><span class="price-current"><?= formatPrice($grossCurrent) ?></span>
+        <span class="price-old" id="priceRegular"><?= formatPrice($grossRegular) ?></span><span class="price-current" id="priceCurrent"><?= $priceText ?></span>
         <span class="badge bg-danger align-middle"><?= e($discount['label']) ?></span>
       <?php else: ?>
-        <span class="price-current"><?= formatPrice($grossCurrent) ?></span>
+        <span class="price-current" id="priceCurrent"><?= $priceText ?></span>
       <?php endif; ?>
     </div>
-    <?php if ($base = basePriceText($product->toArray(), $grossCurrent)): ?><p class="text-secondary small mb-1"><?= e($base) ?></p><?php endif; ?>
+    <?php if ($base = basePriceText($product->toArray(), $grossCurrent)): ?><p class="text-secondary small mb-1" id="priceBase"><?= e($base) ?></p><?php endif; ?>
     <?php if ($vatEnabled): ?>
       <p class="text-secondary small mb-1"><?= e(__($product->isDigital ? 'product.price_incl_vat' : 'shop.prices_incl_vat')) ?></p>
     <?php endif; ?>
@@ -331,75 +322,69 @@
       // number already reflected server-side above, nothing to react to. ?>
 <?php if ($options): ?>
 <script>
-  // Exact-combination stock (see product_variants in sql/schema.sql) - as
-  // soon as every option group has a value chosen, look up that precise
-  // combination's stock and reflect it here.
-  // These are PHP-computed values baked straight into the page as JSON
-  // (json_encode) so this script has everything it needs without a
-  // network round-trip - variantStockByValueIds mirrors this same file's
-  // $variantStockByValueIds PHP variable (see the docblock at the top).
-  var variantStockByValueIds = <?= json_encode($variantStockByValueIds, JSON_FORCE_OBJECT | JSON_HEX_TAG) ?>;
-  var optionGroupCount = <?= count($options) ?>;
+  // What the chosen combination costs, whether it can be had, its SKU and image
+  var variants = <?= json_encode($variants, JSON_FORCE_OBJECT | JSON_HEX_TAG) ?>;
+  var unchosenPrice = <?= json_encode(html_entity_decode($priceText), JSON_HEX_TAG) ?>;
+  var unchosenRegular = <?= json_encode(formatPrice($grossRegular), JSON_HEX_TAG) ?>;
+  var productSku = <?= json_encode($product->sku, JSON_HEX_TAG) ?>;
   var productMaxOrderQty = <?= json_encode($product->maxOrderQuantity ? (int)$product->maxOrderQuantity : null, JSON_HEX_TAG) ?>;
   var outOfStockLabel = <?= json_encode(__('shop.out_of_stock'), JSON_HEX_TAG) ?>;
   var onlyLeftTpl = <?= json_encode(__('cart.only_left', ['n' => '%n%']), JSON_HEX_TAG) ?>;
+  var optionSelects = Array.from(document.querySelectorAll('.variant-option-select'));
+  optionSelects.forEach(function (select) {
+    Array.from(select.options).forEach(function (option) { option.dataset.label = option.textContent.trim().replace(/\s+/g, ' '); });
+  });
 
-  function updateVariantAvailability() {
-    // Read whichever value is currently selected in each option <select>;
-    // if any group is still on the blank placeholder, we don't yet have a
-    // complete combination to look up.
-    var selects = document.querySelectorAll('.variant-option-select');
-    var ids = [];
-    var allChosen = true;
-    selects.forEach(function (sel) {
-      if (!sel.value) { allChosen = false; return; }
-      ids.push(parseInt(sel.value, 10));
+  function variantOf(ids) {
+    // The same order as in ProductController::variants()
+    return variants[ids.map(Number).sort(function (a, b) { return a - b; }).join('-')];
+  }
+
+  function show(id, text) {
+    var element = document.getElementById(id);
+    if (element) element.textContent = text;
+  }
+
+  function updateVariant(event) {
+    // Say at each value whether it can be had together with what is already chosen
+    optionSelects.forEach(function (select) {
+      var others = optionSelects.filter(function (other) { return other !== select && other.value; }).map(function (other) { return other.value; });
+      Array.from(select.options).forEach(function (option) {
+        if (!option.value) return;
+        var wanted = others.concat([option.value]);
+        var known = Object.keys(variants).filter(function (key) { return wanted.every(function (id) { return key.split('-').indexOf(id) >= 0; }); });
+        var soldOut = known.length > 0 && !known.some(function (key) { return variants[key].stock > 0; });
+        option.textContent = option.dataset.label + (soldOut ? ' – ' + outOfStockLabel : '');
+      });
     });
 
-    var quantityInput = document.getElementById('quantity');
-    var submitButton = document.querySelector('form[action$="cart/add"] button[type="submit"]');
+    var complete = optionSelects.every(function (select) { return select.value; });
+    var variant = complete ? variantOf(optionSelects.map(function (select) { return select.value; })) : null;
+    var quantity = document.getElementById('quantity');
+    var button = document.querySelector('form[action$="cart/add"] button[type="submit"]');
     var note = document.getElementById('variantStockNote');
-
-    if (!allChosen || ids.length !== optionGroupCount) {
-      if (note) { note.textContent = ''; }
-      return;
+    show('priceCurrent', variant ? variant.price : unchosenPrice);
+    show('priceRegular', variant ? variant.regular : unchosenRegular);
+    show('productSku', variant ? variant.sku : productSku);
+    if (variant) show('priceBase', variant.base);
+    note.textContent = '';
+    button.disabled = Boolean(variant) && variant.stock <= 0;
+    if (!variant) return;
+    if (event && variant.slide !== null && document.getElementById('productGallery')) {
+      bootstrap.Carousel.getOrCreateInstance(document.getElementById('productGallery'), { ride: false }).to(variant.slide);
     }
-    // Sort numerically before joining into the lookup key - matches
-    // PHP's sort($valueIds) in ProductController::show() and
-    // Models\Cart::key(), so the same combination produces the same key
-    // regardless of which order the visitor picked the option groups in.
-    ids.sort(function (a, b) { return a - b; });
-    var key = ids.join('-');
-    if (!Object.prototype.hasOwnProperty.call(variantStockByValueIds, key)) {
-      // No variant matrix for this product - nothing more we can say
-      // client-side; server-side checks in CartController still apply.
-      if (note) { note.textContent = ''; }
-      return;
-    }
-
-    var stock = variantStockByValueIds[key];
-    var cap = Math.min(99, stock, productMaxOrderQty || 99);
-    if (quantityInput) {
-      quantityInput.max = Math.max(0, cap);
-      if (parseInt(quantityInput.value, 10) > cap) { quantityInput.value = Math.max(1, cap); }
-    }
-    if (submitButton) { submitButton.disabled = stock <= 0; }
-    if (note) {
-      if (stock <= 0) {
-        note.textContent = outOfStockLabel;
-        note.className = 'small mb-3 text-danger';
-      } else if (stock <= 5) {
-        note.textContent = onlyLeftTpl.replace('%n%', stock);
-        note.className = 'small mb-3 text-secondary';
-      } else {
-        note.textContent = '';
-      }
+    var most = Math.min(99, variant.stock, productMaxOrderQty || 99);
+    quantity.max = Math.max(1, most);
+    if (Number(quantity.value) > most) quantity.value = Math.max(1, most);
+    if (variant.stock <= 5) {
+      note.textContent = variant.stock > 0 ? onlyLeftTpl.replace('%n%', variant.stock) : outOfStockLabel;
+      note.className = 'small mb-3 ' + (variant.stock > 0 ? 'text-secondary' : 'text-danger');
     }
   }
 
   document.querySelectorAll('.variant-option-select').forEach(function (sel) {
-    sel.addEventListener('change', updateVariantAvailability);
+    sel.addEventListener('change', updateVariant);
   });
-  document.addEventListener('DOMContentLoaded', updateVariantAvailability);
+  document.addEventListener('DOMContentLoaded', function () { updateVariant(); });
 </script>
 <?php endif; ?>

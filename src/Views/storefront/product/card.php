@@ -2,13 +2,15 @@
 /**
  * One product in a grid (home page of both designs, search, wishlist).
  *
- * @var array $product products row with primary_image, primary_cropped_image
- *                     and tax_rate_percent.
+ * @var array $product products row with the columns of
+ *                     Product::listColumnsSql().
  */
 $discount = getActiveDiscount($product);
 // The undiscounted price, for the struck-through "was" price
 $grossRegular = \ShopRex\Core\Registry::container()->make(\ShopRex\Services\TaxCalculator::class)->regularPrice($product);
-$grossCurrent = getGrossPrice($product);
+$grossCurrent = getGrossPrice($product) + (float)$product['surcharge_from'];
+$grossRegular += (float)$product['surcharge_from'];
+$from = $product['surcharge_to'] > $product['surcharge_from'];
 ?>
 <div class="col">
   <a class="card product-card text-decoration-none text-body" href="<?= rtrim(SITE_URL, '/') ?>/product/<?= e($product['slug']) ?>">
@@ -19,10 +21,10 @@ $grossCurrent = getGrossPrice($product);
       <p class="small text-secondary mb-2 flex-grow-1"><?= e($product['short_description']) ?></p>
       <div class="mb-1">
         <?php if ($discount): ?>
-          <span class="price-old"><?= formatPrice($grossRegular) ?></span><span class="price-current"><?= formatPrice($grossCurrent) ?></span>
+          <span class="price-old"><?= formatPrice($grossRegular) ?></span><span class="price-current"><?= $from ? e(__('shop.price_from', ['price' => formatPrice($grossCurrent)])) : formatPrice($grossCurrent) ?></span>
           <span class="badge bg-danger ms-1"><?= e($discount['label']) ?></span>
         <?php else: ?>
-          <span class="price-current"><?= formatPrice($grossCurrent) ?></span>
+          <span class="price-current"><?= $from ? e(__('shop.price_from', ['price' => formatPrice($grossCurrent)])) : formatPrice($grossCurrent) ?></span>
         <?php endif; ?>
       </div>
       <?php if ($base = basePriceText($product, $grossCurrent)): ?><div class="small text-secondary mb-1"><?= e($base) ?></div><?php endif; ?>
@@ -30,7 +32,7 @@ $grossCurrent = getGrossPrice($product);
       <?php if ($discount && ($dateRange = formatDiscountDateRange($discount))): ?>
         <div class="small text-secondary mb-1"><?= e($dateRange) ?></div>
       <?php endif; ?>
-      <?php if ((int)$product['stock_quantity'] <= 0 && !$product['is_digital']): ?>
+      <?php if ((int)$product['available_stock'] <= 0): ?>
         <span class="badge bg-secondary align-self-start"><?= e(__('shop.out_of_stock')) ?></span>
       <?php endif; ?>
     </div>

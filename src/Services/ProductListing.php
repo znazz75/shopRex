@@ -1,0 +1,308 @@
+<?php
+
+namespace ShopRex\Services;
+
+use ShopRex\Core\Request;
+use ShopRex\Models\Product;
+
+/**
+ * The products a visitor sees in a category, on the home page and as search
+ * results: finds, filters, sorts and pages them. All three work the same way.
+ *
+ * Every word of a search has to appear somewhere, in any order: in the name,
+ * SKU, texts, options or category. Endings ("bottles") and umlauts written
+ * as "ue" don't matter. If nothing is found, a word may be misspelt: then the
+ * most similar word from the shop's own products is used instead.
+ */
+final class ProductListing
+{
+    private const SORTS = ['newest', 'price_asc', 'price_desc', 'name_asc', 'name_desc'];
+    private const MAX_WORDS = 8;
+
+    private string $language;
+    private bool $translated;
+
+    public function __construct(private readonly \PDO $pdo, private readonly SettingsRepository $settings, private readonly TranslationOverlay $translations, private readonly PerPageResolver $perPage)
+    {
+        $this->language = I18n::current();
+        $this->translated = $this->language !== $settings->get('default_language', 'en');
+    }
+
+    /**
+     * @param int[]|null $categoryIds Only these categories; null = all
+     * @return array What the views need, see product/filters.php
+     */
+    public function load(Request $request, ?array $categoryIds = null): array
+    {
+        $search = mb_substr(trim((string)$request->get('q', '')), 0, 200);
+        $filters = $this->filters($request);
+        $sorts = $search !== '' ? ['relevance', ...self::SORTS] : self::SORTS;
+        $sort = in_array($request->get('sort', ''), $sorts, true) ? $request->get('sort') : $sorts[0];
+
+        $words = self::words($search);
+        $base = $this->base($categoryIds);
+        $found = $this->and($base, $this->matching($words));
+        $corrected = null;
+        if ($words && !$this->count($found) && ($better = $this->corrected($words)) !== $words) {
+            $other = $this->and($base, $this->matching($better));
+            if ($this->count($other)) {
+                [$found, $words, $corrected] = [$other, $better, implode(' ', $better)];
+            }
+        }
+        $all = $this->and($found, $this->filtering($filters));
+
+        $total = $this->count($all);
+        $perPage = $this->perPage->currentInt();
+        $pages = $perPage ? max(1, (int)ceil($total / $perPage)) : 1;
+        $page = min(max(1, (int)$request->get('page', 1)), $pages);
+
+        [$score, $scoreParams] = $sort === 'relevance' ? $this->score($corrected ?? $search, $words) : ['0', []];
+        $name = $this->name();
+        // The id comes last everywhere: without it, products with the same
+        // date or price could appear on two pages, and others on none.
+        $order = [
+            'relevance' => "score DESC, $name, p.id", 'newest' => 'p.created_at DESC, p.id DESC', 'price_asc' => "effective_price, $name, p.id",
+            'price_desc' => "effective_price DESC, $name, p.id", 'name_asc' => "$name, p.id", 'name_desc' => "$name DESC, p.id DESC",
+        ][$sort];
+        $stmt = $this->pdo->prepare(
+            'SELECT ' . Product::listColumnsSql() . ', ' . $this->price() . " AS effective_price, $score AS score FROM products p {$this->join()}
+             WHERE {$all[0]} ORDER BY $order" . ($perPage ? " LIMIT $perPage OFFSET " . ($page - 1) * $perPage : '')
+        );
+        $stmt->execute([...$scoreParams, ...$this->joinParams(), ...$all[1]]);
+        $products = $stmt->fetchAll();
+        $this->translations->preload(array_column($products, 'id'), $this->language);
+
+        $current = $this->perPage->current();
+        return [
+            'products' => array_map(fn ($product) => $this->translations->applyToProduct($product, $this->language), $products),
+            'search' => $search, 'corrected' => $corrected, 'sort' => $sort, 'sorts' => $sorts, 'perPage' => $current,
+            'totalProducts' => $total, 'totalPages' => $pages, 'page' => $page,
+            'filters' => $filters, 'optionFilters' => $this->optionFilters($found, $filters['options']),
+            // Only what differs from the default, to keep the links short
+            'paginationParams' => array_filter([
+                'q' => $search, 'sort' => $sort !== $sorts[0] ? $sort : '', 'per_page' => $current !== $this->settings->get('items_per_page_default', '20') ? $current : '',
+                'price_from' => $filters['price_from'], 'price_to' => $filters['price_to'], 'available' => $filters['available'] ? '1' : '',
+                'option' => array_map(fn ($name, $value) => "$name:$value", array_keys($filters['options']), $filters['options']),
+            ], fn ($value) => $value !== '' && $value !== null && $value !== []),
+        ];
+    }
+
+    /** @return array{price_from: ?float, price_to: ?float, available: bool, options: array<string, string>, active: int} */
+    private function filters(Request $request): array
+    {
+        $price = function (string $key) use ($request): ?float {
+            $text = str_replace(',', '.', trim((string)$request->get($key, '')));
+            return is_numeric($text) && $text >= 0 && $text < 1e9 ? round((float)$text, 2) : null;
+        };
+        $options = [];
+        foreach (array_slice($request->get('option', []), 0, 10) as $choice) {
+            [$name, $value] = array_pad(explode(':', is_string($choice) ? $choice : '', 2), 2, '');
+            if ($name !== '' && $value !== '') {
+                $options[$name] = $value;
+            }
+        }
+        $filters = ['price_from' => $price('price_from'), 'price_to' => $price('price_to'), 'available' => $request->get('available', '') === '1', 'options' => $options];
+        return $filters + ['active' => count($options) + (int)($filters['price_from'] !== null || $filters['price_to'] !== null) + (int)$filters['available']];
+    }
+
+    /** @return string[] */
+    public static function words(string $search): array
+    {
+        return array_slice(array_values(array_unique(preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [])), 0, self::MAX_WORDS);
+    }
+
+    /** For LIKE: the text anywhere, with % and _ meaning themselves. */
+    public static function like(string $text): string
+    {
+        return '%' . addcslashes($text, '\\%_') . '%';
+    }
+
+    /** The word without a usual ending, and with "ue" as "u", which the database treats like "ü". @return string[] */
+    public static function forms(string $word): array
+    {
+        $stem = $word;
+        if (preg_match('/^\p{L}+$/u', $word)) {
+            $stem = preg_replace('/(?<=\p{L}{4})(en|er|es)$/ui', '', $word);
+            $stem = $stem === $word ? preg_replace('/(?<=\p{L}{3})[ens]$/ui', '', $word) : $stem;
+        }
+        return array_values(array_unique([$stem, preg_replace('/([aou])e/ui', '$1', $stem)]));
+    }
+
+    /** @return array{0: string, 1: array} A condition with its parameters */
+    private function base(?array $categoryIds): array
+    {
+        $sql = "p.status = 'active' AND " . Product::availabilityWindowSql();
+        return $categoryIds === null ? [$sql, []] : [$sql . ' AND p.category_id IN (' . implode(',', array_fill(0, count($categoryIds), '?')) . ')', $categoryIds];
+    }
+
+    private function and(array $one, array $other): array
+    {
+        return $other[0] === '' ? $one : ["{$one[0]} AND {$other[0]}", [...$one[1], ...$other[1]]];
+    }
+
+    private function join(): string
+    {
+        return $this->translated ? 'LEFT JOIN product_translations pt ON pt.product_id = p.id AND pt.language = ?' : '';
+    }
+
+    private function joinParams(): array
+    {
+        return $this->translated ? [$this->language] : [];
+    }
+
+    private function name(): string
+    {
+        return $this->translated ? "COALESCE(NULLIF(pt.name, ''), p.name)" : 'p.name';
+    }
+
+    private function count(array $condition): int
+    {
+        $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM products p {$this->join()} WHERE {$condition[0]}");
+        $stmt->execute([...$this->joinParams(), ...$condition[1]]);
+        return (int)$stmt->fetchColumn();
+    }
+
+    /** What the customer pays at least, see TaxCalculator::grossPrice(). */
+    private function price(): string
+    {
+        $gross = vatIsEnabled() ? 'ROUND(p.price * (1 + COALESCE((SELECT rate FROM tax_rates WHERE id = p.tax_rate_id), 0) / 100), 2)' : 'ROUND(p.price, 2)';
+        $running = '(p.discount_starts_at IS NULL OR p.discount_starts_at <= NOW()) AND (p.discount_ends_at IS NULL OR p.discount_ends_at >= NOW())';
+        return "(p.surcharge_from + CASE
+            WHEN p.discount_type = 'percent' AND $running THEN ROUND($gross * (1 - LEAST(p.discount_value, 100) / 100), 2)
+            WHEN p.discount_type = 'fixed' AND $running THEN GREATEST($gross - p.discount_value, 0)
+            ELSE $gross END)";
+    }
+
+    /** Where in the options a text may be. */
+    private const OPTION = 'EXISTS (SELECT 1 FROM product_options o JOIN product_option_values v ON v.product_option_id = o.id
+        LEFT JOIN product_option_value_translations vt ON vt.product_option_value_id = v.id AND vt.language = ? WHERE o.product_id = p.id AND (v.value LIKE ? OR vt.value LIKE ?))';
+
+    private function matching(array $words): array
+    {
+        $sql = $params = [];
+        foreach ($words as $word) {
+            $any = [];
+            $add = function (string $condition, string ...$values) use (&$any, &$params): void {
+                $any[] = $condition;
+                array_push($params, ...$values);
+            };
+            $texts = $this->translated ? ['p.name', 'p.short_description', 'pt.name', 'pt.short_description'] : ['p.name', 'p.short_description'];
+            foreach (self::forms($word) as $form) {
+                $like = self::like($form);
+                foreach ($texts as $column) {
+                    $add("$column LIKE ?", $like);
+                }
+                $add(self::OPTION, $this->language, $like, $like);
+                $add('EXISTS (SELECT 1 FROM categories c LEFT JOIN category_translations ct ON ct.category_id = c.id AND ct.language = ? WHERE c.id = p.category_id AND (c.name LIKE ? OR ct.name LIKE ?))', $this->language, $like, $like);
+            }
+            foreach ($this->translated ? ['p.description', 'pt.description'] : ['p.description'] as $column) {
+                $add("$column LIKE ?", self::like($word));
+            }
+            // "FL500" and "FL-500" are the same
+            $plain = self::like(str_replace(['-', '.', '/'], '', $word) ?: $word);
+            $add("REPLACE(REPLACE(REPLACE(CONCAT_WS(' ', p.name, p.sku), '-', ''), '.', ''), '/', '') LIKE ?", $plain);
+            $add("EXISTS (SELECT 1 FROM product_variants WHERE product_id = p.id AND REPLACE(REPLACE(REPLACE(sku, '-', ''), '.', ''), '/', '') LIKE ?)", $plain);
+            $sql[] = '(' . implode(' OR ', $any) . ')';
+        }
+        return [implode(' AND ', $sql), $params];
+    }
+
+    /** How well a product fits: the SKU, then the name, then the rest. */
+    private function score(string $search, array $words): array
+    {
+        $name = $this->name();
+        $start = substr(self::like($search), 1);
+        $sql = ["1000 * (p.sku = ? OR EXISTS (SELECT 1 FROM product_variants WHERE product_id = p.id AND sku = ?))", "400 * ($name = ?)", "150 * ($name LIKE ?)", "80 * ($name LIKE ?)"];
+        $params = [$search, $search, $search, $start, self::like($search)];
+        foreach ($words as $word) {
+            $like = self::like($word);
+            array_push($sql, "40 * ($name LIKE ? OR $name LIKE ?)", "30 * ($name LIKE ?)", "20 * ($name LIKE ?)", '15 * ' . self::OPTION, '5 * (COALESCE(p.short_description, "") LIKE ?)');
+            array_push($params, substr($like, 1), '% ' . substr($like, 1), $like, self::like(self::forms($word)[0]), $this->language, $like, $like, $like);
+        }
+        return ['(' . implode(' + ', $sql) . ')', $params];
+    }
+
+    private function filtering(array $filters): array
+    {
+        $sql = $params = [];
+        foreach (['price_from' => '>=', 'price_to' => '<='] as $key => $compare) {
+            if ($filters[$key] !== null) {
+                $sql[] = $this->price() . " $compare ?";
+                $params[] = $filters[$key];
+            }
+        }
+        if ($filters['available']) {
+            $sql[] = Product::availableStockSql() . ' > 0';
+        }
+        if ($filters['options']) {
+            $chosen = [];
+            foreach ($filters['options'] as $name => $value) {
+                $chosen[] = 'EXISTS (SELECT 1 FROM product_variant_values vv JOIN product_option_values v ON v.id = vv.product_option_value_id JOIN product_options o ON o.id = v.product_option_id WHERE vv.product_variant_id = pv.id AND o.name = ? AND v.value = ?)';
+                array_push($params, (string)$name, $value);
+            }
+            $sql[] = 'EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id = p.id AND ' . implode(' AND ', $chosen) . ($filters['available'] ? ' AND (pv.stock_quantity > 0 OR p.is_digital = 1)' : '') . ')';
+        }
+        return [implode(' AND ', $sql), $params];
+    }
+
+    /**
+     * The options these products have, to filter by.
+     *
+     * @return array<string, array{label: string, values: array<string, string>}> By name in the shop's language
+     */
+    private function optionFilters(array $condition, array $chosen): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT o.name, v.value, MIN(COALESCE(ot.name, o.name)) AS label, MIN(COALESCE(vt.value, v.value)) AS value_label, MIN(v.sort_order) AS place, COUNT(DISTINCT p.id) AS products
+             FROM products p {$this->join()} JOIN product_options o ON o.product_id = p.id JOIN product_option_values v ON v.product_option_id = o.id
+             LEFT JOIN product_option_translations ot ON ot.product_option_id = o.id AND ot.language = ? LEFT JOIN product_option_value_translations vt ON vt.product_option_value_id = v.id AND vt.language = ?
+             WHERE {$condition[0]} GROUP BY o.name, v.value ORDER BY place, v.value LIMIT 500"
+        );
+        $stmt->execute([...$this->joinParams(), $this->language, $this->language, ...$condition[1]]);
+        $options = $products = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $options[$row['name']]['label'] ??= $row['label'];
+            $options[$row['name']]['values'][$row['value']] = $row['value_label'];
+            $products[$row['name']] = ($products[$row['name']] ?? 0) + (int)$row['products'];
+        }
+        // The most common ones; one with a single value has nothing to choose
+        $options = array_filter($options, fn ($option, $name) => count($option['values']) > 1 || isset($chosen[$name]), ARRAY_FILTER_USE_BOTH);
+        uksort($options, fn ($a, $b) => $products[$b] <=> $products[$a]);
+        return array_slice($options, 0, 4, true);
+    }
+
+    /** Replaces words nobody uses in this shop by the most similar one. @return string[] */
+    private function corrected(array $words): array
+    {
+        $texts = $this->pdo->query(
+            "SELECT name FROM products WHERE status = 'active' UNION SELECT t.name FROM product_translations t JOIN products p ON p.id = t.product_id WHERE p.status = 'active' AND t.name IS NOT NULL
+             UNION SELECT name FROM categories UNION SELECT value FROM product_option_values LIMIT 20000"
+        )->fetchAll(\PDO::FETCH_COLUMN);
+        $known = [];
+        foreach ($texts as $text) {
+            foreach (preg_split('/[^\p{L}\p{N}]+/u', $text, -1, PREG_SPLIT_NO_EMPTY) as $word) {
+                $known[self::plain($word)] ??= $word;
+            }
+        }
+        return array_map(function (string $word) use ($known): string {
+            $plain = self::plain($word);
+            $length = strlen($plain);
+            if ($length < 4 || $length > 60 || isset($known[$plain])) {
+                return $word;
+            }
+            $best = $word;
+            $limit = $length < 8 ? 2 : 3; // has to stay below this
+            foreach ($known as $other => $text) {
+                if (abs(strlen((string)$other) - $length) < $limit && ($distance = levenshtein($plain, (string)$other)) < $limit) {
+                    [$limit, $best] = [$distance, $text];
+                }
+            }
+            return $best;
+        }, $words);
+    }
+
+    private static function plain(string $word): string
+    {
+        return strtr(mb_strtolower($word), ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 'ss', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'à' => 'a', 'ç' => 'c', 'ae' => 'a', 'oe' => 'o', 'ue' => 'u']);
+    }
+}

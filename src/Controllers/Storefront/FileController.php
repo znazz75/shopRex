@@ -28,7 +28,7 @@ final class FileController extends Controller
         $base = rtrim(SITE_URL, '/');
         $urls = [[$base . '/', null]];
         $categories = $this->container->make(CategoryTreeService::class);
-        foreach ($pdo->query('SELECT * FROM categories ORDER BY id') as $category) {
+        foreach ($categories->flatten($categories->visibleTree()) as $category) {
             $urls[] = [$categories->urlFor($category), null];
         }
         foreach ($pdo->query("SELECT slug, updated_at FROM products WHERE status = 'active' AND (available_from IS NULL OR available_from <= NOW()) AND (available_until IS NULL OR available_until >= NOW()) ORDER BY id LIMIT 45000") as $product) {

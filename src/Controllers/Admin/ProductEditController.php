@@ -9,23 +9,23 @@ use ShopRex\Models\Product;
 use ShopRex\Services\CategoryTreeService;
 use ShopRex\Services\Downloads;
 use ShopRex\Services\I18n;
-use ShopRex\Services\ProductOptionsWriter;
+use ShopRex\Services\ProductImages;
+use ShopRex\Services\ProductOptions;
 use ShopRex\Services\SettingsRepository;
 use ShopRex\Services\TaxCalculator;
 use ShopRex\Services\TranslationOverlay;
 use ShopRex\Support\BasePrice;
+use ShopRex\Support\FormerAddress;
 use ShopRex\Support\Slugger;
 
 /**
  * Powers the "create/edit product" admin screen - the single most complex
  * page in the app. One product here isn't just a name/price/stock row: it
  * can also have per-language translations (name/description, and every
- * option group/value's translation), option groups with a free-typed
- * comma-separated value list (e.g. "Size" -> "S, M, L"), and a full
- * variant matrix tracking stock per exact option combination (e.g.
- * "M||Red" has its own stock count, separate from "M||Blue"). Options,
- * values and variants are saved by Services\ProductOptionsWriter, which
- * keeps the ids of unchanged ones, because carts refer to them.
+ * option group/value's translation), up to two options with values and
+ * surcharges (e.g. "Size" -> S, M, L), and stock, SKU and image for every
+ * combination of them. Services\ProductOptions describes their format and
+ * saves them, keeping the ids, because carts and orders refer to them.
  */
 final class ProductEditController extends AdminCrudController
 {
@@ -68,17 +68,12 @@ final class ProductEditController extends AdminCrudController
     }
 
     /**
-     * Builds every piece of data the create/edit form needs and renders
-     * it. Shared by create()/edit() (id is null for create) and also by
-     * save() when validation fails, in which case $errors and
-     * $postedProduct let the form re-display exactly what the admin just
-     * typed instead of reverting to the saved (or blank) values.
+     * @param array|null $posted What was entered, after a save that failed:
+     *        product, options, translations. Nobody should have to type it again.
      */
-    private function form(?int $id, array $errors = [], ?array $postedProduct = null): Response
+    private function form(?int $id, array $errors = [], ?array $posted = null): Response
     {
         $product = null;
-        $options = [];
-
         if ($id) {
             $stmt = $this->pdo->prepare('SELECT * FROM products WHERE id = ?');
             $stmt->execute([$id]);
@@ -87,75 +82,13 @@ final class ProductEditController extends AdminCrudController
                 $this->flash('error', __('admin.product_edit.not_found'));
                 return $this->redirect('/admin/products');
             }
-            $optStmt = $this->pdo->prepare('SELECT * FROM product_options WHERE product_id = ? ORDER BY sort_order');
-            $optStmt->execute([$id]);
-            $options = $optStmt->fetchAll();
-            // Attach each option group's values under a 'values' key - by
-            // reference (&$opt) so the assignment writes back into the $options
-            // array itself instead of a throwaway copy of each row.
-            foreach ($options as &$opt) {
-                $valStmt = $this->pdo->prepare('SELECT * FROM product_option_values WHERE product_option_id = ? ORDER BY sort_order');
-                $valStmt->execute([$opt['id']]);
-                $opt['values'] = $valStmt->fetchAll();
-            }
-            // Breaks the reference after the loop - standard PHP hygiene after
-            // a `foreach (... as &$opt)`: without this, $opt would keep
-            // pointing at the last array element, and a later plain
-            // `foreach (... as $opt)` reusing the same variable name could
-            // silently overwrite that last element instead of iterating normally.
-            unset($opt);
         }
-        // A failed save() call re-invokes form() with what the admin actually
-        // typed, so the re-rendered form shows their attempted edits instead of
-        // silently reverting to the last-saved database values.
-        if ($postedProduct) {
-            $product = $postedProduct;
-        }
-
-        // Existing variant stock, keyed by a "value text per group, joined
-        // with ||" combo signature (e.g. "M||Red") so the JS matrix can
-        // carry stock forward across an edit even though every
-        // product_option_values row (and therefore every id) gets
-        // recreated on save - matching is done by what the admin actually
-        // TYPED, not by id.
-        $variantStockByCombo = [];
-        if ($id) {
-            // Build a lookup from option-value id -> {which group it belongs
-            // to, its raw text} so the variant loop below can translate each
-            // variant's set of option_value_ids into the same "group => text"
-            // shape the combo signature needs.
-            $valueGroupAndText = [];
-            foreach ($options as $groupIndex => $opt) {
-                foreach ($opt['values'] as $val) {
-                    $valueGroupAndText[$val['id']] = ['group' => $groupIndex, 'text' => $val['value']];
-                }
-            }
-            $variantStmt = $this->pdo->prepare('SELECT id, stock_quantity FROM product_variants WHERE product_id = ?');
-            $variantStmt->execute([$id]);
-            foreach ($variantStmt->fetchAll() as $variant) {
-                $vvStmt = $this->pdo->prepare('SELECT product_option_value_id FROM product_variant_values WHERE product_variant_id = ?');
-                $vvStmt->execute([$variant['id']]);
-                $comboParts = [];
-                foreach ($vvStmt->fetchAll() as $vv) {
-                    $info = $valueGroupAndText[$vv['product_option_value_id']] ?? null;
-                    if ($info) {
-                        // Keyed by group index (not appended in query order), so
-                        // combos always assemble in a consistent group order
-                        // below regardless of which order product_variant_values
-                        // rows happen to come back in.
-                        $comboParts[$info['group']] = $info['text'];
-                    }
-                }
-                if ($comboParts) {
-                    // ksort() puts the group-indexed parts back in group order
-                    // (0, 1, 2, ...) before joining, so "M||Red" always means
-                    // "group 0 = M, group 1 = Red" consistently, matching how
-                    // the JS matrix builds the same signature client-side.
-                    ksort($comboParts);
-                    $variantStockByCombo[implode('||', $comboParts)] = (int)$variant['stock_quantity'];
-                }
-            }
-        }
+        $product = $posted['product'] ?? $product;
+        $options = $posted['options'] ?? ($id ? (new ProductOptions($this->pdo))->load($id) : ['groups' => [], 'variants' => []]);
+        $productTranslations = $posted['translations'] ?? ($id ? $this->translations->translationsForProduct($id) : []);
+        $images = $this->pdo->prepare('SELECT * FROM product_images WHERE product_id = ? ORDER BY sort_order, id');
+        $images->execute([$id ?? 0]);
+        $images = $images->fetchAll();
 
         $categories = $this->categories->flatten($this->categories->tree());
         $availableLangs = I18n::enabledLanguages();
@@ -165,15 +98,13 @@ final class ProductEditController extends AdminCrudController
         // themselves, so only the "other" languages need translation fields
         // in the form (see claude_architecture.md's Product/option translation section).
         $otherLanguages = array_diff(array_keys($availableLangs), [$defaultLang]);
-        $productTranslations = $id ? $this->translations->translationsForProduct($id) : [];
-        $optionTranslationsForForm = $this->translations->optionTranslationsForForm($options);
         $taxRates = $this->tax->allRates();
         $vatEnabled = $this->tax->vatEnabled();
         $pageTitle = $id ? __('admin.product_edit.edit_title') : __('admin.product_edit.add_title');
 
         return $this->render('products/edit', compact(
-            'id', 'product', 'options', 'variantStockByCombo', 'categories', 'availableLangs', 'defaultLang',
-            'otherLanguages', 'productTranslations', 'optionTranslationsForForm', 'taxRates', 'vatEnabled',
+            'id', 'product', 'options', 'images', 'categories', 'availableLangs', 'defaultLang',
+            'otherLanguages', 'productTranslations', 'taxRates', 'vatEnabled',
             'errors', 'pageTitle'
         ));
     }
@@ -181,27 +112,39 @@ final class ProductEditController extends AdminCrudController
     /** Saves the whole product form: the product, its translations, options and variants, all or nothing. */
     public function save(Request $request): Response
     {
+        // PHP throws the whole form away if its images exceed post_max_size, the CSRF token included.
+        if (!$request->all() && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+            return $this->form($request->routeParam('id') !== null ? (int)$request->routeParam('id') : null, [__('admin.product_images.all_too_large', ['size' => formatFileSize(iniBytes('post_max_size'))])]);
+        }
         if ($csrfFailure = $this->requireCsrf()) {
             return $csrfFailure;
         }
         $id = $request->routeParam('id') !== null ? (int)$request->routeParam('id') : null; // null: a new product
         [$values, $enteredPrice] = $this->postedValues($request);
-        $errors = $this->problems($values, $enteredPrice);
+        $productOptions = new ProductOptions($this->pdo);
+        if ($request->post('options_json', '') !== '') {
+            $options = ProductOptions::read((string)$request->post('options_json'));
+        } else { // not sent, which doesn't mean "delete them all"
+            $options = $id ? $productOptions->load($id) : ['groups' => [], 'variants' => []];
+        }
+        $errors = [...$this->problems($values, $enteredPrice, $id), ...$productOptions->problems($options, $id, $values['sku'])];
 
         if (!$errors) {
             $this->pdo->beginTransaction();
             try {
                 $defaultLang = $this->settings->get('default_language', 'en');
                 $otherLanguages = array_diff(array_keys(I18n::enabledLanguages()), [$defaultLang]);
-                $optionsWriter = new ProductOptionsWriter($this->pdo);
                 $productId = $id
-                    ? $this->updateProduct($id, $values, (string)$request->post('stock_quantity_was', ''), $optionsWriter)
-                    : $this->insertProduct($values, $optionsWriter);
+                    ? $this->updateProduct($id, $values, (string)$request->post('stock_quantity_was', ''), $productOptions)
+                    : $this->insertProduct($values, $productOptions);
                 $this->saveTranslations($productId, $request, $otherLanguages);
-                [$groups, $variants] = $this->postedOptions($request, $otherLanguages);
-                $optionsWriter->save($productId, $groups, $variants, $values['stock_quantity'], $this->admin['id']);
+                $productOptions->save($productId, $options, $this->admin['id']);
 
                 $this->pdo->commit();
+                $imageErrors = $this->container->make(ProductImages::class)->add($productId, ProductImages::uploads($request->file('images')));
+                foreach ($imageErrors as $imageError) {
+                    $this->flash('error', $imageError);
+                }
                 $this->flash('success', __('admin.product_edit.flash_saved'));
                 if ($values['is_digital'] && $values['status'] === 'active' && !$this->container->make(Downloads::class)->files($productId)) {
                     $this->flash('error', __('admin.product_files.none_yet'));
@@ -219,7 +162,16 @@ final class ProductEditController extends AdminCrudController
         }
 
         // Show the form again with what was entered, not with the saved product.
-        return $this->form($id, $errors, ['id' => $id, 'price' => $enteredPrice] + $values);
+        $translations = [];
+        foreach (['name', 'short_description', 'description'] as $field) {
+            foreach ((array)$request->post($field . '_translations', []) as $language => $text) {
+                $translations[$language][$field] = is_scalar($text) ? (string)$text : '';
+            }
+        }
+        return $this->form($id, $errors, [
+            'product' => ['id' => $id, 'entered_price' => $enteredPrice, 'stock_quantity_was' => $request->post('stock_quantity_was', '')] + $values,
+            'options' => $options, 'translations' => $translations,
+        ]);
     }
 
     /**
@@ -245,15 +197,7 @@ final class ProductEditController extends AdminCrudController
         // tax_rate_id is only honored at all if VAT/tax is enabled shop-wide -
         // otherwise it's forced to null regardless of what was submitted.
         $taxRateId = $this->tax->vatEnabled() && $request->post('tax_rate_id', '') !== '' ? (int)$request->post('tax_rate_id') : null;
-        $taxRatePercent = 0.0;
-        if ($taxRateId) {
-            // Looks up the chosen tax rate's actual percentage from the
-            // database (never trusts a client-submitted rate value) so the
-            // gross-to-net conversion below uses the real, current rate.
-            $rateStmt = $this->pdo->prepare('SELECT rate FROM tax_rates WHERE id = ?');
-            $rateStmt->execute([$taxRateId]);
-            $taxRatePercent = (float)($rateStmt->fetchColumn() ?: 0);
-        }
+        $taxRatePercent = $this->taxPercent($taxRateId); // never the browser's word for it
         // Gross -> net conversion: if the admin typed a tax-included price,
         // divide out the tax rate to get the net price actually stored (e.g.
         // 119 gross at 19% tax -> 100 net). If entry mode is 'net', or there's
@@ -306,21 +250,32 @@ final class ProductEditController extends AdminCrudController
     }
 
     /** @return string[] What keeps the product from being saved. */
-    private function problems(array $values, float $enteredPrice): array
+    private function problems(array $values, float $enteredPrice, ?int $id): array
     {
         $wrongOrder = fn (string $from, string $until): bool => $values[$from] && $values[$until] && $values[$from] > $values[$until];
+        $discount = (float)$values['discount_value'];
+        $regular = $this->tax->regularPrice($values + ['tax_rate_percent' => $this->taxPercent($values['tax_rate_id'])]);
         return array_keys(array_filter([
             __('admin.product_edit.name_required')           => $values['name'] === '',
             __('admin.product_edit.sku_required')            => $values['sku'] === '',
+            __('admin.product_edit.sku_taken', ['sku' => $values['sku']]) => $values['sku'] !== '' && Product::skuIsTaken($values['sku'], $id, $this->pdo),
             __('admin.product_edit.price_required')          => $enteredPrice <= 0,
-            __('admin.product_edit.discount_value_required') => $values['discount_type'] !== 'none' && !$values['discount_value'],
+            __('admin.product_edit.discount_value_required') => $values['discount_type'] !== 'none' && $discount <= 0,
+            __('admin.product_edit.discount_too_high')       => ($values['discount_type'] === 'percent' && $discount > 100) || ($values['discount_type'] === 'fixed' && $enteredPrice > 0 && $discount > $regular),
             __('admin.product_edit.discount_date_order')     => $wrongOrder('discount_starts_at', 'discount_ends_at'),
             __('admin.product_edit.availability_date_order') => $wrongOrder('available_from', 'available_until'),
         ]));
     }
 
+    private function taxPercent(?int $taxRateId): float
+    {
+        $stmt = $this->pdo->prepare('SELECT rate FROM tax_rates WHERE id = ?');
+        $stmt->execute([$taxRateId ?? 0]);
+        return (float)($stmt->fetchColumn() ?: 0);
+    }
+
     /** @param array<string, mixed> $values column => value, from postedValues() */
-    private function updateProduct(int $id, array $values, string $stockWas, ProductOptionsWriter $optionsWriter): int
+    private function updateProduct(int $id, array $values, string $stockWas, ProductOptions $productOptions): int
     {
         $lock = $this->pdo->prepare('SELECT name, slug, stock_quantity FROM products WHERE id = ? FOR UPDATE');
         $lock->execute([$id]);
@@ -330,24 +285,27 @@ final class ProductEditController extends AdminCrudController
         }
         // The address only changes with the name, so links keep working.
         $values['slug'] = $current['name'] === $values['name'] ? $current['slug'] : Product::freeSlug(Slugger::slug($values['name']), $id, $this->pdo);
+        if ($values['slug'] !== $current['slug']) {
+            FormerAddress::remember('product', $current['slug'], $id, $this->pdo);
+        }
         // Stock is changed by the difference: sales made while the form was open still count.
-        $stockChange = ProductOptionsWriter::stockChange($values['stock_quantity'], $stockWas !== '' ? (int)$stockWas : null, (int)$current['stock_quantity']);
+        $stockChange = ProductOptions::stockChange($values['stock_quantity'], $stockWas !== '' ? (int)$stockWas : null, (int)$current['stock_quantity']);
         unset($values['stock_quantity']);
 
         $this->pdo->prepare('UPDATE products SET ' . implode(' = ?, ', array_keys($values)) . ' = ?, stock_quantity = stock_quantity + ? WHERE id = ?')
             ->execute([...array_values($values), $stockChange, $id]);
-        $optionsWriter->logStock($id, null, $stockChange, $this->admin['id']);
+        $productOptions->logStock($id, null, $stockChange, $this->admin['id']);
         return $id;
     }
 
     /** @param array<string, mixed> $values column => value, from postedValues() */
-    private function insertProduct(array $values, ProductOptionsWriter $optionsWriter): int
+    private function insertProduct(array $values, ProductOptions $productOptions): int
     {
         $values['slug'] = Product::freeSlug(Slugger::slug($values['name']), null, $this->pdo);
         $this->pdo->prepare('INSERT INTO products (' . implode(', ', array_keys($values)) . ') VALUES (' . implode(', ', array_fill(0, count($values), '?')) . ')')
             ->execute(array_values($values));
         $productId = (int)$this->pdo->lastInsertId();
-        $optionsWriter->logStock($productId, null, $values['stock_quantity'], $this->admin['id']);
+        $productOptions->logStock($productId, null, $values['stock_quantity'], $this->admin['id']);
         return $productId;
     }
 
@@ -372,48 +330,5 @@ final class ProductEditController extends AdminCrudController
                 )->execute([$productId, $langCode, $tName !== '' ? $tName : null, $tShort !== '' ? $tShort : null, $tDesc !== '' ? $tDesc : null]);
             }
         }
-    }
-
-    /** The form's option rows in the shape of ProductOptionsWriter::save(). Rows without a name or without values are left out. */
-    private function postedOptions(Request $request, array $otherLanguages): array
-    {
-        $list = fn ($text) => array_map('trim', explode(',', is_string($text) ? $text : ''));
-        $text = fn ($value) => is_scalar($value) ? trim((string)$value) : '';
-        $names = $request->post('option_name', []);
-        $values = $request->post('option_values', []);
-        $nameTranslations = $request->post('option_name_translations', []);
-        $valueTranslations = $request->post('option_values_translations', []);
-
-        $groups = [];
-        foreach ($names as $i => $name) {
-            $name = $text($name);
-            // Translated values are matched by their place in the list.
-            $places = array_filter($list($values[$i] ?? ''), fn ($v) => $v !== '');
-            if ($name === '' || !$places) {
-                continue;
-            }
-            $unique = array_unique($places);
-            $translations = [];
-            foreach ($otherLanguages as $language) {
-                $translated = $list($valueTranslations[$language][$i] ?? '');
-                $translations[$language] = [
-                    'name' => $text($nameTranslations[$language][$i] ?? ''),
-                    'values' => array_values(array_map(fn ($place) => $translated[$place] ?? '', array_keys($unique))),
-                ];
-            }
-            $groups[] = ['name' => $name, 'values' => array_values($unique), 'translations' => $translations];
-        }
-
-        $stocks = $request->post('variant_stock', []);
-        $before = $request->post('variant_stock_was', []);
-        $variants = [];
-        foreach ($request->post('variant_combo', []) as $i => $combo) {
-            $variants[] = [
-                'combo' => array_map('trim', explode('||', $text($combo))),
-                'stock' => max(0, (int)$text($stocks[$i] ?? '')),
-                'was' => is_numeric($before[$i] ?? null) ? (int)$before[$i] : null,
-            ];
-        }
-        return [$groups, $variants];
     }
 }

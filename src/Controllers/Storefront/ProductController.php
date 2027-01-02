@@ -17,6 +17,7 @@ use ShopRex\Services\Reviews;
 use ShopRex\Services\SettingsRepository;
 use ShopRex\Services\TaxCalculator;
 use ShopRex\Services\TranslationOverlay;
+use ShopRex\Support\FormerAddress;
 use ShopRex\Support\PageMeta;
 
 /**
@@ -62,6 +63,11 @@ final class ProductController extends Controller
         }
 
         if (!$product) {
+            $current = FormerAddress::current('product', $slug, $this->pdo);
+            $renamed = $current !== null ? Product::findBySlug($current) : null;
+            if ($renamed?->isCurrentlyAvailable()) {
+                return Response::redirect(rtrim(SITE_URL, '/') . '/product/' . urlencode($current), 301);
+            }
             $html = $this->view->render('product/not_found', ['pageTitle' => __('product.not_found_title'), 'noIndex' => true]);
             return Response::html($html, 404);
         }
@@ -100,23 +106,9 @@ final class ProductController extends Controller
         unset($opt);
         $options = $this->translations->applyToOptions($options);
 
-        // Exact per-combination stock (product_variants) - embedded for
-        // client-side JS, matching the customer's option selection against
-        // real combination stock instead of a per-value approximation.
-        $variantStockByValueIds = [];
-        if ($options) {
-            // One row per variant: its value ids, sorted and joined with "-"
-            // (the same key the page's script builds from the chosen options).
-            $variantStmt = $this->pdo->prepare(
-                "SELECT GROUP_CONCAT(pvv.product_option_value_id ORDER BY pvv.product_option_value_id SEPARATOR '-') AS value_ids, pv.stock_quantity
-                 FROM product_variants pv JOIN product_variant_values pvv ON pvv.product_variant_id = pv.id
-                 WHERE pv.product_id = ? GROUP BY pv.id"
-            );
-            $variantStmt->execute([$product->id]);
-            foreach ($variantStmt->fetchAll() as $variant) {
-                $variantStockByValueIds[$variant['value_ids']] = $product->isDigital ? $product->stockQuantity : (int)$variant['stock_quantity'];
-            }
-        }
+        $grossRegular = $product->regularPrice($this->tax);
+        $grossCurrent = $product->grossPrice($this->tax);
+        $variants = $options ? $this->variants($product, $options, $images, $grossRegular, $grossCurrent) : [];
 
         $discount = $product->activeDiscount($this->discounts);
         $categoryPath = $this->categories->path($product->categoryId ? (int)$product->categoryId : null);
@@ -129,19 +121,50 @@ final class ProductController extends Controller
             'product'                 => $product,
             'images'                  => $images,
             'options'                 => $options,
-            'variantStockByValueIds'  => $variantStockByValueIds,
+            'variants'                => $variants,
             'discount'                => $discount,
             'categoryPath'            => $categoryPath,
             'downloadFiles'           => $downloadFiles,
             'downloadTerms'           => $downloads->terms(),
             ...$this->extras($product),
-            ...$this->meta($product, $images, $options, $categoryPath, array_sum($variantStockByValueIds)),
+            ...$this->meta($product, $images, $options, $categoryPath, array_sum(array_column($variants, 'stock'))),
             'pageTitle'               => $pageTitle,
-            'grossRegular'            => $product->regularPrice($this->tax),
-            'grossCurrent'            => $product->grossPrice($this->tax),
+            'grossRegular'            => $grossRegular + $product->surchargeFrom,
+            'grossCurrent'            => $grossCurrent + $product->surchargeFrom,
             'vatEnabled'              => $this->tax->vatEnabled(),
         ]);
         return Response::html($html);
+    }
+
+    /**
+     * What changes on the page when a combination is chosen.
+     *
+     * @return array<string, array> By the ids of its values, sorted and joined by "-"
+     */
+    private function variants(Product $product, array $options, array $images, float $regular, float $current): array
+    {
+        $surcharges = [];
+        foreach ($options as $option) {
+            $surcharges += array_column($option['values'], 'price_modifier', 'id');
+        }
+        $places = array_flip(array_map('intval', array_column($images, 'id')));
+        $stmt = $this->pdo->prepare(
+            "SELECT pv.stock_quantity, pv.sku, pv.image_id, GROUP_CONCAT(pvv.product_option_value_id ORDER BY pvv.product_option_value_id SEPARATOR '-') AS value_ids
+             FROM product_variants pv JOIN product_variant_values pvv ON pvv.product_variant_id = pv.id
+             WHERE pv.product_id = ? GROUP BY pv.id"
+        );
+        $stmt->execute([$product->id]);
+        $variants = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $surcharge = array_sum(array_map(fn ($id) => (float)($surcharges[$id] ?? 0), explode('-', $row['value_ids'])));
+            $variants[$row['value_ids']] = [
+                'stock' => $product->isDigital ? $product->stockQuantity : (int)$row['stock_quantity'],
+                'price' => formatPrice($current + $surcharge), 'regular' => formatPrice($regular + $surcharge),
+                'base' => basePriceText($product->toArray(), $current + $surcharge), 'sku' => $row['sku'] ?? $product->sku,
+                'slide' => $places[(int)$row['image_id']] ?? null,
+            ];
+        }
+        return $variants;
     }
 
     /** For search engines: what this is, what it costs and whether it can be had. */
@@ -153,7 +176,7 @@ final class ProductController extends Controller
         $pictures = array_map(fn ($image) => Product::imageUrl($image), $images);
         $entry = ['@type' => 'Product', 'name' => $product->name, 'sku' => $product->sku, 'url' => $url] + array_filter(['description' => $description, 'image' => $pictures]) + [
             'offers' => [
-                '@type' => 'Offer', 'url' => $url, 'price' => number_format($product->grossPrice($this->tax), 2, '.', ''), 'priceCurrency' => (string)getSetting('currency', 'EUR'),
+                '@type' => 'Offer', 'url' => $url, 'price' => number_format($product->grossPrice($this->tax) + $product->surchargeFrom, 2, '.', ''), 'priceCurrency' => (string)getSetting('currency', 'EUR'),
                 'availability' => 'https://schema.org/' . (($options ? $variantStock : $product->stockQuantity) > 0 ? 'InStock' : 'OutOfStock'),
             ],
         ];

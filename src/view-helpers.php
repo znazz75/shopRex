@@ -376,6 +376,13 @@ function needsShipping(array $items): bool
     return false;
 }
 
+/** A size from php.ini ("8M") in bytes; ini_parse_quantity() only exists since PHP 8.2. */
+function iniBytes(string $setting): int
+{
+    $value = trim((string)ini_get($setting));
+    return (int)$value * (['k' => 1024, 'm' => 1024 ** 2, 'g' => 1024 ** 3][strtolower(substr($value, -1))] ?? 1);
+}
+
 /** 3355443 -> "3,2 MB" */
 function formatFileSize(int $bytes): string
 {

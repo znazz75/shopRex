@@ -58,6 +58,9 @@ final class CatalogCommands
             'available-until=' => 'Visible until ("" = none)',
             'option=*' => 'Choice for the customer, e.g. "Size=S,M,L" (up to two)',
             'variant=*' => 'Stock of one combination, e.g. "S,Red=5"',
+            'surcharge=*' => 'What a value costs extra including tax, e.g. "Size:L=2.50"',
+            'variant-sku=*' => 'SKU of its own for one combination, e.g. "S,Red=TS-S-RED" ("S,Red=" = none)',
+            'variant-image=*' => 'Image shown for one combination, e.g. "S,Red=12" (see image:list)',
             'clear-options' => 'Remove all options and variants',
             'warranty-months=' => 'Statutory warranty in months',
             'manufacturer-warranty-months=' => 'Manufacturer warranty in months ("" = none)',
@@ -71,6 +74,11 @@ final class CatalogCommands
             new Command('product:show', 'Show a product with options, stock, translations and images', ['product'], [], fn (Input $in, Kernel $k) => self::showProduct($k, self::product($k, $in->arg('product'))['id'])),
             new Command('product:create', 'Create a product', [], $product, fn (Input $in, Kernel $k) => self::saveProduct($in, $k, null), help: self::optionHelp()),
             new Command('product:update', 'Change a product - only what you pass', ['product'], $product, fn (Input $in, Kernel $k) => self::saveProduct($in, $k, self::product($k, $in->arg('product'))), help: "<product> is an id or SKU.\n\n" . self::optionHelp()),
+            new Command('product:duplicate', 'Copy a product as a draft, without its stock', ['product'], [], function (Input $in, Kernel $k) {
+                $result = $k->submit('/admin/products/' . self::product($k, $in->arg('product'))['id'] . '/duplicate');
+                $id = $k->lastId('products');
+                return $result->report(['id' => $id, 'sku' => $k->find('products', (string)$id, [])['sku']]);
+            }),
             new Command('product:delete', 'Delete a product and its images', ['product'], [], function (Input $in, Kernel $k) {
                 $id = self::product($k, $in->arg('product'))['id'];
                 return $k->submit('/admin/products/delete', ['delete_id' => $id])->report();
@@ -113,7 +121,7 @@ final class CatalogCommands
             new Command('image:list', 'List the images of a product', ['product'], [], fn (Input $in, Kernel $k) => self::pick($k->get('/admin/products/' . self::product($k, $in->arg('product'))['id'] . '/images')['images'], ['id', 'image_path', 'cropped_path', 'description', 'sort_order', 'is_primary'])),
             new Command('image:add', 'Add an image (jpg, png, webp, gif)', ['product', 'file'], ['description=' => 'Alternative text', 'primary' => 'Use as main image'], function (Input $in, Kernel $k) {
                 $path = '/admin/products/' . self::product($k, $in->arg('product'))['id'] . '/images';
-                $result = $k->submit($path, ['action' => 'upload', 'description' => $in->get('description', '')], ['image' => Kernel::file($in->arg('file'))]);
+                $result = $k->submit($path, ['action' => 'upload', 'description' => $in->get('description', '')], ['images' => Kernel::file($in->arg('file'))]);
                 $id = $k->lastId('product_images');
                 if ($in->get('primary')) {
                     $k->submit($path, ['action' => 'set_primary', 'image_id' => $id]);
@@ -153,7 +161,7 @@ final class CatalogCommands
 
             new Command('category:list', 'List categories as a tree', [], [], function (Input $in, Kernel $k) {
                 $data = $k->get('/admin/categories');
-                return array_map(fn ($c) => ['id' => $c['id'], 'name' => str_repeat('  ', (int)($c['depth'] ?? 0)) . $c['name'], 'slug' => $c['slug'], 'parent_id' => $c['parent_id'], 'products' => $data['counts'][$c['id']] ?? 0], $data['flatTree']);
+                return array_map(fn ($c) => ['id' => $c['id'], 'name' => str_repeat('  ', (int)($c['depth'] ?? 0)) . $c['name'], 'slug' => $c['slug'], 'parent_id' => $c['parent_id'], 'sort_order' => (int)$c['sort_order'], 'is_visible' => (int)$c['is_visible'], 'products' => $data['counts'][$c['id']] ?? 0], $data['flatTree']);
             }),
             new Command('category:show', 'Show a category with its translations', ['category'], [], function (Input $in, Kernel $k) {
                 $category = $k->find('categories', $in->arg('category'), ['slug']);
@@ -164,14 +172,11 @@ final class CatalogCommands
             new Command('category:delete', 'Delete a category (subcategories move up one level)', ['category'], [], fn (Input $in, Kernel $k) => $k->submit('/admin/categories', ['delete_id' => $k->find('categories', $in->arg('category'), ['slug'])['id']])->report(), 'Delete this category'),
 
             new Command('stock:list', 'Stock of every product and variant, lowest first', [], ['low' => 'Only at or below the low stock limit'], function (Input $in, Kernel $k) {
-                $data = $k->get('/admin/inventory');
-                $rows = array_map(fn ($p) => ['product_id' => $p['id'], 'variant_id' => '', 'sku' => $p['sku'], 'name' => $p['name'], 'stock' => (int)$p['stock_quantity'], 'low_stock' => (int)$p['stock_threshold']], $data['products']);
-                foreach ($data['variants'] as $v) {
-                    $rows[] = ['product_id' => $v['product_id'], 'variant_id' => $v['id'], 'sku' => $v['sku'], 'name' => $v['product_name'] . ' (' . $v['combo_label'] . ')', 'stock' => (int)$v['stock_quantity'], 'low_stock' => (int)$v['stock_threshold']];
-                }
-                $rows = $in->get('low') ? array_filter($rows, fn ($r) => $r['stock'] <= $r['low_stock']) : $rows;
-                usort($rows, fn ($a, $b) => [$a['stock'], $a['name']] <=> [$b['stock'], $b['name']]);
-                return $rows;
+                return array_map(fn ($item) => [
+                    'product_id' => $item['product_id'], 'variant_id' => $item['variant_id'] ?? '', 'sku' => $item['sku'],
+                    'name' => $item['name'] . ($item['combination'] !== null ? ' (' . $item['combination'] . ')' : ''),
+                    'stock' => (int)$item['stock_quantity'], 'low_stock' => (int)$item['stock_threshold'],
+                ], $k->get('/admin/inventory', ['per_page' => 'all', 'stock' => $in->get('low') ? 'low' : ''])['items']);
             }),
             new Command('stock:adjust', 'Add or remove stock, with a log entry', ['product', 'change'], ['variant=' => 'Variant id or combination, e.g. "S,Red"', 'reason=restock|adjustment|return' => 'Reason (default: adjustment)'], self::adjustStock(...), help: 'Example: bin/shoprex stock:adjust TSHIRT-1 -- -3'),
             new Command('stock:log', 'Latest stock movements', [], ['product=' => 'Only this product', 'limit=' => 'Number of entries (default: 50)'], function (Input $in, Kernel $k) {
@@ -186,7 +191,8 @@ final class CatalogCommands
         return <<<'TEXT'
         Options and stock per combination:
           --option "Size=S,M" --option "Colour=Red,Blue" --variant "S,Red=5" --variant "M,Blue=2"
-        Combinations you don't mention keep their stock (0 if new).
+        Combinations you don't mention keep their stock (0 if new). A comma that
+        belongs to a value is written "\,": --option "Content=1\,5 l,2 l"
         Translate them with the same number of values, in the same order:
           product:update 5 --lang=de --name="T-Shirt" --option "Größe=S,M" --option "Farbe=Rot,Blau"
         TEXT;
@@ -216,30 +222,19 @@ final class CatalogCommands
 
     private static function listProducts(Input $in, Kernel $k): array
     {
-        $products = $k->get('/admin/products', ['q' => (string)$in->get('search', '')])['products'];
-        if ($in->has('status')) {
-            $products = array_filter($products, fn ($p) => $p['status'] === $in->get('status'));
-        }
-        if ($in->get('low-stock')) {
-            $products = array_filter($products, fn ($p) => !$p['is_digital'] && (int)$p['stock_quantity'] <= (int)$p['stock_threshold']);
-        }
-        return self::pick($products, ['id', 'sku', 'name', 'category_name', 'price', 'tax_rate_percent', 'stock_quantity', 'status']);
+        $products = $k->get('/admin/products', [
+            'per_page' => 'all', 'q' => (string)$in->get('search', ''), 'status' => (string)$in->get('status', ''), 'stock' => $in->get('low-stock') ? 'low' : '',
+        ])['products'];
+        return self::pick($products, ['id', 'sku', 'name', 'category_name', 'price', 'tax_rate_percent', 'available_stock', 'status']);
     }
 
     private static function showProduct(Kernel $k, int|string $id): array
     {
         $form = $k->get("/admin/products/$id/edit");
-        $options = [];
-        foreach ($form['options'] as $option) {
-            $options[] = ['name' => $option['name'], 'values' => implode(', ', array_map(fn ($v) => $v['value'] . ' [' . $v['id'] . ']' . ((float)$v['price_modifier'] ? sprintf(' %+.2f', $v['price_modifier']) : ''), $option['values']))];
-        }
-        $variants = [];
-        foreach ($form['variantStockByCombo'] as $combo => $stock) {
-            $variants[] = ['combination' => str_replace('||', ',', (string)$combo), 'stock' => $stock];
-        }
+        $options = $form['options'];
         return $form['product'] + [
-            'options' => $options,
-            'variants' => $variants,
+            'options' => array_map(fn ($group) => ['name' => $group['name'], 'values' => implode(', ', array_map(fn ($v) => self::join([$v['value']]) . ' [' . $v['id'] . ']' . ($v['surcharge'] ? sprintf(' %+.2f', $v['surcharge']) : ''), $group['values']))], $options['groups']),
+            'variants' => array_map(fn ($v) => ['combination' => self::combination($options['groups'], $v['values']), 'stock' => $v['stock'], 'sku' => $v['sku'], 'image_id' => $v['image']], $options['variants']),
             'translations' => array_values($form['productTranslations']),
             'files' => $k->rows('SELECT id, file_name, file_size, created_at FROM product_files WHERE product_id = ? ORDER BY id', [$id]),
             'images' => $k->rows('SELECT id, image_path, description, is_primary FROM product_images WHERE product_id = ? ORDER BY sort_order', [$id]),
@@ -327,102 +322,128 @@ final class CatalogCommands
                 $fields[$field . '_translations'][$lang] = (string)$row[$field];
             }
         }
-        foreach (array_values($form['options']) as $i => $option) {
-            $fields['option_name'][$i] = $option['name'];
-            $fields['option_values'][$i] = implode(',', array_column($option['values'], 'value'));
-            foreach ($form['optionTranslationsForForm']['names'][$i] ?? [] as $lang => $name) {
-                $fields['option_name_translations'][$lang][$i] = $name;
-            }
-            $byId = [];
-            foreach ($k->rows('SELECT t.* FROM product_option_value_translations t JOIN product_option_values v ON v.id = t.product_option_value_id WHERE v.product_option_id = ?', [$option['id']]) as $row) {
-                $byId[$row['language']][$row['product_option_value_id']] = $row['value'];
-            }
-            foreach ($byId as $lang => $values) {
-                $fields['option_values_translations'][$lang][$i] = implode(',', array_map(fn ($v) => $values[$v['id']] ?? '', $option['values']));
-            }
-        }
-        foreach ($form['variantStockByCombo'] as $combo => $stock) {
-            $fields['variant_combo'][] = (string)$combo;
-            $fields['variant_stock'][] = $stock;
-        }
+        $fields['options_json'] = json_encode($form['options']);
         return $fields;
     }
 
     private static function applyOptions(Input $in, array $fields, string $lang, string $default): array
     {
-        if ($in->get('clear-options')) {
-            unset($fields['option_name'], $fields['option_values'], $fields['option_name_translations'], $fields['option_values_translations'], $fields['variant_combo'], $fields['variant_stock']);
+        $options = $in->get('clear-options') ? [] : json_decode($fields['options_json'] ?? '', true);
+        $options = $options ?: ['groups' => [], 'variants' => []];
+        $stock = [];
+        foreach ($options['variants'] as $variant) {
+            $stock[self::combination($options['groups'], $variant['values'])] = $variant;
         }
         if ($in->has('option')) {
-            $options = [];
+            $given = [];
             foreach ($in->get('option') as $option) {
                 [$name, $values] = array_pad(explode('=', $option, 2), 2, '');
-                $values = array_values(array_filter(array_map('trim', explode(',', $values)), fn ($v) => $v !== ''));
+                $values = array_values(array_filter(self::split($values), fn ($v) => $v !== ''));
                 if (trim($name) === '' || !$values) {
                     throw CliError::usage('--option must look like "Size=S,M,L".');
                 }
-                $options[] = [trim($name), $values];
+                $given[] = [trim($name), $values];
             }
             if ($lang !== $default) {
-                foreach ($fields['option_name'] ?? [] as $i => $name) {
-                    if (count($options[$i][1] ?? []) !== count(explode(',', $fields['option_values'][$i])) || count($options) !== count($fields['option_name'])) {
-                        throw CliError::usage('Translate all options, with the same number of values: ' . implode(' / ', array_map(fn ($n, $v) => "$n=$v", $fields['option_name'], $fields['option_values'])));
-                    }
-                    $fields['option_name_translations'][$lang][$i] = $options[$i][0];
-                    $fields['option_values_translations'][$lang][$i] = implode(',', $options[$i][1]);
-                }
-                if (empty($fields['option_name'])) {
+                if (!$options['groups']) {
                     throw CliError::usage("This product has no options yet - add them in $default first.");
                 }
-            } else {
-                if (count($options) > 2) {
-                    throw CliError::usage('A product can have at most two options.');
+                if (array_map(fn ($g) => count($g[1]), $given) !== array_map(fn ($g) => count($g['values']), $options['groups'])) {
+                    throw CliError::usage('Translate all options, with the same number of values: ' . implode(' / ', array_map(fn ($g) => $g['name'] . '=' . self::join(array_column($g['values'], 'value')), $options['groups'])));
                 }
-                // Translations are matched by position, so they only survive if the list is unchanged.
-                foreach ($options as $i => [$name, $values]) {
-                    if (($fields['option_name'][$i] ?? null) !== $name || ($fields['option_values'][$i] ?? null) !== implode(',', $values)) {
-                        foreach (['option_name_translations', 'option_values_translations'] as $key) {
-                            foreach (array_keys($fields[$key] ?? []) as $code) {
-                                unset($fields[$key][$code][$i]);
-                            }
-                        }
+                foreach ($given as $i => [$name, $values]) {
+                    $options['groups'][$i]['translations'][$lang] = $name;
+                    foreach ($values as $j => $value) {
+                        $options['groups'][$i]['values'][$j]['translations'][$lang] = $value;
                     }
                 }
-                $fields['option_name'] = array_column($options, 0);
-                $fields['option_values'] = array_map(fn ($o) => implode(',', $o[1]), $options);
+            } else {
+                // A value is the same one as before if it has the same text.
+                $options['groups'] = array_map(function (array $g) use ($options): array {
+                    $group = array_column($options['groups'], null, 'name')[$g[0]] ?? ['id' => null, 'name' => $g[0], 'translations' => [], 'values' => []];
+                    $known = array_column($group['values'], null, 'value');
+                    $group['values'] = array_map(fn ($value) => $known[$value] ?? ['id' => null, 'value' => $value, 'surcharge' => 0, 'translations' => []], $g[1]);
+                    return $group;
+                }, $given);
             }
         }
-        if (empty($fields['option_name'])) {
-            if ($in->has('variant')) {
-                throw CliError::usage('--variant needs a product with --option.');
+        foreach (['variant', 'surcharge', 'variant-sku', 'variant-image'] as $name) {
+            if (!$options['groups'] && $in->has($name)) {
+                throw CliError::usage("--$name needs a product with --option.");
             }
-            return $fields;
+        }
+        foreach ($in->get('surcharge', []) as $surcharge) {
+            [$value, $amount] = self::assignment($surcharge, '--surcharge', 'Size:L=2.50');
+            [$groupName, $value] = str_contains($value, ':') ? explode(':', $value, 2) : ['', $value];
+            $found = false;
+            foreach ($options['groups'] as &$group) {
+                foreach ($group['values'] as &$one) {
+                    if (in_array($groupName, ['', $group['name']], true) && $one['value'] === self::split($value)[0]) {
+                        $one['surcharge'] = Input::number($amount, "Surcharge \"$surcharge\"");
+                        $found = true;
+                    }
+                }
+                unset($one);
+            }
+            unset($group);
+            if (!$found) {
+                throw CliError::usage("--surcharge \"$surcharge\": there is no such value.");
+            }
         }
 
-        $stock = array_combine($fields['variant_combo'] ?? [], $fields['variant_stock'] ?? []);
-        $combos = [[]];
-        foreach ($fields['option_values'] as $values) {
+        $variants = [];
+        $places = [[]];
+        foreach ($options['groups'] as $group) {
             $next = [];
-            foreach ($combos as $combo) {
-                foreach (explode(',', $values) as $value) {
-                    $next[] = [...$combo, $value];
+            foreach ($places as $start) {
+                foreach (array_keys($group['values']) as $place) {
+                    $next[] = [...$start, $place];
                 }
             }
-            $combos = $next;
+            $places = $next;
         }
-        $combos = array_map(fn ($c) => implode('||', $c), $combos);
-        foreach ($in->get('variant', []) as $variant) {
-            $at = strrpos($variant, '=');
-            $combo = implode('||', array_map('trim', explode(',', substr($variant, 0, (int)$at))));
-            $quantity = $at === false ? '' : Input::number(substr($variant, $at + 1), "Stock of \"$variant\"", true);
-            if ($quantity === '' || !in_array($combo, $combos, true)) {
-                throw CliError::usage("--variant \"$variant\" must look like \"" . str_replace('||', ',', $combos[0]) . '=5". Combinations: ' . str_replace('||', ',', implode(' | ', $combos)));
+        foreach ($options['groups'] ? $places : [] as $values) {
+            $name = self::combination($options['groups'], $values);
+            $variants[$name] = ['values' => $values] + ($stock[$name] ?? ['stock' => 0, 'was' => null, 'sku' => '', 'image' => null]);
+        }
+        foreach (['variant' => 'stock', 'variant-sku' => 'sku', 'variant-image' => 'image'] as $name => $column) {
+            foreach ($in->get($name, []) as $assignment) {
+                [$combination, $value] = self::assignment($assignment, "--$name", array_key_first($variants) . ($column === 'sku' ? '=SKU-1' : '=5'));
+                $combination = self::join(self::split($combination));
+                if (!isset($variants[$combination])) {
+                    throw CliError::usage("--$name \"$assignment\": there is no such combination. Combinations: " . implode(' | ', array_keys($variants)));
+                }
+                $variants[$combination][$column] = $column === 'sku' ? $value : ($value === '' && $column === 'image' ? null : Input::number($value, "--$name \"$assignment\"", true));
             }
-            $stock[$combo] = $quantity;
         }
-        $fields['variant_combo'] = $combos;
-        $fields['variant_stock'] = array_map(fn ($c) => $stock[$c] ?? 0, $combos);
+        $fields['options_json'] = json_encode(['groups' => $options['groups'], 'variants' => array_values($variants)]);
         return $fields;
+    }
+
+    /** "S,Red=5" -> ["S,Red", "5"] */
+    private static function assignment(string $text, string $option, string $example): array
+    {
+        $at = strrpos($text, '=');
+        if (!$at) {
+            throw CliError::usage("$option \"$text\" must look like \"$example\".");
+        }
+        return [trim(substr($text, 0, $at)), trim(substr($text, $at + 1))];
+    }
+
+    /** Values separated by commas; "\," is a comma that belongs to the value. @return string[] */
+    public static function split(string $values): array
+    {
+        return array_map(fn ($value) => trim(str_replace('\,', ',', $value)), preg_split('/(?<!\\\\),/', $values));
+    }
+
+    public static function join(array $values): string
+    {
+        return implode(',', array_map(fn ($value) => str_replace(',', '\,', $value), $values));
+    }
+
+    private static function combination(array $groups, array $places): string
+    {
+        return self::join(array_map(fn ($group, $place) => $group['values'][$place]['value'], $groups, $places));
     }
 
     /** Any date PHP understands -> what a datetime-local form field sends. */
@@ -442,10 +463,10 @@ final class CatalogCommands
         if ($change === 0) {
             throw CliError::usage('The change must not be 0.');
         }
-        $variants = $k->rows('SELECT pv.id, (SELECT GROUP_CONCAT(ov.value ORDER BY po.sort_order, po.id SEPARATOR ",") FROM product_variant_values vv JOIN product_option_values ov ON ov.id = vv.product_option_value_id JOIN product_options po ON po.id = ov.product_option_id WHERE vv.product_variant_id = pv.id) AS combination FROM product_variants pv WHERE pv.product_id = ? ORDER BY pv.sort_order', [$product['id']]);
+        $variants = $k->rows('SELECT pv.id, (SELECT GROUP_CONCAT(REPLACE(ov.value, ",", "\\\\,") ORDER BY po.sort_order, po.id SEPARATOR ",") FROM product_variant_values vv JOIN product_option_values ov ON ov.id = vv.product_option_value_id JOIN product_options po ON po.id = ov.product_option_id WHERE vv.product_variant_id = pv.id) AS combination FROM product_variants pv WHERE pv.product_id = ? ORDER BY pv.sort_order', [$product['id']]);
         $variantId = 0;
         if ($variants) {
-            $wanted = preg_replace('/\s*,\s*/', ',', (string)$in->get('variant', ''));
+            $wanted = self::join(self::split((string)$in->get('variant', '')));
             foreach ($variants as $variant) {
                 if ($variant['combination'] === $wanted || (string)$variant['id'] === $wanted) {
                     $variantId = (int)$variant['id'];
@@ -465,8 +486,11 @@ final class CatalogCommands
     private static function categoryOptions(): array
     {
         return [
-            'name=' => 'Name', 'description=' => 'Description', 'intro=' => 'Text above the products',
+            'name=' => 'Name', 'intro=' => 'Text above the products',
             'parent=' => 'Parent category, id or slug ("" = top level)', 'lang=' => 'Language of name and intro (default: the shop\'s)',
+            'sort=' => 'Order among its neighbours, the smallest number first (default 0, then by name)',
+            'hidden' => 'Hide it and everything below it in the shop', 'visible' => 'Show it again',
+            'image=' => 'Image file ("" = none)',
         ];
     }
 
@@ -480,13 +504,20 @@ final class CatalogCommands
         $fields = ['language' => $lang];
         if ($category) {
             $form = $k->get('/admin/categories', ['edit' => $category['id'], 'lang' => $lang]);
-            $fields += ['id' => $category['id'], 'name' => $form['nameForLang'], 'description' => (string)$category['description'], 'parent_id' => (string)$category['parent_id'], 'intro_text' => $form['introText']];
+            $fields += ['id' => $category['id'], 'name' => $form['nameForLang'], 'sort_order' => (string)$category['sort_order'], 'is_visible' => (string)$category['is_visible'], 'parent_id' => (string)$category['parent_id'], 'intro_text' => $form['introText']];
         }
-        $fields = $in->apply($fields, ['name' => 'name', 'description' => 'description', 'intro' => 'intro_text']);
+        $fields = $in->apply($fields, ['name' => 'name', 'intro' => 'intro_text', 'sort' => 'sort_order']);
+        if ($in->get('hidden') || $in->get('visible')) {
+            $fields['is_visible'] = $in->get('hidden') ? '0' : '1';
+        }
         if ($in->has('parent')) {
             $fields['parent_id'] = $in->get('parent') === '' ? '' : $k->find('categories', $in->get('parent'), ['slug'])['id'];
         }
-        $result = $k->submit('/admin/categories', $fields);
+        $image = (string)$in->get('image', '');
+        if ($in->has('image') && $image === '') {
+            $fields['remove_image'] = '1';
+        }
+        $result = $k->submit('/admin/categories', $fields, $image !== '' ? ['image' => Kernel::file($image)] : []);
         return $result->report(['id' => (int)($category['id'] ?? $k->lastId('categories'))]);
     }
 

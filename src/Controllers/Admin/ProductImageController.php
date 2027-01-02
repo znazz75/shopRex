@@ -6,8 +6,7 @@ use ShopRex\Core\Auth\AdminAuth;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
-use ShopRex\Support\Upload;
-use ShopRex\Support\Thumbnails;
+use ShopRex\Services\ProductImages;
 
 /**
  * Manages a single product's photo gallery: uploading new images, editing
@@ -49,6 +48,11 @@ final class ProductImageController extends AdminCrudController
     /** Single form-post handler for every image action (upload/rename/set-primary/delete) on one product - which branch runs depends on the submitted "action" field. */
     public function action(Request $request): Response
     {
+        // PHP throws the whole form away if its images exceed post_max_size, the CSRF token included.
+        if (!$request->all() && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+            $this->flash('error', __('admin.product_images.all_too_large', ['size' => formatFileSize(iniBytes('post_max_size'))]));
+            return $this->redirect('/admin/products/' . (int)$request->routeParam('id', 0) . '/images');
+        }
         // Blocks a forged image-management submission (CSRF) - relevant here
         // since "upload" writes a file to disk and "delete" removes one - see
         // Controller::requireCsrf().
@@ -66,48 +70,12 @@ final class ProductImageController extends AdminCrudController
         $action = (string)$request->post('action', '');
 
         if ($action === 'upload') {
-            $file = $request->file('image');
-            // UPLOAD_ERR_OK means PHP actually received a complete file - any
-            // other value (including "no file chosen") is rejected up front.
-            if (empty($file['name']) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-                $errors[] = __('admin.product_images.choose_file');
-            } else {
-                $allowed = ['jpg' => true, 'jpeg' => true, 'png' => true, 'webp' => true, 'gif' => true];
-                $allowedMimes = ['image/jpeg' => true, 'image/png' => true, 'image/webp' => true, 'image/gif' => true];
-                $ext = strtolower((string)pathinfo($file['name'], PATHINFO_EXTENSION));
-                // Content-sniff, not just the extension - see
-                // docs/SECURITY_AUDIT.md finding #6. getimagesize() only
-                // succeeds and returns real image dimensions/mime info if the
-                // file's actual bytes are a valid image, so a file merely
-                // *named* "photo.jpg" that's actually a script can't pass this
-                // check even though its extension looks fine. @ suppresses the
-                // warning getimagesize() emits for a non-image file - the
-                // failure is handled explicitly via the falsy return value instead.
-                $imageInfo = @getimagesize($file['tmp_name']);
-                if (!isset($allowed[$ext]) || !$imageInfo || !isset($allowedMimes[$imageInfo['mime']]) || $file['size'] > 8 * 1024 * 1024) {
-                    $errors[] = __('admin.product_images.file_requirements');
-                } else {
-                    if (!is_dir(UPLOAD_DIR)) {
-                        mkdir(UPLOAD_DIR, 0755, true);
-                    }
-                    // uniqid() in the filename avoids collisions between
-                    // different uploads for the same product, and avoids using
-                    // the attacker/user-supplied original filename directly on disk.
-                    $filename = 'product-' . $productId . '-' . uniqid() . '.' . $ext;
-                    if (Upload::move($file['tmp_name'], UPLOAD_DIR . $filename)) {
-                        // The very first image uploaded for a product automatically
-                        // becomes its primary/thumbnail image, since otherwise a
-                        // freshly-created product would show no image at all.
-                        $isFirst = $this->nextImageSortOrder($productId) === 0;
-                        $stmt = $this->pdo->prepare(
-                            'INSERT INTO product_images (product_id, image_path, description, sort_order, is_primary) VALUES (?, ?, ?, ?, ?)'
-                        );
-                        $stmt->execute([$productId, $filename, trim((string)$request->post('description', '')), $this->nextImageSortOrder($productId), $isFirst ? 1 : 0]);
-                        $this->flash('success', __('admin.product_images.flash_uploaded'));
-                    } else {
-                        $errors[] = __('admin.product_images.save_upload_error');
-                    }
-                }
+            $files = ProductImages::uploads($request->file('images'));
+            $errors = $files
+                ? $this->container->make(ProductImages::class)->add($productId, $files, trim((string)$request->post('description', '')))
+                : [__('admin.product_images.choose_file')];
+            if ($added = count($files) - count($errors)) {
+                $this->flash('success', __($added === 1 ? 'admin.product_images.flash_uploaded' : 'admin.product_images.flash_uploaded_many', ['n' => $added]));
             }
         } elseif ($action === 'update_description') {
             $imageId = (int)$request->post('image_id', 0);
@@ -133,19 +101,7 @@ final class ProductImageController extends AdminCrudController
             $stmt->execute([$imageId, $productId]);
             $image = $stmt->fetch();
             if ($image) {
-                // array_filter() drops empty/null values - cropped_path may be
-                // null if this image was never cropped, so this only attempts
-                // to delete files that actually exist as paths.
-                foreach (array_filter([$image['image_path'], $image['cropped_path']]) as $file) {
-                    $path = UPLOAD_DIR . $file;
-                    if (is_file($path)) {
-                        // @ suppresses a warning if the file was already missing
-                        // (e.g. manually removed) - deletion should still proceed
-                        // either way.
-                        @unlink($path);
-                        Thumbnails::forget(basename($path));
-                    }
-                }
+                ProductImages::remove($image['image_path'], $image['cropped_path']);
                 $this->pdo->prepare('DELETE FROM product_images WHERE id = ?')->execute([$imageId]);
                 // If the deleted image was the primary one, promote whichever
                 // image is now first in sort order to primary - otherwise the
@@ -214,17 +170,6 @@ final class ProductImageController extends AdminCrudController
         }
 
         return Response::json(['success' => true]);
-    }
-
-    /** Works out the sort_order value a newly-uploaded image should get - one past whatever the current highest sort_order is (or 0 if this product has no images yet). */
-    private function nextImageSortOrder(int $productId): int
-    {
-        // COALESCE(MAX(...), -1) + 1 : if there are no existing images, MAX()
-        // returns NULL, so COALESCE substitutes -1 first, making the +1 come
-        // out to 0 - the first image always gets sort_order 0.
-        $stmt = $this->pdo->prepare('SELECT COALESCE(MAX(sort_order), -1) + 1 FROM product_images WHERE product_id = ?');
-        $stmt->execute([$productId]);
-        return (int)$stmt->fetchColumn();
     }
 
     /** Looks up one product by id, or null if it doesn't exist. */

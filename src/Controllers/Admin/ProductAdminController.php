@@ -5,10 +5,16 @@ namespace ShopRex\Controllers\Admin;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
-use ShopRex\Support\Thumbnails;
+use ShopRex\Models\Product;
+use ShopRex\Services\CategoryTreeService;
+use ShopRex\Services\ProductImages;
+use ShopRex\Services\ProductListing;
+use ShopRex\Services\ProductOptions;
+use ShopRex\Support\FormerAddress;
+use ShopRex\Support\Slugger;
 
 /**
- * Handles the product list screen (search + delete) in the admin back
+ * The product list: search, filter, duplicate, delete in the admin back
  * office.   Kept separate from
  * ProductEditController because the list/search/delete flow and the
  * create/edit form are two very different concerns - this file stays a
@@ -26,32 +32,120 @@ final class ProductAdminController extends AdminCrudController
         $this->pdo = $container->make(\PDO::class);
     }
 
-    /** Lists every product (optionally filtered by a name/SKU search term), each row annotated with its category, tax rate, and thumbnail image for the admin product table. */
+    private const PER_PAGE = 50;
+    private const SORTS = ['newest' => 'p.created_at DESC, p.id DESC', 'name' => 'p.name, p.id', 'sku' => 'p.sku', 'price' => 'p.price, p.id', 'stock' => 'available_stock, p.id'];
+
+    /** GET /admin/products - 50 on a page; ?per_page=all shows every product. */
     public function index(Request $request): Response
     {
-        $search = trim((string)$request->get('q', ''));
-        // Correlated subqueries pick a single "primary" image per product (the
-        // one flagged is_primary, falling back to lowest sort_order if none is
-        // flagged) - both the original and the cropped version, so the table can
-        // show whichever one the theme prefers without a second round trip.
-        $sql = "SELECT p.*, c.name AS category_name, tr.name AS tax_rate_name, tr.rate AS tax_rate_percent,
-                       (SELECT image_path FROM product_images WHERE product_id = p.id ORDER BY is_primary DESC, sort_order ASC LIMIT 1) AS primary_image,
-                       (SELECT cropped_path FROM product_images WHERE product_id = p.id ORDER BY is_primary DESC, sort_order ASC LIMIT 1) AS primary_cropped_image
-                FROM products p LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN tax_rates tr ON tr.id = p.tax_rate_id";
-        $params = [];
-        if ($search !== '') {
-            // LIKE with the search term wrapped in wildcards - still a prepared
-            // statement/bound parameter, so the search text itself can't break out
-            // of the query even though it's a substring match.
-            $sql .= ' WHERE p.name LIKE ? OR p.sku LIKE ?';
-            $params = ["%$search%", "%$search%"];
+        $filter = ['q' => trim((string)$request->get('q', '')), 'category' => (string)$request->get('category', '')];
+        foreach (['status' => ['active', 'draft', 'archived'], 'stock' => ['low', 'out'], 'sort' => array_keys(self::SORTS)] as $name => $allowed) {
+            $filter[$name] = in_array($request->get($name, ''), $allowed, true) ? $request->get($name) : '';
         }
-        $sql .= ' ORDER BY p.created_at DESC';
-        $stmt = $this->pdo->prepare($sql);
+        $tree = $this->container->make(CategoryTreeService::class);
+        $where = $params = [];
+        foreach (ProductListing::words($filter['q']) as $word) {
+            $where[] = "(CONCAT_WS(' ', p.name, p.sku) LIKE ? OR EXISTS (SELECT 1 FROM product_variants WHERE product_id = p.id AND sku LIKE ?))";
+            array_push($params, ProductListing::like($word), ProductListing::like($word));
+        }
+        if ($filter['status'] !== '') {
+            $where[] = 'p.status = ?';
+            $params[] = $filter['status'];
+        }
+        if ($filter['category'] === 'none') {
+            $where[] = 'p.category_id IS NULL';
+        } elseif ((int)$filter['category'] > 0) {
+            $where[] = 'p.category_id IN (' . implode(',', $tree->descendantIds((int)$filter['category'])) . ')';
+        }
+        if ($filter['stock'] !== '') {
+            // With options, one combination is enough: that one cannot be bought
+            $limit = $filter['stock'] === 'out' ? '0' : 'p.stock_threshold';
+            $where[] = "p.is_digital = 0 AND (CASE WHEN EXISTS (SELECT 1 FROM product_options WHERE product_id = p.id)
+                THEN EXISTS (SELECT 1 FROM product_variants WHERE product_id = p.id AND stock_quantity <= $limit) ELSE p.stock_quantity <= $limit END)";
+        }
+        $where = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+        $count = $this->pdo->prepare("SELECT COUNT(*) FROM products p$where");
+        $count->execute($params);
+        $total = (int)$count->fetchColumn();
+        $all = $request->get('per_page', '') === 'all';
+        $pages = $all ? 1 : max(1, (int)ceil($total / self::PER_PAGE));
+        $page = min($pages, max(1, (int)$request->get('page', 1)));
+        $stmt = $this->pdo->prepare(
+            'SELECT ' . Product::listColumnsSql() . ", c.name AS category_name, tr.name AS tax_rate_name
+             FROM products p LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN tax_rates tr ON tr.id = p.tax_rate_id$where
+             ORDER BY " . self::SORTS[$filter['sort'] ?: 'newest'] . ($all ? '' : ' LIMIT ' . self::PER_PAGE . ' OFFSET ' . ($page - 1) * self::PER_PAGE)
+        );
         $stmt->execute($params);
         $products = $stmt->fetchAll();
+        $categories = $tree->flatten($tree->tree());
 
-        return $this->render('products/index', compact('search', 'products') + ['pageTitle' => __('admin.products')]);
+        return $this->render('products/index', compact('filter', 'products', 'categories', 'total', 'page', 'pages') + ['sorts' => array_keys(self::SORTS), 'pageTitle' => __('admin.products')]);
+    }
+
+    /**
+     * POST /admin/products/{id}/duplicate - a draft with the same texts, options
+     * and images. Stock, files for download, reviews and the SKUs of the
+     * combinations belong to the original alone.
+     */
+    public function duplicate(Request $request): Response
+    {
+        if ($csrfFailure = $this->requireCsrf()) {
+            return $csrfFailure;
+        }
+        $id = (int)$request->routeParam('id', 0);
+        $stmt = $this->pdo->prepare('SELECT * FROM products WHERE id = ?');
+        $stmt->execute([$id]);
+        $product = $stmt->fetch();
+        if (!$product) {
+            $this->flash('error', __('admin.product_edit.not_found'));
+            return $this->redirect('/admin/products');
+        }
+        $name = __('admin.products.copy_name', ['name' => mb_substr($product['name'], 0, 180)]);
+        for ($n = 1; Product::skuIsTaken($sku = mb_substr($product['sku'], 0, 55) . '-COPY' . ($n > 1 ? $n : ''), null, $this->pdo); $n++);
+        $copy = ['name' => $name, 'sku' => $sku, 'slug' => Product::freeSlug(Slugger::slug($name), null, $this->pdo), 'status' => 'draft', 'stock_quantity' => 0] + $product;
+        unset($copy['id'], $copy['created_at'], $copy['updated_at'], $copy['rating_average'], $copy['rating_count']);
+
+        $options = (new ProductOptions($this->pdo))->load($id);
+        foreach ($options['groups'] as &$group) {
+            $group['id'] = null;
+            foreach ($group['values'] as &$value) {
+                $value['id'] = null;
+            }
+            unset($value);
+        }
+        unset($group);
+
+        $images = [];
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->prepare('INSERT INTO products (' . implode(', ', array_keys($copy)) . ') VALUES (' . implode(', ', array_fill(0, count($copy), '?')) . ')')->execute(array_values($copy));
+            $newId = (int)$this->pdo->lastInsertId();
+            $this->pdo->prepare('INSERT INTO product_translations (product_id, language, name, short_description, description) SELECT ?, language, name, short_description, description FROM product_translations WHERE product_id = ?')->execute([$newId, $id]);
+            $images = $this->container->make(ProductImages::class)->copyAll($id, $newId);
+            foreach ($options['variants'] as &$variant) {
+                $variant = ['values' => $variant['values'], 'stock' => 0, 'was' => null, 'sku' => '', 'image' => $images[$variant['image'] ?? 0] ?? null];
+            }
+            unset($variant);
+            (new ProductOptions($this->pdo))->save($newId, $options, $this->admin['id']);
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            if ($images) {
+                $this->removeImages($newId);
+            }
+            $this->pdo->rollBack();
+            throw $e;
+        }
+        $this->flash('success', __('admin.products.flash_duplicated'));
+        return $this->redirect('/admin/products/' . $newId . '/edit');
+    }
+
+    private function removeImages(int $productId): void
+    {
+        $stmt = $this->pdo->prepare('SELECT image_path, cropped_path FROM product_images WHERE product_id = ?');
+        $stmt->execute([$productId]);
+        foreach ($stmt->fetchAll() as $image) {
+            ProductImages::remove($image['image_path'], $image['cropped_path']);
+        }
     }
 
     /**
@@ -77,24 +171,8 @@ final class ProductAdminController extends AdminCrudController
         }
         $productId = (int)$request->post('delete_id');
 
-        $stmt = $this->pdo->prepare('SELECT image_path, cropped_path FROM product_images WHERE product_id = ?');
-        $stmt->execute([$productId]);
-        foreach ($stmt->fetchAll() as $image) {
-            // array_filter() drops empty/null values - cropped_path may be
-            // null if that image was never cropped, so this only attempts
-            // to delete files that actually exist as paths.
-            foreach (array_filter([$image['image_path'], $image['cropped_path']]) as $file) {
-                $path = UPLOAD_DIR . $file;
-                // @ suppresses a warning if the file was already missing
-                // (e.g. manually removed) - deletion should still proceed
-                // either way.
-                if (is_file($path)) {
-                    @unlink($path);
-                    Thumbnails::forget(basename($path));
-                }
-            }
-        }
-
+        $this->removeImages($productId);
+        FormerAddress::forget('product', $productId, $this->pdo);
         $this->container->make(\ShopRex\Services\Downloads::class)->deleteAll($productId);
         $this->pdo->prepare('DELETE FROM products WHERE id = ?')->execute([$productId]);
         $this->flash('success', __('admin.products.flash_deleted'));

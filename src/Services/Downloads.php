@@ -104,7 +104,7 @@ final class Downloads
     /** What PHP accepts in one upload, in bytes. */
     public static function uploadLimit(): int
     {
-        $limits = array_filter([ini_parse_quantity((string)ini_get('upload_max_filesize')), ini_parse_quantity((string)ini_get('post_max_size'))]);
+        $limits = array_filter([iniBytes('upload_max_filesize'), iniBytes('post_max_size')]);
         return $limits ? min($limits) : PHP_INT_MAX;
     }
 

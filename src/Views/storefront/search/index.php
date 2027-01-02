@@ -1,29 +1,15 @@
 <?php
 /**
- * Storefront global search results page - unlike CatalogController's
- * in-category "q" filter (used on home.php/category pages), this searches
- * across EVERY product regardless of category, and also surfaces matching
- * categories by name/description. Rendered by
+ * Storefront global search results page: the products of every category, and
+ * categories whose name fits. Rendered by
  * Controllers\Storefront\SearchController::index() at /search?q=....
  * Just the body; Core\Renderer::render() wraps it with the theme's
  * header.php/footer.php.
  *
- * @var string $query         The current ?q= search term, redisplayed in
- * the search box; '' means no search has been
- * performed yet (shown as a plain prompt, not
- * an error or "no results").
- * @var int    $page          Current page number of the product results
- *                             (categories are never paginated - there's
- * usually only a handful of matches).
- * @var array  $categories    Categories whose name or description matched
- *                             $query - shown as a row of quick-link chips.
- * @var array  $products      The current page of matching products,
- * already translated into the current language
- *                             (Services\TranslationOverlay), each carrying
- * primary_image/tax_rate_percent alongside its
- * normal columns.
- * @var int    $totalProducts Total matching products across all pages.
- * @var int    $totalPages    Total number of result pages.
+ * @var string $query      The search term; '' = nothing searched yet.
+ * @var array  $categories Visible categories whose name fits.
+ *
+ * The products come from Services\ProductListing, see product/list.php.
  */
 ?>
 
@@ -43,7 +29,7 @@
       // actually has results. ?>
 <?php if ($query === ''): ?>
   <p class="text-secondary"><?= e(__('search.prompt')) ?></p>
-<?php elseif (empty($categories) && empty($products)): ?>
+<?php elseif (!$categories && !$totalProducts && !$filters['active']): ?>
   <div class="alert alert-info"><?= e(__('search.no_results', ['query' => $query])) ?></div>
 <?php else: ?>
 
@@ -61,21 +47,9 @@
     </div>
   <?php endif; ?>
 
-  <?php if (!empty($products)): ?>
-    <h2 class="h5"><?= e(__('search.products_count', ['n' => $totalProducts])) ?></h2>
-    <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-4">
-      <?php foreach ($products as $product): ?>
-        <?php require __DIR__ . '/../product/card.php'; ?>
-      <?php endforeach; ?>
-    </div>
-    <div class="mt-4">
-      <?php // Preserves the search query on page-N links so paging doesn't
-            // lose what was searched for. ?>
-      <?php renderPagination($page, $totalPages, ['q' => $query]); ?>
-    </div>
-  <?php elseif (!empty($categories)): ?>
-    <?php // Categories matched but no products did - a softer hint than the
-          // full "no results" alert above, since the search wasn't a total miss. ?>
+  <?php if ($totalProducts || $filters['active']): ?>
+    <?php $columns = 'row-cols-2 row-cols-md-3 row-cols-lg-4'; $ownField = true; require __DIR__ . '/../product/list.php'; ?>
+  <?php else: ?>
     <p class="text-secondary"><?= e(__('search.no_products_hint')) ?></p>
   <?php endif; ?>
 

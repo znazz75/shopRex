@@ -10,12 +10,12 @@
 --       Apparel > Men > T-Shirts
 --     Apparel > Women
 --   Accessories
-INSERT INTO categories (id, parent_id, name, slug, description) VALUES
-    (1, NULL, 'Apparel', 'apparel', 'Shirts, hoodies and more'),
-    (2, 1,    'Men', 'apparel-men', 'Menswear'),
-    (3, 2,    'T-Shirts', 'apparel-men-t-shirts', 'Men''s t-shirts'),
-    (4, 1,    'Women', 'apparel-women', 'Womenswear'),
-    (5, NULL, 'Accessories', 'accessories', 'Bags, caps and other accessories');
+INSERT INTO categories (id, parent_id, name, slug) VALUES
+    (1, NULL, 'Apparel', 'apparel'),
+    (2, 1,    'Men', 'apparel-men'),
+    (3, 2,    'T-Shirts', 'apparel-men-t-shirts'),
+    (4, 1,    'Women', 'apparel-women'),
+    (5, NULL, 'Accessories', 'accessories');
 
 -- Product 2 carries a permanent 20% discount (no date range - always on).
 -- Product 3 carries a time-limited discount (starts now, ends in 14 days)

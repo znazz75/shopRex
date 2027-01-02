@@ -64,3 +64,7 @@ jobs:
       - name: Website and emails
         if: always()
         run: php tests/web.php
+
+      - name: Search, categories and products
+        if: always()
+        run: php tests/catalog.php

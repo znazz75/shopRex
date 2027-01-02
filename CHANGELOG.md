@@ -32,8 +32,23 @@ For customers:
 - **Delivery time, base price** (per kg, litre, metre ...) and the **parcel
   number** with a link to the carrier.
 
+- **A better search:** words in any order, plurals, umlauts, typing errors,
+  SKUs with or without hyphens, and values of options ("red"). The best matches
+  come first, and the results can be sorted like every other list.
+- **Filters** in every list: price, only available products, options such as
+  size and color.
+- **The product page follows the choice of options:** price, SKU, image, and
+  which combinations are sold out. Lists say "from" if options cost extra.
+
 For the back office:
 
+- **Options of a product** in a new editor: each value with its translations
+  and a surcharge, each combination with stock, SKU and image of its own, up to
+  1,000 combinations.
+- **Several product images at once**, also while creating the product, and
+  **duplicating a product**.
+- **Categories:** order, image, hiding, and the same name in different places.
+- **Product list and inventory** in pages, with search, filters and sorting.
 - **Digital products:** files per product, limits for number and days, and a
   record of what was downloaded. No stock, no shipping; the customer's consent
   about the right of withdrawal is asked for, stored and confirmed.
@@ -74,6 +89,8 @@ All of it also works on the command line.
 
 ### Changed
 
+- **Renamed products and categories** keep their old address as a redirect.
+- **Photos lose location and camera data** when uploaded.
 - **All prices include VAT**, also in cart, orders, emails, invoice and
   reports, which state the VAT contained. Shipping is taxed too. A discount
   applies to the price the customer sees.
@@ -113,6 +130,7 @@ All of it also works on the command line.
 
 - jQuery, jQuery UI and Quill, replaced by SortableJS and SunEditor.
 - `admin/cron/*.php`; use `bin/shoprex cron:gdpr` and `cron:reminders`.
+- The description of categories, which was shown nowhere; the intro text stays.
 - Special cases for records, carts and paths of earlier versions, unused
   tables, functions and texts, and access rules for Apache 2.2.
 
@@ -128,19 +146,30 @@ All of it also works on the command line.
   without a name for screen readers.
 - Customer service saw links on the dashboard it may not open.
 - The audit log called refused actions "OK" and deleted records "saved".
+- **Stock of combinations got lost** when a value was renamed or a second option
+  added, and a form with more than about 330 combinations was cut off.
+- **After an error in the product form**, options, stock and translations were
+  gone and a gross price was converted again.
+- Products with options could be marked as sold out although they weren't.
+- Lists sorted by date or price could leave out products between two pages.
+- Values with a comma ("1.5 l" in German) were split in two.
+- Discounts above 100 % or above the price are refused.
+- CSV import: new products without a `tax_rate` column got no VAT.
 - **VAT rates with decimals:** a rate like 5.5 % appeared as 5 % in the sums of
   cart, checkout and invoice, and was added to a real 5 %. The amounts charged
   were right.
 
 ### For developers
 
-- Both tests run on GitHub for every pull request, with the oldest and the
+- All tests run on GitHub for every pull request, with the oldest and the
   newest supported PHP version and with MySQL and MariaDB.
 - A test compares an updated database with a new one, another one the version
   numbers in all places.
 - [SECURITY.md](SECURITY.md) says how to report a vulnerability in private.
 - The version number is raised per release, no longer per change; all documents
   now say the same.
+- Search, filters and sorting are in one place, `src/Services/ProductListing.php`,
+  the list itself in `src/Views/storefront/product/list.php`.
 - Placing an order, creating an invoice and saving a product are split into
   smaller steps. Color schemes are in one place, `src/Support/ColorThemes.php`.
 

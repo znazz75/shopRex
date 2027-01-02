@@ -23,6 +23,17 @@ document.addEventListener('DOMContentLoaded', function () {
   radios.forEach(function (radio) { radio.addEventListener('change', syncPaymentDetails); });
   if (radios.length) { syncPaymentDetails(); }
 
+  // Filters: leave out what is empty, to keep the address short
+  document.querySelectorAll('.product-filter').forEach(function (form) {
+    form.addEventListener('submit', function () {
+      form.querySelectorAll('input, select').forEach(function (field) { if (field.value === '') field.disabled = true; });
+    });
+    // Back to this page: the browser may have kept them disabled
+    window.addEventListener('pageshow', function () {
+      form.querySelectorAll('input, select').forEach(function (field) { field.disabled = false; });
+    });
+  });
+
   // Product gallery: clicking a thumbnail moves the Bootstrap carousel to
   // that slide and highlights the active thumbnail (see product/show.php).
   var carousel = document.getElementById('productGallery');

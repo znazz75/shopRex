@@ -50,7 +50,7 @@ final class DashboardController extends AdminCrudController
                  UNION ALL
                  SELECT p.id, CONCAT(p.name, ' (', COALESCE((SELECT GROUP_CONCAT(ov.value ORDER BY po.sort_order SEPARATOR ', ') FROM product_variant_values vv
                      JOIN product_option_values ov ON ov.id = vv.product_option_value_id JOIN product_options po ON po.id = ov.product_option_id
-                     WHERE vv.product_variant_id = pv.id), ''), ')'), p.sku, pv.stock_quantity, p.stock_threshold
+                     WHERE vv.product_variant_id = pv.id), ''), ')'), COALESCE(pv.sku, p.sku), pv.stock_quantity, p.stock_threshold
                  FROM product_variants pv JOIN products p ON p.id = pv.product_id WHERE p.status != 'archived' AND p.is_digital = 0
              ) AS stock WHERE stock_quantity <= stock_threshold ORDER BY stock_quantity ASC, name ASC"
         )->fetchAll();

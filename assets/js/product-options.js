@@ -1,0 +1,264 @@
+// The product form's language tabs, and its options (e.g. size and colour)
+// with one row of stock, SKU and image per combination of their values.
+//
+// Everything is kept in `groups` and `entries` and written into the hidden
+// field options_json on submit; its format is described in
+// src/Services/ProductOptions.php. Every value has a key of its own, so that
+// what belongs to a combination stays with it, whatever is typed meanwhile.
+(function () {
+  var box = document.getElementById('productOptions');
+  if (!box) return;
+  var languages = JSON.parse(box.dataset.languages);
+  var standard = box.dataset.defaultLanguage;
+  var texts = JSON.parse(box.dataset.texts);
+  var images = JSON.parse(box.dataset.images);
+  var field = box.querySelector('[name="options_json"]');
+  var groupBox = box.querySelector('[data-groups]');
+  var variantBox = box.querySelector('[data-variants]');
+  var stockField = document.getElementById('stock_quantity');
+  var language = standard;
+  var keys = 0;
+  var groups = [];
+  // "value keys, joined by a comma" -> {stock, was, sku, image}. Combinations
+  // that disappear stay in here, in case their value comes back.
+  var entries = {};
+  var savedStock = {};
+
+  function make(tag, properties, children) {
+    var element = document.createElement(tag);
+    Object.keys(properties || {}).forEach(function (name) {
+      if (name in element) element[name] = properties[name]; else element.setAttribute(name, properties[name]);
+    });
+    (children || []).forEach(function (child) { if (child) element.append(child); });
+    return element;
+  }
+
+  function newValue(saved) {
+    saved = saved || {};
+    return { key: 'v' + (++keys), id: saved.id || null, value: saved.value || '', surcharge: saved.surcharge || '', translations: Object.assign({}, saved.translations) };
+  }
+
+  function newGroup(saved) {
+    saved = saved || {};
+    return { id: saved.id || null, name: saved.name || '', translations: Object.assign({}, saved.translations), values: (saved.values || [{}]).map(newValue) };
+  }
+
+  function used() { // groups and values with something in them
+    return groups.map(function (group) {
+      return { group: group, values: group.values.filter(function (value) { return value.value.trim() !== ''; }) };
+    }).filter(function (entry) { return entry.values.length; });
+  }
+
+  function combinations(list) {
+    return list.reduce(function (before, entry) {
+      var next = [];
+      before.forEach(function (start) { entry.values.forEach(function (value) { next.push(start.concat([value])); }); });
+      return next;
+    }, [[]]).filter(function (values) { return values.length; });
+  }
+
+  // What belongs to a combination. A new one takes over what was there
+  // before: with a second option added, its first value gets the stock so
+  // far; with an option removed, the stock of its values is added up.
+  function entryOf(values, list) {
+    var own = values.map(function (value) { return value.key; });
+    var name = own.join(',');
+    if (entries[name]) return entries[name];
+    var result = { stock: 0, was: null, sku: '', image: null };
+    Object.keys(entries).forEach(function (other) {
+      var parts = other.split(',');
+      if (parts.length > own.length && own.every(function (key) { return parts.indexOf(key) >= 0; })) {
+        result.stock += Number(entries[other].stock) || 0;
+        result.image = result.image || entries[other].image;
+      } else if (parts.length < own.length && parts.every(function (key) { return own.indexOf(key) >= 0; })) {
+        var first = values.every(function (value, i) { return parts.indexOf(value.key) >= 0 || list[i].values[0] === value; });
+        if (first) { result.stock = entries[other].stock; result.sku = entries[other].sku; }
+        result.image = entries[other].image;
+      }
+    });
+    return entries[name] = result;
+  }
+
+  function text(target, label, placeholder, changed) {
+    return Object.keys(languages).map(function (code) {
+      var isStandard = code === standard;
+      var column = target.values ? 'name' : 'value';
+      var input = make('input', { type: 'text', maxLength: 100, value: isStandard ? target[column] : (target.translations[code] || ''), placeholder: placeholder || '' });
+      input.setAttribute('aria-label', label + (isStandard ? '' : ' (' + languages[code] + ')'));
+      input.addEventListener('input', function () {
+        if (isStandard) target[column] = input.value; else target.translations[code] = input.value;
+        if (isStandard) changed();
+      });
+      if (!isStandard) input.placeholder = target[column];
+      var panel = make('div', {}, [input]);
+      panel.dataset.langPanel = code;
+      panel.style.display = code === language ? '' : 'none';
+      return panel;
+    });
+  }
+
+  function drawGroups(focus) {
+    groupBox.textContent = '';
+    groups.forEach(function (group, number) {
+      var label = texts.option.replace('{n}', number + 1);
+      var list = make('ul', { className: 'option-values' });
+      group.values.forEach(function (value) {
+        var surcharge = make('input', { type: 'number', min: '0', step: '0.01', value: value.surcharge || '', placeholder: '0.00' });
+        surcharge.setAttribute('aria-label', texts.surcharge);
+        surcharge.addEventListener('input', function () { value.surcharge = surcharge.value; });
+        var remove = make('button', { type: 'button', className: 'btn btn-sm btn-secondary', textContent: '×', title: texts.remove });
+        remove.setAttribute('aria-label', texts.remove);
+        remove.addEventListener('click', function () {
+          group.values.splice(group.values.indexOf(value), 1);
+          if (!group.values.length) group.values.push(newValue());
+          draw();
+        });
+        var row = make('li', {}, [
+          make('span', { className: 'drag-handle', textContent: '✥' }),
+          make('div', { className: 'option-value' }, text(value, texts.value, '', drawVariants)),
+          surcharge, remove
+        ]);
+        row.dataset.key = value.key;
+        row.addEventListener('keydown', function (event) {
+          if (event.key !== 'Enter' || event.target.tagName !== 'INPUT') return;
+          event.preventDefault(); // the next value, not "save"
+          var next = newValue();
+          group.values.splice(group.values.indexOf(value) + 1, 0, next);
+          draw(next.key);
+        });
+        list.append(row);
+      });
+      if (window.Sortable) {
+        Sortable.create(list, { handle: '.drag-handle', animation: 150, onEnd: function () {
+          var order = Array.from(list.children).map(function (row) { return row.dataset.key; });
+          group.values.sort(function (a, b) { return order.indexOf(a.key) - order.indexOf(b.key); });
+          drawVariants();
+        } });
+      }
+      var add = make('button', { type: 'button', className: 'btn btn-sm btn-secondary', textContent: '+ ' + texts.addValue });
+      add.addEventListener('click', function () { var next = newValue(); group.values.push(next); draw(next.key); });
+      var removeGroup = make('button', { type: 'button', className: 'btn btn-sm btn-secondary', textContent: texts.removeOption });
+      removeGroup.addEventListener('click', function () { groups.splice(number, 1); draw(); });
+      groupBox.append(make('div', { className: 'option-group' }, [
+        make('div', { className: 'form-group' }, [make('label', { textContent: label })].concat(text(group, label, texts.placeholder, drawVariants))),
+        make('div', { className: 'option-values-head' }, [make('span', { textContent: texts.value }), make('span', { textContent: texts.surcharge })]),
+        list, make('div', { className: 'option-buttons' }, [add, removeGroup])
+      ]));
+    });
+    if (groups.length < Number(box.dataset.maxGroups)) {
+      var addGroup = make('button', { type: 'button', className: 'btn btn-sm btn-secondary', textContent: '+ ' + texts.addOption });
+      addGroup.addEventListener('click', function () {
+        groups.push(newGroup());
+        draw();
+        groupBox.querySelectorAll('.option-group')[groups.length - 1].querySelector('input').focus();
+      });
+      groupBox.append(addGroup);
+    }
+    var target = focus && groupBox.querySelector('[data-key="' + focus + '"] [data-lang-panel="' + language + '"] input');
+    if (target) target.focus();
+  }
+
+  function drawVariants() {
+    var list = used();
+    variantBox.textContent = '';
+    stockField.readOnly = list.length > 0;
+    document.getElementById('stockPerVariant').hidden = !list.length;
+    if (!list.length) return;
+    var all = combinations(list);
+    if (all.length > Number(box.dataset.maxVariants)) {
+      variantBox.append(make('p', { className: 'flash flash-error', textContent: texts.tooMany.replace('{n}', box.dataset.maxVariants) }));
+      return;
+    }
+    var body = make('tbody');
+    all.forEach(function (values, position) {
+      var entry = entryOf(values, list);
+      var name = values.map(function (value, i) { return (list[i].group.name ? list[i].group.name + ': ' : '') + value.value.trim(); }).join(', ');
+      var stock = make('input', { type: 'number', min: '0', step: '1', value: entry.stock });
+      stock.setAttribute('aria-label', texts.stock + ' ' + name);
+      stock.addEventListener('input', function () { entry.stock = stock.value; });
+      var sku = make('input', { type: 'text', maxLength: 64, value: entry.sku, placeholder: texts.skuPlaceholder });
+      sku.setAttribute('aria-label', texts.sku + ' ' + name);
+      sku.addEventListener('input', function () { entry.sku = sku.value; });
+      var image = null;
+      if (images.length) {
+        image = make('select', {}, [new Option(texts.noImage, '')].concat(images.map(function (one) { return new Option(one.label, one.id); })));
+        image.value = entry.image || '';
+        image.setAttribute('aria-label', texts.image + ' ' + name);
+        image.addEventListener('change', function () { entry.image = image.value || null; });
+      }
+      var fill = null;
+      if (position === 0 && all.length > 1) {
+        fill = make('button', { type: 'button', className: 'btn btn-sm btn-secondary', textContent: '↓', title: texts.fillAll });
+        fill.setAttribute('aria-label', texts.fillAll);
+        fill.addEventListener('click', function () {
+          all.forEach(function (values) { entryOf(values, list).stock = entry.stock; });
+          drawVariants();
+        });
+      }
+      body.append(make('tr', {}, [make('td', { textContent: name }), make('td', {}, [make('div', { className: 'variant-stock' }, [stock, fill])]), make('td', {}, [sku]), image && make('td', {}, [image])]));
+    });
+    variantBox.append(make('table', { className: 'data-table variant-table' }, [
+      make('thead', {}, [make('tr', {}, [texts.combination, texts.stock, texts.sku].concat(images.length ? [texts.image] : []).map(function (title) { return make('th', { textContent: title }); }))]), body
+    ]));
+  }
+
+  function draw(focus) {
+    drawGroups(focus);
+    drawVariants();
+  }
+
+  // What is saved (or was entered, after an error)
+  var saved = JSON.parse(field.value);
+  groups = saved.groups.map(newGroup);
+  saved.variants.forEach(function (variant) {
+    var values = variant.values.map(function (place, i) { return groups[i] && groups[i].values[place]; });
+    if (!values.length || values.indexOf(undefined) >= 0) return;
+    var name = values.map(function (value) { return value.key; }).join(',');
+    entries[name] = { stock: variant.stock, was: variant.was, sku: variant.sku, image: variant.image };
+    savedStock[name] = variant.was || 0;
+  });
+  draw();
+
+  field.form.addEventListener('submit', function (event) {
+    // Empty rows at the end are just unused ones
+    var filled = groups.filter(function (group) {
+      return group.name.trim() !== '' || group.values.some(function (value) { return value.value.trim() !== ''; });
+    }).map(function (group) {
+      return { group: group, values: group.values.filter(function (value) { return value.value.trim() !== '' || value.id || value.surcharge; }) };
+    });
+    var present = {};
+    filled.forEach(function (entry) { entry.values.forEach(function (value) { present[value.key] = true; }); });
+    var lost = 0;
+    Object.keys(savedStock).forEach(function (name) {
+      var gone = name.split(',').filter(function (key) { return !present[key]; });
+      var groupStays = gone.some(function (key) { return groups.some(function (group) { return group.hadKeys && group.hadKeys.indexOf(key) >= 0; }); });
+      if (groupStays) lost += savedStock[name];
+    });
+    if (!filled.length) lost = Object.values(savedStock).reduce(function (sum, stock) { return sum + stock; }, 0);
+    if (lost && !confirm(texts.stockLost.replace('{n}', lost))) {
+      event.preventDefault();
+      return;
+    }
+    field.value = JSON.stringify({
+      groups: filled.map(function (entry) {
+        return { id: entry.group.id, name: entry.group.name, translations: entry.group.translations, values: entry.values.map(function (value) {
+          return { id: value.id, value: value.value, surcharge: value.surcharge, translations: value.translations };
+        }) };
+      }),
+      variants: combinations(filled).map(function (values) {
+        var entry = entryOf(values, filled);
+        return { values: values.map(function (value, i) { return filled[i].values.indexOf(value); }), stock: entry.stock, was: entry.was, sku: entry.sku, image: entry.image };
+      })
+    });
+  });
+  groups.forEach(function (group) { group.hadKeys = group.values.map(function (value) { return value.key; }); });
+
+  document.querySelectorAll('.lang-tab-btn').forEach(function (button) {
+    button.addEventListener('click', function () {
+      language = button.dataset.langTab;
+      document.querySelectorAll('.lang-tab-btn').forEach(function (other) { other.classList.toggle('btn-secondary', other !== button); });
+      drawGroups(); // placeholders show the current text of the shop's language
+      document.querySelectorAll('[data-lang-panel]').forEach(function (panel) { panel.style.display = panel.dataset.langPanel === language ? '' : 'none'; });
+    });
+  });
+})();

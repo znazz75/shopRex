@@ -5,14 +5,11 @@ namespace ShopRex\Controllers\Admin;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
+use ShopRex\Services\ProductListing;
 
 /**
- * Read-only stock overview (products
- * with no variants, and product variants separately, both sorted lowest-
- * stock-first) plus a manual stock adjustment form and the recent
- * inventory_log entries. Kept separate from ProductAdminController
- * because this page cuts across every product/variant at once (a stock
- * "dashboard"), rather than editing one product's own fields.
+ * What is in stock across all products, a form to change it, and the latest
+ * changes. Editing one product as a whole is ProductEditController's job.
  */
 final class InventoryAdminController extends AdminCrudController
 {
@@ -25,40 +22,42 @@ final class InventoryAdminController extends AdminCrudController
         $this->pdo = $container->make(\PDO::class);
     }
 
-    /** GET /admin/inventory - the stock dashboard: simple (non-variant) products, product variants, and the most recent manual/automatic stock changes. */
+    private const PER_PAGE = 50;
+
+    /** Everything with a stock of its own: products without options, and each combination of the others. */
+    private const SELECT = "SELECT p.id AS product_id, NULL AS variant_id, p.name, p.sku, NULL AS combination, p.stock_quantity, p.stock_threshold
+            FROM products p WHERE p.is_digital = 0 AND NOT EXISTS (SELECT 1 FROM product_options WHERE product_id = p.id)
+        UNION ALL
+        SELECT p.id, pv.id, p.name, COALESCE(pv.sku, p.sku),
+               (SELECT GROUP_CONCAT(po.name, ': ', pov.value ORDER BY po.sort_order, po.id SEPARATOR ', ')
+                FROM product_variant_values pvv JOIN product_option_values pov ON pov.id = pvv.product_option_value_id JOIN product_options po ON po.id = pov.product_option_id
+                WHERE pvv.product_variant_id = pv.id), pv.stock_quantity, p.stock_threshold
+            FROM product_variants pv JOIN products p ON p.id = pv.product_id WHERE p.is_digital = 0";
+
+    /** GET /admin/inventory - what is in stock, the least first, and the latest changes. ?q= searches, ?stock=low|out filters, ?per_page=all shows everything. */
     public function index(Request $request): Response
     {
-        // Products with NO variants (a plain product tracks its own
-        // stock_quantity directly) - the "id NOT IN (subquery)" excludes
-        // any product that has at least one row in product_variants,
-        // since those products' stock is tracked per-variant instead (see
-        // the $variants query below and claude_architecture.md's Cart section on why
-        // stock is per-exact-combination, not per option value).
-        $products = $this->pdo->query(
-            "SELECT id, name, sku, stock_quantity, stock_threshold FROM products
-             WHERE is_digital = 0 AND id NOT IN (SELECT DISTINCT product_id FROM product_variants)
-             ORDER BY stock_quantity ASC, name ASC"
-        )->fetchAll();
+        $filter = self::filter($request->get(...));
+        $where = $params = [];
+        foreach (ProductListing::words($filter['q']) as $word) {
+            $where[] = "CONCAT_WS(' ', name, sku, combination) LIKE ?";
+            $params[] = ProductListing::like($word);
+        }
+        if ($filter['stock'] !== '') {
+            $where[] = $filter['stock'] === 'out' ? 'stock_quantity <= 0' : 'stock_quantity <= stock_threshold';
+        }
+        $sql = 'FROM (' . self::SELECT . ') items' . ($where ? ' WHERE ' . implode(' AND ', $where) : '');
+        $count = $this->pdo->prepare("SELECT COUNT(*) $sql");
+        $count->execute($params);
+        $total = (int)$count->fetchColumn();
+        $all = $request->get('per_page', '') === 'all';
+        $pages = $all ? 1 : max(1, (int)ceil($total / self::PER_PAGE));
+        $filter['page'] = min($filter['page'], $pages);
+        $stmt = $this->pdo->prepare("SELECT * $sql ORDER BY stock_quantity, name, product_id, variant_id" . ($all ? '' : ' LIMIT ' . self::PER_PAGE . ' OFFSET ' . ($filter['page'] - 1) * self::PER_PAGE));
+        $stmt->execute($params);
+        $items = $stmt->fetchAll();
 
-        // One row per variant (e.g. "Size: L, Color: Red") - the
-        // GROUP_CONCAT subquery builds a human-readable label like
-        // "Size: L, Color: Red" out of the variant's individual option
-        // value rows, so the template doesn't need its own N+1 lookups.
-        $variants = $this->pdo->query(
-            "SELECT pv.id, pv.product_id, pv.stock_quantity, p.name AS product_name, p.stock_threshold, p.sku,
-                    (SELECT GROUP_CONCAT(po.name, ': ', pov.value SEPARATOR ', ')
-                     FROM product_variant_values pvv
-                     JOIN product_option_values pov ON pov.id = pvv.product_option_value_id
-                     JOIN product_options po ON po.id = pov.product_option_id
-                     WHERE pvv.product_variant_id = pv.id) AS combo_label
-             FROM product_variants pv
-             JOIN products p ON p.id = pv.product_id
-             WHERE p.is_digital = 0
-             ORDER BY pv.stock_quantity ASC, p.name ASC"
-        )->fetchAll();
-
-        // Same variant-label trick as above, applied to the audit log -
-        // shows the last 20 stock changes (manual adjustments, sales,
+        // Shows the last 20 stock changes (manual adjustments, sales,
         // etc.) across every product/variant, newest first.
         $recentLog = $this->pdo->query(
             "SELECT il.*, p.name AS product_name,
@@ -72,7 +71,7 @@ final class InventoryAdminController extends AdminCrudController
              ORDER BY il.created_at DESC, il.id DESC LIMIT 20"
         )->fetchAll();
 
-        return $this->render('inventory/index', compact('products', 'variants', 'recentLog') + ['pageTitle' => __('admin.inventory')]);
+        return $this->render('inventory/index', compact('items', 'filter', 'total', 'pages', 'recentLog') + ['pageTitle' => __('admin.inventory')]);
     }
 
     /**
@@ -128,6 +127,14 @@ final class InventoryAdminController extends AdminCrudController
                 $this->flash('error', __('admin.inventory.update_error', ['message' => $e->getMessage()]));
             }
         }
-        return $this->redirect('/admin/inventory');
+        $filter = array_filter(self::filter($request->post(...)), fn ($value) => !in_array($value, ['', 1], true));
+        return $this->redirect('/admin/inventory' . ($filter ? '?' . http_build_query($filter) : ''));
+    }
+
+    /** @return array{q: string, stock: string, page: int} */
+    private static function filter(callable $value): array
+    {
+        $stock = (string)$value('stock', '');
+        return ['q' => trim((string)$value('q', '')), 'stock' => in_array($stock, ['low', 'out'], true) ? $stock : '', 'page' => max(1, (int)$value('page', 1))];
     }
 }

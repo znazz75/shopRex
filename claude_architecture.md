@@ -36,8 +36,10 @@ There is no build step or package manager.
   with every change.
 - **Test over HTTP**: `php tests/web.php` with the same variables (about 30
   seconds, needs `mailpit` in the PATH): sessions, permissions, cart,
-  checkout, mocked PayPal/Stripe and every email. Shared setup is in
-  `tests/shop.php`; run both next to each other.
+  checkout, mocked PayPal/Stripe and every email. `php tests/catalog.php`
+  (5 seconds): search, filters, categories, options, images, product lists.
+  Shared setup is in `tests/shop.php` and `tests/http.php`; run all three next
+  to each other.
 - **Drive the shop without a browser**: `bin/shoprex` (`help` lists all
   commands, `--json` for parsing, `route:call` for any page or form).
 - **Database**: either let `install.php` create/import it on first run
@@ -217,14 +219,35 @@ separate mechanism from the UI-chrome i18n above: `products`/
 `product_option_value_translations` row, overlaid at read time.
 `Models\Cart` injects `TranslationOverlay` directly to re-derive a
 translated name/description for whatever's already in `$_SESSION['cart']`
-on every read. `Services\ProductOptionsWriter` saves options, values and
-variants and keeps the ids of unchanged ones (carts refer to them) and
-applies stock as a difference, so sales made while the form was open aren't
-lost. Translations are rewritten on every save, so the
-translation inputs for *every* language are always present in the form
-(just CSS-hidden for inactive tabs) so they get resubmitted and
-re-inserted on every save — don't "optimize" that away or translations
-will vanish on the next edit that doesn't touch them. CMS pages (`pages` table) use a third pattern again — one
+on every read. Translations are rewritten on every save, so the form submits
+the texts of *every* language each time (tabs are just hidden) — don't
+"optimize" that away or translations will vanish on the next edit.
+
+**Options and combinations** (`Services\ProductOptions`, editor in
+`assets/js/product-options.js`): the form sends one JSON field,
+`options_json`, whose format is described in the class; single fields would
+hit PHP's `max_input_vars`. Groups, values and combinations are matched by id,
+then by text, so renaming keeps stock and carts stay valid. Stock is applied
+as a difference (`was`), so sales made while the form was open count.
+Surcharges are gross and never negative; their range is kept in
+`products.surcharge_from/to` for sorting and "from" prices. What can be bought
+is `Product::availableStockSql()`, never `products.stock_quantity` alone. SKUs
+are unique across products and combinations (`Product::skuIsTaken()`).
+
+**Lists in the shop** (`Services\ProductListing`): search, filters, sorting and
+paging for the home page, categories and `/search`; the shared view is
+`product/list.php`. Every ORDER BY ends with `p.id`, otherwise pages overlap.
+Values for LIKE go through `ProductListing::like()`.
+
+**Categories** (`Services\CategoryTreeService`): `tree()` is everything, for
+the back office; `translatedTree()`/`findBySlug()`/`path()` leave out hidden
+categories and everything below. Slugs follow the name; the old one is kept in
+`former_addresses` (`Support\FormerAddress`, also for products) and redirected.
+
+**Uploaded images** go through `Services\ProductImages` and
+`Support\ImageCleaner`, which turns photos upright and removes EXIF/GPS.
+
+CMS pages (`pages` table) use a third pattern again — one
 whole row per (slug, language).
 
 **Payment gateways** (`Payment\*`): one `PaymentGateway` interface

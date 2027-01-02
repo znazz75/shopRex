@@ -105,16 +105,18 @@ yours:
 export SHOPREX_TEST_DB_USER=shoprex_dev SHOPREX_TEST_DB_PASS='choose-a-password'
 php tests/cli.php
 php tests/web.php
+php tests/catalog.php
 ```
 
-Both work on a throwaway copy with its own database and never touch your
+They work on a throwaway copy with its own database and never touch your
 shop. They are independent and can run at the same time.
 
 ## How to work on it
 
 1. **Look first.** Find the route in `src/routes/web.php` or
    `src/routes/admin.php` and follow it: controller, service or model, view.
-2. **Write the failing check** in `tests/cli.php` or `tests/web.php`, then
+2. **Write the failing check** in `tests/cli.php`, `tests/web.php` or
+   `tests/catalog.php`, then
    the change. Confirm that the check really fails without it.
 3. `php -l` on every PHP file you touched, then both tests.
 4. **Look at it in a browser**, on desktop and at about 375 px width. The
@@ -164,9 +166,9 @@ Each of these has already caused a real bug or cost time.
 - The product form always submits the texts of all languages, hidden tabs
   included. Leave some out and those translations are deleted.
 - Saving a product must keep the ids of unchanged variants, because carts
-  refer to them (`ProductOptionsWriter`).
+  refer to them (`ProductOptions`).
 - The discount formula exists twice, in PHP (`DiscountCalculator`) and in SQL
-  (category and search pages). Change both.
+  (`ProductListing::price()`). Change both.
 - Emails and invoices use the language of the *order*. `__()` uses the
   language of whoever is clicking, which is wrong in an email an admin sends.
 - An order is never deleted, only cancelled, and its stock is returned once.

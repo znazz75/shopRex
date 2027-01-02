@@ -29,7 +29,11 @@ $base = rtrim(SITE_URL, '/') . '/admin/products/' . $productId . '/images';
   <form method="post" action="<?= e($base) ?>" enctype="multipart/form-data" class="form-grid">
     <?= csrfField() ?>
     <input type="hidden" name="action" value="upload">
-    <div class="form-group"><label for="image"><?= e(__('admin.product_images.image_file')) ?></label><input type="file" id="image" name="image" accept="image/*" required></div>
+    <div class="form-group">
+      <label for="images"><?= e(__('admin.product_images.image_file')) ?></label>
+      <input type="file" id="images" name="images[]" accept="image/jpeg,image/png,image/webp,image/gif" multiple required data-max-file="<?= \ShopRex\Services\ProductImages::limit() ?>" data-max-all="<?= iniBytes('post_max_size') ?>" data-max-count="<?= (int)ini_get('max_file_uploads') ?>" data-too-large="<?= e(__('admin.product_images.selection_too_large', ['size' => formatFileSize(\ShopRex\Services\ProductImages::limit()), 'all' => formatFileSize(iniBytes('post_max_size')), 'n' => (int)ini_get('max_file_uploads')])) ?>">
+      <small style="color:var(--color-muted);"><?= e(__('admin.product_images.upload_hint', ['size' => formatFileSize(\ShopRex\Services\ProductImages::limit())])) ?></small>
+    </div>
     <div class="form-group"><label for="description"><?= e(__('admin.product_images.description_caption')) ?></label><input type="text" id="description" name="description" placeholder="<?= e(__('admin.product_images.gallery_placeholder')) ?>"></div>
     <div class="form-group" style="align-self:end;"><button class="btn" type="submit"><?= e(__('admin.product_images.upload')) ?></button></div>
   </form>

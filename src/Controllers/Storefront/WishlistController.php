@@ -18,10 +18,7 @@ final class WishlistController extends Controller
             return $guard;
         }
         $stmt = $this->container->make(\PDO::class)->prepare(
-            "SELECT p.*,
-                    (SELECT image_path FROM product_images WHERE product_id = p.id ORDER BY is_primary DESC, sort_order ASC LIMIT 1) AS primary_image,
-                    (SELECT cropped_path FROM product_images WHERE product_id = p.id ORDER BY is_primary DESC, sort_order ASC LIMIT 1) AS primary_cropped_image,
-                    (SELECT rate FROM tax_rates WHERE id = p.tax_rate_id) AS tax_rate_percent
+            'SELECT ' . Product::listColumnsSql() . "
              FROM wishlist_items w JOIN products p ON p.id = w.product_id WHERE w.customer_id = ? AND p.status = 'active' ORDER BY w.created_at DESC, p.id DESC"
         );
         $stmt->execute([CustomerAuth::current()['id']]);

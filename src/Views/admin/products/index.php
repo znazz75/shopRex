@@ -6,8 +6,9 @@
  * gross price, availability window, low-stock flag - so this file is
  * mostly about *when* to show which badge/column, not raw data access.
  *
- * @var string $search   The current search-box value (name/SKU query), also used to keep the search box filled in after submitting.
- * @var array  $products The (already search-filtered) product rows.
+ * @var array $filter     q, status, category, stock, sort
+ * @var array $products   The rows of this page, with Product::listColumnsSql()
+ * @var array $categories Flat category tree with 'depth'
  */
 ?>
 <div class="page-header">
@@ -20,7 +21,22 @@
 </div>
 
 <form class="toolbar" method="get">
-  <input type="text" name="q" aria-label="<?= e(__('admin.products.search_placeholder')) ?>" placeholder="<?= e(__('admin.products.search_placeholder')) ?>" value="<?= e($search) ?>">
+  <input type="search" name="q" aria-label="<?= e(__('admin.products.search_placeholder')) ?>" placeholder="<?= e(__('admin.products.search_placeholder')) ?>" value="<?= e($filter['q']) ?>">
+  <select name="status" aria-label="<?= e(__('common.status')) ?>" onchange="this.form.submit()">
+    <option value=""><?= e(__('admin.list.status_all')) ?></option>
+    <?php foreach (['active', 'draft', 'archived'] as $status): ?><option value="<?= $status ?>" <?= $filter['status'] === $status ? 'selected' : '' ?>><?= e(codeLabel($status)) ?></option><?php endforeach; ?>
+  </select>
+  <select name="category" aria-label="<?= e(__('admin.products.category')) ?>" onchange="this.form.submit()">
+    <option value=""><?= e(__('admin.list.category_all')) ?></option>
+    <option value="none" <?= $filter['category'] === 'none' ? 'selected' : '' ?>><?= e(__('admin.list.category_none')) ?></option>
+    <?php foreach ($categories as $category): ?><option value="<?= (int)$category['id'] ?>" <?= $filter['category'] === (string)$category['id'] ? 'selected' : '' ?>><?= str_repeat('&mdash; ', $category['depth']) . e($category['name']) ?></option><?php endforeach; ?>
+  </select>
+  <select name="stock" aria-label="<?= e(__('admin.dashboard.stock')) ?>" onchange="this.form.submit()">
+    <?php foreach (['', 'low', 'out'] as $key): ?><option value="<?= $key ?>" <?= $filter['stock'] === $key ? 'selected' : '' ?>><?= e(__('admin.list.stock_' . ($key ?: 'all'))) ?></option><?php endforeach; ?>
+  </select>
+  <select name="sort" aria-label="<?= e(__('shop.sort_label')) ?>" onchange="this.form.submit()">
+    <?php foreach ($sorts as $key): ?><option value="<?= $key ?>" <?= $filter['sort'] === $key ? 'selected' : '' ?>><?= e(__('admin.list.sort_' . $key)) ?></option><?php endforeach; ?>
+  </select>
   <button class="btn btn-secondary" type="submit"><?= e(__('common.search')) ?></button>
 </form>
 
@@ -63,10 +79,14 @@
           <?= e(__('admin.products.always')) ?>
         <?php endif; ?>
       </td>
-      <td><?= $p['is_digital'] ? e(__('admin.products.download')) : ($p['stock_quantity'] <= $p['stock_threshold'] ? '<span class="badge badge-low">' . (int)$p['stock_quantity'] . '</span>' : (int)$p['stock_quantity']) ?></td>
+      <td><?= $p['is_digital'] ? e(__('admin.products.download')) : ($p['available_stock'] <= $p['stock_threshold'] ? '<span class="badge badge-low">' . (int)$p['available_stock'] . '</span>' : (int)$p['available_stock']) ?></td>
       <td><span class="badge badge-<?= $p['status'] === 'active' ? 'completed' : 'pending' ?>"><?= e(codeLabel($p['status'])) ?></span></td>
       <td>
         <a class="btn btn-sm btn-secondary" href="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$p['id'] ?>/edit"><?= e(__('common.edit')) ?></a>
+        <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/products/<?= (int)$p['id'] ?>/duplicate" style="display:inline;">
+          <?= csrfField() ?>
+          <button class="btn btn-sm btn-secondary" type="submit"><?= e(__('admin.products.duplicate')) ?></button>
+        </form>
         <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/products/delete" style="display:inline;" data-confirm="<?= e(__($p['is_digital'] ? 'admin.products.confirm_delete_digital' : 'admin.products.confirm_delete')) ?>">
           <?= csrfField() ?>
           <input type="hidden" name="delete_id" value="<?= (int)$p['id'] ?>">
@@ -79,3 +99,5 @@
   <?php if (empty($products)): ?><tr><td colspan="<?= vatIsEnabled() ? 12 : 10 ?>"><?= e(__('admin.products.none_found')) ?></td></tr><?php endif; ?>
   </tbody>
 </table>
+<p style="color:var(--color-muted);"><?= e($total === 1 ? __('shop.product_count_one') : __('shop.product_count', ['n' => $total])) ?></p>
+<?php renderPagination($page, $pages, array_filter($filter)); ?>

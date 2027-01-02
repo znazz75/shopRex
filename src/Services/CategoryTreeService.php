@@ -49,35 +49,53 @@ final class CategoryTreeService
     public function tree(): array
     {
         if ($this->treeCache === null) {
-            $rows = $this->pdo->query('SELECT * FROM categories ORDER BY name')->fetchAll();
+            $rows = $this->pdo->query('SELECT * FROM categories ORDER BY sort_order, name, id')->fetchAll();
             $this->treeCache = $this->buildTree($rows);
         }
         return $this->treeCache;
     }
 
-    /**
-     * Same tree as tree(), but with every node's 'name' overlaid with its
-     * translation into $lang (falling back to the default-language name
-     * where no translation exists yet) - for storefront consumers only
-     * (the sidebar theme's nav widget, Controllers\Storefront\CatalogController's
-     * subcategory-chips lookup). Does not touch tree()'s own cache - this
-     * is a translated copy built fresh from it each call.
-     */
+    /** The tree without hidden categories and everything below them. */
+    public function visibleTree(): array
+    {
+        $visible = function (array $nodes) use (&$visible): array {
+            return array_values(array_map(
+                fn ($node) => ['children' => $visible($node['children'])] + $node,
+                array_filter($nodes, fn ($node) => (bool)$node['is_visible'])
+            ));
+        };
+        return $visible($this->tree());
+    }
+
+    /** What visitors see: visibleTree() with the names in their language, where there is a translation. */
     public function translatedTree(?string $lang = null): array
     {
-        $lang = $lang ?? I18n::current();
-        $flat = $this->flatten($this->tree());
-        $this->overlayNames($flat, $lang);
-
-        // Re-nest: flatten() already dropped 'children'/added 'depth', so
-        // rebuild the tree structure from the (now-translated) flat list
-        // rather than trying to walk the original nested tree and patch
-        // names in place.
+        $flat = $this->flatten($this->visibleTree());
+        $this->overlayNames($flat, $lang ?? I18n::current());
         foreach ($flat as &$row) {
             unset($row['depth']);
         }
         unset($row);
         return $this->buildTree($flat);
+    }
+
+    /** Visible categories with all these words in their name or intro text, in any order. */
+    public function search(array $words): array
+    {
+        $sql = $params = [];
+        foreach ($words as $word) {
+            $any = [];
+            foreach (ProductListing::forms($word) as $form) {
+                $any[] = "(c.name LIKE ? OR EXISTS (SELECT 1 FROM category_translations t WHERE t.category_id = c.id AND t.language IN (?, ?) AND CONCAT_WS(' ', t.name, t.intro_text) LIKE ?))";
+                $like = ProductListing::like($form);
+                array_push($params, $like, I18n::current(), $this->settings->get('default_language', 'en'), $like);
+            }
+            $sql[] = '(' . implode(' OR ', $any) . ')';
+        }
+        $stmt = $this->pdo->prepare('SELECT c.id FROM categories c WHERE ' . (implode(' AND ', $sql) ?: '0'));
+        $stmt->execute($params);
+        $ids = $stmt->fetchAll(\PDO::FETCH_COLUMN);
+        return array_values(array_filter($this->flatten($this->translatedTree()), fn ($category) => in_array($category['id'], $ids)));
     }
 
     /** Collapses a nested tree back into a flat, depth-first list with a 'depth' field added to each row - used for rendering an indented <select> or admin list where nesting needs to show as indentation rather than actual nesting. */
@@ -140,7 +158,7 @@ final class CategoryTreeService
         if (!$categoryId) {
             return [];
         }
-        $rows = $this->pdo->query('SELECT id, parent_id, name, slug FROM categories')->fetchAll();
+        $rows = $this->pdo->query('SELECT id, parent_id, name, slug, is_visible FROM categories')->fetchAll();
         $byId = [];
         foreach ($rows as $row) {
             $byId[(int)$row['id']] = $row;
@@ -157,22 +175,17 @@ final class CategoryTreeService
             $parentId = $current['parent_id'] !== null ? (int)$current['parent_id'] : null;
             $current = $parentId ? ($byId[$parentId] ?? null) : null;
         }
+        if (in_array(0, array_map(fn ($c) => (int)$c['is_visible'], $path), true)) {
+            return []; // below a hidden category, so there is nothing to lead back to
+        }
         $this->overlayNames($path, I18n::current());
         return $path;
     }
 
-    /** Backs the /category/{slug} route - see Controllers\Storefront\CatalogController::category(). Storefront-only caller, so the name is overlaid with the visitor's current language same as path() above. */
+    /** The visible category with this address, its name in the visitor's language. */
     public function findBySlug(string $slug): ?array
     {
-        $stmt = $this->pdo->prepare('SELECT * FROM categories WHERE slug = ?');
-        $stmt->execute([$slug]);
-        $category = $stmt->fetch();
-        if (!$category) {
-            return null;
-        }
-        $rows = [$category];
-        $this->overlayNames($rows, I18n::current());
-        return $rows[0];
+        return array_column($this->flatten($this->translatedTree()), null, 'slug')[$slug] ?? null;
     }
 
     /** Canonical URL for a category - used everywhere a category link is generated (menus, breadcrumbs, subcategory chips). */
