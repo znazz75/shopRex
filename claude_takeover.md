@@ -123,7 +123,7 @@ shop. They are independent and can run at the same time.
 4. **Look at it in a browser**, on desktop and at about 375 px width. The
    tests do not see layout or JavaScript.
 5. Add a `CHANGELOG.md` entry under the version that isn't published yet, and
-   update README.md *and* README.de.md if behavior changed. The version number
+   update README.md, README.de.md *and* README.fr.md if behavior changed. The version number
    is only raised for a release, see [CONTRIBUTING.md](CONTRIBUTING.md#versioning).
 
 `bin/shoprex` is the fastest way to inspect and prepare things: `help` lists

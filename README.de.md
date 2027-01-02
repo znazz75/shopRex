@@ -1,6 +1,6 @@
 # shopRex
 
-[English](README.md) | **Deutsch**
+[English](README.md) | **Deutsch** | [Français](README.fr.md)
 
 [![Version](https://img.shields.io/badge/version-4.01-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -182,11 +182,11 @@ Wissens in keinem so von Haus aus:
    Admin: http://localhost:8000/admin/login
 
    **Neu installieren und Daten behalten:** Geben Sie dieselbe Datenbank an.
-   Der Installer hält an, weil darin schon ein Shop liegt, und bietet „I am
-   reinstalling this shop: keep its data“ an. Mit diesem Haken schreibt er
+   Der Installer hält an, weil darin schon ein Shop liegt, und bietet
+   „Ich installiere diesen Shop neu: Daten behalten“ an. Mit diesem Haken schreibt er
    nur `config/installed.php`; Artikel, Kunden, Bestellungen, Einstellungen
-   und Administratorkonten bleiben, wie sie sind. Kopieren Sie auch den alten
-   Ordner `uploads/` (Bilder, Rechnungen, Dokumente). Zwei verschiedene Shops
+   und Administratorkonten bleiben, wie sie sind. Kopieren Sie auch die alten
+   Ordner `uploads/` und `storage/` (Bilder, Rechnungen, Dokumente). Zwei verschiedene Shops
    brauchen je eine eigene Datenbank. Auf der Kommandozeile:
    `bin/shoprex install --keep-data`.
 
@@ -414,7 +414,7 @@ im **Shop** als auch im **Backend**, und darauf ausgelegt, weitere Sprachen
 ohne Codeänderungen auf jeder Seite aufzunehmen:
 
 - `lang/en.php`, `de.php` und `fr.php` geben jeweils ein flaches
-  Array `'namespace.key' => 'string'` zurück (640 Schlüssel, über alle drei
+  Array `'namespace.key' => 'string'` zurück (über 1.500 Schlüssel, über alle drei
   synchron gehalten); `__('key', ['token' => $value])`
   (`Services\I18n::t()`) schlägt die aktuelle Sprache nach, fällt bei
   fehlenden Einträgen auf Englisch zurück und ersetzt `{token}`-Platzhalter.

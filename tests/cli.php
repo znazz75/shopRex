@@ -616,9 +616,9 @@ $keys = array_map(fn ($l) => array_keys(require "$source/lang/$l.php"), ['en', '
 same('languages have the same texts', [[], []], [array_merge(array_diff($keys[0], $keys[1]), array_diff($keys[1], $keys[0])), array_merge(array_diff($keys[0], $keys[2]), array_diff($keys[2], $keys[0]))]);
 $version = trim((string)file_get_contents("$source/VERSION"));
 $named = fn (string $file, string $pattern) => preg_match($pattern, (string)file_get_contents("$source/$file"), $m) ? $m[1] : null;
-same('the same version everywhere', [$version, $version, $version, $version], [
+same('the same version everywhere', [$version, $version, $version, $version, $version], [
     $named('config/config.php', "/'SHOPREX_VERSION', '([^']+)'/"), $named('CHANGELOG.md', '/^## \[([^]]+)\]/m'),
-    $named('README.md', '~badge/version-([0-9.]+)-~'), $named('README.de.md', '~badge/version-([0-9.]+)-~'),
+    $named('README.md', '~badge/version-([0-9.]+)-~'), $named('README.de.md', '~badge/version-([0-9.]+)-~'), $named('README.fr.md', '~badge/version-([0-9.]+)-~'),
 ]);
 $log = is_file("$tmp/php.log") ? (string)file_get_contents("$tmp/php.log") : '';
 same('no PHP errors logged', '', $log);

@@ -42,8 +42,8 @@ docs corrections, and translations don't need this step.
 - **Security-sensitive areas** - authentication, file uploads, payment
   handling, admin access control - get extra scrutiny; explain your
   reasoning in the PR description.
-- **Update the README** alongside any behavior change it documents. This
-  project treats the README as the spec.
+- **Update the README** alongside any behavior change it documents, in all
+  three languages (`README.md`, `README.de.md`, `README.fr.md`). This project treats the README as the spec.
 - Lint your PHP before submitting: `php -l path/to/file.php` on every file
   you touched, and run the [tests](#tests).
 - **Keep the command line complete**: a new function in the back office needs
@@ -106,7 +106,7 @@ the [changelog](CHANGELOG.md) until that version is published.
 
 The number is in four places, and `tests/cli.php` fails if they differ:
 [VERSION](VERSION), `SHOPREX_VERSION` in `config/config.php`, the newest
-heading of the changelog, and the badge at the top of both READMEs.
+heading of the changelog, and the badge at the top of all three READMEs.
 
 To publish a release:
 

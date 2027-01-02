@@ -1,6 +1,6 @@
 # shopRex
 
-**English** | [Deutsch](README.de.md)
+**English** | [Deutsch](README.de.md) | [Français](README.fr.md)
 
 [![Version](https://img.shields.io/badge/version-4.01-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -180,7 +180,7 @@ has it in this form out of the box:
    "I am reinstalling this shop: keep its data". Once ticked, only
    `config/installed.php` is written; products, customers, orders, settings
    and administrator accounts stay as they are. Copy the old `uploads/`
-   folder too (images, invoices, documents). Two different shops each need
+   and `storage/` folders too (images, invoices, documents). Two different shops each need
    a database of their own. On the command line: `bin/shoprex install
    --keep-data`.
 
@@ -389,7 +389,7 @@ and the back office, and is built to take more languages without code
 changes to every page:
 
 - `lang/en.php`, `de.php`, and `fr.php` each return a flat
-  `'namespace.key' => 'string'` array (640 keys, kept in lockstep across all
+  `'namespace.key' => 'string'` array (more than 1,500 keys, kept in lockstep across all
   three); `__('key', ['token' => $value])` (`Services\I18n::t()`) looks up
   the current language, falls back to English for anything missing, and
   does `{token}` substitution.
