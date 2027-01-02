@@ -56,7 +56,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/legal-documents';
   <p style="color:var(--color-muted);font-size:13px;"><?= e(__('admin.legal_documents.hint')) ?></p>
 
   <form method="post" action="<?= e($base) ?>" enctype="multipart/form-data">
-    <?= csrfField() . seenField('legal_document', $current['type'], $current['language']) ?>
+    <?= csrfField() . seenField('legal_document', $current['type'] ?? null, $current['language'] ?? null) ?>
     <div class="form-grid">
       <div class="form-group">
         <label for="type"><?= e(__('admin.legal_documents.type')) ?></label>

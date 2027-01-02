@@ -336,6 +336,10 @@ $page = form($ben, '/admin/coupons?edit=' . $ids['coupon'], 'code');
 ok('coupon:delete', 'ELF', '--yes');
 check('a deleted record is not "saved"', $ben->post('/admin/coupons', $page)->status === 200 && $ben->has('geändert oder gelöscht'));
 
+foreach (['coupons', 'tax-rates', 'shipping', 'pages', 'menus', 'admins', 'categories', 'legal-documents', 'email-templates', 'products/create'] as $page) {
+    same("$page: an empty form works too", 200, $anna->get("/admin/$page")->status); // warnings are in the log checked at the end
+}
+
 $pdo->exec("INSERT INTO contact_messages (name, email, subject, message) VALUES ('Eva', 'eva@example.com', 'x', 'x')");
 $id = (int)$pdo->lastInsertId();
 [$pageA, $pageB] = [form($anna, "/admin/contact-messages/$id", 'admin_notes'), form($ben, "/admin/contact-messages/$id", 'admin_notes')];
