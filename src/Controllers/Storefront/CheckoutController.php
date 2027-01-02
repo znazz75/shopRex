@@ -10,6 +10,7 @@ use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Models\Cart;
 use ShopRex\Models\Page;
+use ShopRex\Payment\PaymentMethods;
 use ShopRex\Services\I18n;
 use ShopRex\Models\Order;
 use ShopRex\Services\AddressBook;
@@ -117,21 +118,23 @@ final class CheckoutController extends Controller
         // Settings - 'invoice' additionally requires this specific
         // customer's account to have that permission (see
         // SettingsRepository::customerCanPayOnInvoice()), so it's not a
-        // simple on/off setting like the other three.
+        // simple on/off setting like the others.
         $addresses = $customer ? $this->addresses->all((int)$customer['id']) : [];
-        $availablePaymentMethods = [];
-        if ($this->settings->isPaymentMethodEnabled('bank_transfer')) {
-            $availablePaymentMethods[] = 'bank_transfer';
+        $allowed = $this->settings->paymentMethodsFor($customer, getSetting('currency', 'EUR'));
+        $paymentFee = $this->settings->paymentFee('cash_on_delivery');
+        // What the page shows for each shipping method: the payment methods that go together with it,
+        // and the sums with and without the fee for cash on delivery. 0 stands for "nothing is sent".
+        $texts = fn (float $cost) => ['shipping' => $cost > 0 ? formatPrice($cost) : __('common.free'), 'total' => formatPrice(($sum = Cart::totals($items, $cost))['total']), 'taxes' => taxLines($sum['taxes'])];
+        $sums = [];
+        foreach ($shippingMethods ?: [['id' => 0, 'cost' => 0.0, 'is_pickup' => null]] as $method) {
+            $isPickup = $method['is_pickup'] === null && !needsShipping($items) ? null : (bool)$method['is_pickup'];
+            $sums[(int)$method['id']] = [
+                'methods' => array_values(array_filter($allowed, fn ($name) => PaymentMethods::fitsDelivery($name, $isPickup))),
+                'plain'   => $texts($method['cost']),
+                'withFee' => $texts(round($method['cost'] + $paymentFee, 2)),
+            ];
         }
-        if ($this->settings->isPaymentMethodEnabled('paypal')) {
-            $availablePaymentMethods[] = 'paypal';
-        }
-        if ($this->settings->isPaymentMethodEnabled('credit_card')) {
-            $availablePaymentMethods[] = 'credit_card';
-        }
-        if ($this->settings->customerCanPayOnInvoice($customer)) {
-            $availablePaymentMethods[] = 'invoice';
-        }
+        $availablePaymentMethods = array_values(array_intersect($allowed, array_merge(...array_column($sums, 'methods'))));
 
         $pageTitle = __('checkout.title');
         $legalLinks = [];
@@ -144,7 +147,7 @@ final class CheckoutController extends Controller
         return $this->render('checkout/index', compact(
             'items', 'subtotal', 'discount', 'coupon', 'shipping', 'taxes', 'total',
             'shippingMethods', 'selectedShippingMethodId', 'customer', 'addresses',
-            'availablePaymentMethods', 'pageTitle', 'cancelled', 'legalLinks'
+            'availablePaymentMethods', 'paymentFee', 'sums', 'pageTitle', 'cancelled', 'legalLinks'
         ));
     }
 

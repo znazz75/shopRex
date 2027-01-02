@@ -6,6 +6,7 @@ use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
 use ShopRex\Core\ThemeManager;
+use ShopRex\Payment\PaymentMethods;
 use ShopRex\Services\DefaultLanguage;
 use ShopRex\Services\AuditLogService;
 use ShopRex\Services\GdprService;
@@ -45,9 +46,7 @@ final class SettingsAdminController extends AdminCrudController
         'enabled_languages' => 'admin.settings.enabled_languages',
         'reviews_enabled' => 'admin.settings.reviews_enabled',
         'vat_enabled' => 'admin.settings.enable_vat',
-        'payment_method_paypal_enabled' => 'admin.settings.enable_paypal',
-        'payment_method_credit_card_enabled' => 'admin.settings.enable_credit_card',
-        'payment_method_bank_transfer_enabled' => 'admin.settings.enable_bank_transfer',
+        'cash_on_delivery_fee' => 'admin.settings.cash_on_delivery_fee',
         'gdpr_inactivity_months' => 'admin.settings.gdpr_months_label',
         'audit_log_days' => 'admin.settings.audit_log_days',
         'email_log_days' => 'admin.settings.email_log_days',
@@ -156,6 +155,16 @@ final class SettingsAdminController extends AdminCrudController
             'vat_id'                       => __('admin.settings.vat_id'),
             'company_registration_number'  => __('admin.settings.company_registration_number'),
         ];
+    }
+
+    /**
+     * OTHER_FIELDS together with the switch of each payment method.
+     *
+     * @return array<string, string> Name of the setting => key of its label
+     */
+    private static function otherFields(): array
+    {
+        return self::OTHER_FIELDS + array_map(fn ($method) => 'checkout.' . $method, PaymentMethods::switches());
     }
 
     /**
@@ -429,9 +438,10 @@ final class SettingsAdminController extends AdminCrudController
         // Each payment method's on/off toggle - unchecked checkboxes are
         // simply absent from $_POST, so `$request->post($key)` being falsy
         // means "off" here.
-        foreach (['payment_method_paypal_enabled', 'payment_method_credit_card_enabled', 'payment_method_bank_transfer_enabled'] as $key) {
+        foreach (array_keys(PaymentMethods::switches()) as $key) {
             $save($key, $request->post($key) ? '1' : '0');
         }
+        $save('cash_on_delivery_fee', number_format(min(1000, max(0, (float)str_replace(',', '.', (string)$request->post('cash_on_delivery_fee', '0')))), 2, '.', ''));
 
         // Clamped to a 4-month minimum so a typo/mistake here can't make
         // the GDPR cleanup job start deleting customer accounts almost
@@ -450,7 +460,7 @@ final class SettingsAdminController extends AdminCrudController
         // Only what was edited here is written: somebody else may have saved
         // other settings while this page was open.
         $current = $this->current();
-        [$values, $conflict] = $this->merge($request->post('seen'), $wanted, $current, $this->fieldMeta() + $this->legalFieldMeta() + array_map(__(...), self::OTHER_FIELDS));
+        [$values, $conflict] = $this->merge($request->post('seen'), $wanted, $current, $this->fieldMeta() + $this->legalFieldMeta() + array_map(__(...), self::otherFields()));
         // Mail server. A password belongs to its server: with another one (or
         // none), the saved password is dropped instead of being sent there.
         if ($smtpPassword !== '' || $values['smtp_host'] !== (string)($current['smtp_host'] ?? '')) {
@@ -511,6 +521,6 @@ final class SettingsAdminController extends AdminCrudController
         return $this->render('settings/index', compact(
             'current', 'fields', 'legalFields', 'paymentTextFields', 'paymentSecretFields', 'availableThemePackages',
             'activeThemePackageKey', 'colorThemes', 'allAvailableLangsForForm', 'enabledLangsForForm', 'perPageOptions', 'siteUrlError'
-        ) + ['seen' => array_intersect_key($current, $fields + $legalFields + self::OTHER_FIELDS), 'pageTitle' => __('admin.settings')]);
+        ) + ['seen' => array_intersect_key($current, $fields + $legalFields + self::otherFields()), 'pageTitle' => __('admin.settings')]);
     }
 }

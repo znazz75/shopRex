@@ -180,15 +180,27 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
     <p style="color:var(--color-muted);font-size:0.8125rem;">
       <?= e(__('admin.settings.payment_methods_hint')) ?>
     </p>
-    <div class="form-group">
-      <label><input type="checkbox" name="payment_method_bank_transfer_enabled" value="1" style="width:auto;" <?= ($current['payment_method_bank_transfer_enabled'] ?? '1') === '1' ? 'checked' : '' ?>> <?= e(__('admin.settings.enable_bank_transfer')) ?></label>
-    </div>
-    <div class="form-group">
-      <label><input type="checkbox" name="payment_method_paypal_enabled" value="1" style="width:auto;" <?= ($current['payment_method_paypal_enabled'] ?? '1') === '1' ? 'checked' : '' ?>> <?= e(__('admin.settings.enable_paypal')) ?></label>
-    </div>
-    <div class="form-group mb-0">
-      <label><input type="checkbox" name="payment_method_credit_card_enabled" value="1" style="width:auto;" <?= ($current['payment_method_credit_card_enabled'] ?? '1') === '1' ? 'checked' : '' ?>> <?= e(__('admin.settings.enable_credit_card')) ?></label>
-    </div>
+    <?php // Grouped by who carries out the payment: what runs through Stripe needs the Stripe keys below ?>
+    <?php foreach (['' => 'admin.settings.payment_own', 'paypal' => 'admin.settings.payment_via_paypal', 'stripe' => 'admin.settings.payment_via_stripe'] as $provider => $heading): ?>
+    <fieldset>
+      <legend><?= e(__($heading)) ?></legend>
+      <?php foreach (\ShopRex\Payment\PaymentMethods::switches() as $key => $method): ?>
+        <?php if ((string)\ShopRex\Payment\PaymentMethods::provider($method) !== $provider) { continue; } ?>
+        <?php $default = empty(\ShopRex\Payment\PaymentMethods::ALL[$method]['default']) ? '0' : '1'; ?>
+        <div class="form-group" style="margin-bottom:6px;">
+          <label><input type="checkbox" name="<?= e($key) ?>" value="1" style="width:auto;" <?= ($current[$key] ?? $default) === '1' ? 'checked' : '' ?>> <?= e(__('checkout.' . $method)) ?></label>
+        </div>
+      <?php endforeach; ?>
+      <?php if ($provider === 'stripe'): ?><p style="color:var(--color-muted);font-size:0.8125rem;margin:8px 0 0;"><?= e(__('admin.settings.payment_stripe_hint')) ?></p><?php endif; ?>
+      <?php if ($provider === ''): ?>
+        <div class="form-group" style="max-width:280px;margin:10px 0 0;">
+          <label for="cash_on_delivery_fee"><?= e(__('admin.settings.cash_on_delivery_fee')) ?></label>
+          <input type="number" step="0.01" min="0" id="cash_on_delivery_fee" name="cash_on_delivery_fee" value="<?= e($current['cash_on_delivery_fee'] ?? '0.00') ?>">
+        </div>
+        <p style="color:var(--color-muted);font-size:0.8125rem;margin:8px 0 0;"><?= e(__('admin.settings.payment_cash_hint')) ?></p>
+      <?php endif; ?>
+    </fieldset>
+    <?php endforeach; ?>
     <p style="color:var(--color-muted);font-size:0.8125rem;margin:10px 0 0;"><?= e(__('admin.settings.invoice_note')) ?></p>
   </div>
 
@@ -199,7 +211,7 @@ $base = rtrim(SITE_URL, '/') . '/admin/settings';
     </p>
     <p style="font-size:0.8125rem;"><?= e(__('admin.settings.webhook_hint')) ?><br>
       PayPal: <code style="word-break:break-all;"><?= e(rtrim(SITE_URL, '/')) ?>/webhooks/paypal</code> (CHECKOUT.ORDER.APPROVED, PAYMENT.CAPTURE.COMPLETED)<br>
-      Stripe: <code style="word-break:break-all;"><?= e(rtrim(SITE_URL, '/')) ?>/webhooks/stripe</code> (checkout.session.completed)</p>
+      Stripe: <code style="word-break:break-all;"><?= e(rtrim(SITE_URL, '/')) ?>/webhooks/stripe</code> (checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed)</p>
     <div class="form-group" style="max-width:280px;">
       <label for="paypal_mode"><?= e(__('admin.settings.paypal_mode')) ?></label>
       <select id="paypal_mode" name="paypal_mode">

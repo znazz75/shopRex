@@ -46,9 +46,11 @@ $shopEmail = getSetting('shop_email', ADMIN_EMAIL);
       </div>
       <div class="col-lg-4">
         <h2 class="h6 text-white"><?= e(__('footer.we_accept')) ?></h2>
-        <p class="small mb-1"><i class="bi bi-paypal me-2" aria-hidden="true"></i><?= e(__('checkout.paypal')) ?></p>
-        <p class="small mb-1"><i class="bi bi-credit-card me-2" aria-hidden="true"></i><?= e(__('checkout.credit_card')) ?></p>
-        <p class="small mb-1"><i class="bi bi-bank me-2" aria-hidden="true"></i><?= e(__('checkout.bank_transfer')) ?></p>
+        <?php foreach (\ShopRex\Payment\PaymentMethods::switches() as $setting => $method): ?>
+          <?php if (getSetting($setting, empty(\ShopRex\Payment\PaymentMethods::ALL[$method]['default']) ? '0' : '1') === '1' && \ShopRex\Payment\PaymentMethods::supports($method, (string)getSetting('currency', 'EUR'))): ?>
+            <p class="small mb-1"><i class="bi <?= \ShopRex\Payment\PaymentMethods::ALL[$method]['icon'] ?> me-2" aria-hidden="true"></i><?= e(__('checkout.' . $method)) ?></p>
+          <?php endif; ?>
+        <?php endforeach; ?>
       </div>
     </div>
     <hr class="border-secondary">

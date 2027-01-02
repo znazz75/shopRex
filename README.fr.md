@@ -2,7 +2,7 @@
 
 [English](README.md) | [Deutsch](README.de.md) | **Français**
 
-[![Version](https://img.shields.io/badge/version-4.01-blue.svg)](https://github.com/znazz75/shopRex/releases)
+[![Version](https://img.shields.io/badge/version-4.02-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
@@ -676,7 +676,7 @@ produits.
 
 ## Paiements
 
-Les moyens de paiement se trouvent dans `src/Payment/` (`PayPalGateway.php`/`CreditCardGateway.php`/`BankTransferGateway.php`/`InvoiceGateway.php`/`TestGateway.php`, derrière l'interface commune `PaymentGateway`) :
+Les moyens de paiement se trouvent dans `src/Payment/` (`PayPalGateway.php`/`StripeGateway.php`/`BankTransferGateway.php`/`InvoiceGateway.php`/`TestGateway.php`, derrière l'interface commune `PaymentGateway`) :
 
 - **PayPal** — vrais appels REST Orders v2 (sandbox par défaut). Réglez
   `PAYPAL_CLIENT_ID`/`PAYPAL_CLIENT_SECRET`/`PAYPAL_MODE` sous

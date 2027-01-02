@@ -17,7 +17,7 @@ namespace ShopRex\Payment;
  * $order/$items stay plain arrays here (not Models\Order/OrderItem) because
  * that's the exact shape Services\CheckoutService already has on hand at
  * the point it calls this (freshly fetched via Order::findByNumber()/
- * items()) and because PayPalGateway/CreditCardGateway only ever read a
+ * items()) and because PayPalGateway/StripeGateway only ever read a
  * handful of scalar fields out of them - no benefit to a heavier object
  * here.
  */

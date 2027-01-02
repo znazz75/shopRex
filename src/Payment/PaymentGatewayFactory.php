@@ -7,7 +7,7 @@ namespace ShopRex\Payment;
  * from the checkout form) into the actual gateway object that knows how to
  * process it. Exists so the rest of the app (Services\CheckoutService) only
  * has to know the string identifier for a payment method, not which
- * concrete class implements it or how to construct it (PayPal/CreditCard
+ * concrete class implements it or how to construct it (PayPal/Stripe
  * need PaymentSettings injected, the others don't) - classic factory
  * pattern.  
  */
@@ -36,12 +36,13 @@ final class PaymentGatewayFactory
      */
     public function make(string $method): PaymentGateway
     {
-        return match ($method) {
-            'paypal'        => new PayPalGateway($this->settings),
-            'credit_card'   => new CreditCardGateway($this->settings),
-            'bank_transfer' => new BankTransferGateway(),
-            'invoice'       => new InvoiceGateway(),
-            default         => throw new \InvalidArgumentException('Unknown payment method: ' . $method),
+        return match (PaymentMethods::provider($method) ?? $method) {
+            'paypal'                             => new PayPalGateway($this->settings),
+            'stripe'                             => new StripeGateway($this->settings),
+            'bank_transfer'                      => new BankTransferGateway(),
+            'invoice'                            => new InvoiceGateway(),
+            'cash_on_pickup', 'cash_on_delivery' => new CashGateway(),
+            default                              => throw new \InvalidArgumentException('Unknown payment method: ' . $method),
         };
     }
 }

@@ -3,6 +3,7 @@
 namespace ShopRex\Models;
 
 use ShopRex\Core\Model;
+use ShopRex\Payment\PaymentMethods;
 
 /**
  * A real, typed order object.
@@ -72,7 +73,7 @@ class Order extends Model
      */
     public string $status = 'pending';
     /**
-     * Which payment method was used - paypal/credit_card/bank_transfer/invoice.
+     * Which payment method was used - one of Payment\PaymentMethods::ALL.
      *
      * @var string
      */
@@ -180,9 +181,15 @@ class Order extends Model
      * @var string|null
      */
     public ?string $shippedAt = null;
-    // Money arrived that doesn't fit the order, and nobody has dealt with it yet - one of PAYMENT_PROBLEMS
+    // Money arrived that doesn't fit the order, and nobody has dealt with it yet - see sql/schema.sql
     /** @var string|null */
     public ?string $paymentProblem = null;
+    /**
+     * Since when the bank has been working on a payment the customer has already made (direct debit).
+     *
+     * @var string|null
+     */
+    public ?string $paymentProcessingAt = null;
     /** @var string|null */
     public ?string $trackingCarrier = null;
     /** @var string|null */
@@ -251,7 +258,7 @@ class Order extends Model
      */
     public function canPayOnline(): bool
     {
-        return in_array($this->paymentMethod, ['paypal', 'credit_card'], true)
+        return PaymentMethods::isOnline($this->paymentMethod) && $this->paymentProcessingAt === null
             && in_array($this->paymentStatus, ['pending', 'failed'], true)
             && $this->status !== 'cancelled' && !$this->isTestOrder && $this->total > 0;
     }
@@ -363,7 +370,7 @@ class Order extends Model
         // Only a new order moves on to "processing". One that is already
         // shipped stays shipped, and a cancelled one stays cancelled: its
         // goods are back in stock and may have been sold to somebody else.
-        $stmt = $pdo->prepare('UPDATE orders SET status = IF(status = "pending", "processing", status), payment_status = "paid", payment_problem = IF(payment_problem = "amount", NULL, payment_problem) WHERE id = ? AND payment_status != "paid"');
+        $stmt = $pdo->prepare('UPDATE orders SET status = IF(status = "pending", "processing", status), payment_status = "paid", payment_processing_at = NULL, payment_problem = IF(payment_problem IN ("amount", "failed"), NULL, payment_problem) WHERE id = ? AND payment_status != "paid"');
         $stmt->execute([$this->id]);
         $lostRace = $stmt->rowCount() === 0;
         $statusStmt = $pdo->prepare('SELECT status, total FROM orders WHERE id = ?');

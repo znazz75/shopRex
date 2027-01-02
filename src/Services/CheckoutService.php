@@ -8,6 +8,7 @@ use ShopRex\Payment\CapturableGateway;
 use ShopRex\Payment\CaptureResult;
 use ShopRex\Payment\FreeOrderGateway;
 use ShopRex\Payment\PaymentGatewayFactory;
+use ShopRex\Payment\PaymentMethods;
 use ShopRex\Payment\TestGateway;
 use ShopRex\Support\DbLock;
 // InvoiceGenerator/Mailer are unqualified below - both already live in
@@ -66,12 +67,15 @@ final class CheckoutService
         if ($input['download_consent'] && empty($post['download_consent'])) {
             throw new CheckoutException(__('checkout.download_consent_required'));
         }
-        $shipping = $this->checkedShipping($input['shipping_method_id']);
+        $shipping = $this->checkedShipping($input['shipping_method_id'], $input['payment_method']);
         if ($cart['coupon_problem']) {
             $this->dropCoupon($cart['coupon_problem']);
         }
 
         $seen = $post['seen_total'][$shipping['id'] ?? 0] ?? null; // on the page the customer has just agreed to
+        if (is_numeric($seen) && $shipping['fee'] > 0) {
+            $seen += is_numeric($post['seen_fee'] ?? null) ? (float)$post['seen_fee'] : 0.0;
+        }
         $total = Cart::totals($cart['items'], $shipping['cost'])['total'];
         if (is_numeric($seen) && abs((float)$seen - $total) >= 0.01) {
             throw new CheckoutException(__('checkout.total_changed', ['old' => formatPrice((float)$seen), 'new' => formatPrice($total)]));
@@ -134,15 +138,11 @@ final class CheckoutService
         $email = filter_var($post['email'] ?? '', FILTER_VALIDATE_EMAIL);
         $paymentMethod = $post['payment_method'] ?? '';
         // Re-validate the payment method server-side rather than trusting
-        // the submitted value - paypal/credit_card/bank_transfer must
-        // currently be enabled (Admin -> Settings -> Payment Methods), and
-        // invoice must have been explicitly granted to this specific
-        // logged-in customer (Admin -> Customers -> [customer] -> Payment).
-        $paymentMethodAllowed = match ($paymentMethod) {
-            'paypal', 'credit_card', 'bank_transfer' => $this->settings->isPaymentMethodEnabled($paymentMethod),
-            'invoice' => $this->settings->customerCanPayOnInvoice($customer),
-            default => false,
-        };
+        // the submitted value - it must currently be enabled (Admin ->
+        // Settings -> Payment Methods), and invoice must have been
+        // explicitly granted to this specific logged-in customer (Admin ->
+        // Customers -> [customer] -> Payment).
+        $paymentMethodAllowed = in_array($paymentMethod, $this->settings->paymentMethodsFor($customer, getSetting('currency', 'EUR')), true);
         if (!$email || !$paymentMethodAllowed) {
             throw new CheckoutException(__('checkout.missing_fields'));
         }
@@ -170,16 +170,19 @@ final class CheckoutService
     }
 
     /**
-     * The chosen shipping method and what it costs for this cart.
+     * The chosen shipping method and what it costs for this cart, including the fee of the payment
+     * method, and whether both go together.
      *
-     * @param int $id Id of the shipping method
-     * @return array{id: ?int, name: ?string, cost: float}
+     * @param int    $id            Id of the shipping method
+     * @param string $paymentMethod Payment method, e.g. "cash_on_delivery"
+     * @return array{id: ?int, name: ?string, cost: float, fee: float}
      * @throws CheckoutException
      */
-    private function checkedShipping(int $id): array
+    private function checkedShipping(int $id, string $paymentMethod): array
     {
         if (!needsShipping($this->cart->getItems()['items'])) {
-            return ['id' => null, 'name' => null, 'cost' => 0.0];
+            $this->checkDelivery($paymentMethod, null);
+            return ['id' => null, 'name' => null, 'cost' => 0.0, 'fee' => 0.0];
         }
         // Shipping cost/method is always recomputed server-side from the
         // posted method id - never trust a client-submitted price.
@@ -206,7 +209,26 @@ final class CheckoutService
         if ($id === null && $this->cart->getActiveShippingMethods() !== []) {
             throw new CheckoutException(__('checkout.shipping_method_required'));
         }
-        return ['id' => $id, 'name' => $name, 'cost' => $cost];
+        $method = array_column($this->cart->getActiveShippingMethods(), null, 'id')[$id ?? 0] ?? null;
+        $this->checkDelivery($paymentMethod, !empty($method['is_pickup']));
+        $fee = $this->settings->paymentFee($paymentMethod);
+        return ['id' => $id, 'name' => $name, 'cost' => round($cost + $fee, 2), 'fee' => $fee];
+    }
+
+    /**
+     * Refuses a payment method that doesn't go together with the way the goods get to the customer,
+     * e.g. cash on delivery for a download. The page doesn't offer that, but a form can be changed.
+     *
+     * @param string    $paymentMethod Payment method, e.g. "cash_on_pickup"
+     * @param bool|null $isPickup      Whether the customer fetches the goods, null if nothing is sent
+     * @return void
+     * @throws CheckoutException
+     */
+    private function checkDelivery(string $paymentMethod, ?bool $isPickup): void
+    {
+        if (!PaymentMethods::fitsDelivery($paymentMethod, $isPickup)) {
+            throw new CheckoutException(__('checkout.payment_not_possible', ['method' => __('checkout.' . $paymentMethod)]));
+        }
     }
 
     /**
@@ -215,7 +237,7 @@ final class CheckoutService
      * @param array{items: array<int, array<string, mixed>>, subtotal: float, discount: float, coupon: array<string, mixed>|null, coupon_problem: string|null} $cart
      *     The cart, from Cart::getItems()
      * @param array<string, mixed> $input The checked form, from checkedInput()
-     * @param array{id: int|null, name: string|null, cost: float} $shipping The shipping method, from checkedShipping()
+     * @param array{id: int|null, name: string|null, cost: float, fee: float} $shipping The shipping method, from checkedShipping()
      * @param array<string, mixed>|null $customer Row from the customers table, null for a guest
      * @return string
      * @throws CheckoutException
@@ -461,8 +483,8 @@ final class CheckoutService
             if ($earlier?->continueUrl) {
                 return $earlier->continueUrl;
             }
-            if ($earlier?->needsReview) {
-                return null; // money has already moved
+            if ($earlier?->needsReview || $earlier?->processing) {
+                return null; // money has already moved, or is about to
             }
             // It can't, so close it and start a new one.
             $this->closePayments($order);
@@ -490,7 +512,7 @@ final class CheckoutService
     private function remember(Order $order, string $identifier): void
     {
         $this->pdo->prepare('UPDATE payments SET transaction_id = ? WHERE order_id = ?')->execute([$identifier, $order->id]);
-        if (in_array($order->paymentMethod, ['paypal', 'credit_card'], true) && !$order->isTestOrder) {
+        if (PaymentMethods::isOnline($order->paymentMethod) && !$order->isTestOrder) {
             $this->pdo->prepare('INSERT INTO payment_attempts (transaction_id, order_id) VALUES (?, ?)')->execute([$identifier, $order->id]);
         }
     }
@@ -518,7 +540,7 @@ final class CheckoutService
      */
     private function gatewayFor(Order $order): ?CapturableGateway
     {
-        $gateway = in_array($order->paymentMethod, ['paypal', 'credit_card'], true) && !$order->isTestOrder ? $this->gateways->make($order->paymentMethod) : null;
+        $gateway = PaymentMethods::isOnline($order->paymentMethod) && !$order->isTestOrder ? $this->gateways->make($order->paymentMethod) : null;
         return $gateway instanceof CapturableGateway ? $gateway : null;
     }
 
@@ -554,7 +576,7 @@ final class CheckoutService
             if ($result->success) {
                 return $result;
             }
-            if (!$answer || ($result->needsReview && !$answer->needsReview)) {
+            if (!$answer || ($result->needsReview && !$answer->needsReview) || ($result->processing && !$answer->needsReview)) {
                 $answer = $result;
             }
         }
@@ -562,10 +584,24 @@ final class CheckoutService
     }
 
     /**
+     * Notes that the customer has paid and the bank is still at it, or that this is over. Until then
+     * the order page doesn't ask for the money.
+     *
+     * @param Order $order      The order
+     * @param bool  $processing Whether the payment is under way
+     * @return void
+     */
+    private function markProcessing(Order $order, bool $processing): void
+    {
+        $this->pdo->prepare('UPDATE orders SET payment_processing_at = ' . ($processing ? 'COALESCE(payment_processing_at, NOW())' : 'NULL') . ' WHERE id = ?')->execute([$order->id]);
+        $order->paymentProcessingAt = $processing ? ($order->paymentProcessingAt ?? date('Y-m-d H:i:s')) : null;
+    }
+
+    /**
      * Asks the provider about one payment of this order and records what has
      * arrived. Nothing is collected for an order that is cancelled or paid by
      * now. If money came in nevertheless, or not the right amount, the shop
-     * is told (Order::PAYMENT_PROBLEMS).
+     * is told (orders.payment_problem).
      *
      * @param CapturableGateway $gateway    The payment provider
      * @param Order             $order      The order
@@ -596,6 +632,13 @@ final class CheckoutService
             $this->downloads->release($order->orderNumber);
         } elseif ($result->needsReview) {
             $this->reportProblem($order, 'amount');
+        } elseif ($result->processing) {
+            $this->markProcessing($order, true);
+        } elseif ($order->paymentProcessingAt !== null && $this->storedPayment($order)[0] === $identifier && (array)json_decode($result->rawResponse, true) !== []) {
+            // The bank has refused the direct debit. The customer may pay again, and the shop has to
+            // know, because the goods may be on their way. No answer at all doesn't count as "refused".
+            $this->markProcessing($order, false);
+            $this->reportProblem($order, 'failed');
         }
         return $result;
     }
@@ -640,11 +683,13 @@ final class CheckoutService
      */
     public function checkOpenPayments(int $days = 7): array
     {
-        // Online payments of the last days that are still open
+        // Online payments of the last days that are still open. A direct debit may take longer, so
+        // those are asked about for two months.
+        $online = "'" . implode("','", PaymentMethods::online()) . "'";
         $stmt = $this->pdo->prepare(
             "SELECT o.order_number FROM orders o JOIN payments p ON p.order_id = o.id
-             WHERE o.payment_method IN ('paypal', 'credit_card') AND o.payment_status IN ('pending', 'failed')
-               AND o.is_test_order = 0 AND p.transaction_id IS NOT NULL AND o.created_at > NOW() - INTERVAL ? DAY
+             WHERE o.payment_method IN ($online) AND o.payment_status IN ('pending', 'failed')
+               AND o.is_test_order = 0 AND p.transaction_id IS NOT NULL AND (o.created_at > NOW() - INTERVAL ? DAY OR o.payment_processing_at > NOW() - INTERVAL 60 DAY)
              ORDER BY o.id"
         );
         $stmt->execute([$days]);
@@ -663,16 +708,16 @@ final class CheckoutService
     /**
      * A webhook named this payment. Returns false if the provider couldn't be asked about it.
      *
-     * @param string $method     Payment method, e.g. "paypal"
+     * @param string $provider   Who sent the message: "paypal" or "stripe"
      * @param string $identifier The provider's id of the payment
      * @return bool
      */
-    public function paymentReported(string $method, string $identifier): bool
+    public function paymentReported(string $provider, string $identifier): bool
     {
         $stmt = $this->pdo->prepare('SELECT order_id FROM payment_attempts WHERE transaction_id = ?');
         $stmt->execute([$identifier]);
         $order = Order::find((int)$stmt->fetchColumn());
-        $gateway = $order && $order->paymentMethod === $method ? $this->gatewayFor($order) : null;
+        $gateway = $order && PaymentMethods::provider($order->paymentMethod) === $provider ? $this->gatewayFor($order) : null;
         $isOpen = $order && in_array($order->paymentStatus, ['pending', 'failed'], true);
         if (!$gateway || (!$isOpen && $this->storedPayment($order)[0] === $identifier)) {
             return true; // not ours, or known already

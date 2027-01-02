@@ -2,7 +2,7 @@
 
 **English** | [Deutsch](README.de.md) | [Français](README.fr.md)
 
-[![Version](https://img.shields.io/badge/version-4.01-blue.svg)](https://github.com/znazz75/shopRex/releases)
+[![Version](https://img.shields.io/badge/version-4.02-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
@@ -643,7 +643,7 @@ Options, and the stock of products with options, aren't part of it.
 
 ## Payments
 
-Gateway integration points live in `src/Payment/` (`PayPalGateway.php`/`CreditCardGateway.php`/`BankTransferGateway.php`/`InvoiceGateway.php`/`TestGateway.php`, behind the shared `PaymentGateway` interface):
+Gateway integration points live in `src/Payment/` (`PayPalGateway.php`/`StripeGateway.php`/`BankTransferGateway.php`/`InvoiceGateway.php`/`TestGateway.php`, behind the shared `PaymentGateway` interface):
 
 - **PayPal** — real Orders v2 REST calls (sandbox by default). Configure
   `PAYPAL_CLIENT_ID`/`PAYPAL_CLIENT_SECRET`/`PAYPAL_MODE` either in

@@ -57,6 +57,7 @@ SHOPREX_TEST_DB_USER=root SHOPREX_TEST_DB_PASS=secret php tests/web.php
 SHOPREX_TEST_DB_USER=root SHOPREX_TEST_DB_PASS=secret php tests/catalog.php
 SHOPREX_TEST_DB_USER=root SHOPREX_TEST_DB_PASS=secret php tests/accessibility.php
 SHOPREX_TEST_DB_USER=root SHOPREX_TEST_DB_PASS=secret php tests/parallel.php
+SHOPREX_TEST_DB_USER=root SHOPREX_TEST_DB_PASS=secret php tests/business.php
 ```
 
 `tests/cli.php` copies the project to a temporary folder, installs it into a
@@ -74,7 +75,9 @@ Stripe on free local ports and checks every email that arrives; set
 `tests/catalog.php` covers search, filters, categories, options, images and the
 product lists the same way, `tests/parallel.php` what several people do at the
 same moment and double clicks, and `tests/accessibility.php` looks through the
-HTML of about 100 pages. All five can run at the same time.
+HTML of about 100 pages. `tests/business.php` is about what a shop can switch
+on: more payment methods, sales abroad, companies, newsletter and license keys.
+All six can run at the same time.
 
 ## Accessibility
 

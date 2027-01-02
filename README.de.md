@@ -2,7 +2,7 @@
 
 [English](README.md) | **Deutsch** | [Français](README.fr.md)
 
-[![Version](https://img.shields.io/badge/version-4.01-blue.svg)](https://github.com/znazz75/shopRex/releases)
+[![Version](https://img.shields.io/badge/version-4.02-blue.svg)](https://github.com/znazz75/shopRex/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%2F%20MariaDB%2010.3%2B-4479a1)
@@ -694,7 +694,7 @@ Standard für neue Produkte markiert.
 ## Zahlungen
 
 Die Anbindungspunkte der Zahlungsanbieter liegen in `src/Payment/`
-(`PayPalGateway.php`/`CreditCardGateway.php`/`BankTransferGateway.php`/
+(`PayPalGateway.php`/`StripeGateway.php`/`BankTransferGateway.php`/
 `InvoiceGateway.php`/`TestGateway.php`, hinter dem gemeinsamen
 `PaymentGateway`-Interface):
 

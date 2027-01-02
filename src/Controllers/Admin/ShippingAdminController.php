@@ -124,6 +124,7 @@ final class ShippingAdminController extends AdminCrudController
         $name = trim((string)$request->post('name', ''));
         $nameTranslations = $this->translations->postedNames($request->post('name_translations'));
         $isActive = $request->post('is_active') ? 1 : 0;
+        $isPickup = $request->post('is_pickup') ? 1 : 0;
         $sortOrder = (int)$request->post('sort_order', 0);
         // Each of these "extra" fields is optional - an empty submission
         // is stored as NULL (feature disabled) rather than 0, which
@@ -182,9 +183,9 @@ final class ShippingAdminController extends AdminCrudController
             try {
                 if ($id) {
                     $stmt = $this->pdo->prepare(
-                        'UPDATE shipping_methods SET name=?, is_active=?, sort_order=?, free_shipping_min_order_value=?, free_shipping_min_quantity=?, extra_weight_step_kg=?, extra_weight_step_price=? WHERE id=?'
+                        'UPDATE shipping_methods SET name=?, is_active=?, is_pickup=?, sort_order=?, free_shipping_min_order_value=?, free_shipping_min_quantity=?, extra_weight_step_kg=?, extra_weight_step_price=? WHERE id=?'
                     );
-                    $stmt->execute([$name, $isActive, $sortOrder, $freeMinValue, $freeMinQty, $extraStepKg, $extraStepPrice, $id]);
+                    $stmt->execute([$name, $isActive, $isPickup, $sortOrder, $freeMinValue, $freeMinQty, $extraStepKg, $extraStepPrice, $id]);
                     $methodId = $id;
                     // Delete-then-reinsert strategy for tiers (see this
                     // method's docblock) - every existing tier for this
@@ -193,9 +194,9 @@ final class ShippingAdminController extends AdminCrudController
                     $this->flash('success', __('admin.shipping.flash_updated'));
                 } else {
                     $stmt = $this->pdo->prepare(
-                        'INSERT INTO shipping_methods (name, is_active, sort_order, free_shipping_min_order_value, free_shipping_min_quantity, extra_weight_step_kg, extra_weight_step_price) VALUES (?,?,?,?,?,?,?)'
+                        'INSERT INTO shipping_methods (name, is_active, is_pickup, sort_order, free_shipping_min_order_value, free_shipping_min_quantity, extra_weight_step_kg, extra_weight_step_price) VALUES (?,?,?,?,?,?,?,?)'
                     );
-                    $stmt->execute([$name, $isActive, $sortOrder, $freeMinValue, $freeMinQty, $extraStepKg, $extraStepPrice]);
+                    $stmt->execute([$name, $isActive, $isPickup, $sortOrder, $freeMinValue, $freeMinQty, $extraStepKg, $extraStepPrice]);
                     $methodId = (int)$this->pdo->lastInsertId();
                     $this->flash('success', __('admin.shipping.flash_added'));
                 }
@@ -213,7 +214,7 @@ final class ShippingAdminController extends AdminCrudController
         }
 
         $editMethod = [
-            'id' => $id, 'name' => $name, 'is_active' => $isActive, 'sort_order' => $sortOrder,
+            'id' => $id, 'name' => $name, 'is_active' => $isActive, 'is_pickup' => $isPickup, 'sort_order' => $sortOrder,
             'free_shipping_min_order_value' => $freeMinValue, 'free_shipping_min_quantity' => $freeMinQty,
             'extra_weight_step_kg' => $extraStepKg, 'extra_weight_step_price' => $extraStepPrice,
         ];

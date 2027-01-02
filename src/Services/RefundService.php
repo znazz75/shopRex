@@ -4,6 +4,7 @@ namespace ShopRex\Services;
 
 use ShopRex\Models\Order;
 use ShopRex\Payment\PaymentGatewayFactory;
+use ShopRex\Payment\PaymentMethods;
 use ShopRex\Payment\RefundableGateway;
 
 /**
@@ -35,7 +36,7 @@ final class RefundService
      */
     public function refundable(Order $order): float
     {
-        if ($order->isTestOrder || $order->paymentStatus !== 'paid' || !in_array($order->paymentMethod, ['paypal', 'credit_card'], true)) {
+        if ($order->isTestOrder || $order->paymentStatus !== 'paid' || !PaymentMethods::isOnline($order->paymentMethod)) {
             return 0.0;
         }
         $stmt = $this->pdo->prepare("SELECT p.amount - COALESCE((SELECT SUM(amount) FROM refunds WHERE order_id = p.order_id AND status <> 'failed'), 0)

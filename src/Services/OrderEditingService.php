@@ -4,6 +4,7 @@ namespace ShopRex\Services;
 
 use ShopRex\Models\Cart;
 use ShopRex\Models\Order;
+use ShopRex\Payment\PaymentMethods;
 
 /**
  * Admin order create/edit/cancel (Admin -> Orders) - manager and Super
@@ -33,6 +34,7 @@ final class OrderEditingService
      * @param OrderStockService     $stock     Books goods in and out
      * @param NumberSequenceService $sequences Hands out consecutive numbers
      * @param FormState             $forms     Makes and compares fingerprints of forms
+     * @param SettingsRepository    $settings  The shop's settings
      */
     public function __construct(
         private readonly \PDO $pdo,
@@ -40,6 +42,7 @@ final class OrderEditingService
         private readonly OrderStockService $stock,
         private readonly NumberSequenceService $sequences,
         private readonly FormState $forms,
+        private readonly SettingsRepository $settings,
     ) {
     }
 
@@ -94,7 +97,7 @@ final class OrderEditingService
             throw new \RuntimeException(__('admin.orders.create.payment_method_required'));
         }
 
-        if (!in_array($paymentMethod, ['paypal', 'credit_card', 'bank_transfer', 'invoice'], true)) {
+        if (!isset(PaymentMethods::ALL[$paymentMethod])) {
             throw new \RuntimeException(__('admin.orders.create.payment_method_required'));
         }
         // The customer's emails and invoice are in their own language, not in the admin's.
@@ -129,7 +132,7 @@ final class OrderEditingService
             if ($shippingMethodName === null) {
                 $shippingMethodId = null;
             } else {
-                $shippingCost = $this->cart->calculateShippingForMethod($shippingMethodId, $weightKg, $subtotal, $totalQty);
+                $shippingCost = $this->cart->calculateShippingForMethod($shippingMethodId, $weightKg, $subtotal, $totalQty) + $this->settings->paymentFee($paymentMethod);
             }
         }
 
@@ -417,6 +420,7 @@ final class OrderEditingService
                 if ($name !== null) {
                     [$weightKg, $totalQty] = Cart::parcel(array_column($finalLines, 'priced'));
                     $shippingCost = $order->couponType === 'shipping' ? 0.0 : $this->cart->calculateShippingForMethod($newShippingMethodId, $weightKg, $newSubtotal, $totalQty);
+                    $shippingCost += $this->settings->paymentFee($order->paymentMethod);
                     $shippingMethodName = $name;
                 } else {
                     $newShippingMethodId = null;

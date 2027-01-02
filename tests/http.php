@@ -62,7 +62,7 @@ $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
 $paypal = fn ($p) => ['id' => $p['id'], 'status' => $p['status'], 'links' => [['rel' => 'approve', 'href' => 'http://pay.example/' . $p['id']]],
     'purchase_units' => [['amount' => ['value' => $p['asked'], 'currency_code' => $p['currency']]] + ($p['status'] === 'COMPLETED' ? ['payments' => ['captures' => [['id' => 'CAP' . $p['id'], 'status' => 'COMPLETED', 'amount' => ['value' => $p['paid'] ?? $p['asked'], 'currency_code' => $p['currency']]]]]] : [])]];
-$stripe = fn ($p) => ['id' => $p['id'], 'url' => 'http://pay.example/' . $p['id'], 'status' => $p['status'], 'payment_status' => $p['status'] === 'complete' ? 'paid' : 'unpaid', 'amount_total' => $p['paid'] ?? $p['asked'], 'currency' => $p['currency'], 'payment_intent' => $p['status'] === 'complete' ? 'pi_' . $p['id'] : null];
+$stripe = fn ($p) => ['id' => $p['id'], 'url' => 'http://pay.example/' . $p['id'], 'status' => $p['status'], 'payment_status' => $p['status'] === 'complete' && !isset($p['intent']) ? 'paid' : 'unpaid', 'amount_total' => $p['paid'] ?? $p['asked'], 'currency' => $p['currency'], 'payment_intent' => isset($p['intent']) ? ['id' => 'pi_' . $p['id'], 'status' => $p['intent']] : ($p['status'] === 'complete' ? 'pi_' . $p['id'] : null)];
 $answer = null;
 if ($path === '/v1/oauth2/token') {
     $answer = ['access_token' => 'token'];
@@ -428,4 +428,45 @@ function lastOrder(): array
 function stock(int $product): int
 {
     return (int)row("SELECT stock_quantity s FROM products WHERE id = $product")['s'];
+}
+
+/**
+ * Opens a page and returns what the browser would send with the form that has this field, hidden ones included.
+ *
+ * @param Browser $browser The browser to use
+ * @param string  $path    Path of the page
+ * @param string  $field   Name of a field of the form
+ * @return array<string, string>
+ */
+function form(Browser $browser, string $path, string $field): array
+{
+    // Look for the form that contains the field and go through all its fields.
+    $document = new DOMDocument();
+    @$document->loadHTML('<?xml encoding="utf-8">' . $browser->get($path)->body);
+    $data = [];
+    foreach ((new DOMXPath($document))->query("(//form[.//*[@name='$field']])[1]//*[@name]") as $element) {
+        // A browser leaves out files, buttons and boxes that are not ticked.
+        $type = $element->getAttribute('type');
+        if (in_array($type, ['file', 'submit'], true) || $element->tagName === 'button' || (in_array($type, ['checkbox', 'radio'], true) && !$element->hasAttribute('checked'))) {
+            continue;
+        }
+        // A text area has its value inside, a choice has it in the selected (or else the first)
+        // entry.
+        $value = $element->tagName === 'textarea' ? $element->textContent : $element->getAttribute('value');
+        if ($element->tagName === 'select') {
+            $value = null;
+            foreach ($element->getElementsByTagName('option') as $option) {
+                if ($value === null || $option->hasAttribute('selected')) {
+                    $value = $option->getAttribute('value');
+                }
+            }
+        }
+        // "x[]" becomes "x[0]", "x[1]" ..., because an array can't contain the same name twice.
+        $name = $element->getAttribute('name');
+        if (str_ends_with($name, '[]')) {
+            $name = substr($name, 0, -2) . '[' . count(array_filter(array_keys($data), fn ($key) => str_starts_with($key, substr($name, 0, -1)))) . ']';
+        }
+        $data[$name] = (string)$value;
+    }
+    return $data;
 }

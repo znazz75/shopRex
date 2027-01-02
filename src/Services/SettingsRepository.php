@@ -2,6 +2,8 @@
 
 namespace ShopRex\Services;
 
+use ShopRex\Payment\PaymentMethods;
+
 /**
  * The `settings` table. One shared instance (registered in the Container):
  * writing invalidates its own cache immediately, so
@@ -78,14 +80,39 @@ final class SettingsRepository
      */
     public function isPaymentMethodEnabled(string $method): bool
     {
-        // Each gateway defaults to '1' (enabled) if the admin never touched
-        // the setting, so a fresh install works out of the box.
-        return match ($method) {
-            'paypal'        => $this->get('payment_method_paypal_enabled', '1') === '1',
-            'credit_card'   => $this->get('payment_method_credit_card_enabled', '1') === '1',
-            'bank_transfer' => $this->get('payment_method_bank_transfer_enabled', '1') === '1',
-            default         => false,
-        };
+        $setting = "payment_method_{$method}_enabled";
+        if (!isset(PaymentMethods::switches()[$setting])) {
+            return false;
+        }
+        // Some are offered even if the admin never touched the setting, so
+        // that a fresh install works out of the box.
+        return $this->get($setting, empty(PaymentMethods::ALL[$method]['default']) ? '0' : '1') === '1';
+    }
+
+    /**
+     * The payment methods this customer may use, in the order of the list. Whether one of them goes
+     * together with the chosen shipping method is checked separately (PaymentMethods::fitsDelivery()).
+     *
+     * @param array<string, mixed>|null $customer Row from the customers table, null for a guest
+     * @param string                    $currency Currency code, e.g. "EUR"
+     * @return string[]
+     */
+    public function paymentMethodsFor(?array $customer, string $currency): array
+    {
+        return array_values(array_filter(array_keys(PaymentMethods::ALL), fn ($method) => PaymentMethods::supports($method, $currency)
+            && ($method === 'invoice' ? $this->customerCanPayOnInvoice($customer) : $this->isPaymentMethodEnabled($method))));
+    }
+
+    /**
+     * What the customer pays on top for a payment method. Only cash on delivery costs something,
+     * because the carrier wants a fee for collecting the money. It is part of the shipping costs.
+     *
+     * @param string $method Payment method, e.g. "cash_on_delivery"
+     * @return float Amount including tax
+     */
+    public function paymentFee(string $method): float
+    {
+        return $method === 'cash_on_delivery' ? max(0.0, round((float)$this->get('cash_on_delivery_fee', '0'), 2)) : 0.0;
     }
 
     /**

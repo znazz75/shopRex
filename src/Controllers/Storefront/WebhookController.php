@@ -25,7 +25,7 @@ final class WebhookController extends Controller
     public function stripe(Request $request): Response
     {
         $object = self::message()['data']['object'] ?? [];
-        return $this->check('credit_card', $object['id'] ?? null);
+        return $this->check('stripe', $object['id'] ?? null);
     }
 
     /**
@@ -57,13 +57,13 @@ final class WebhookController extends Controller
      * Asks the provider itself what became of the payment. The message alone
      * proves nothing, since anyone could send one.
      *
-     * @param string $method     Payment method, e.g. "paypal"
+     * @param string $provider   Who sent the message: "paypal" or "stripe"
      * @param mixed  $identifier The id named in the message
      * @return Response
      */
-    private function check(string $method, mixed $identifier): Response
+    private function check(string $provider, mixed $identifier): Response
     {
-        $known = is_string($identifier) && $identifier !== '' ? $this->container->make(CheckoutService::class)->paymentReported($method, $identifier) : true;
+        $known = is_string($identifier) && $identifier !== '' ? $this->container->make(CheckoutService::class)->paymentReported($provider, $identifier) : true;
         // An error makes the provider send the message again later
         return Response::html($known ? 'ok' : 'try again', $known ? 200 : 503)->withHeader('Content-Type', 'text/plain');
     }

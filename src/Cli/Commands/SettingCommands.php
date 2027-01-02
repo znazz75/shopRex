@@ -7,6 +7,7 @@ use ShopRex\Cli\Command;
 use ShopRex\Cli\Input;
 use ShopRex\Cli\Kernel;
 use ShopRex\Services\I18n;
+use ShopRex\Payment\PaymentMethods;
 use ShopRex\Services\Maintenance;
 use ShopRex\Services\PerPageResolver;
 use ShopRex\Services\SettingsRepository;
@@ -15,7 +16,7 @@ use ShopRex\Services\SettingsRepository;
 final class SettingCommands
 {
     private const SECRET = ['paypal_client_secret', 'stripe_secret_key', 'smtp_password'];
-    private const SWITCHES = ['vat_enabled', 'reviews_enabled', 'payment_method_paypal_enabled', 'payment_method_credit_card_enabled', 'payment_method_bank_transfer_enabled', 'payment_reminder_auto_send'];
+    private const SWITCHES = ['vat_enabled', 'reviews_enabled', 'payment_reminder_auto_send'];
     /** Smallest value the shop works with - see SettingsAdminController::save() for the first two. */
     private const NUMBERS = ['delivery_days_min' => 0, 'delivery_days_max' => 0, 'download_limit' => 0, 'download_days' => 0, 'gdpr_inactivity_months' => 4, 'audit_log_days' => 1, 'email_log_days' => 7, 'payment_reminder_days' => 1, 'smtp_port' => 1, 'withdrawal_period_days' => 0, 'assumed_delivery_days_after_shipment' => 0];
 
@@ -34,7 +35,7 @@ final class SettingCommands
         $shipping = [
             'name=' => 'Name', 'lang=' => 'Language of the name (default: the shop\'s)', 'tier=*' => 'Price up to a weight in kg: "5=4.90" (replaces all tiers)', 'active' => 'Offered at checkout (--no-active hides it)', 'sort=' => 'Position',
             'free-from=' => 'Free from this order value ("" = never)', 'free-quantity=' => 'Free from this number of items ("" = never)',
-            'extra-kg=' => 'Above the last tier: per this many kg ...', 'extra-price=' => '... add this price',
+            'pickup' => 'The customer fetches the goods (needed for cash on pickup)', 'extra-kg=' => 'Above the last tier: per this many kg ...', 'extra-price=' => '... add this price',
         ];
         $tax = ['name=' => 'Name', 'lang=' => 'Language of the name (default: the shop\'s)', 'rate=' => 'Per cent', 'default' => 'Use for new products'];
         return [
@@ -130,7 +131,7 @@ final class SettingCommands
         $choices = [
             'site_theme' => array_keys($form['colorThemes']), 'site_theme_package' => array_keys($form['availableThemePackages']),
             'items_per_page_default' => PerPageResolver::OPTIONS, 'paypal_mode' => ['sandbox', 'live'], 'smtp_encryption' => ['tls', 'ssl', 'none'],
-            'default_language' => explode(',', $current['enabled_languages']), ...array_fill_keys(self::SWITCHES, ['0', '1']),
+            'default_language' => explode(',', $current['enabled_languages']), ...array_fill_keys(self::switches(), ['0', '1']),
         ][$key] ?? null;
         if ($key === 'enabled_languages') {
             $codes = array_values(array_unique(array_filter(array_map('trim', explode(',', $value)))));
@@ -159,7 +160,7 @@ final class SettingCommands
         $fields = [$key => $value] + array_diff_key($current, array_flip(self::SECRET));
         // The form sends languages as a list and a switch as "1" or nothing.
         $fields['enabled_languages'] = explode(',', $fields['enabled_languages']);
-        foreach (self::SWITCHES as $switch) {
+        foreach (self::switches() as $switch) {
             $fields[$switch] = $fields[$switch] === '1' ? '1' : '';
         }
         return $k->submit('/admin/settings', $fields)->report();
@@ -187,6 +188,16 @@ final class SettingCommands
             $texts[$mode][$k->checkLanguage((string)$in->get('lang', $k->defaultLanguage()))] = $in->apply([], ['title' => 'title', 'text' => 'text']);
         }
         return $k->submit('/admin/maintenance', ['mode' => $mode, 'texts' => $texts])->report();
+    }
+
+    /**
+     * All settings that are either on or off, including one for each payment method.
+     *
+     * @return string[]
+     */
+    private static function switches(): array
+    {
+        return [...self::SWITCHES, ...array_keys(PaymentMethods::switches())];
     }
 
     /**
@@ -264,14 +275,14 @@ final class SettingCommands
         // The form always saves all fields, so start with the present values, including the prices
         // by weight ("tiers").
         if ($method) {
-            $fields = ['id' => $method['id'], 'name' => $method['name'], 'is_active' => $method['is_active'] ? '1' : '', 'sort_order' => $method['sort_order']];
+            $fields = ['id' => $method['id'], 'name' => $method['name'], 'is_active' => $method['is_active'] ? '1' : '', 'is_pickup' => $method['is_pickup'] ? '1' : '', 'sort_order' => $method['sort_order']];
             foreach ($map as $field) {
                 $fields[$field] = (string)$method[$field];
             }
             $tiers = self::tiers($k, $method['id']);
             $fields += ['tier_up_to' => array_column($tiers, 'up_to_weight_kg'), 'tier_price' => array_column($tiers, 'price')];
         }
-        $fields = $in->apply(self::applyName($in, $k, $fields, $method !== null), $map + ['active' => 'is_active', 'sort' => 'sort_order']);
+        $fields = $in->apply(self::applyName($in, $k, $fields, $method !== null), $map + ['active' => 'is_active', 'pickup' => 'is_pickup', 'sort' => 'sort_order']);
         if ($in->has('tier')) {
             $fields['tier_up_to'] = $fields['tier_price'] = [];
             foreach ($in->get('tier') as $tier) {

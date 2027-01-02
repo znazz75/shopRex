@@ -36,6 +36,9 @@
     <div class="form-group">
       <label><input type="checkbox" name="is_active" value="1" style="width:auto;" <?= ($editMethod['is_active'] ?? 1) ? 'checked' : '' ?>> <?= e(__('common.active')) ?></label>
     </div>
+    <div class="form-group">
+      <label><input type="checkbox" name="is_pickup" value="1" style="width:auto;" <?= !empty($editMethod['is_pickup']) ? 'checked' : '' ?>> <?= e(__('admin.shipping.is_pickup')) ?></label>
+    </div>
 
     <fieldset>
       <legend><?= e(__('admin.shipping.weight_tiers')) ?></legend>

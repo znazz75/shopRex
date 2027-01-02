@@ -332,7 +332,7 @@ if ($published !== '') {
     echo "Skipped: updating a shop from 4.00 (needs git and the tag v4.00).\n";
 }
 
-same('a new shop is up to date', ['4.01', []], [ok('db:status')['database'], ok('db:status')['waiting']]);
+same('a new shop is up to date', ['4.02', []], [ok('db:status')['database'], ok('db:status')['waiting']]);
 ok('db:update');
 file_put_contents("$shop/sql/upgrade-99.01.sql", "-- test\nALTER TABLE products ADD COLUMN test_a INT NULL;\nALTER TABLE products ADD COLUMN test_b INT NULL;");
 file_put_contents("$shop/sql/upgrade-99.02.sql", "INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('test_setting', 'a;b''c');");

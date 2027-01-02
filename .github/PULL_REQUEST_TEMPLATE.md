@@ -5,7 +5,7 @@
 ## Checklist
 
 - [ ] `php -l` passes on every changed file
-- [ ] `tests/phpdoc.php`, `tests/cli.php`, `tests/web.php`, `tests/catalog.php`, `tests/accessibility.php` and `tests/parallel.php` pass (see [CONTRIBUTING.md](../CONTRIBUTING.md#tests))
+- [ ] `tests/phpdoc.php`, `tests/cli.php`, `tests/web.php`, `tests/catalog.php`, `tests/accessibility.php`, `tests/parallel.php` and `tests/business.php` pass (see [CONTRIBUTING.md](../CONTRIBUTING.md#tests))
 - [ ] Tested the relevant flow end-to-end in a browser, also with the keyboard only
 - [ ] README.md, README.de.md and README.fr.md updated if this changes documented behavior
 - [ ] New user-facing strings added to `lang/en.php`, `lang/de.php` and `lang/fr.php`

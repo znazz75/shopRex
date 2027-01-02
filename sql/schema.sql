@@ -429,6 +429,8 @@ CREATE TABLE shipping_methods (
     -- further over it the cart goes.
     extra_weight_step_kg DECIMAL(8,2) NULL,
     extra_weight_step_price DECIMAL(10,2) NULL,
+    -- The customer fetches the goods: nothing is sent, and cash on pickup is possible
+    is_pickup TINYINT(1) NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
@@ -478,7 +480,7 @@ CREATE TABLE orders (
     -- customer whose account has customers.can_pay_on_invoice = 1 - see
     -- Services\CheckoutService, which re-check that server-side
     -- rather than trusting the submitted payment_method.
-    payment_method ENUM('paypal','credit_card','bank_transfer','invoice') NOT NULL,
+    payment_method VARCHAR(30) NOT NULL, -- key of Payment\PaymentMethods::ALL
     payment_status ENUM('pending','paid','failed','refunded') NOT NULL DEFAULT 'pending',
     -- Placed by an is_test_account customer: no real gateway call was made,
     -- stock was not decremented, and this order is excluded from every
@@ -528,7 +530,10 @@ CREATE TABLE orders (
     shipped_at DATETIME NULL,
     -- Money arrived that doesn't fit the order (Services\CheckoutService::ask()):
     -- after it was cancelled, a second time, or not the right amount
-    payment_problem ENUM('cancelled','twice','amount') NULL,
+    -- or a direct debit was refused although the goods may be on their way
+    payment_problem ENUM('cancelled','twice','amount','failed') NULL,
+    -- The customer has paid, but the bank takes days (direct debit): don't ask again
+    payment_processing_at DATETIME NULL,
     tracking_carrier VARCHAR(20) NULL, -- key of Models\Order::CARRIERS
     tracking_number VARCHAR(100) NULL,
     -- Digital products (Services\Downloads). download_consent_at: when the
@@ -607,7 +612,7 @@ CREATE TABLE payments (
     -- customer whose account has customers.can_pay_on_invoice = 1 - see
     -- Services\CheckoutService, which re-check that server-side
     -- rather than trusting the submitted payment_method.
-    payment_method ENUM('paypal','credit_card','bank_transfer','invoice') NOT NULL,
+    payment_method VARCHAR(30) NOT NULL, -- key of Payment\PaymentMethods::ALL
     transaction_id VARCHAR(190) NULL,
     amount DECIMAL(10,2) NOT NULL,
     currency VARCHAR(10) NOT NULL DEFAULT 'EUR',
@@ -793,7 +798,7 @@ CREATE TABLE settings (
 
 INSERT INTO settings (setting_key, setting_value) VALUES
     -- Newest change to the tables; raise it together with sql/upgrade-X.XX.sql
-    ('db_version', '4.01'),
+    ('db_version', '4.02'),
     ('shop_name', 'shopRex'),
     ('shop_email', 'shop@example.com'),
     ('currency', 'EUR'),
@@ -824,7 +829,18 @@ INSERT INTO settings (setting_key, setting_value) VALUES
     -- entirely per-customer instead (customers.can_pay_on_invoice).
     ('payment_method_paypal_enabled', '1'),
     ('payment_method_credit_card_enabled', '1'),
-    ('payment_method_bank_transfer_enabled', '1');
+    ('payment_method_bank_transfer_enabled', '1'),
+    ('payment_method_klarna_enabled', '0'),
+    ('payment_method_sepa_debit_enabled', '0'),
+    ('payment_method_amazon_pay_enabled', '0'),
+    ('payment_method_eps_enabled', '0'),
+    ('payment_method_bancontact_enabled', '0'),
+    ('payment_method_ideal_enabled', '0'),
+    ('payment_method_p24_enabled', '0'),
+    ('payment_method_twint_enabled', '0'),
+    ('payment_method_cash_on_pickup_enabled', '0'),
+    ('payment_method_cash_on_delivery_enabled', '0'),
+    ('cash_on_delivery_fee', '0.00');
 
 -- ------------------------------------------------------------
 -- Editable CMS pages (Legal Notice, Privacy Policy, About Us, Copyright, ...)

@@ -116,7 +116,8 @@ return function (bool $isAdmin = false): Container {
         $c->make(Cart::class),
         $c->make(\ShopRex\Services\OrderStockService::class),
         $c->make(\ShopRex\Services\NumberSequenceService::class),
-        $c->make(\ShopRex\Services\FormState::class)
+        $c->make(\ShopRex\Services\FormState::class),
+        $c->make(SettingsRepository::class)
     ));
 
     // This instance limits logins, registrations and password resets, the

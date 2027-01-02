@@ -20,11 +20,12 @@ final class CaptureResult
      * @param string      $rawResponse   The provider's answer as it came
      * @param string|null $continueUrl   Page on which the customer can go on paying, null if there is none
      * @param bool        $needsReview   Whether somebody has to look at it
+     * @param bool        $processing    Whether the customer has paid and the bank needs some days
      */
     public function __construct(
         // True only when the gateway confirmed the payment completed AND the
         // captured amount matched the order total - see PayPalGateway/
-        // CreditCardGateway::capture() for the actual check.
+        // StripeGateway::capture() for the actual check.
         public readonly bool $success,
         // The gateway's transaction/session id, for storing on the order's
         // payments row as a paper trail; null when capture failed.
@@ -46,6 +47,13 @@ final class CaptureResult
          * @var bool
          */
         public readonly bool $needsReview = false,
+        /**
+         * The customer has done their part, but the bank needs some days, as with a direct debit.
+         * It may still fail.
+         *
+         * @var bool
+         */
+        public readonly bool $processing = false,
     ) {
     }
 

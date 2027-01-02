@@ -16,6 +16,9 @@
  * total when the shopper changes shipping method is purely cosmetic for
  * the same reason - it can't affect what's actually charged.
  *
+ * @var float $paymentFee Fee for cash on delivery, part of the shipping costs
+ * @var array<int, array{methods: string[], plain: array<string, mixed>, withFee: array<string, mixed>}> $sums
+ *     Finished texts for main.js, by shipping method
  * @var array<int, array<string, mixed>> $items Cart line items being ordered
  *                                             (name/option_label/quantity/
  * line_total) - same shape as
@@ -74,6 +77,7 @@
   <?= csrfField() . onceField() ?>
   <?php // What the customer agrees to: if a price changes before they order, they see the new one first ?>
   <input type="hidden" name="seen_total[0]" value="<?= $total ?>">
+  <input type="hidden" name="seen_fee" value="<?= $paymentFee ?>">
   <?php foreach ($shippingMethods as $method): ?><input type="hidden" name="seen_total[<?= (int)$method['id'] ?>]" value="<?= $method['total'] ?>"><?php endforeach; ?>
 
   <div class="row g-4">
@@ -159,7 +163,7 @@
               <label class="list-group-item payment-option d-flex gap-2 justify-content-between align-items-center">
                 <span class="d-flex gap-2">
                   <input class="form-check-input flex-shrink-0 shipping-method-radio" type="radio" name="shipping_method_id"
-                         value="<?= (int)$method['id'] ?>" data-sums="<?= e(json_encode(['checkoutShippingCost' => $method['cost'] > 0 ? formatPrice($method['cost']) : __('common.free'), 'checkoutTotal' => formatPrice($method['total']), 'checkoutTaxes' => taxLines($method['taxes'])])) ?>"
+                         value="<?= (int)$method['id'] ?>"
                          <?= (int)$method['id'] === $selectedShippingMethodId ? 'checked' : '' ?>>
                   <span><?= e($method['name']) ?></span>
                 </span>
@@ -189,12 +193,12 @@
                 <?php
                 // Method-specific icon + translated label; the first method
                 // in the (settings-defined) list is pre-selected by default.
-                $icon = ['paypal' => 'bi-paypal', 'credit_card' => 'bi-credit-card', 'bank_transfer' => 'bi-bank', 'invoice' => 'bi-receipt'][$method];
+                $icon = \ShopRex\Payment\PaymentMethods::ALL[$method]['icon'];
                 $label = __('checkout.' . $method);
                 ?>
                 <label class="list-group-item payment-option d-flex gap-2">
                   <input class="form-check-input flex-shrink-0" type="radio" name="payment_method" value="<?= e($method) ?>" <?= $i === 0 ? 'checked' : '' ?>>
-                  <span><i class="bi <?= $icon ?> me-1" aria-hidden="true"></i> <?= e($label) ?></span>
+                  <span><i class="bi <?= $icon ?> me-1" aria-hidden="true"></i> <?= e($label) ?><?php if ($method === 'cash_on_delivery' && $paymentFee > 0): ?> <span class="text-secondary">(+ <?= formatPrice($paymentFee) ?>)</span><?php endif; ?></span>
                 </label>
               <?php endforeach; ?>
             </div>
@@ -209,6 +213,10 @@
                 <?= e(__(needsShipping($items) ? 'checkout.bank_transfer_note' : 'checkout.bank_transfer_note_download')) ?>
               </div>
             <?php endif; ?>
+            <?php // Short explanations for methods where the customer might wonder what happens next ?>
+            <?php foreach (array_intersect(['credit_card', 'klarna', 'sepa_debit', 'cash_on_pickup', 'cash_on_delivery'], $availablePaymentMethods) as $method): ?>
+              <div class="alert alert-info mt-3 d-none" data-payment-method="<?= e($method) ?>"><?= e(__('checkout.' . $method . '_note')) ?></div>
+            <?php endforeach; ?>
             <?php if (in_array('invoice', $availablePaymentMethods, true)): ?>
               <div id="invoice-details" class="alert alert-info mt-3 d-none" data-payment-method="invoice">
                 <?= e(__('checkout.invoice_note')) ?>
@@ -266,24 +274,6 @@
   </div>
 </form>
 
-<?php // Only needed when there's actually a choice of shipping method to
-      // react to (the radio list above only renders in that case too) -
-      // with 0 or 1 methods there's nothing for this script to update. ?>
-<?php if (count($shippingMethods) > 1): ?>
-<script>
-  (function () {
-    // Each shipping method carries the finished sums as text; the server
-    // calculates them again when the order is placed.
-    document.querySelectorAll('.shipping-method-radio').forEach(function (radio) {
-      radio.addEventListener('change', function () {
-        var sums = JSON.parse(radio.dataset.sums);
-        document.getElementById('checkoutShippingCost').textContent = sums.checkoutShippingCost;
-        document.getElementById('checkoutTotal').textContent = sums.checkoutTotal;
-        document.querySelectorAll('#checkoutTaxes > div').forEach(function (line, i) {
-          line.lastElementChild.textContent = Object.values(sums.checkoutTaxes)[i];
-        });
-      });
-    });
-  })();
-</script>
-<?php endif; ?>
+<?php // The sums for every shipping method, without and with the fee for cash on delivery, as
+      // finished texts for main.js. The server calculates all of it again when the order is placed. ?>
+<div id="checkoutSums" hidden data-sums="<?= e((string)json_encode($sums)) ?>"></div>

@@ -80,10 +80,14 @@
 
 <?php // Same idea for "pay by invoice" (net terms) orders - a reminder
       // note only while payment is still outstanding. ?>
-<?php if ($order->paymentMethod === 'invoice' && $order->paymentStatus === 'pending'): ?>
+<?php if (in_array($order->paymentMethod, ['invoice', 'cash_on_pickup', 'cash_on_delivery'], true) && $order->paymentStatus === 'pending' && $order->status !== 'cancelled'): ?>
   <div class="alert alert-info">
-    <?= e(__('order.invoice_instructions')) ?>
+    <?= e(__('order.' . $order->paymentMethod . '_instructions', ['amount' => formatPrice($order->total)])) ?>
   </div>
+<?php endif; ?>
+<?php // A direct debit that the customer has agreed to, but the bank hasn't carried out yet ?>
+<?php if ($order->paymentProcessingAt !== null && $order->paymentStatus === 'pending'): ?>
+  <div class="alert alert-info"><?= e(__('order.payment_processing', ['amount' => formatPrice($order->total)])) ?></div>
 <?php endif; ?>
 
 <?php if ($downloadState !== ''): ?>

@@ -8,14 +8,14 @@ use ShopRex\Services\SettingsRepository;
  * Central place to look up PayPal/Stripe credentials and mode (live vs.
  * sandbox/test) - a real-world stand-in for "the shop's payment provider
  * account settings". Exists as its own class, rather than each gateway
- * reading settings itself, so PayPalGateway/CreditCardGateway don't
+ * reading settings itself, so PayPalGateway/StripeGateway don't
  * duplicate the same "DB setting overrides config.php constant" fallback
  * logic, and so an admin changing a key in Settings takes effect without a
  * code/config.php deploy.
  *
  * all follow
  * the "DB setting overrides config.php constant" pattern. Shared by
- * PayPalGateway/CreditCardGateway instead of duplicated as free functions.
+ * PayPalGateway/StripeGateway instead of duplicated as free functions.
  */
 final class PaymentSettings
 {

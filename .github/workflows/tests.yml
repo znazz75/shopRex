@@ -73,6 +73,10 @@ jobs:
         if: always()
         run: php tests/accessibility.php
 
+      - name: Payment methods, companies and sales abroad
+        if: always()
+        run: php tests/business.php
+
       - name: Several people at the same time
         if: always()
         run: php tests/parallel.php

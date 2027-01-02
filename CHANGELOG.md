@@ -6,6 +6,28 @@ Versioning follows this project's own convention (see
 [CONTRIBUTING.md](CONTRIBUTING.md#versioning), not semver): each release
 raises the version by `0.01`, a whole number marks a new architecture.
 
+## [4.02] - unreleased
+
+**Updating from 4.01:** copy the new files over the old ones, then start the
+database update in the back office (or run `bin/shoprex db:update`).
+
+### Added
+
+- **More payment methods**, each with a switch in the settings and off at
+  first: Klarna, SEPA direct debit, Amazon Pay, EPS, Bancontact, iDEAL,
+  Przelewy24 and TWINT through Stripe, and without a provider cash on pickup and
+  cash on delivery with an optional fee. Apple Pay and Google Pay appear by
+  themselves together with the credit card.
+- A direct debit that the bank is still working on is shown as such: the
+  customer isn't asked to pay twice, and the shop is told if the bank refuses it.
+- Shipping methods can be marked as pickup.
+
+### Changed
+
+- The credit card now really means the credit card: Stripe no longer adds other
+  methods that happen to be switched on in the Stripe account.
+- The footer only names payment methods the shop really offers.
+
 ## [4.01] - 2027-01-02
 
 The shop, the back office and the installer can be used with a screen reader,

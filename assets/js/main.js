@@ -31,6 +31,51 @@ document.addEventListener('DOMContentLoaded', function () {
   radios.forEach(function (radio) { radio.addEventListener('change', syncPaymentDetails); });
   if (radios.length) { syncPaymentDetails(); }
 
+  // Checkout: the sums and the possible payment methods depend on the shipping method
+  var sumsBox = document.getElementById('checkoutSums');
+  if (sumsBox) {
+    var all = JSON.parse(sumsBox.dataset.sums);
+    var form = document.querySelector('input[name="seen_fee"]').form;
+
+    /**
+     * Shows the sums that belong to the chosen shipping and payment method, and only offers the
+     * payment methods that go together with the shipping method.
+     *
+     * @returns {void}
+     */
+    function updateCheckout() {
+      var chosen = form.querySelector('input[name="shipping_method_id"]:checked') || form.querySelector('input[name="shipping_method_id"]');
+      var sums = all[chosen ? chosen.value : 0];
+      if (!sums) return;
+      form.querySelectorAll('input[name="payment_method"]').forEach(function (radio) {
+        var possible = sums.methods.indexOf(radio.value) !== -1;
+        radio.disabled = !possible;
+        radio.closest('label').hidden = !possible;
+        radio.closest('label').classList.toggle('d-none', !possible);
+        if (!possible) radio.checked = false;
+      });
+      var payment = form.querySelector('input[name="payment_method"]:checked');
+      if (!payment) {
+        payment = form.querySelector('input[name="payment_method"]:not(:disabled)');
+        if (payment) {
+          payment.checked = true;
+          payment.dispatchEvent(new Event('change'));
+        }
+      }
+      var texts = sums[payment && payment.value === 'cash_on_delivery' ? 'withFee' : 'plain'];
+      var cost = document.getElementById('checkoutShippingCost');
+      if (cost) cost.textContent = texts.shipping;
+      document.getElementById('checkoutTotal').textContent = texts.total;
+      document.querySelectorAll('#checkoutTaxes > div').forEach(function (line, i) {
+        line.lastElementChild.textContent = Object.values(texts.taxes)[i];
+      });
+    }
+    form.addEventListener('change', function (event) {
+      if (event.target.name === 'shipping_method_id' || event.target.name === 'payment_method') updateCheckout();
+    });
+    updateCheckout();
+  }
+
   // Filters: leave out what is empty, to keep the address short
   document.querySelectorAll('.product-filter').forEach(function (form) {
     form.addEventListener('submit', function () {

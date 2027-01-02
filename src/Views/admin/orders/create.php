@@ -84,10 +84,8 @@ $base = rtrim(SITE_URL, '/') . '/admin/orders/create';
       <div class="form-group">
         <label for="payment_method"><?= e(__('admin.orders.payment_method')) ?></label>
         <select id="payment_method" name="payment_method" required>
-          <option value="bank_transfer"><?= e(__('checkout.bank_transfer')) ?></option>
-          <option value="invoice"><?= e(__('checkout.invoice')) ?></option>
-          <option value="paypal">PayPal</option>
-          <option value="credit_card"><?= e(__('checkout.credit_card')) ?></option>
+          <?php foreach (array_keys(\ShopRex\Payment\PaymentMethods::ALL) as $method): ?><option value="<?= e($method) ?>"><?= e(__('checkout.' . $method)) ?></option><?php endforeach; ?>
+
         </select>
       </div>
       <div class="form-group">

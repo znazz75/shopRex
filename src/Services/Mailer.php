@@ -477,9 +477,9 @@ final class Mailer
                 . '<p style="margin:0 0 8px;font-weight:bold;">' . e(__('order.bank_transfer_instructions', ['amount' => formatPrice((float)$order['total'])])) . '</p>'
                 . '<p style="margin:0;">' . e(withColon(__('order.bank_account_holder'))) . ' ' . e(getSetting('bank_account_holder', BANK_ACCOUNT_HOLDER)) . '<br>' . e(withColon(__('order.bank_iban'))) . ' ' . e(getSetting('bank_iban', BANK_IBAN))
                 . '<br>' . e(withColon(__('order.bank_bic'))) . ' ' . e(getSetting('bank_bic', BANK_BIC)) . '<br>' . e(withColon(__('order.bank_name'))) . ' ' . e(getSetting('bank_name', BANK_NAME)) . '<br>' . e(withColon(__('order.bank_reference'))) . ' ' . e($order['order_number']) . '<br><br>' . e(__(needsShipping($items) ? 'order.will_ship_on_payment' : 'order.download_on_payment')) . '</p></div>';
-        } elseif ($order['payment_method'] === 'invoice') {
+        } elseif (in_array($order['payment_method'], ['invoice', 'cash_on_pickup', 'cash_on_delivery'], true)) {
             $bankDetails = '<div style="background:#f3f4f6;border-radius:6px;padding:16px;margin-top:12px;">'
-                . '<p style="margin:0;">' . e(__('order.invoice_instructions')) . '</p></div>';
+                . '<p style="margin:0;">' . e(__('order.' . $order['payment_method'] . '_instructions', ['amount' => formatPrice((float)$order['total'])])) . '</p></div>';
         }
 
         $rendered = self::render('order_confirmation', $lang, [

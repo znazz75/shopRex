@@ -5,6 +5,7 @@ namespace ShopRex\Controllers\Admin;
 use ShopRex\Core\Container;
 use ShopRex\Core\Request;
 use ShopRex\Core\Response;
+use ShopRex\Payment\PaymentMethods;
 use ShopRex\Services\AnnualReportGenerator;
 use ShopRex\Services\SettingsRepository;
 use ShopRex\Support\Csv;
@@ -128,7 +129,7 @@ final class FinanceAdminController extends AdminCrudController
              FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
              WHERE o.payment_status = 'pending'
                AND o.status NOT IN ('cancelled', 'refunded')
-               AND o.payment_method IN ('bank_transfer', 'invoice')
+               AND o.payment_method IN ('" . implode("', '", PaymentMethods::REMINDABLE) . "')
                AND o.is_test_order = 0
                AND o.created_at <= NOW() - INTERVAL ? DAY
              ORDER BY o.created_at ASC"

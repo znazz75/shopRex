@@ -30,7 +30,7 @@ final class OrderCommands
             'customer=' => 'Customer id or email',
             'email=' => 'Email address of a guest without an account',
             'item=*' => 'What is ordered: "SKU:2" or "SKU:2:S,Red"',
-            'payment=paypal|credit_card|bank_transfer|invoice' => 'Payment method',
+            'payment=' . implode('|', array_keys(\ShopRex\Payment\PaymentMethods::ALL)) => 'Payment method',
             'shipping-method=' => 'Shipping method, id or name',
             'ship-name=' => 'Recipient',
             'address=' => 'Street and number',
@@ -55,7 +55,7 @@ final class OrderCommands
             }),
             new Command('order:show', 'Show an order with items, payments, invoice and history', ['order'], [], fn (Input $in, Kernel $k) => self::showOrder($k, self::order($k, $in->arg('order'))['id']), help: '<order> is an id or order number, here and in all other commands.'),
             new Command('order:create', 'Create an order by hand (like Admin -> Orders)', [], $new + ['paid' => 'Already paid', 'notes=' => 'Internal notes'], self::createOrder(...), help: "Needs --customer or --email, at least one --item, --payment and the address.\nSends no email. order:checkout does the same as a customer in the shop, including emails and invoice."),
-            new Command('order:checkout', 'Place an order the way a customer does (invoice, emails, online payment)', [], $new + ['coupon=' => 'Coupon code', 'download-consent' => 'Needed for digital products: the customer wants the download at once and knows that this ends the right of withdrawal'], self::checkout(...), help: "Uses the shop's cart and checkout, so stock limits and enabled payment methods apply.\nFor PayPal/credit card the payment link is printed."),
+            new Command('order:checkout', 'Place an order the way a customer does (invoice, emails, online payment)', [], $new + ['coupon=' => 'Coupon code', 'download-consent' => 'Needed for digital products: the customer wants the download at once and knows that this ends the right of withdrawal'], self::checkout(...), help: "Uses the shop's cart and checkout, so stock limits and enabled payment methods apply.\nFor online payments the payment link is printed."),
             new Command('order:update', 'Change status, payment status or notes', ['order'], ['status' . $status => 'Order status', 'payment-status=pending|paid|failed|refunded' => 'Payment status', 'carrier=' . implode('|', array_keys(\ShopRex\Models\Order::CARRIERS)) => 'Who delivers the parcel', 'tracking=' => 'Parcel number', 'payment-checked' => 'The warning about this payment has been dealt with'] + $request, function (Input $in, Kernel $k) {
                 if (!$in->anyOf('status', 'payment-status', 'notes', 'notify', 'carrier', 'tracking', 'payment-checked')) {
                     throw CliError::usage('Nothing to change.');
