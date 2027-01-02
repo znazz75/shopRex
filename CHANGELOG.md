@@ -6,7 +6,7 @@ Versioning follows this project's own convention (see
 [CONTRIBUTING.md](CONTRIBUTING.md#versioning), not semver): each release
 raises the version by `0.01`, a whole number marks a new architecture.
 
-## [5.00] - unreleased
+## [5.00] - 2027-01-02
 
 **Earlier versions can't be updated to 5.00.** Install it in a new folder with a
 new, empty database. Neither databases nor the folder structure of earlier versions
