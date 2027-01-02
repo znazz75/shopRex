@@ -156,7 +156,7 @@
     </div>
     <?php if ($base = basePriceText($product->toArray(), $grossCurrent)): ?><p class="text-secondary small mb-1"><?= e($base) ?></p><?php endif; ?>
     <?php if ($vatEnabled): ?>
-      <p class="text-secondary small mb-1"><?= e(__('shop.prices_incl_vat')) ?></p>
+      <p class="text-secondary small mb-1"><?= e(__($product->isDigital ? 'product.price_incl_vat' : 'shop.prices_incl_vat')) ?></p>
     <?php endif; ?>
     <?php // Human-readable discount date range (e.g. "Until Aug 20"), shown
           // only when there's an active discount with a bounded end date

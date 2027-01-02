@@ -1439,4 +1439,5 @@ return [
     'admin.email_templates.key_download_ready' => 'Téléchargements prêts',
     'admin.audit_log.do.files' => 'fichiers modifiés',
     'admin.audit_log.do.downloads' => 'lien de téléchargement envoyé',
+    'product.price_incl_vat' => 'Prix TTC.',
 ];

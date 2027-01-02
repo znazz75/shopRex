@@ -68,8 +68,9 @@
     <?= e(__('order.bank_iban')) ?>: <?= e(getSetting('bank_iban', BANK_IBAN)) ?><br>
     <?= e(__('order.bank_bic')) ?>: <?= e(getSetting('bank_bic', BANK_BIC)) ?><br>
     <?= e(__('order.bank_name')) ?>: <?= e(getSetting('bank_name', BANK_NAME)) ?><br>
-    <?= e(__('order.bank_reference')) ?>: <?= e($order->orderNumber) ?><br><br>
-    <?= e(__(needsShipping($items) ? 'order.will_ship_on_payment' : 'order.download_on_payment')) ?>
+    <?= e(__('order.bank_reference')) ?>: <?= e($order->orderNumber) ?>
+    <?php if (needsShipping($items)): // the part about downloads follows below ?><br><br><?= e(__('order.will_ship_on_payment')) ?><?php endif; ?>
+
   </div>
 <?php endif; ?>
 

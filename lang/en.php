@@ -1444,4 +1444,5 @@ return [
     'admin.email_templates.key_download_ready' => 'Downloads ready',
     'admin.audit_log.do.files' => 'files changed',
     'admin.audit_log.do.downloads' => 'download link sent',
+    'product.price_incl_vat' => 'Price includes VAT.',
 ];

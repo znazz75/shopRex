@@ -1196,7 +1196,7 @@ same('taken from there', [2, false], [(int)row("SELECT COUNT(*) n FROM product_f
 same('support cannot manage files', 302, $service->get($files)->status);
 check('another product\'s file cannot be deleted', $boss->get("/admin/products/$lamp/files")->post("/admin/products/$lamp/files", ['action' => 'delete', 'file_id' => $file['id']])->follow()->has('gibt es nicht'));
 
-check('product page: files, size and terms, no stock', $reader->get($bookUrl)->has('Größe 1-2 -b-.pdf (1,4 MB)') && $reader->has('bis zu 10 Downloads je Datei · verfügbar für 365 Tage') && !$reader->has('Ausverkauft') && !$reader->has('bi-truck') && $reader->has('schema.org/InStock'));
+check('product page: files, size and terms, no stock', $reader->get($bookUrl)->has('Größe 1-2 -b-.pdf (1,4 MB)') && $reader->has('bis zu 10 Downloads je Datei · verfügbar für 365 Tage') && !$reader->has('Ausverkauft') && !$reader->has('bi-truck') && !$reader->has('zzgl. Versand') && $reader->has('schema.org/InStock'));
 $add($reader, $book);
 check('cart: no shipping', $reader->get('/cart')->has('Handbuch') && !$reader->has('Versand</span>') && !$reader->has('Versandkosten</span>'));
 $reader->get('/checkout');
@@ -1247,7 +1247,7 @@ ok('setting:set', 'download_limit', '2');
 same('the limit ends it', [200, 302, 2], [$any->get($fileUrl)->status, $any->get($fileUrl)->status, $counted()]);
 check('used up: message, no button', $any->follow()->has('kann nicht mehr heruntergeladen werden') && !$any->has($fileUrl) && $any->has('noch 0-mal'));
 $orderPage = "/admin/orders/{$order['id']}";
-check('back office: count and consent', $boss->get($orderPage)->has('2 / 2') && $boss->has('Der sofortigen Bereitstellung') && $boss->has('Erneuern und senden'));
+check('back office: count and consent, nothing about shipping', $boss->get($orderPage)->has('2 / 2') && !$boss->has('Lieferschein') && !$boss->has('Lieferadresse') && $boss->has('Rechnungsadresse') && $boss->has('Der sofortigen Bereitstellung') && $boss->has('Erneuern und senden'));
 check('support sees it but cannot renew', $service->get($orderPage)->has('2 / 2') && !$service->has('Erneuern und senden') && $service->get('/admin/account')->post("$orderPage/downloads", ['action' => 'renew'])->status === 302 && row("SELECT download_token t FROM orders WHERE id = {$order['id']}")['t'] === $order['download_token']);
 mails();
 $boss->post("$orderPage/downloads", ['action' => 'renew'])->follow();

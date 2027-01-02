@@ -1439,4 +1439,5 @@ return [
     'admin.email_templates.key_download_ready' => 'Downloads bereit',
     'admin.audit_log.do.files' => 'Dateien geändert',
     'admin.audit_log.do.downloads' => 'Download-Link gesendet',
+    'product.price_incl_vat' => 'Preis inkl. MwSt.',
 ];

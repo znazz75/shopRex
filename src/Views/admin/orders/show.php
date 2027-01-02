@@ -18,7 +18,7 @@
 ?>
 <div class="page-header">
   <h1><?= e(__('admin.order_view.heading', ['number' => $order['order_number']])) ?> <?php if ($order['is_test_order']): ?><span class="badge badge-pending"><?= e(__('admin.dashboard.test_badge')) ?></span><?php endif; ?></h1>
-  <?php if ($canEdit): ?>
+  <?php if ($canEdit && needsShipping($items)): ?>
     <form method="post" action="<?= rtrim(SITE_URL, '/') ?>/admin/orders/bulk" target="_blank" style="display:inline;">
       <?= csrfField() ?><input type="hidden" name="ids[]" value="<?= (int)$order['id'] ?>">
       <button class="btn btn-secondary" type="submit" name="action" value="delivery"><?= e(__('papers.delivery_note')) ?></button>
@@ -54,7 +54,7 @@
   <p><strong><?= e(__('admin.dashboard.customer')) ?>:</strong> <?= e($order['customer_email']) ?></p>
   <p><strong><?= e(__('admin.order_view.placed')) ?>:</strong> <?= e(formatLocalDate($order['created_at'], true)) ?></p>
   <p><strong><?= e(__('admin.orders.payment_method')) ?>:</strong> <?= e(codeLabel($order['payment_method'])) ?></p>
-  <p><strong><?= e(__('checkout.shipping_address')) ?>:</strong><br>
+  <p><strong><?= e(__(needsShipping($items) ? 'checkout.shipping_address' : 'checkout.billing_address')) ?>:</strong><br>
     <?= e($order['shipping_name']) ?><br>
     <?= e($order['shipping_address1']) ?><?php if ($order['shipping_address2']): ?><br><?= e($order['shipping_address2']) ?><?php endif; ?><br>
     <?= e($order['shipping_postal_code']) ?> <?= e($order['shipping_city']) ?><br>
@@ -84,7 +84,7 @@
   <div style="max-width:280px;margin-left:auto;margin-top:14px;">
     <div style="display:flex;justify-content:space-between;"><span><?= e(__('common.subtotal')) ?></span><span><?= formatPrice((float)$order['subtotal']) ?></span></div>
     <?php if ($order['coupon_code']): ?><div style="display:flex;justify-content:space-between;"><span><?= e(__('coupon.discount', ['code' => $order['coupon_code']])) ?></span><span><?= (float)$order['discount_total'] > 0 ? '-' . formatPrice((float)$order['discount_total']) : e(__('coupon.free_shipping')) ?></span></div><?php endif; ?>
-    <div style="display:flex;justify-content:space-between;"><span><?= e(__('common.shipping')) ?><?= !empty($order['shipping_method_name']) ? ' (' . e($order['shipping_method_name']) . ')' : '' ?></span><span><?= formatPrice((float)$order['shipping_cost']) ?></span></div>
+    <?php if (needsShipping($items) || (float)$order['shipping_cost'] > 0): ?><div style="display:flex;justify-content:space-between;"><span><?= e(__('common.shipping')) ?><?= !empty($order['shipping_method_name']) ? ' (' . e($order['shipping_method_name']) . ')' : '' ?></span><span><?= formatPrice((float)$order['shipping_cost']) ?></span></div><?php endif; ?>
     <div style="display:flex;justify-content:space-between;font-weight:700;border-top:1px solid var(--color-border);padding-top:6px;margin-top:6px;"><span><?= e(__('common.total')) ?></span><span><?= formatPrice((float)$order['total']) ?></span></div>
     <?php foreach (taxLines(\ShopRex\Services\TaxCalculator::ofOrder($order, $items)['rates']) as $label => $amount): ?>
       <div style="display:flex;justify-content:space-between;"><small><?= e($label) ?></small><small><?= $amount ?></small></div>
