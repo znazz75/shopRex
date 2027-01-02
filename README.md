@@ -28,6 +28,66 @@ and it includes a functional right-of-withdrawal flow, RMA/warranty
 tickets, a contact form, and legal-document management — see the feature
 list below.
 
+## How shopRex compares
+
+Compared with the free basic versions of WooCommerce, PrestaShop, Magento Open
+Source and Shopware 6, without extensions. As of January 2027, to the best of
+our knowledge. The other systems keep changing, and much can be added to them.
+
+### 1. What shopRex has as well
+
+- **Products** with variants, images, discounts, stock and downloads
+- **Categories** nested as deeply as you like, search, filters and sorting
+- **Customer accounts** and guest checkout, wishlist, reviews and coupons
+- **Payment** by PayPal, credit card (Stripe), bank transfer and invoice, with refunds
+- **Shipping methods**, also by weight, and several tax rates
+- **Order management** with delivery notes and editable emails
+- **Staff accounts** with roles
+- **Your own pages and menus**, search engine friendly addresses and a sitemap
+- **CSV import** of products, **CSV export** of products and orders
+
+### 2. What shopRex has and the others don't
+
+One or the other system may have some of this too, but to our knowledge none
+has it in this form out of the box:
+
+- **The whole shop in the terminal:** more than 100 commands, from the order to
+  the invoice and the withdrawal, with JSON output if you like - see
+  [Command line](#command-line)
+- **Test accounts:** orders go through the real checkout, but with a simulated
+  payment, without touching the stock or the revenue figures - see
+  [Test users](#test-users)
+- **Defect reports with a deadline check:** customers report defects with
+  photos, and the shop checks the product's statutory or manufacturer warranty
+  period
+- **Maintenance in two stages:** completely closed, or only selling is paused
+  while customers still reach their orders, invoices and withdrawals - see
+  [Maintenance](#maintenance)
+- **Much of what selling in the EU takes, in one package:** online withdrawal,
+  PDF invoice, base price, delivery time, data export and account deletion
+- **Nothing underneath:** no CMS, no framework, no Composer, no npm. Copy the
+  files, open the installer, done
+- **Code to learn from:** every function is explained for beginners, and a
+  [guide](docs/CODE_GUIDE.md) leads through the source code
+
+### 3. What shopRex doesn't have
+
+- **Extensions:** no plugin system and no marketplace for plugins and themes.
+  You adapt the shop in its source code
+- **Interfaces:** no REST or GraphQL API, no ready-made connection to ERP
+  systems, marketplaces or shipping carriers
+- **More payment methods** such as Klarna or Amazon Pay
+- **International selling:** one currency only, no tax rates per country of
+  delivery
+- **Several shops or warehouses** in one installation
+- **Prices for customer groups**, volume discounts and other B2B functions
+- **Marketing:** no newsletter, no reminder of abandoned carts, no product
+  recommendations, no gift cards
+- **Subscriptions** and license keys
+- **E-invoices** (XRechnung, ZUGFeRD): invoices are PDF files only
+- **A page builder:** there is a text editor, but no clicking together of layouts
+- **A security audit by outsiders** and experience with very large shops
+
 ## Features
 
 **Storefront**

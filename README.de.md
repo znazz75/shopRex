@@ -33,6 +33,66 @@ Mängelmeldungen (RMA)/Garantie-Tickets, ein Kontaktformular sowie die
 Verwaltung von Rechtsdokumenten sind enthalten — siehe die Funktionsliste
 unten.
 
+## shopRex im Vergleich
+
+Verglichen mit den kostenlosen Grundversionen von WooCommerce, PrestaShop,
+Magento Open Source und Shopware 6, ohne Erweiterungen. Stand: Januar 2027,
+nach bestem Wissen. Die anderen Systeme ändern sich laufend, und vieles lässt
+sich dort nachrüsten.
+
+### 1. Was shopRex ebenfalls hat
+
+- **Artikel** mit Varianten, Bildern, Rabatten, Lagerbestand und Downloads
+- **Kategorien** in beliebiger Tiefe, Suche, Filter und Sortierung
+- **Kundenkonten** und Bestellen als Gast, Merkliste, Bewertungen und Gutscheine
+- **Bezahlen** per PayPal, Kreditkarte (Stripe), Überweisung und Rechnung, mit Erstattungen
+- **Versandarten**, auch nach Gewicht, und mehrere Steuersätze
+- **Bestellverwaltung** mit Lieferscheinen und anpassbaren E-Mails
+- **Mitarbeiterkonten** mit Rollen
+- **Eigene Seiten und Menüs**, suchmaschinenfreundliche Adressen und Sitemap
+- **CSV-Import** für Artikel, **CSV-Export** für Artikel und Bestellungen
+
+### 2. Was shopRex hat und die anderen nicht
+
+Einzelnes davon gibt es auch in einem der anderen Systeme, aber unseres
+Wissens in keinem so von Haus aus:
+
+- **Der ganze Shop im Terminal:** über 100 Befehle, von der Bestellung über die
+  Rechnung bis zum Widerruf, auf Wunsch mit JSON-Ausgabe - siehe
+  [Kommandozeile](#kommandozeile)
+- **Testkonten:** Bestellungen laufen durch die echte Kasse, aber mit
+  simulierter Zahlung, ohne Lagerabgang und ohne Einfluss auf die
+  Umsatzzahlen - siehe [Testbenutzer](#testbenutzer)
+- **Mängelmeldungen mit Fristprüfung:** Kunden melden Defekte mit Fotos, und
+  der Shop prüft die Gewährleistungs- oder Garantiefrist des Artikels
+- **Wartung in zwei Stufen:** ganz geschlossen, oder nur der Verkauf ruht und
+  Kunden kommen weiter an Bestellungen, Rechnungen und Widerruf - siehe
+  [Wartung](#wartung)
+- **Viel für den Verkauf in der EU in einem Paket:** Widerruf online,
+  PDF-Rechnung, Grundpreis, Lieferzeit, Datenauskunft und Kontolöschung
+- **Kein Unterbau:** kein CMS, kein Framework, kein Composer, kein npm. Dateien
+  kopieren, Installer öffnen, fertig
+- **Code zum Lernen:** Jede Funktion ist für Einsteiger erklärt, dazu gibt es
+  einen [Leitfaden](docs/CODE_GUIDE.md) durch den Quellcode (beides Englisch)
+
+### 3. Was shopRex nicht hat
+
+- **Erweiterungen:** kein Plugin-System und kein Marktplatz für Plugins und
+  Designs. Anpassungen macht man im Quellcode
+- **Schnittstellen:** keine REST- oder GraphQL-API, keine fertige Anbindung an
+  Warenwirtschaft, Marktplätze oder Versanddienste
+- **Weitere Zahlungsarten** wie Klarna oder Amazon Pay
+- **Internationaler Verkauf:** nur eine Währung, keine Steuersätze je Lieferland
+- **Mehrere Shops oder Lager** in einer Installation
+- **Preise für Kundengruppen**, Staffelpreise und weitere B2B-Funktionen
+- **Marketing:** kein Newsletter, keine Erinnerung an vergessene Warenkörbe,
+  keine Artikelempfehlungen, keine Geschenkgutscheine
+- **Abos** und Lizenzschlüssel
+- **E-Rechnung** (XRechnung, ZUGFeRD): Rechnungen gibt es nur als PDF
+- **Baukasten für Seiten:** Es gibt einen Texteditor, aber kein
+  Zusammenklicken von Layouts
+- **Sicherheitsprüfung durch Außenstehende** und Erfahrung mit sehr großen Shops
+
 ## Funktionen
 
 **Shop**
